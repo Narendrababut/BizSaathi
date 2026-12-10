@@ -127,3 +127,21 @@ Order matters: each step has tests before the next starts. Keep new text in stri
    lead → customer conversion. (Channel capture from ads/IG comes in weeks 7–10.)
 6. [x] Security review — run /security-review, bandit, pip-audit; write SECURITY.md checklist (auth on every
    endpoint, tenant scoping, secrets, rate limits on webhooks, PII in logs, DPDP consent records).
+
+## Weeks 7–8 plan: margin + growth (approved 2026-12-11; tick off, resume from first unticked)
+Cost basis (recheck Meta rate card before launch): marketing template ~₹0.80, utility ~₹0.12, reply inside the
+customer's 24 h window free. Goal: bigger limits at the same price; worst case Basic ~₹30, Pro ~₹100 a month.
+1. [ ] Limits v2 — basic: 150 reminders+bills, 0 pushes, 200 AI+voice; pro/trial: 300, 50 pushes, 500;
+   clinic: 1000, 0, 500. Broadcast pack `buy offers` = 100 pushes for ₹100 (top-up `Subscription.counter`).
+   Update strings, help article 09, upgrade lines.
+2. [ ] Price list on request — `Business.code` (short, unique); anyone sends `PRICE <code>` → free reply with the
+   list (inside their window); unknown number → asked "get price updates?" Yes = real opt-in (source
+   customer_request) + Lead(source=pricelist) + owner told. Owner gets link `wa.me/<WA_DISPLAY_NUMBER>?text=PRICE+code`
+   and printable page `GET /shop/{code}` (QR). Settings WA_DISPLAY_NUMBER, PUBLIC_BASE_URL.
+3. [ ] AI cost — `AI_INTERPRET_MODEL` (default claude-haiku-5-5, no server-side fallbacks on Haiku) vs `AI_MODEL`
+   (support, Opus 5.5). Meter every call: tokens × price → UsageCounter kind `ai_cost` (paise×100).
+   `app/scripts/ai_eval.py`: labelled owner messages, accuracy + cost per model. Run it live before launch.
+4. [ ] Cost per business — `app/billing/costs.py` estimate (templates by category from MessageLog, AI metered,
+   voice); founder brief line "est. cost / revenue this month" + top spenders; founder command `cost <business>`.
+5. [ ] Hardening — Alembic baseline migration (+ CLAUDE.md how-to); purge MessageLog bodies older than 180 days
+   (tick, daily); simulator end-to-end run; fix whatever breaks.

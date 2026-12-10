@@ -88,6 +88,9 @@ only the files the task needs.
 - 2026-12-11: Item 2 done (Razorpay UPI Autopay billing behind a provider interface, `upgrade`/`pay`/`buy 100`,
   trial nudges day 11/13/14, grace + read-only). Ledger rows/bills now take the request time (`at=`). 117 tests pass.
 - 2026-12-11: Item 3 done (founder console + approvals + kill switch + daily brief). 124 tests pass.
+- 2026-12-11: Item 4 done: wholesale pack live (`order` = bill held over credit limit via pending confirm with
+  approved=True; `pricelist:` keeps line breaks; `send pricelist` = MARKETING template `price_list`, 1 broadcast
+  unit PER RECIPIENT, confirm first, refused in quiet hours). 131 tests pass. New template needs Meta approval.
 - Not done yet: Alembic migrations (still `create_all`; add before first prod data), deploy (needs GCP + Meta setup).
 - Translations in strings.py, packs.py HELP and templates.py are DRAFTS by Claude: native-speaker review before launch.
 - Known gaps: owner_alert template may need splitting if Meta rejects it; bill PDFs print "Rs." (no ₹ glyph
@@ -109,7 +112,7 @@ Order matters: each step has tests before the next starts. Keep new text in stri
    discount, partner, other) created by support tickets needing founder; commands `approvals`, `approve <id>`,
    `reject <id> <reason>`, `ticket <id>`, `pause <business_id>` (kill switch). Daily brief 9 am IST: signups,
    active, trials ending, paying, MRR, open tickets, low ratings, failed jobs.
-4. [ ] Wholesale pack — `order <retailer>: item qty x price` (bill + credit; HOLD if over credit limit → owner
+4. [x] Wholesale pack — `order <retailer>: item qty x price` (bill + credit; HOLD if over credit limit → owner
    approves with button), dues by retailer (exists), `pricelist` saved text + broadcast to opted-in contacts
    (marketing template `price_list`, counts against broadcast limit, opt-out line).
 5. [ ] Basic lead engine — `Lead` model; `lead <name> <phone> <note>`, `leads`, follow-up via schedule engine;

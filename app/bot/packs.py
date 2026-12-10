@@ -16,7 +16,7 @@ class Pack:
 
 PACKS = {
     "retail": Pack("retail", True),
-    "wholesale": Pack("wholesale", False),
+    "wholesale": Pack("wholesale", True),
     "real_estate": Pack("real_estate", False),
     "clinic": Pack("clinic", False),
 }
@@ -115,7 +115,8 @@ HELP = {
 
 
 def help_text(segment: str | None, lang: str) -> str:
-    return HELP.get(lang) or HELP["en"]
+    extra = tr("help_wholesale", lang) if segment == "wholesale" else ""
+    return (HELP.get(lang) or HELP["en"]) + extra
 
 
 TYPE_WORDS = {

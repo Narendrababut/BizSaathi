@@ -89,10 +89,22 @@ class Bill(Cmd):
     name: str
     items: list[BillItem] = field(default_factory=list)
     paid: bool = False
+    order: bool = False  # wholesale order: held if it takes the customer over their credit limit
+    approved: bool = False  # owner approved a held order
 
 @dataclass
 class PlanInfo(Cmd):
     pass
+
+
+@dataclass
+class PriceList(Cmd):
+    text: str = ""  # empty = show the saved list
+
+
+@dataclass
+class SendPriceList(Cmd):
+    confirmed: bool = False
 
 
 @dataclass
@@ -123,6 +135,7 @@ class Unknown(Cmd):
 
 ALL = {c.__name__: c for c in (Help, Undo, Dues, Summary, SetUpi, OwnerTask, AddContact, Ledger, Statement,
                                Remind, Promise, Limit, Bill, SetLanguage, PlanInfo, Upgrade, PayPlan, BuyTopup,
+                               PriceList, SendPriceList,
                                Unknown)}
 
 
@@ -164,6 +177,12 @@ def parse(text: str, now: datetime) -> Cmd:
     t = raw.lower().rstrip(".!।")
     if not t:
         return Unknown(raw)
+    if m := re.fullmatch(r"\s*(?:price\s*list|rate\s*list)\s*[:\-]\s*(.+)", text, re.IGNORECASE | re.DOTALL):
+        return PriceList(m.group(1).strip()[:1500])  # original text: keep the owner's line breaks
+    if t in ("pricelist", "price list", "rate list", "ratelist"):
+        return PriceList()
+    if t in ("send pricelist", "send price list", "send rate list", "broadcast pricelist"):
+        return SendPriceList()
     if t in HELP_WORDS:
         return Help()
     if t in UNDO_WORDS:
@@ -204,8 +223,8 @@ def parse(text: str, now: datetime) -> Cmd:
     if m := re.fullmatch(r"(?:add|new|save|phone|number)\s+(?:customer\s+)?(.+?)\s*[:\-]?\s*" + _PHONE.pattern,
                          raw, re.IGNORECASE):
         return AddContact(m.group(1).strip(), m.group(2))
-    if m := re.fullmatch(r"bill\s+(.+?)\s*:\s*(.+)", raw, re.IGNORECASE):
-        return _parse_bill(m.group(1), m.group(2), raw)
+    if m := re.fullmatch(r"(bill|order)\s+(.+?)\s*:\s*(.+)", raw, re.IGNORECASE):
+        return _parse_bill(m.group(2), m.group(3), raw, order=m.group(1).lower() == "order")
     if m := re.fullmatch(r"(.+?)\s+(?:will\s+pay|promised?\s+to\s+pay|promised?|dega|degi|de\s+dega|de\s+degi)"
                          r"(?:\s+" + AMOUNT_PATTERN + r")?\s+(.+)", raw, re.IGNORECASE):
         _, when = split_trailing_when("x " + m.group(2), now)
@@ -254,7 +273,7 @@ _ITEM = re.compile(
     r"(?P<price>" + AMOUNT_PATTERN + r")$", re.IGNORECASE)
 
 
-def _parse_bill(name: str, items_text: str, raw: str) -> Cmd:
+def _parse_bill(name: str, items_text: str, raw: str, order: bool = False) -> Cmd:
     paid = False
     items_text = items_text.strip()
     if re.search(r"\s*\b(paid|cash)$", items_text, re.IGNORECASE):
@@ -272,4 +291,4 @@ def _parse_bill(name: str, items_text: str, raw: str) -> Cmd:
         items.append(BillItem(m.group("name").strip(), m.group("qty") or "1", price))
     if not items:
         return Unknown(raw, "items")
-    return Bill(name.strip(), items, paid)
+    return Bill(name.strip(), items, paid, order)

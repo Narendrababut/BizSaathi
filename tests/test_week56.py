@@ -340,3 +340,96 @@ def test_daily_brief(ready, founder, rzp, client):
     assert "Paying: 1 · MRR: ₹166.58" in brief and "Businesses: 1" in brief
     assert not run_tick(ready.db, ready.wa, NOW + timedelta(hours=2)).brief
     assert run_tick(ready.db, ready.wa, NOW + timedelta(days=1)).brief
+
+
+# ---------------- wholesale ----------------
+
+R2 = "919876500002"
+
+
+@pytest.fixture
+def depot(db, fake_wa):
+    c = Chat(db, fake_wa)
+    c.say("hi")
+    c.tap("seg:wholesale")
+    c.say("Balaji Agencies")
+    c.say("Salem")
+    c.say("add Ramesh Traders 9876543210")
+    c.say("add Kumar Stores 9876500002")
+    c.say("Meena 100")  # no number: never gets broadcasts
+    return c
+
+
+def test_parse_order_and_pricelist():
+    from app.bot import commands as C
+    cmd = C.parse("order Ramesh Traders: rice 10x450, oil 5x1800", NOW)
+    assert isinstance(cmd, C.Bill) and cmd.order and cmd.name == "Ramesh Traders" and len(cmd.items) == 2
+    assert C.parse("pricelist: Rice 25kg 1150\nSugar 50kg 2100", NOW) == C.PriceList("Rice 25kg 1150\nSugar 50kg 2100")
+    assert C.parse("price list", NOW) == C.PriceList()
+    assert C.parse("send pricelist", NOW) == C.SendPriceList()
+
+
+def test_wholesale_help(depot):
+    assert "order Ramesh Traders" in depot.say("help")
+
+
+def test_order_within_limit_is_billed(depot):
+    depot.say("limit Ramesh Traders 10000")
+    depot.say("order Ramesh Traders: rice 10x450, oil 2x1800")  # 8100
+    assert depot.wa.to(CUST)[-1]["template"]["name"] == "bill_document"
+    assert "8,100" in depot.say("Ramesh Traders")
+
+
+def test_order_over_limit_is_held_until_approved(depot):
+    depot.say("limit Ramesh Traders 5000")
+    depot.say("Ramesh Traders 1000")
+    n = len(depot.wa.to(CUST))
+    out = depot.say("order Ramesh Traders: rice 10x450")  # 1000 + 4500 > 5000
+    assert "Order held" in out and "₹5,500" in out
+    assert len(depot.wa.to(CUST)) == n
+    assert "1,000" in depot.say("Ramesh Traders")
+    depot.say("order Ramesh Traders: rice 10x450")
+    depot.tap("no:cmd")
+    assert "1,000" in depot.say("Ramesh Traders")
+    depot.say("order Ramesh Traders: rice 10x450")
+    depot.tap("ok:cmd")
+    assert depot.wa.to(CUST)[-1]["template"]["name"] == "bill_document"
+    assert "5,500" in depot.say("Ramesh Traders")
+
+
+def test_pricelist_broadcast(depot):
+    assert "No price list" in depot.say("send pricelist")
+    depot.say("pricelist: Rice 25kg 1150\nSugar 50kg 2100")
+    assert "Sugar 50kg 2100" in depot.say("pricelist")
+    depot.say("STOP", frm=R2)  # Kumar opts out
+    out = depot.say("send pricelist")
+    assert "to 1 customers" in out and "20" in out
+    depot.tap("ok:cmd")
+    tpl = depot.wa.to(CUST)[-1]["template"]
+    assert tpl["name"] == "price_list"
+    assert tpl["components"][0]["parameters"][1]["text"] == "Rice 25kg 1150 · Sugar 50kg 2100"
+    assert not any(m.get("template", {}).get("name") == "price_list" for m in depot.wa.to(R2))
+    assert "sent to 1" in depot.wa.last_text(OWNER)
+    assert plans.usage(depot.db, depot.business, "broadcast", depot.now) == (1, 20)
+
+
+def test_broadcast_limits(depot):
+    depot.say("pricelist: Rice 1150")
+    _set_used(depot, 20, kind="broadcast")
+    assert "all 20 promotional" in depot.say("send pricelist")
+    depot.business.plan, depot.business.paid_until = "basic", NOW + timedelta(days=30)
+    depot.db.commit()
+    assert "not in your plan" in depot.say("send pricelist")
+    depot.business.plan = "pro"
+    depot.db.commit()
+    depot.now = NOW.replace(hour=17)  # 22:30 IST
+    assert "9 pm" in depot.say("send pricelist")
+
+
+def test_broadcast_partial_when_few_left(depot):
+    depot.say("pricelist: Rice 1150")
+    _set_used(depot, 19, kind="broadcast")
+    out = depot.say("send pricelist")
+    assert "to 1 customers" in out and "You have 2 customers" in out
+    depot.tap("ok:cmd")
+    assert "sent to 1" in depot.wa.last_text(OWNER)

@@ -58,6 +58,8 @@ class Business(Base):
     last_nudge_on: Mapped[date | None] = mapped_column(Date)  # trial / renewal nudges, at most one a day
     paused: Mapped[bool] = mapped_column(default=False)  # founder kill switch: nothing goes to its customers
     paused_reason: Mapped[str | None] = mapped_column(String(200))
+    price_list: Mapped[str | None] = mapped_column(Text)  # wholesale: today's rates, broadcast on request
+    price_list_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     pending: Mapped[dict | None] = mapped_column(JSON)  # command waiting for the owner to pick a customer
     last_summary_on: Mapped[date | None] = mapped_column(Date)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

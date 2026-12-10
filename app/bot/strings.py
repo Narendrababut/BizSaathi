@@ -645,4 +645,77 @@ S: dict[str, dict[str, str]] = {
         "en": "💬 BizSaathi team: {text}", "hi": "💬 BizSaathi टीम: {text}", "ta": "💬 BizSaathi குழு: {text}",
         "te": "💬 BizSaathi టీమ్: {text}",
     },
+    # ---------------- wholesale pack ----------------
+    "help_wholesale": {
+        "en": "\n\n*Wholesale*\n• *order Ramesh Traders: rice 10x450, oil 5x1800* — order on credit + bill (held if over their credit limit)\n• *limit Ramesh Traders 50000* — set a credit limit\n• *pricelist: <your list>* — save today's price list; *pricelist* shows it\n• *send pricelist* — send it to customers who agreed to WhatsApp messages",
+        "hi": "\n\n*होलसेल*\n• *order Ramesh Traders: rice 10x450, oil 5x1800* — उधार पर ऑर्डर + बिल (क्रेडिट लिमिट से ज़्यादा हो तो रुकेगा)\n• *limit Ramesh Traders 50000* — क्रेडिट लिमिट तय करें\n• *pricelist: <आपकी लिस्ट>* — आज की रेट लिस्ट सेव करें; *pricelist* से देखें\n• *send pricelist* — WhatsApp के लिए राज़ी ग्राहकों को भेजें",
+        "ta": "\n\n*மொத்த வியாபாரம்*\n• *order Ramesh Traders: rice 10x450, oil 5x1800* — கடனில் ஆர்டர் + பில் (கடன் வரம்பைத் தாண்டினால் நிறுத்திவைக்கப்படும்)\n• *limit Ramesh Traders 50000* — கடன் வரம்பு அமைக்க\n• *pricelist: <உங்கள் பட்டியல்>* — இன்றைய விலைப் பட்டியலைச் சேமிக்க; *pricelist* காட்டும்\n• *send pricelist* — WhatsApp செய்திகளுக்கு ஒப்புக்கொண்ட வாடிக்கையாளர்களுக்கு அனுப்ப",
+        "te": "\n\n*హోల్‌సేల్*\n• *order Ramesh Traders: rice 10x450, oil 5x1800* — అప్పుపై ఆర్డర్ + బిల్ (క్రెడిట్ లిమిట్ దాటితే ఆపబడుతుంది)\n• *limit Ramesh Traders 50000* — క్రెడిట్ లిమిట్ పెట్టండి\n• *pricelist: <మీ లిస్ట్>* — ఈరోజు ధరల లిస్ట్ సేవ్ చేయండి; *pricelist* చూపిస్తుంది\n• *send pricelist* — WhatsApp మెసేజ్‌లకు ఒప్పుకున్న కస్టమర్లకు పంపండి",
+    },
+    "order_hold": {
+        "en": "⏸️ Order held: {name} would owe {after}, over their credit limit of {limit} (now owes {balance}). Approve this order?",
+        "hi": "⏸️ ऑर्डर रोका गया: {name} पर {after} बकाया हो जाएगा, जो उनकी क्रेडिट लिमिट {limit} से ज़्यादा है (अभी {balance})। ऑर्डर मंज़ूर करें?",
+        "ta": "⏸️ ஆர்டர் நிறுத்திவைக்கப்பட்டது: {name} நிலுவை {after} ஆகும், இது அவரது கடன் வரம்பு {limit}-ஐ விட அதிகம் (இப்போது {balance}). ஆர்டரை ஏற்கவா?",
+        "te": "⏸️ ఆర్డర్ ఆపబడింది: {name} బాకీ {after} అవుతుంది, ఇది వారి క్రెడిట్ లిమిట్ {limit} కంటే ఎక్కువ (ఇప్పుడు {balance}). ఆర్డర్ ఆమోదించాలా?",
+    },
+    "approve_btn": {"en": "Approve order", "hi": "ऑर्डर मंज़ूर", "ta": "ஆர்டரை ஏற்கவும்", "te": "ఆర్డర్ ఆమోదించు"},
+    "pricelist_saved": {
+        "en": "✅ Price list saved. Send *send pricelist* to send it to your customers.",
+        "hi": "✅ रेट लिस्ट सेव हो गई। ग्राहकों को भेजने के लिए *send pricelist* भेजें।",
+        "ta": "✅ விலைப் பட்டியல் சேமிக்கப்பட்டது. வாடிக்கையாளர்களுக்கு அனுப்ப *send pricelist* அனுப்பவும்.",
+        "te": "✅ ధరల లిస్ట్ సేవ్ అయింది. కస్టమర్లకు పంపడానికి *send pricelist* పంపండి.",
+    },
+    "pricelist_show": {
+        "en": "*Your price list* (saved {date}):\n{text}\n\nSend *send pricelist* to send it to customers.",
+        "hi": "*आपकी रेट लिस्ट* ({date} को सेव):\n{text}\n\nग्राहकों को भेजने के लिए *send pricelist* भेजें।",
+        "ta": "*உங்கள் விலைப் பட்டியல்* ({date} சேமித்தது):\n{text}\n\nவாடிக்கையாளர்களுக்கு அனுப்ப *send pricelist* அனுப்பவும்.",
+        "te": "*మీ ధరల లిస్ట్* ({date} సేవ్):\n{text}\n\nకస్టమర్లకు పంపడానికి *send pricelist* పంపండి.",
+    },
+    "pricelist_none": {
+        "en": "No price list saved yet. Send it like this:\n*pricelist: Rice 25kg ₹1,150, Sugar 50kg ₹2,100*",
+        "hi": "अभी कोई रेट लिस्ट सेव नहीं है। ऐसे भेजें:\n*pricelist: Rice 25kg ₹1,150, Sugar 50kg ₹2,100*",
+        "ta": "இன்னும் விலைப் பட்டியல் சேமிக்கவில்லை. இப்படி அனுப்பவும்:\n*pricelist: Rice 25kg ₹1,150, Sugar 50kg ₹2,100*",
+        "te": "ఇంకా ధరల లిస్ట్ సేవ్ కాలేదు. ఇలా పంపండి:\n*pricelist: Rice 25kg ₹1,150, Sugar 50kg ₹2,100*",
+    },
+    "broadcast_quiet": {
+        "en": "Customers don't get promotional messages between 9 pm and 9 am. Please send *send pricelist* after 9 am.",
+        "hi": "रात 9 से सुबह 9 बजे तक ग्राहकों को प्रमोशनल मैसेज नहीं जाते। सुबह 9 के बाद *send pricelist* भेजें।",
+        "ta": "இரவு 9 முதல் காலை 9 வரை வாடிக்கையாளர்களுக்கு விளம்பரச் செய்திகள் அனுப்பப்படாது. காலை 9-க்குப் பிறகு *send pricelist* அனுப்பவும்.",
+        "te": "రాత్రి 9 నుండి ఉదయం 9 వరకు కస్టమర్లకు ప్రమోషనల్ మెసేజ్‌లు వెళ్ళవు. ఉదయం 9 తర్వాత *send pricelist* పంపండి.",
+    },
+    "broadcast_no_customers": {
+        "en": "None of your customers has agreed to WhatsApp messages yet. Save their numbers with *add <name> <phone>*.",
+        "hi": "अभी किसी ग्राहक ने WhatsApp मैसेज के लिए हाँ नहीं कहा है। उनके नंबर *add <नाम> <फ़ोन>* से सेव करें।",
+        "ta": "இன்னும் எந்த வாடிக்கையாளரும் WhatsApp செய்திகளுக்கு ஒப்புக்கொள்ளவில்லை. *add <பெயர்> <போன்>* மூலம் எண்களைச் சேமிக்கவும்.",
+        "te": "ఇంకా ఏ కస్టమర్ WhatsApp మెసేజ్‌లకు ఒప్పుకోలేదు. *add <పేరు> <ఫోన్>* తో నంబర్లు సేవ్ చేయండి.",
+    },
+    "broadcast_not_in_plan": {
+        "en": "Promotional messages are not in your plan. Send *upgrade* to move to Pro (20 a month).",
+        "hi": "प्रमोशनल मैसेज आपके प्लान में नहीं हैं। Pro (महीने में 20) के लिए *upgrade* भेजें।",
+        "ta": "விளம்பரச் செய்திகள் உங்கள் திட்டத்தில் இல்லை. Pro-க்கு (மாதம் 20) மாற *upgrade* அனுப்பவும்.",
+        "te": "ప్రమోషనల్ మెసేజ్‌లు మీ ప్లాన్‌లో లేవు. Pro (నెలకు 20) కోసం *upgrade* పంపండి.",
+    },
+    "broadcast_limit": {
+        "en": "You've used all {limit} promotional messages for this month. They reset on the 1st.",
+        "hi": "इस महीने के सभी {limit} प्रमोशनल मैसेज इस्तेमाल हो गए। 1 तारीख को फिर मिलेंगे।",
+        "ta": "இந்த மாதத்துக்கான {limit} விளம்பரச் செய்திகளும் முடிந்தன. 1-ஆம் தேதி மீண்டும் கிடைக்கும்.",
+        "te": "ఈ నెల {limit} ప్రమోషనల్ మెసేజ్‌లు అయిపోయాయి. 1వ తేదీన మళ్ళీ వస్తాయి.",
+    },
+    "broadcast_confirm": {
+        "en": "Send your price list to {count} customers? This uses {count} of your {left} promotional messages left this month.",
+        "hi": "रेट लिस्ट {count} ग्राहकों को भेजें? इससे इस महीने बचे {left} में से {count} प्रमोशनल मैसेज इस्तेमाल होंगे।",
+        "ta": "விலைப் பட்டியலை {count} வாடிக்கையாளர்களுக்கு அனுப்பவா? இந்த மாதம் மீதமுள்ள {left}-இல் {count} விளம்பரச் செய்திகள் பயன்படும்.",
+        "te": "ధరల లిస్ట్ {count} కస్టమర్లకు పంపాలా? ఈ నెల మిగిలిన {left}లో {count} ప్రమోషనల్ మెసేజ్‌లు వాడబడతాయి.",
+    },
+    "broadcast_partial": {
+        "en": "\n(You have {total} customers on WhatsApp; only the {count} you messaged most recently will get it.)",
+        "hi": "\n(WhatsApp पर आपके {total} ग्राहक हैं; सिर्फ़ हाल के {count} ग्राहकों को जाएगी।)",
+        "ta": "\n(WhatsApp-இல் உங்களுக்கு {total} வாடிக்கையாளர்கள்; சமீபத்திய {count} பேருக்கு மட்டும் செல்லும்.)",
+        "te": "\n(WhatsAppలో మీకు {total} కస్టమర్లు ఉన్నారు; ఇటీవలి {count} మందికి మాత్రమే వెళ్తుంది.)",
+    },
+    "broadcast_sent": {
+        "en": "📣 Price list sent to {count} customers.", "hi": "📣 रेट लिस्ट {count} ग्राहकों को भेज दी।",
+        "ta": "📣 விலைப் பட்டியல் {count} வாடிக்கையாளர்களுக்கு அனுப்பப்பட்டது.",
+        "te": "📣 ధరల లిస్ట్ {count} కస్టమర్లకు పంపబడింది.",
+    },
 }

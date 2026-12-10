@@ -6,7 +6,7 @@ interpreter run; anything the AI or a voice note produces that changes data is s
 import logging
 from datetime import datetime, time, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.ai.claude import AI, AIError
@@ -15,19 +15,19 @@ from app.billing import plans
 from app.billing import service as billing
 from app.billing.provider import BillingError, get_provider
 from app.bot import commands as C
-from app.bot.actions import reason_text, send_payment_reminder, usage_notice
-from app.bot.outbox import Outbox
+from app.bot.actions import in_quiet_hours, reason_text, send_payment_reminder, usage_notice
+from app.bot.outbox import Outbox, SendFailed
 from app.bot.packs import help_text
 from app.dates import IST, fmt_date, fmt_when, ist_today
 from app.engines import bills, credit
 from app.engines.schedule import cancel_jobs, schedule
 from app.i18n import tr
-from app.models import Business, Contact, PayLink, PaymentPromise, utcnow
+from app.models import Business, Contact, LedgerEntry, PayLink, PaymentPromise, utcnow
 from app.money import format_inr, line_total
 from app.support import agent as support
 
 CREATES_CONTACT = (C.Ledger, C.Bill, C.AddContact)
-CHANGES_DATA = (C.Ledger, C.Bill, C.Limit, C.Promise, C.Remind, C.AddContact, C.SetUpi, C.Undo)
+CHANGES_DATA = (C.Ledger, C.Bill, C.PriceList, C.Limit, C.Promise, C.Remind, C.AddContact, C.SetUpi, C.Undo)
 
 log = logging.getLogger(__name__)
 
@@ -419,6 +419,8 @@ def _bill(x: Ctx, cmd: C.Bill, contact):
     if contact is None:
         contact = credit.create_contact(x.session, x.b, cmd.name)
         hint = _new_contact_hint(x, contact)
+    if cmd.order and not (cmd.approved or cmd.paid) and contact.credit_limit_paise and _hold_order(x, cmd, contact):
+        return
     bill = bills.create_bill(x.session, x.b, contact,
                              [{"name": i.name, "qty": i.qty, "price": i.price} for i in cmd.items], cmd.paid, at=x.now)
     pdf = bills.render_pdf(x.b, contact, bill, x.now)
@@ -440,6 +442,82 @@ def _bill(x: Ctx, cmd: C.Bill, contact):
         x.say(hint.strip())
 
 
+def _hold_order(x: Ctx, cmd: C.Bill, contact: Contact) -> bool:
+    """Over the credit limit: keep the order as a pending confirmation and ask the owner."""
+    total = sum(line_total(i.qty, i.price) for i in cmd.items)
+    bal = credit.balance(x.session, contact)
+    if bal + total <= contact.credit_limit_paise:
+        return False
+    x.b.pending = {"kind": "confirm", "cmd": {**cmd.to_dict(), "approved": True}}
+    x.buttons(x.t("order_hold", name=contact.name, after=format_inr(bal + total),
+                  limit=format_inr(contact.credit_limit_paise), balance=format_inr(bal)),
+              [("ok:cmd", x.t("approve_btn")), ("no:cmd", x.t("no"))])
+    return True
+
+
+def _price_list(x: Ctx, cmd: C.PriceList, contact):
+    if cmd.text:
+        x.b.price_list, x.b.price_list_at = cmd.text, x.now
+        x.say(x.t("pricelist_saved"))
+    elif x.b.price_list:
+        x.say(x.t("pricelist_show", date=fmt_date(x.b.price_list_at), text=x.b.price_list))
+    else:
+        x.say(x.t("pricelist_none"))
+
+
+def _broadcast_recipients(x: Ctx) -> list[Contact]:
+    """Customers who agreed to messages, most recently active first."""
+    contacts = [c for c in x.session.scalars(select(Contact).where(
+        Contact.business_id == x.b.id, Contact.wa_id.is_not(None), Contact.opted_in_at.is_not(None),
+        Contact.opted_out_at.is_(None))).all() if c.can_message]
+    last = dict(x.session.execute(select(LedgerEntry.contact_id, func.max(LedgerEntry.id)).where(
+        LedgerEntry.business_id == x.b.id).group_by(LedgerEntry.contact_id)).all())
+    return sorted(contacts, key=lambda c: (last.get(c.id, 0), c.id), reverse=True)
+
+
+def _send_price_list(x: Ctx, cmd: C.SendPriceList, contact):
+    if not x.b.price_list:
+        x.say(x.t("pricelist_none"))
+        return
+    if in_quiet_hours(x.now):
+        x.say(x.t("broadcast_quiet"))
+        return
+    if x.b.paused or plans.access(x.b, x.now) == "read_only":
+        x.say(x.t("account_paused" if x.b.paused else "plan_expired"))
+        return
+    used, limit = plans.usage(x.session, x.b, "broadcast", x.now)
+    if limit == 0:
+        x.say(x.t("broadcast_not_in_plan"))
+        return
+    if used >= limit:
+        x.say(x.t("broadcast_limit", limit=limit))
+        return
+    recipients = _broadcast_recipients(x)
+    if not recipients:
+        x.say(x.t("broadcast_no_customers"))
+        return
+    count = min(len(recipients), limit - used)
+    if not cmd.confirmed:
+        x.b.pending = {"kind": "confirm", "cmd": C.SendPriceList(confirmed=True).to_dict()}
+        body = x.t("broadcast_confirm", count=count, left=limit - used)
+        if len(recipients) > count:
+            body += x.t("broadcast_partial", total=len(recipients), count=count)
+        x.buttons(body, [("ok:cmd", x.t("yes")), ("no:cmd", x.t("no"))])
+        return
+    flat = " · ".join(line.strip() for line in x.b.price_list.splitlines() if line.strip())[:900]
+    sent = 0
+    for c in recipients[:count]:
+        allowed, _ = plans.consume(x.session, x.b, "broadcast", x.now)
+        if not allowed:
+            break
+        try:
+            x.ob.template(c.wa_id, "price_list", [x.b.name or "", flat], x.b.id, c.language)
+            sent += 1
+        except SendFailed:
+            continue
+    x.say(x.t("broadcast_sent", count=sent))
+
+
 def _undo(x: Ctx, cmd, contact):
     entry = credit.undo_last(x.session, x.b, x.now)
     if entry is None:
@@ -459,6 +537,8 @@ HANDLERS = {
     C.Upgrade: _upgrade,
     C.PayPlan: _pay_plan,
     C.BuyTopup: _buy_topup,
+    C.PriceList: _price_list,
+    C.SendPriceList: _send_price_list,
 }
 
 

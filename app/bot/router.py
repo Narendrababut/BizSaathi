@@ -13,6 +13,7 @@ from app.ai.claude import AI, get_ai
 from app.ai.stt import STT, STTError, get_stt
 from app.bot import customer, onboarding, owner
 from app.bot.outbox import Outbox, Sender
+from app.founder import console
 from app.i18n import SUPPORTED, detect_script, normalize_digits, tr
 from app.models import Business, Contact, MessageLog
 
@@ -127,6 +128,9 @@ def _transcribe(ob: Outbox, sender: Sender, inbound: Inbound, business: Business
 def _dispatch(session: Session, ob: Outbox, inbound: Inbound, now: datetime, ai: AI | None,
               business: Business | None) -> None:
     hint = detect_script(inbound.text) if inbound.kind == "text" else None
+    if inbound.kind == "text" and console.is_founder(inbound.wa_id) and console.handle(
+            session, ob, inbound.wa_id, inbound.text, now):
+        return
     if inbound.reply_id and inbound.reply_id.split(":")[0] in CUSTOMER_PREFIXES:
         customer.handle(session, ob, inbound, now)
         return

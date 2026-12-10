@@ -618,4 +618,31 @@ S: dict[str, dict[str, str]] = {
         "ta": "உங்கள் திட்டம் முடிந்தது. கணக்குகள் பாதுகாப்பாக உள்ளன, நிலுவை/சுருக்கம் பார்க்கலாம், ஆனால் வாடிக்கையாளர் நினைவூட்டல்/பில்கள் நிறுத்தப்பட்டுள்ளன. மீண்டும் தொடங்க *upgrade* அனுப்பவும்.",
         "te": "మీ ప్లాన్ ముగిసింది. మీ లెక్కలు సురక్షితం, బాకీలు, సారాంశాలు చూడవచ్చు, కానీ కస్టమర్లకు రిమైండర్లు, బిల్లులు ఆగిపోయాయి. మళ్ళీ మొదలుపెట్టడానికి *upgrade* పంపండి.",
     },
+    # ---------------- founder decisions, sent to the owner ----------------
+    "account_paused": {
+        "en": "Sending to customers is paused on your account, so I didn't send it. Our team will contact you; reply here if you have questions.",
+        "hi": "आपके अकाउंट पर ग्राहकों को मैसेज भेजना रोका गया है, इसलिए नहीं भेजा। हमारी टीम आपसे संपर्क करेगी; कोई सवाल हो तो यहीं लिखें।",
+        "ta": "உங்கள் கணக்கில் வாடிக்கையாளர்களுக்கு அனுப்புவது நிறுத்தப்பட்டுள்ளது, அதனால் அனுப்பவில்லை. எங்கள் குழு தொடர்பு கொள்ளும்; கேள்விகள் இருந்தால் இங்கே எழுதவும்.",
+        "te": "మీ ఖాతాలో కస్టమర్లకు పంపడం ఆపబడింది, కాబట్టి పంపలేదు. మా టీమ్ మిమ్మల్ని సంప్రదిస్తుంది; ప్రశ్నలుంటే ఇక్కడే రాయండి.",
+    },
+    "approval_approved": {
+        "en": "✅ Good news: your {kind} request was approved by the BizSaathi team.{note}",
+        "hi": "✅ खुशखबरी: आपका {kind} अनुरोध BizSaathi टीम ने मंज़ूर कर दिया।{note}",
+        "ta": "✅ நல்ல செய்தி: உங்கள் {kind} கோரிக்கையை BizSaathi குழு ஏற்றுக்கொண்டது.{note}",
+        "te": "✅ శుభవార్త: మీ {kind} అభ్యర్థనను BizSaathi టీమ్ ఆమోదించింది.{note}",
+    },
+    "approval_rejected": {
+        "en": "About your {kind} request: the BizSaathi team couldn't approve it. Reason: {reason}",
+        "hi": "आपके {kind} अनुरोध के बारे में: BizSaathi टीम इसे मंज़ूर नहीं कर पाई। कारण: {reason}",
+        "ta": "உங்கள் {kind} கோரிக்கை பற்றி: BizSaathi குழுவால் ஏற்க முடியவில்லை. காரணம்: {reason}",
+        "te": "మీ {kind} అభ్యర్థన గురించి: BizSaathi టీమ్ ఆమోదించలేకపోయింది. కారణం: {reason}",
+    },
+    "kind_refund": {"en": "refund", "hi": "रिफ़ंड", "ta": "பணத்திருப்பம்", "te": "రీఫండ్"},
+    "kind_discount": {"en": "discount", "hi": "छूट", "ta": "தள்ளுபடி", "te": "డిస్కౌంట్"},
+    "kind_partner": {"en": "partnership", "hi": "पार्टनरशिप", "ta": "கூட்டாண்மை", "te": "భాగస్వామ్యం"},
+    "kind_other": {"en": "billing", "hi": "बिलिंग", "ta": "கட்டணம்", "te": "బిల్లింగ్"},
+    "team_reply": {
+        "en": "💬 BizSaathi team: {text}", "hi": "💬 BizSaathi टीम: {text}", "ta": "💬 BizSaathi குழு: {text}",
+        "te": "💬 BizSaathi టీమ్: {text}",
+    },
 }

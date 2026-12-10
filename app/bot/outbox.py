@@ -101,6 +101,12 @@ class Outbox:
             self.template(wa_id, "owner_alert", [body.replace("\n", " · ")[:900]], business_id, lang)
 
     def _send(self, to: str, msg: dict[str, Any], kind: str, body: str, business_id: int | None) -> None:
+        b = self.session.get(Business, business_id) if business_id else None
+        if b is not None and b.paused and to != b.owner_wa_id:  # founder kill switch
+            self.session.add(MessageLog(business_id=business_id, direction="out", peer_wa_id=to, kind=kind,
+                                        body=body, status="blocked"))
+            self.session.flush()
+            return
         status, wa_id = "sent", None
         try:
             res = self.sender.send(to, msg)

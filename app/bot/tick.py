@@ -14,6 +14,7 @@ from app.bot.outbox import Outbox, Sender
 from app.bot.owner import promise_due_lines, summary_text
 from app.dates import fmt_date, ist_today, to_ist
 from app.engines.schedule import claim_due, finish
+from app.founder.brief import send_daily_brief
 from app.i18n import tr
 from app.models import Business, Contact, LedgerEntry, MessageLog, PaymentPromise, ScheduledJob
 
@@ -29,6 +30,7 @@ class TickResult:
     summaries: int = 0
     delivery_alerts: int = 0
     nudges: int = 0
+    brief: bool = False
 
 
 def run_tick(session: Session, sender: Sender, now: datetime) -> TickResult:
@@ -47,6 +49,7 @@ def run_tick(session: Session, sender: Sender, now: datetime) -> TickResult:
             out.jobs_failed += 1
     out.delivery_alerts = _delivery_alerts(session, ob, now)
     out.nudges = _billing_nudges(session, ob, now)
+    out.brief = send_daily_brief(session, ob, now)
     if to_ist(now).hour >= SUMMARY_HOUR:
         out.summaries = _daily_summaries(session, ob, now)
     return out
@@ -64,7 +67,7 @@ def _run_job(session: Session, ob: Outbox, job: ScheduledJob, now: datetime) -> 
             if promise is None or promise.status != "open":
                 return
         result = send_payment_reminder(session, ob, business, contact, now, promise_id)
-        if result in ("limit_reached", "plan_expired"):
+        if result in ("limit_reached", "plan_expired", "account_paused"):
             ob.notify_owner(business, tr(result, business.language))
         elif result not in ("sent", "scheduled", "no_dues"):
             log.info("reminder job %s skipped: %s", job.id, result)

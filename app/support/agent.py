@@ -15,11 +15,12 @@ from app.bot.outbox import Outbox
 from app.config import get_settings
 from app.engines import credit
 from app.i18n import NAMES, SUPPORTED, tr
-from app.models import Business, Contact, MessageLog, ScheduledJob, SupportInteraction, SupportTicket
+from app.models import Approval, Business, Contact, MessageLog, ScheduledJob, SupportInteraction, SupportTicket
 from app.money import format_inr
 
 HELP_DIR = Path(__file__).parent / "help"
-FOUNDER_CATEGORIES = {"refund", "billing", "complaint", "human"}
+FOUNDER_CATEGORIES = {"refund", "discount", "partner", "billing", "complaint", "human"}
+APPROVAL_KINDS = {"refund": "refund", "discount": "discount", "partner": "partner", "billing": "other"}
 HISTORY_WINDOW = timedelta(minutes=30)
 
 
@@ -37,8 +38,9 @@ warm words a busy shopkeeper understands. Commands stay in English letters exact
 - Answer only from the help library below and from what your tools return. If you don't know, say so and open a \
 ticket; never invent features, prices or policies.
 - For "why didn't X happen" questions, check with the tools before answering.
-- Refund, billing dispute, complaint, or the owner asks for a person: open_ticket with category refund, billing, \
-complaint or human, and tell them the team will contact them on WhatsApp. Never promise a refund or discount.
+- Refund, discount request, partnership/reseller request, billing dispute, complaint, or the owner asks for a \
+person: open_ticket with category refund, discount, partner, billing, complaint or human, and tell them the team \
+will contact them on WhatsApp. Never promise a refund or discount.
 - Something looks broken in BizSaathi (wrong total, reminders failing with no reason): open_ticket category bug \
 with the details, and tell them the team will fix it.
 - You cannot record entries, send reminders or change money for them; tell them the exact command to send.
@@ -69,10 +71,11 @@ TOOLS = [
      "input_schema": {"type": "object", "properties": {"language": {"type": "string", "enum": list(SUPPORTED)}},
                       "required": ["language"], "additionalProperties": False}},
     {"name": "open_ticket", "strict": True,
-     "description": "Record an issue for the BizSaathi team. Categories refund, billing, complaint and human are "
-                    "sent to the founder immediately.",
+     "description": "Record an issue for the BizSaathi team. Categories refund, discount, partner, billing, "
+                    "complaint and human are sent to the founder immediately.",
      "input_schema": {"type": "object", "properties": {
-         "category": {"type": "string", "enum": ["bug", "refund", "billing", "complaint", "human", "feature", "other"]},
+         "category": {"type": "string", "enum": ["bug", "refund", "discount", "partner", "billing", "complaint",
+                                                  "human", "feature", "other"]},
          "summary": {"type": "string", "description": "One line, in English."},
          "details": {"type": "string", "description": "What the owner said and what you found, in English."}},
          "required": ["category", "summary", "details"], "additionalProperties": False}},
@@ -151,10 +154,18 @@ class Tools:
         self.session.add(t)
         self.session.flush()
         self.ticket_id = t.id
+        approval = None
+        if category in APPROVAL_KINDS:
+            approval = Approval(business_id=self.b.id, ticket_id=t.id, kind=APPROVAL_KINDS[category],
+                                summary=summary[:300])
+            self.session.add(approval)
+            self.session.flush()
         notified = False
         founder = get_settings().founder_wa_id
         if t.needs_founder and founder:
-            self.ob.notify(founder, f"🎫 #{t.id} {category} — {self.b.name} (+{self.b.owner_wa_id}): {summary}",
+            how = (f" · *approve {approval.id}* or *reject {approval.id} <reason>*" if approval
+                   else f" · *reply {t.id} <text>*")
+            self.ob.notify(founder, f"🎫 #{t.id} {category} — {self.b.name} (+{self.b.owner_wa_id}): {summary}{how}",
                            None, "en")
             notified = True
         return {"ticket_id": t.id, "founder_notified": notified}

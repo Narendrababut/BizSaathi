@@ -7,14 +7,14 @@ import httpx
 import pytest
 from conftest import NOW
 from sqlalchemy import select
-from test_week4 import CUST, OWNER, Chat, FakeAI, FakeSTT  # noqa: F401
+from test_week4 import CUST, OWNER, Chat, FakeAI, FakeSTT, intent
 
 from app.billing import plans
 from app.billing.provider import RazorpayProvider, sign
 from app.bot import owner
 from app.bot.tick import run_tick
 from app.config import Settings
-from app.models import Subscription, UsageCounter
+from app.models import Approval, Business, Subscription, SupportTicket, UsageCounter
 
 
 @pytest.fixture
@@ -242,3 +242,101 @@ def test_read_only_after_grace(ready):
     assert len(ready.wa.to(CUST)) == n + 1
     assert "Ramesh" in ready.say("dues")  # records still viewable
     assert "ended" in ready.say("plan")
+
+
+# ---------------- founder console ----------------
+
+FOUNDER = "919999999999"
+
+
+@pytest.fixture
+def founder(monkeypatch):
+    from app.config import get_settings
+    monkeypatch.setattr(get_settings(), "founder_wa_id", FOUNDER)
+    return FOUNDER
+
+
+def _refund_ticket(c, ai, category="refund"):
+    ai.intents = [intent(intent="support")]
+    ai.support_script = [("tool", "open_ticket", {"category": category, "summary": "Charged twice",
+                                                  "details": "Owner says paid twice in Dec"}),
+                         ("answer", "I've asked the team; they'll message you.")]
+    c.say("I was charged twice, I want my money back")
+
+
+def test_refund_ticket_creates_approval_and_founder_decides(ready, founder):
+    _refund_ticket(ready, ready.ai)
+    a = ready.db.scalar(select(Approval))
+    assert a.kind == "refund" and a.status == "open"
+    alert = ready.wa.to(FOUNDER)[-1]["template"]["components"][0]["parameters"][0]["text"]
+    assert f"approve {a.id}" in alert
+    assert "Charged twice" in ready.say("approvals", frm=FOUNDER)
+    out = ready.say(f"approve {a.id} Refund sent to your UPI", frm=FOUNDER)
+    assert "Razorpay dashboard" in out
+    assert "refund request was approved" in ready.wa.last_text(OWNER)
+    assert "Refund sent" in ready.wa.last_text(OWNER)
+    assert "already approved" in ready.say(f"reject {a.id} no", frm=FOUNDER)
+    ready.db.expire_all()
+    assert ready.db.get(SupportTicket, a.ticket_id).status == "closed"
+
+
+def test_founder_reject_in_owner_language(ready, founder):
+    ready.say("language hindi")
+    _refund_ticket(ready, ready.ai, category="discount")
+    a = ready.db.scalar(select(Approval))
+    assert a.kind == "discount"
+    ready.say(f"reject {a.id} Festival offer is over", frm=FOUNDER)
+    assert "छूट" in ready.wa.last_text(OWNER) and "Festival offer is over" in ready.wa.last_text(OWNER)
+
+
+def test_founder_tickets_reply_close(ready, founder):
+    _refund_ticket(ready, ready.ai, category="human")
+    t = ready.db.scalar(select(SupportTicket))
+    assert ready.db.scalar(select(Approval)) is None
+    assert f"#{t.id} human" in ready.say("tickets", frm=FOUNDER)
+    assert "Owner says paid twice" in ready.say(f"ticket {t.id}", frm=FOUNDER)
+    ready.say(f"reply {t.id} Calling you at 5 pm", frm=FOUNDER)
+    assert "BizSaathi team: Calling you at 5 pm" in ready.wa.last_text(OWNER)
+    assert "Closed" in ready.say(f"close {t.id}", frm=FOUNDER)
+    assert "No open tickets" in ready.say("tickets", frm=FOUNDER)
+
+
+def test_pause_is_a_kill_switch(ready, founder):
+    bid = ready.business.id
+    assert "Paused" in ready.say(f"pause {bid} spam complaints", frm=FOUNDER)
+    n = len(ready.wa.to(CUST))
+    assert "paused" in ready.say("remind Ramesh")
+    ready.say("bill Ramesh: rice 2x50")
+    assert len(ready.wa.to(CUST)) == n
+    assert "Ramesh" in ready.say("dues")  # owner still works
+    assert "Resumed" in ready.say(f"resume {bid}", frm=FOUNDER)
+    ready.say("remind Ramesh")
+    assert len(ready.wa.to(CUST)) == n + 1
+
+
+def test_founder_text_that_is_not_a_command_reaches_bot(ready, founder):
+    ready.say("hi", frm=FOUNDER)  # founder's own number is not a shop yet -> onboarding
+    assert ready.wa.to(FOUNDER)[-1]["interactive"]["type"] == "list"
+    assert ready.db.scalar(select(Business).where(Business.owner_wa_id == FOUNDER))
+    assert "Founder console" in ready.say("admin", frm=FOUNDER)
+    assert "No approval #99" in ready.say("approve 99", frm=FOUNDER)
+
+
+def test_founder_commands_ignored_from_others(ready, founder):
+    ready.say("approvals")  # owner typing it: normal bot, not the console
+    assert "Open approvals" not in ready.wa.last_text(OWNER) and "No open approvals" not in ready.wa.last_text(OWNER)
+
+
+def test_daily_brief(ready, founder, rzp, client):
+    ready.tap("up:pro:yearly")
+    sub = ready.db.scalar(select(Subscription))
+    _rzp(client, _sub_event("subscription.activated", sub.provider_ref, NOW + timedelta(days=365)))
+    ready.db.expire_all()
+    res = run_tick(ready.db, ready.wa, NOW.replace(hour=2))  # 07:30 IST: too early
+    assert not res.brief
+    res = run_tick(ready.db, ready.wa, NOW)  # 11:00 IST
+    assert res.brief
+    brief = ready.wa.to(FOUNDER)[-1]["template"]["components"][0]["parameters"][0]["text"]
+    assert "Paying: 1 · MRR: ₹166.58" in brief and "Businesses: 1" in brief
+    assert not run_tick(ready.db, ready.wa, NOW + timedelta(hours=2)).brief
+    assert run_tick(ready.db, ready.wa, NOW + timedelta(days=1)).brief

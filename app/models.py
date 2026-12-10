@@ -56,6 +56,8 @@ class Business(Base):
     trial_ends_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     paid_until: Mapped[datetime | None] = mapped_column(UTCDateTime)  # paid plans: end of the paid period
     last_nudge_on: Mapped[date | None] = mapped_column(Date)  # trial / renewal nudges, at most one a day
+    paused: Mapped[bool] = mapped_column(default=False)  # founder kill switch: nothing goes to its customers
+    paused_reason: Mapped[str | None] = mapped_column(String(200))
     pending: Mapped[dict | None] = mapped_column(JSON)  # command waiting for the owner to pick a customer
     last_summary_on: Mapped[date | None] = mapped_column(Date)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
@@ -235,6 +237,31 @@ class SupportTicket(Base):
     needs_founder: Mapped[bool] = mapped_column(default=False)
     status: Mapped[str] = mapped_column(String(10), default="open")  # open | closed
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class Approval(Base):
+    """Decisions only the founder makes (refunds, discounts, partners). The bot never executes money moves."""
+
+    __tablename__ = "approvals"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    ticket_id: Mapped[int | None] = mapped_column(ForeignKey("support_tickets.id"))
+    kind: Mapped[str] = mapped_column(String(12))  # refund | discount | partner | other
+    summary: Mapped[str] = mapped_column(String(300))
+    status: Mapped[str] = mapped_column(String(10), default="open", index=True)  # open | approved | rejected
+    note: Mapped[str | None] = mapped_column(String(300))
+    decided_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class AppState(Base):
+    """Small key/value store for app-wide bookkeeping (e.g. date of the last founder brief)."""
+
+    __tablename__ = "app_state"
+
+    key: Mapped[str] = mapped_column(String(40), primary_key=True)
+    value: Mapped[str] = mapped_column(String(200))
 
 
 class SupportInteraction(Base):

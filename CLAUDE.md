@@ -47,6 +47,9 @@ only the files the task needs.
 - `app/billing/provider.py` — RazorpayProvider (subscriptions + payment links, webhook HMAC); DryRunProvider without keys
 - `app/billing/service.py` — start_plan / start_topup / apply_event (webhook -> Business.plan, paid_until, extras);
   `app/billing/webhook.py` — POST /webhooks/razorpay (signed, each event id once via BillingEvent)
+- `app/founder/console.py` — FOUNDER_WA_ID commands (router checks first; non-commands fall through): approvals,
+  approve/reject, tickets/ticket/reply/close, pause/resume (kill switch, enforced in Outbox._send + plans.consume), brief.
+  Approvals come from support tickets (refund/discount/partner/billing). `app/founder/brief.py` — 9 am IST brief, MRR
 - `app/bot/tick.py` — run due jobs, trial/plan nudges (10 am–8 pm, once a day), 8 pm daily summary
 - `app/bot/outbox.py` — ALL outbound goes here: logging, 24 h window check, templates, notify_owner fallback
 - `app/bot/templates.py` + `TEMPLATES.md` — Meta templates per language (fixed text); `app/bot/packs.py` — packs + help per language
@@ -71,6 +74,7 @@ only the files the task needs.
 9. AI only runs when the deterministic parser fails, or for support questions. Anything from AI or a voice note
    that changes data is shown back and needs the owner's Yes. Customer messages never go to AI.
 10. All bot text lives in `app/bot/strings.py` with en/hi/ta/te; add every new message in all four languages.
+    (Exception: the founder console is English-only; whatever it sends on to an owner comes from strings.py.)
 11. Support agent tools only read/act on the asking business; refunds/billing/complaints go to the founder as tickets.
 
 ## State (update at the end of each work session)
@@ -83,7 +87,8 @@ only the files the task needs.
 - 2026-12-10: Weeks 5–6 item 1 done (plan limits, `plan` command, 80%/100% notices). 108 tests pass.
 - 2026-12-11: Item 2 done (Razorpay UPI Autopay billing behind a provider interface, `upgrade`/`pay`/`buy 100`,
   trial nudges day 11/13/14, grace + read-only). Ledger rows/bills now take the request time (`at=`). 117 tests pass.
-- Not done yet: Alembic migrations (still `create_all`; add before first prod data), founder approval queue + daily brief (weeks 5–6; tickets and low ratings are stored for it), deploy (needs GCP + Meta setup).
+- 2026-12-11: Item 3 done (founder console + approvals + kill switch + daily brief). 124 tests pass.
+- Not done yet: Alembic migrations (still `create_all`; add before first prod data), deploy (needs GCP + Meta setup).
 - Translations in strings.py, packs.py HELP and templates.py are DRAFTS by Claude: native-speaker review before launch.
 - Known gaps: owner_alert template may need splitting if Meta rejects it; bill PDFs print "Rs." (no ₹ glyph
   in built-in fonts; add a TTF font with Indic scripts in week 4); contact cards from the owner are treated as consent.
@@ -100,7 +105,7 @@ Order matters: each step has tests before the next starts. Keep new text in stri
    `Subscription` model. Trial-end nudges day 11/13/14 via tick (annual plan offered first). Grace 3 days, then
    read-only (records viewable, no reminders/bills). Commands `upgrade`, `pay`, `buy 100` (top-up ₹50 → `plans.add_extra`;
    limit texts already mention it).
-3. [ ] Founder console on WhatsApp — router sends FOUNDER_WA_ID to `app/founder/`. `Approval` queue (refund,
+3. [x] Founder console on WhatsApp — router sends FOUNDER_WA_ID to `app/founder/`. `Approval` queue (refund,
    discount, partner, other) created by support tickets needing founder; commands `approvals`, `approve <id>`,
    `reject <id> <reason>`, `ticket <id>`, `pause <business_id>` (kill switch). Daily brief 9 am IST: signups,
    active, trials ending, paying, MRR, open tickets, low ratings, failed jobs.

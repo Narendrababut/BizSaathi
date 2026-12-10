@@ -84,7 +84,9 @@ def usage(session: Session, business: Business, kind: str, now: datetime) -> tup
 
 def consume(session: Session, business: Business, kind: str, now: datetime) -> tuple[bool, str | None]:
     """Use one unit. Returns (allowed, notice): notice is 'usage_80'/'usage_full' when a threshold is hit, and
-    'plan_expired' when the account is read-only (then allowed is False)."""
+    'plan_expired' / 'account_paused' when nothing may be sent (then allowed is False)."""
+    if business.paused:
+        return False, "account_paused"
     if access(business, now) == "read_only":
         return False, "plan_expired"
     c = _counter(session, business, kind, now, create=True)

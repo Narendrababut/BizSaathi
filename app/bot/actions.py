@@ -58,5 +58,5 @@ def usage_notice(session: Session, ob: Outbox, business: Business, notice: str |
 
 
 def reason_text(reason: str, contact: Contact, lang: str) -> str:
-    """reason: no_number, opted_out, no_consent, no_upi, no_dues, limit_reached, plan_expired (keys in strings.py)."""
+    """reason: a key in strings.py (no_number, opted_out, no_consent, no_upi, no_dues, limit_reached, ...)."""
     return tr(reason, lang, name=contact.name.split()[0] if contact.name else "?")

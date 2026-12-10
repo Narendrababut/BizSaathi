@@ -85,6 +85,9 @@ def _ask_ai(x: Ctx, text: str, from_voice: bool) -> None:
     if x.ai is None:
         x.say(x.t("didnt_get"))
         return
+    if not plans.consume(x.session, x.b, "ai", x.now)[0]:
+        x.say(x.t("ai_limit"))
+        return
     names = [c.name for c in x.session.scalars(select(Contact).where(Contact.business_id == x.b.id))]
     try:
         intent = x.ai.interpret(text, x.b.language, names)

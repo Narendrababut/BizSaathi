@@ -89,3 +89,11 @@ def test_pay_page(client, db):
     assert "upi://pay?pa=shop%40okaxis&amp;pn=Shop%20%26%20Co&amp;am=1250.50&amp;cu=INR" in r.text
     assert "Shop &amp; Co" in r.text and "₹1,250.50" in r.text and "<svg" in r.text
     assert client.get("/pay/nope").status_code == 404
+    from datetime import timedelta
+
+    from app.models import utcnow
+    old = PayLink(token="tok-old", business_id=b.id, contact_id=c.id, amount_paise=100,
+                  created_at=utcnow() - timedelta(days=31))
+    db.add(old)
+    db.commit()
+    assert client.get("/pay/tok-old").status_code == 404

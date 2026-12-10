@@ -10,7 +10,8 @@ from sqlalchemy.orm import Session
 from app.dates import to_ist
 from app.models import Business, UsageCounter
 
-KINDS = ("reminder", "broadcast")
+KINDS = ("reminder", "broadcast", "ai")
+AI_MONTHLY = 100  # AI interpreter + support answers + voice notes per business per month (each costs us money)
 
 
 @dataclass(frozen=True)
@@ -73,7 +74,7 @@ def _counter(session: Session, business: Business, kind: str, now: datetime, cre
 
 def limit_for(business: Business, kind: str, counter: UsageCounter | None) -> int:
     p = plan_of(business)
-    base = p.reminders if kind == "reminder" else p.broadcasts
+    base = AI_MONTHLY if kind == "ai" else p.reminders if kind == "reminder" else p.broadcasts
     return base + (counter.extra if counter else 0)
 
 
@@ -85,15 +86,17 @@ def usage(session: Session, business: Business, kind: str, now: datetime) -> tup
 def consume(session: Session, business: Business, kind: str, now: datetime) -> tuple[bool, str | None]:
     """Use one unit. Returns (allowed, notice): notice is 'usage_80'/'usage_full' when a threshold is hit, and
     'plan_expired' / 'account_paused' when nothing may be sent (then allowed is False)."""
-    if business.paused:
+    if kind != "ai" and business.paused:
         return False, "account_paused"
-    if access(business, now) == "read_only":
+    if kind != "ai" and access(business, now) == "read_only":
         return False, "plan_expired"
     c = _counter(session, business, kind, now, create=True)
     limit = limit_for(business, kind, c)
     if c.count >= limit:
         return False, None
     c.count += 1
+    if kind == "ai":
+        return True, None
     if c.count == limit:
         return True, "usage_full"
     if limit >= 10 and c.count == (limit * 8) // 10:

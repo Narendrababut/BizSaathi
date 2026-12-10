@@ -492,3 +492,36 @@ def test_lead_won_reuses_existing_customer(ready):
     from app.models import Contact, Lead
     assert ready.db.scalar(select(func.count()).select_from(Contact)) == 1
     assert ready.db.scalar(select(Lead)).contact_id == ready.db.scalar(select(Contact)).id
+
+
+# ---------------- security hardening ----------------
+
+def test_flooding_sender_is_dropped(ready, monkeypatch):
+    from app.bot import router
+    monkeypatch.setattr(router, "MAX_PER_MINUTE", 3)
+    n = len(ready.wa.to(OWNER))
+    for _ in range(3):
+        ready.say("dues")
+    assert len(ready.wa.to(OWNER)) == n  # setup already sent > 3 messages this minute
+
+
+def test_ai_monthly_cap(ready):
+    _set_used(ready, plans.AI_MONTHLY, kind="ai")
+    calls = ready.ai.calls
+    assert "smart-help limit" in ready.say("what is the meaning of life for my shop")
+    assert ready.ai.calls == calls  # Claude not called
+
+
+def test_voice_monthly_cap(ready):
+    _set_used(ready, plans.AI_MONTHLY, kind="ai")
+    assert "Voice notes are paused" in ready.voice()
+
+
+def test_ai_cap_ignores_read_only(ready):
+    ready.now = NOW + timedelta(days=30)  # trial long over
+    assert plans.consume(ready.db, ready.business, "ai", ready.now) == (True, None)
+
+
+def test_mask():
+    from app.logsafe import mask
+    assert mask("919876543210") == "…3210" and mask(None) == "?"

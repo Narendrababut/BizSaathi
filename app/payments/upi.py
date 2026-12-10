@@ -2,6 +2,7 @@
 
 import html
 import secrets
+from datetime import timedelta
 from urllib.parse import quote, urlencode
 
 import segno
@@ -11,10 +12,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_session
-from app.models import Business, Contact, PayLink
+from app.models import Business, Contact, PayLink, utcnow
 from app.money import format_inr
 
 router = APIRouter(tags=["pay"])
+LINK_TTL = timedelta(days=30)  # the page shows the shop's UPI ID and the amount due; don't keep it up forever
 
 
 def upi_uri(vpa: str, payee: str, amount_paise: int, note: str) -> str:
@@ -35,8 +37,8 @@ def create_paylink(session: Session, business: Business, contact: Contact, amoun
 @router.get("/pay/{token}", response_class=HTMLResponse)
 def pay_page(token: str, session: Session = Depends(get_session)) -> HTMLResponse:
     link = session.scalar(select(PayLink).where(PayLink.token == token))
-    if link is None:
-        raise HTTPException(404)
+    if link is None or utcnow() - link.created_at > LINK_TTL:
+        raise HTTPException(404)  # expired links look like unknown ones
     business = session.get(Business, link.business_id)
     if not business or not business.upi_vpa:
         raise HTTPException(404)

@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.bot import templates as T
+from app.logsafe import mask
 from app.models import Business, MessageLog, utcnow
 
 log = logging.getLogger(__name__)
@@ -112,7 +113,7 @@ class Outbox:
             res = self.sender.send(to, msg)
             wa_id = (res.get("messages") or [{}])[0].get("id")
         except Exception as e:  # noqa: BLE001 - log and keep going; one failed send must not break a batch
-            log.exception("send to %s failed", to)
+            log.exception("send to %s failed", mask(to))
             status, body = "failed", f"{body}\n[error: {e}]"
         self.session.add(MessageLog(
             business_id=business_id, direction="out", peer_wa_id=to, kind=kind, body=body,

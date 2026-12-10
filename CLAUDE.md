@@ -26,6 +26,7 @@ only the files the task needs.
 - Simulator extras: `/voice <words>` simulates a voice note; set AI_ENABLED=true in .env for AI fallback/support
 
 ## File map
+- `SECURITY.md` — release checklist + open security/DPDP items
 - `app/main.py` — FastAPI app, `/health`; routers: webhook, `/pay/{token}`, `/internal/tick`
 - `app/config.py` — settings from env (see `.env.example`)
 - `app/models.py` — Business (tenant), Contact, LedgerEntry, Bill, PayLink, PaymentPromise, ScheduledJob, MessageLog
@@ -95,6 +96,9 @@ only the files the task needs.
 - 2026-12-11: Item 5 done: leads (`app/engines/leads.py`, job kind lead_followup, default follow-up tomorrow 10 am;
   `won` reuses a customer with the same number). Lead commands are in owner.NOT_A_CUSTOMER (no customer lookup).
   AI interpreter doesn't know lead/order/pricelist yet (typed commands only). 136 tests pass.
+- 2026-12-11: Item 6 done: SECURITY.md (open items marked [ ]), per-sender rate limit, AI+voice cap 100/month,
+  masked phone numbers in logs, pay links expire after 30 days, pip upgraded in CI/Docker. 141 tests pass.
+  WEEKS 5–6 COMPLETE. Next: weeks 7–10 plan (not written yet) + the open items in SECURITY.md.
 - Not done yet: Alembic migrations (still `create_all`; add before first prod data), deploy (needs GCP + Meta setup).
 - Translations in strings.py, packs.py HELP and templates.py are DRAFTS by Claude: native-speaker review before launch.
 - Known gaps: owner_alert template now ends with fixed text (Meta rejects bodies ending in a variable); bill PDFs print "Rs." (no ₹ glyph
@@ -121,5 +125,5 @@ Order matters: each step has tests before the next starts. Keep new text in stri
    (marketing template `price_list`, counts against broadcast limit, opt-out line).
 5. [x] Basic lead engine — `Lead` model; `lead <name> <phone> <note>`, `leads`, follow-up via schedule engine;
    lead → customer conversion. (Channel capture from ads/IG comes in weeks 7–10.)
-6. [ ] Security review — run /security-review, bandit, pip-audit; write SECURITY.md checklist (auth on every
+6. [x] Security review — run /security-review, bandit, pip-audit; write SECURITY.md checklist (auth on every
    endpoint, tenant scoping, secrets, rate limits on webhooks, PII in logs, DPDP consent records).

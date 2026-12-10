@@ -2,20 +2,22 @@
 
 import logging
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.ai.claude import AI, get_ai
 from app.ai.stt import STT, STTError, get_stt
+from app.billing import plans
 from app.bot import customer, onboarding, owner
 from app.bot.outbox import Outbox, Sender
 from app.founder import console
 from app.i18n import SUPPORTED, detect_script, normalize_digits, tr
-from app.models import Business, Contact, MessageLog
+from app.logsafe import mask
+from app.models import Business, Contact, MessageLog, utcnow
 
 log = logging.getLogger(__name__)
 CUSTOMER_PREFIXES = ("paid", "later", "promise")
@@ -78,12 +80,24 @@ def record_inbound(session: Session, msg: dict[str, Any]) -> bool:
 
 
 _UNSET = object()
+MAX_PER_MINUTE = 30  # inbound messages per sender; more is a bot or a loop, not a person
+
+
+def _flooding(session: Session, wa_id: str) -> bool:
+    """Counts by wall-clock time, like MessageLog.created_at (the message being handled is already stored)."""
+    n = session.scalar(select(func.count()).select_from(MessageLog).where(
+        MessageLog.direction == "in", MessageLog.peer_wa_id == wa_id,
+        MessageLog.created_at >= utcnow() - timedelta(minutes=1)))
+    return (n or 0) > MAX_PER_MINUTE
 
 
 def handle_inbound(session: Session, sender: Sender, msg: dict[str, Any], now: datetime,
                    ai: AI | None | object = _UNSET, stt: STT | None | object = _UNSET) -> None:
     """ai/stt default to the configured services; tests and the simulator pass their own (or None)."""
     inbound = Inbound.from_wa(msg)
+    if _flooding(session, inbound.wa_id):
+        log.warning("rate limit: dropped a message from %s", mask(inbound.wa_id))
+        return
     ob = Outbox(session, sender, now)
     ai = get_ai() if ai is _UNSET else ai
     lang = "en"
@@ -99,7 +113,7 @@ def handle_inbound(session: Session, sender: Sender, msg: dict[str, Any], now: d
         session.commit()
     except Exception:
         session.rollback()
-        log.exception("handling message from %s failed", inbound.wa_id)
+        log.exception("handling message from %s failed", mask(inbound.wa_id))
         try:
             ob.text(inbound.wa_id, tr("error", lang))
             session.commit()
@@ -110,13 +124,16 @@ def handle_inbound(session: Session, sender: Sender, msg: dict[str, Any], now: d
 def _transcribe(ob: Outbox, sender: Sender, inbound: Inbound, business: Business | None, stt: STT | None,
                 lang: str) -> tuple[Inbound | None, str]:
     """Voice note -> text. Owners see what was heard; money entries from voice are confirmed later."""
+    if business is not None and stt is not None and not plans.consume(ob.session, business, "ai", ob.now)[0]:
+        ob.text(inbound.wa_id, tr("voice_limit", lang), business.id)
+        return None, lang
     try:
         if stt is None or not inbound.media_id:
             raise STTError("voice notes not configured")
         audio, mime = sender.download_media(inbound.media_id)
         text, heard_lang = stt.transcribe(audio, mime)
     except Exception:  # noqa: BLE001 - any failure: ask them to type instead
-        log.exception("voice note from %s failed", inbound.wa_id)
+        log.exception("voice note from %s failed", mask(inbound.wa_id))
         ob.text(inbound.wa_id, tr("voice_failed", lang), business.id if business else None)
         return None, lang
     lang = heard_lang or detect_script(text) or lang

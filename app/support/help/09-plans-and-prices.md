@@ -1,10 +1,12 @@
 # Plans and prices (excluding GST)
 - Free trial: 14 days.
-- Basic: ₹100 a month or ₹999 a year. 1 owner, 1 business type, up to 50 reminders and bills a month.
-- Pro: ₹200 a month or ₹1,999 a year. Owner + 2 staff, all business types, up to 100 reminders and bills a month, up to 20 promotional broadcasts.
-- Clinic: ₹499 a month or ₹4,999 a year. Up to 1,000 reminders a month.
+- Basic: ₹100 a month or ₹999 a year. 1 owner, 1 business type, up to 150 reminders and bills a month, up to 200 smart-help answers and voice notes. Promotional messages by pack only.
+- Pro: ₹200 a month or ₹1,999 a year. Owner + 2 staff, all business types, up to 300 reminders and bills a month, up to 50 promotional messages (each customer reached counts as one), up to 500 smart-help answers and voice notes.
+- Clinic: ₹499 a month or ₹4,999 a year. Up to 1,000 reminders a month, up to 500 smart-help answers and voice notes.
 - Yearly plans = 2 months free.
-- Extra reminders: ₹50 per 100 for the current month. Send *buy 100* for a payment link.
+- Extra reminders and bills: ₹50 per 100 for the current month. Send *buy 100* for a payment link.
+- Extra promotional messages: ₹100 per 100 for the current month. Send *buy offers*.
+- Customers can get your price list for free any time by sending *PRICE <your shop code>*; this doesn't use your promotional messages.
 - To start a plan send *upgrade*, pick a plan, open the link and approve UPI Autopay. The plan starts when the first payment goes through. *pay* re-sends the link. *plan* shows your plan and this month's usage.
 - Reminders are sent 3 days before the trial ends, 1 day before and on the last day.
 - When a trial or paid period ends, everything keeps working for 3 more days. After that the account is read-only: records, dues and summaries stay available, but reminders and bills to customers stop until a plan is active again. Nothing is deleted.

@@ -11,7 +11,6 @@ from app.dates import to_ist
 from app.models import Business, UsageCounter
 
 KINDS = ("reminder", "broadcast", "ai")
-AI_MONTHLY = 100  # AI interpreter + support answers + voice notes per business per month (each costs us money)
 
 
 @dataclass(frozen=True)
@@ -20,20 +19,23 @@ class Plan:
     monthly_paise: int
     yearly_paise: int
     reminders: int
-    broadcasts: int
+    broadcasts: int  # pushed marketing messages, counted per recipient (~₹0.80 each to Meta)
     staff: int
+    ai: int  # AI interpreter + support answers + voice notes (each costs us money)
 
 
 PLANS = {
-    "trial": Plan("trial", 0, 0, 100, 20, 2),  # trial gets Pro limits so owners see everything
-    "basic": Plan("basic", 100_00, 999_00, 50, 0, 0),
-    "pro": Plan("pro", 200_00, 1999_00, 100, 20, 2),
-    "clinic": Plan("clinic", 499_00, 4999_00, 1000, 0, 2),
+    # Worst case if every unit is used (utility ~₹0.12, marketing ~₹0.80, AI on Haiku): basic ~₹30, pro ~₹100.
+    "trial": Plan("trial", 0, 0, 300, 50, 2, 500),  # trial gets Pro limits so owners see everything
+    "basic": Plan("basic", 100_00, 999_00, 150, 0, 0, 200),
+    "pro": Plan("pro", 200_00, 1999_00, 300, 50, 2, 500),
+    "clinic": Plan("clinic", 499_00, 4999_00, 1000, 0, 2, 500),
 }
 
 
 GRACE = timedelta(days=3)  # after the trial / paid period ends, everything still works for 3 days
-TOPUP_UNITS, TOPUP_PAISE = 100, 50_00
+# Top-up packs for the current month: counter -> (units, price). Priced well above what the messages cost us.
+TOPUPS = {"reminder": (100, 50_00), "broadcast": (100, 100_00)}
 PAID = ("basic", "pro", "clinic")
 
 
@@ -74,7 +76,7 @@ def _counter(session: Session, business: Business, kind: str, now: datetime, cre
 
 def limit_for(business: Business, kind: str, counter: UsageCounter | None) -> int:
     p = plan_of(business)
-    base = AI_MONTHLY if kind == "ai" else p.reminders if kind == "reminder" else p.broadcasts
+    base = {"reminder": p.reminders, "broadcast": p.broadcasts, "ai": p.ai}[kind]
     return base + (counter.extra if counter else 0)
 
 
@@ -105,5 +107,5 @@ def consume(session: Session, business: Business, kind: str, now: datetime) -> t
 
 
 def add_extra(session: Session, business: Business, kind: str, units: int, now: datetime) -> None:
-    """Extra pack bought this month (₹50 per 100 reminders)."""
+    """Extra pack bought this month (see TOPUPS)."""
     _counter(session, business, kind, now, create=True).extra += units

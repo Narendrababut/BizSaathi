@@ -347,12 +347,13 @@ def _pay_plan(x: Ctx, cmd, contact):
 
 def _buy_topup(x: Ctx, cmd, contact):
     try:
-        sub = billing.start_topup(x.session, x.b, get_provider())
+        sub = billing.start_topup(x.session, x.b, get_provider(), cmd.counter)
     except BillingError:
         log.exception("topup failed")
         x.say(x.t("billing_error"))
         return
-    x.say(x.t("topup_checkout", price=format_inr(sub.amount_paise).removesuffix(".00"), units=sub.units, url=sub.url))
+    key = "topup_checkout_offers" if cmd.counter == "broadcast" else "topup_checkout"
+    x.say(x.t(key, price=format_inr(sub.amount_paise).removesuffix(".00"), units=sub.units, url=sub.url))
 
 
 def _set_upi(x: Ctx, cmd: C.SetUpi, contact):

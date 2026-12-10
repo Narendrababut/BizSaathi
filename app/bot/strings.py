@@ -538,13 +538,13 @@ S: dict[str, dict[str, str]] = {
         "te": "*ప్లాన్ ఎంచుకోండి* (UPI ఆటోపే, ఎప్పుడైనా ఆపవచ్చు)\n{lines}\nఏడాది ప్లాన్ = 2 నెలలు ఉచితం.",
     },
     "line_pro": {
-        "en": "• Pro: 100 reminders/bills + 20 offers a month", "hi": "• Pro: हर महीने 100 रिमाइंडर/बिल + 20 ऑफ़र मैसेज",
-        "ta": "• Pro: மாதம் 100 நினைவூட்டல்/பில்கள் + 20 சலுகைச் செய்திகள்",
-        "te": "• Pro: నెలకు 100 రిమైండర్లు/బిల్లులు + 20 ఆఫర్ మెసేజ్‌లు",
+        "en": "• Pro: 300 reminders/bills + 50 offers a month", "hi": "• Pro: हर महीने 300 रिमाइंडर/बिल + 50 ऑफ़र मैसेज",
+        "ta": "• Pro: மாதம் 300 நினைவூட்டல்/பில்கள் + 50 சலுகைச் செய்திகள்",
+        "te": "• Pro: నెలకు 300 రిమైండర్లు/బిల్లులు + 50 ఆఫర్ మెసేజ్‌లు",
     },
     "line_basic": {
-        "en": "• Basic: 50 reminders/bills a month", "hi": "• Basic: हर महीने 50 रिमाइंडर/बिल",
-        "ta": "• Basic: மாதம் 50 நினைவூட்டல்/பில்கள்", "te": "• Basic: నెలకు 50 రిమైండర్లు/బిల్లులు",
+        "en": "• Basic: 150 reminders/bills a month", "hi": "• Basic: हर महीने 150 रिमाइंडर/बिल",
+        "ta": "• Basic: மாதம் 150 நினைவூட்டல்/பில்கள்", "te": "• Basic: నెలకు 150 రిమైండర్లు/బిల్లులు",
     },
     "line_clinic": {
         "en": "• Clinic: 1,000 reminders a month", "hi": "• Clinic: हर महीने 1,000 रिमाइंडर",
@@ -690,16 +690,16 @@ S: dict[str, dict[str, str]] = {
         "te": "ఇంకా ఏ కస్టమర్ WhatsApp మెసేజ్‌లకు ఒప్పుకోలేదు. *add <పేరు> <ఫోన్>* తో నంబర్లు సేవ్ చేయండి.",
     },
     "broadcast_not_in_plan": {
-        "en": "Promotional messages are not in your plan. Send *upgrade* to move to Pro (20 a month).",
-        "hi": "प्रमोशनल मैसेज आपके प्लान में नहीं हैं। Pro (महीने में 20) के लिए *upgrade* भेजें।",
-        "ta": "விளம்பரச் செய்திகள் உங்கள் திட்டத்தில் இல்லை. Pro-க்கு (மாதம் 20) மாற *upgrade* அனுப்பவும்.",
-        "te": "ప్రమోషనల్ మెసేజ్‌లు మీ ప్లాన్‌లో లేవు. Pro (నెలకు 20) కోసం *upgrade* పంపండి.",
+        "en": "Promotional messages are not in your plan. Send *buy offers* (100 for ₹100) or *upgrade* to Pro (50 a month).",
+        "hi": "प्रमोशनल मैसेज आपके प्लान में नहीं हैं। *buy offers* (₹100 में 100) या Pro (महीने में 50) के लिए *upgrade* भेजें।",
+        "ta": "விளம்பரச் செய்திகள் உங்கள் திட்டத்தில் இல்லை. *buy offers* (₹100-க்கு 100) அல்லது Pro-க்கு (மாதம் 50) மாற *upgrade* அனுப்பவும்.",
+        "te": "ప్రమోషనల్ మెసేజ్‌లు మీ ప్లాన్‌లో లేవు. *buy offers* (₹100కి 100) లేదా Pro (నెలకు 50) కోసం *upgrade* పంపండి.",
     },
     "broadcast_limit": {
-        "en": "You've used all {limit} promotional messages for this month. They reset on the 1st.",
-        "hi": "इस महीने के सभी {limit} प्रमोशनल मैसेज इस्तेमाल हो गए। 1 तारीख को फिर मिलेंगे।",
-        "ta": "இந்த மாதத்துக்கான {limit} விளம்பரச் செய்திகளும் முடிந்தன. 1-ஆம் தேதி மீண்டும் கிடைக்கும்.",
-        "te": "ఈ నెల {limit} ప్రమోషనల్ మెసేజ్‌లు అయిపోయాయి. 1వ తేదీన మళ్ళీ వస్తాయి.",
+        "en": "You've used all {limit} promotional messages for this month. They reset on the 1st, or send *buy offers* for 100 more (₹100).",
+        "hi": "इस महीने के सभी {limit} प्रमोशनल मैसेज इस्तेमाल हो गए। 1 तारीख को फिर मिलेंगे, या 100 और के लिए *buy offers* (₹100) भेजें।",
+        "ta": "இந்த மாதத்துக்கான {limit} விளம்பரச் செய்திகளும் முடிந்தன. 1-ஆம் தேதி மீண்டும் கிடைக்கும், அல்லது மேலும் 100-க்கு *buy offers* (₹100) அனுப்பவும்.",
+        "te": "ఈ నెల {limit} ప్రమోషనల్ మెసేజ్‌లు అయిపోయాయి. 1వ తేదీన మళ్ళీ వస్తాయి, లేదా మరో 100 కోసం *buy offers* (₹100) పంపండి.",
     },
     "broadcast_confirm": {
         "en": "Send your price list to {count} customers? This uses {count} of your {left} promotional messages left this month.",
@@ -793,5 +793,17 @@ S: dict[str, dict[str, str]] = {
         "hi": "इस महीने आपके अकाउंट पर वॉइस नोट रुके हुए हैं। कृपया मैसेज टाइप करें।",
         "ta": "இந்த மாதம் உங்கள் கணக்கில் குரல் செய்திகள் நிறுத்தப்பட்டுள்ளன. தயவுசெய்து தட்டச்சு செய்யவும்.",
         "te": "ఈ నెల మీ ఖాతాలో వాయిస్ నోట్లు ఆపబడ్డాయి. దయచేసి మెసేజ్ టైప్ చేయండి.",
+    },
+    "topup_checkout_offers": {
+        "en": "Pay {price} for {units} extra promotional messages this month:\n{url}",
+        "hi": "इस महीने {units} और प्रमोशनल मैसेज के लिए {price} भरें:\n{url}",
+        "ta": "இந்த மாதம் கூடுதல் {units} விளம்பரச் செய்திகளுக்கு {price} செலுத்தவும்:\n{url}",
+        "te": "ఈ నెల అదనంగా {units} ప్రమోషనల్ మెసేజ్‌ల కోసం {price} చెల్లించండి:\n{url}",
+    },
+    "topup_done_offers": {
+        "en": "✅ {units} extra promotional messages added for this month.",
+        "hi": "✅ इस महीने के लिए {units} और प्रमोशनल मैसेज जोड़ दिए गए।",
+        "ta": "✅ இந்த மாதத்துக்கு கூடுதல் {units} விளம்பரச் செய்திகள் சேர்க்கப்பட்டன.",
+        "te": "✅ ఈ నెలకు అదనంగా {units} ప్రమోషనల్ మెసేజ్‌లు జోడించబడ్డాయి.",
     },
 }

@@ -143,7 +143,7 @@ class PayPlan(Cmd):
 
 @dataclass
 class BuyTopup(Cmd):
-    pass
+    counter: str = "reminder"  # reminder | broadcast
 
 
 @dataclass
@@ -232,6 +232,8 @@ def parse(text: str, now: datetime) -> Cmd:
         return PayPlan()
     if t in ("buy", "buy 100", "top up", "topup", "recharge"):
         return BuyTopup()
+    if t in ("buy offers", "buy 100 offers", "buy offer", "buy broadcast", "offer pack", "buy offer pack"):
+        return BuyTopup("broadcast")
     if m := re.fullmatch(r"(?:language|lang|bhasha|भाषा|மொழி|భాష)\s+(\S+)", t):
         lang = match_language(m.group(1))
         return SetLanguage(lang) if lang else Unknown(raw, "language")

@@ -17,7 +17,7 @@ only the files the task needs.
 ## Commands
 - Install: `python -m venv .venv && .venv/Scripts/pip install -e ".[dev]"`
 - Run: `.venv/Scripts/uvicorn app.main:app --reload`
-- Test: `.venv/Scripts/pytest -q` (never pipe to tail before `&& git commit`: it hides the exit code) · Lint: `.venv/Scripts/ruff check .` · Scan: `.venv/Scripts/bandit -q -r app`
+- Test: `.venv/Scripts/pytest -q` (~2 min: use a 400 s timeout; never pipe to tail before `&& git commit`: it hides the exit code) · Lint: `.venv/Scripts/ruff check .` · Scan: `.venv/Scripts/bandit -q -r app`
 - **Simulator** (no Meta account needed): `.venv/Scripts/python -m app.scripts.chat`. Commands: `/as <num>`,
   `/b <button-id>`, `/card <name> <phone>`, `/tick +1d`. Uses simulator.db; PDFs go to sim_out/.
 - Send test template: `.venv/Scripts/python -m app.scripts.send_test --to 91XXXXXXXXXX`
@@ -98,7 +98,8 @@ only the files the task needs.
   AI interpreter doesn't know lead/order/pricelist yet (typed commands only). 136 tests pass.
 - 2026-12-11: Item 6 done: SECURITY.md (open items marked [ ]), per-sender rate limit, AI+voice cap 100/month,
   masked phone numbers in logs, pay links expire after 30 days, pip upgraded in CI/Docker. 141 tests pass.
-  WEEKS 5–6 COMPLETE. Next: weeks 7–10 plan (not written yet) + the open items in SECURITY.md.
+  WEEKS 5–6 COMPLETE.
+- 2026-12-11: Weeks 7–8 item 1 done (limits v2 in plans.PLANS incl. `ai` field; TOPUPS; `buy offers`). 142 tests.
 - Not done yet: Alembic migrations (still `create_all`; add before first prod data), deploy (needs GCP + Meta setup).
 - Translations in strings.py, packs.py HELP and templates.py are DRAFTS by Claude: native-speaker review before launch.
 - Known gaps: owner_alert template now ends with fixed text (Meta rejects bodies ending in a variable); bill PDFs print "Rs." (no ₹ glyph
@@ -131,7 +132,7 @@ Order matters: each step has tests before the next starts. Keep new text in stri
 ## Weeks 7–8 plan: margin + growth (approved 2026-12-11; tick off, resume from first unticked)
 Cost basis (recheck Meta rate card before launch): marketing template ~₹0.80, utility ~₹0.12, reply inside the
 customer's 24 h window free. Goal: bigger limits at the same price; worst case Basic ~₹30, Pro ~₹100 a month.
-1. [ ] Limits v2 — basic: 150 reminders+bills, 0 pushes, 200 AI+voice; pro/trial: 300, 50 pushes, 500;
+1. [x] Limits v2 — basic: 150 reminders+bills, 0 pushes, 200 AI+voice; pro/trial: 300, 50 pushes, 500;
    clinic: 1000, 0, 500. Broadcast pack `buy offers` = 100 pushes for ₹100 (top-up `Subscription.counter`).
    Update strings, help article 09, upgrade lines.
 2. [ ] Price list on request — `Business.code` (short, unique); anyone sends `PRICE <code>` → free reply with the

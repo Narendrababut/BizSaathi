@@ -64,7 +64,7 @@ class RazorpayProvider:
 
     def create_topup(self, business_id: int, amount_paise: int, units: int) -> Checkout:
         d = self._post("/payment_links", {
-            "amount": amount_paise, "currency": "INR", "description": f"BizSaathi: {units} extra reminders",
+            "amount": amount_paise, "currency": "INR", "description": f"BizSaathi: {units} extra messages",
             "notes": {"business_id": str(business_id), "kind": "topup", "units": str(units)}})
         return Checkout(d["id"], d["short_url"])
 

@@ -44,30 +44,30 @@ def test_month_key_is_ist():
 
 def test_reminder_counts_usage(ready):
     ready.say("remind Ramesh")
-    assert plans.usage(ready.db, ready.business, "reminder", ready.now) == (1, 100)
+    assert plans.usage(ready.db, ready.business, "reminder", ready.now) == (1, 300)
 
 
 def test_80_percent_notice(ready):
-    _set_used(ready, 79)
+    _set_used(ready, 239)
     ready.say("remind Ramesh")
-    assert any("80 of 100" in m for m in ready.wa.texts(OWNER))
+    assert any("240 of 300" in m for m in ready.wa.texts(OWNER))
 
 
 def test_limit_reached_blocks_reminder(ready):
-    _set_used(ready, 100)
+    _set_used(ready, 300)
     before = len(ready.wa.to(CUST))
     assert "used all" in ready.say("remind Ramesh")
     assert len(ready.wa.to(CUST)) == before
 
 
 def test_limit_full_notice_on_last(ready):
-    _set_used(ready, 99)
+    _set_used(ready, 299)
     ready.say("remind Ramesh")
-    assert any("last of your 100" in m for m in ready.wa.texts(OWNER))
+    assert any("last of your 300" in m for m in ready.wa.texts(OWNER))
 
 
 def test_bill_over_limit_still_saved(ready):
-    _set_used(ready, 100)
+    _set_used(ready, 300)
     before = len(ready.wa.to(CUST))
     ready.say("bill Ramesh: rice 2x50")
     assert len(ready.wa.to(CUST)) == before
@@ -75,7 +75,7 @@ def test_bill_over_limit_still_saved(ready):
 
 
 def test_new_month_resets(ready):
-    _set_used(ready, 100)
+    _set_used(ready, 300)
     ready.now = NOW + timedelta(days=31)
     assert plans.usage(ready.db, ready.business, "reminder", ready.now)[0] == 0
 
@@ -83,14 +83,14 @@ def test_new_month_resets(ready):
 def test_plan_command(ready):
     ready.say("remind Ramesh")
     out = ready.say("plan")
-    assert "Trial" in out and "1 of 100" in out and "free trial until" in out
+    assert "Trial" in out and "1 of 300" in out and "free trial until" in out
     assert "प्लान" in ready.say("मेरा प्लान")
 
 
 def test_scheduled_reminder_over_limit_tells_owner(ready):
     ready.now = NOW.replace(hour=17)  # 22:30 IST -> reminder is queued for 9 am
     ready.say("remind Ramesh")
-    _set_used(ready, 100)
+    _set_used(ready, 300)
     before = len(ready.wa.to(CUST))
     run_tick(ready.db, ready.wa, NOW.replace(hour=4) + timedelta(days=1))
     assert len(ready.wa.to(CUST)) == before
@@ -209,7 +209,7 @@ def test_topup(ready, client, rzp):
     assert _rzp(client, paid, event_id="evt_2").json() == {"status": "topup"}
     assert _rzp(client, paid, event_id="evt_3").json() == {"status": "duplicate"}
     ready.db.expire_all()
-    assert plans.usage(ready.db, ready.business, "reminder", ready.now)[1] == 200
+    assert plans.usage(ready.db, ready.business, "reminder", ready.now)[1] == 400
 
 
 def test_trial_nudges_once_a_day(ready):
@@ -403,20 +403,20 @@ def test_pricelist_broadcast(depot):
     assert "Sugar 50kg 2100" in depot.say("pricelist")
     depot.say("STOP", frm=R2)  # Kumar opts out
     out = depot.say("send pricelist")
-    assert "to 1 customers" in out and "20" in out
+    assert "to 1 customers" in out and "50" in out
     depot.tap("ok:cmd")
     tpl = depot.wa.to(CUST)[-1]["template"]
     assert tpl["name"] == "price_list"
     assert tpl["components"][0]["parameters"][1]["text"] == "Rice 25kg 1150 · Sugar 50kg 2100"
     assert not any(m.get("template", {}).get("name") == "price_list" for m in depot.wa.to(R2))
     assert "sent to 1" in depot.wa.last_text(OWNER)
-    assert plans.usage(depot.db, depot.business, "broadcast", depot.now) == (1, 20)
+    assert plans.usage(depot.db, depot.business, "broadcast", depot.now) == (1, 50)
 
 
 def test_broadcast_limits(depot):
     depot.say("pricelist: Rice 1150")
-    _set_used(depot, 20, kind="broadcast")
-    assert "all 20 promotional" in depot.say("send pricelist")
+    _set_used(depot, 50, kind="broadcast")
+    assert "all 50 promotional" in depot.say("send pricelist")
     depot.business.plan, depot.business.paid_until = "basic", NOW + timedelta(days=30)
     depot.db.commit()
     assert "not in your plan" in depot.say("send pricelist")
@@ -428,7 +428,7 @@ def test_broadcast_limits(depot):
 
 def test_broadcast_partial_when_few_left(depot):
     depot.say("pricelist: Rice 1150")
-    _set_used(depot, 19, kind="broadcast")
+    _set_used(depot, 49, kind="broadcast")
     out = depot.say("send pricelist")
     assert "to 1 customers" in out and "You have 2 customers" in out
     depot.tap("ok:cmd")
@@ -506,14 +506,14 @@ def test_flooding_sender_is_dropped(ready, monkeypatch):
 
 
 def test_ai_monthly_cap(ready):
-    _set_used(ready, plans.AI_MONTHLY, kind="ai")
+    _set_used(ready, plans.PLANS["trial"].ai, kind="ai")
     calls = ready.ai.calls
     assert "smart-help limit" in ready.say("what is the meaning of life for my shop")
     assert ready.ai.calls == calls  # Claude not called
 
 
 def test_voice_monthly_cap(ready):
-    _set_used(ready, plans.AI_MONTHLY, kind="ai")
+    _set_used(ready, plans.PLANS["trial"].ai, kind="ai")
     assert "Voice notes are paused" in ready.voice()
 
 
@@ -525,3 +525,24 @@ def test_ai_cap_ignores_read_only(ready):
 def test_mask():
     from app.logsafe import mask
     assert mask("919876543210") == "…3210" and mask(None) == "?"
+
+
+def test_limits_v2_and_offer_pack(ready, client, rzp):
+    assert plans.PLANS["basic"].reminders == 150 and plans.PLANS["pro"].broadcasts == 50
+    assert plans.PLANS["pro"].ai == 500 and plans.PLANS["trial"] == plans.PLANS["pro"].__class__(
+        "trial", 0, 0, 300, 50, 2, 500)
+    ready.business.plan, ready.business.paid_until = "basic", NOW + timedelta(days=30)
+    ready.db.commit()
+    ready.say("pricelist: Rice 1150")
+    assert "*buy offers*" in ready.say("send pricelist")  # basic: packs only
+    out = ready.say("buy offers")
+    assert "₹100" in out and "100 extra promotional" in out
+    sub = ready.db.scalar(select(Subscription).where(Subscription.kind == "topup"))
+    assert sub.counter == "broadcast" and rzp[-1][1]["amount"] == 100_00
+    paid = {"event": "payment_link.paid", "payload": {"payment_link": {"entity": {
+        "id": sub.provider_ref, "amount_paid": 100_00}}}}
+    assert _rzp(client, paid).json() == {"status": "topup"}
+    ready.db.expire_all()
+    assert plans.usage(ready.db, ready.business, "broadcast", ready.now) == (0, 100)
+    assert "promotional messages added" in ready.wa.last_text(OWNER)
+    assert "to 1 customers" in ready.say("send pricelist")

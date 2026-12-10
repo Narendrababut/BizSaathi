@@ -31,10 +31,12 @@ def start_plan(session: Session, business: Business, plan: str, period: str, pro
     return sub
 
 
-def start_topup(session: Session, business: Business, provider: BillingProvider) -> Subscription:
-    co = provider.create_topup(business.id, plans.TOPUP_PAISE, plans.TOPUP_UNITS)
+def start_topup(session: Session, business: Business, provider: BillingProvider, counter: str = "reminder"
+                ) -> Subscription:
+    units, paise = plans.TOPUPS[counter]
+    co = provider.create_topup(business.id, paise, units)
     sub = Subscription(business_id=business.id, provider=provider.name, provider_ref=co.ref, kind="topup",
-                       units=plans.TOPUP_UNITS, amount_paise=plans.TOPUP_PAISE, url=co.url)
+                       counter=counter, units=units, amount_paise=paise, url=co.url)
     session.add(sub)
     session.commit()
     return sub
@@ -102,9 +104,10 @@ def apply_event(session: Session, ob: Outbox, provider: str, event: dict, now: d
             return "underpaid"
         b = session.get(Business, sub.business_id)
         sub.status = "paid"
-        plans.add_extra(session, b, "reminder", sub.units, now)
+        plans.add_extra(session, b, sub.counter, sub.units, now)
         session.commit()
-        ob.notify_owner(b, tr("topup_done", b.language, units=sub.units))
+        ob.notify_owner(b, tr("topup_done_offers" if sub.counter == "broadcast" else "topup_done", b.language,
+                              units=sub.units))
         return "topup"
     return "ignored"
 

@@ -221,7 +221,8 @@ class Subscription(Base):
     kind: Mapped[str] = mapped_column(String(10))  # plan | topup
     plan: Mapped[str | None] = mapped_column(String(12))
     period: Mapped[str | None] = mapped_column(String(8))  # monthly | yearly
-    units: Mapped[int] = mapped_column(Integer, default=0)  # top-up: extra reminders
+    units: Mapped[int] = mapped_column(Integer, default=0)  # top-up: extra units
+    counter: Mapped[str] = mapped_column(String(10), default="reminder")  # top-up: reminder | broadcast
     amount_paise: Mapped[int] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String(16), default="created")  # created|active|halted|cancelled|paid
     url: Mapped[str] = mapped_column(String(300))

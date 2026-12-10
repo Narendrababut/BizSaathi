@@ -1,0 +1,31 @@
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DEV_VERIFY_TOKEN = "dev-verify-token"  # nosec B105 - placeholder; production refuses to start with it
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    env: str = "dev"  # dev | staging | production
+    database_url: str = "sqlite:///./bizsaathi.db"
+
+    # WhatsApp Cloud API
+    wa_verify_token: str = DEV_VERIFY_TOKEN
+    wa_app_secret: str = ""  # empty = signature check off (dev only)
+    wa_access_token: str = ""  # empty = dry-run: messages are logged, not sent
+    wa_phone_number_id: str = ""
+    wa_graph_version: str = "v21.0"
+
+    @property
+    def wa_dry_run(self) -> bool:
+        return not (self.wa_access_token and self.wa_phone_number_id)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    s = Settings()
+    if s.env == "production" and (not s.wa_app_secret or s.wa_verify_token == DEV_VERIFY_TOKEN):
+        raise RuntimeError("Production requires WA_APP_SECRET and a real WA_VERIFY_TOKEN")
+    return s

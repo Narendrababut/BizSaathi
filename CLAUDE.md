@@ -80,3 +80,24 @@ only the files the task needs.
 - Translations in strings.py, packs.py HELP and templates.py are DRAFTS by Claude: native-speaker review before launch.
 - Known gaps: owner_alert template may need splitting if Meta rejects it; bill PDFs print "Rs." (no ₹ glyph
   in built-in fonts; add a TTF font with Indic scripts in week 4); contact cards from the owner are treated as consent.
+
+## Weeks 5–6 plan (tick items off; resume from the first unticked one)
+Order matters: each step has tests before the next starts. Keep new text in strings.py (4 languages).
+1. [ ] Plans + usage limits — `app/billing/plans.py` (trial=Pro limits; basic 50 reminders+bills/mo; pro 100 + 20
+   broadcasts; clinic 1000), `UsageCounter(business_id, month, kind, count)`; enforce in `actions.send_payment_reminder`
+   and bill sending; owner told when 80% / 100% used; command `plan` shows usage.
+2. [ ] Billing (UPI Autopay) — provider interface `app/billing/provider.py`, Razorpay impl (subscriptions API,
+   webhook `/webhooks/razorpay`, HMAC-SHA256 of raw body with webhook secret, header X-Razorpay-Signature).
+   `Subscription` model. Trial-end nudges day 11/13/14 via tick (annual plan offered first). Grace 3 days, then
+   read-only (records viewable, no reminders/bills). Commands `upgrade`, `pay`.
+3. [ ] Founder console on WhatsApp — router sends FOUNDER_WA_ID to `app/founder/`. `Approval` queue (refund,
+   discount, partner, other) created by support tickets needing founder; commands `approvals`, `approve <id>`,
+   `reject <id> <reason>`, `ticket <id>`, `pause <business_id>` (kill switch). Daily brief 9 am IST: signups,
+   active, trials ending, paying, MRR, open tickets, low ratings, failed jobs.
+4. [ ] Wholesale pack — `order <retailer>: item qty x price` (bill + credit; HOLD if over credit limit → owner
+   approves with button), dues by retailer (exists), `pricelist` saved text + broadcast to opted-in contacts
+   (marketing template `price_list`, counts against broadcast limit, opt-out line).
+5. [ ] Basic lead engine — `Lead` model; `lead <name> <phone> <note>`, `leads`, follow-up via schedule engine;
+   lead → customer conversion. (Channel capture from ads/IG comes in weeks 7–10.)
+6. [ ] Security review — run /security-review, bandit, pip-audit; write SECURITY.md checklist (auth on every
+   endpoint, tenant scoping, secrets, rate limits on webhooks, PII in logs, DPDP consent records).

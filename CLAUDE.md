@@ -49,6 +49,7 @@ only the files the task needs.
 - `app/billing/provider.py` — RazorpayProvider (subscriptions + payment links, webhook HMAC); DryRunProvider without keys
 - `app/billing/service.py` — start_plan / start_topup / apply_event (webhook -> Business.plan, paid_until, extras);
   `app/billing/webhook.py` — POST /webhooks/razorpay (signed, each event id once via BillingEvent)
+- `app/billing/costs.py` — month cost estimate per business (WhatsApp by category, AI metered, voice) vs revenue
 - `app/founder/console.py` — FOUNDER_WA_ID commands (router checks first; non-commands fall through): approvals,
   approve/reject, tickets/ticket/reply/close, pause/resume (kill switch, enforced in Outbox._send + plans.consume), brief.
   Approvals come from support tickets (refund/discount/partner/billing). `app/founder/brief.py` — 9 am IST brief, MRR
@@ -111,6 +112,8 @@ only the files the task needs.
   payment, names swallowing words (name stops at first keyword; aaj/waale/likho are filler), two amounts or an
   unreadable command word -> Unknown (never guess money), "X ka number <phone>" -> AddContact, unknown name that
   starts with a known customer's name -> pick buttons. 165 tests.
+- 2026-12-11: Item 4 done: `app/billing/costs.py` (MessageLog.category per outbound message; rates WA_PAISE,
+  VOICE_PAISE are estimates), brief line "est. cost / revenue" + who costs more than they pay, founder `cost <id>`.
 - Not done yet: Alembic migrations (still `create_all`; add before first prod data), deploy (needs GCP + Meta setup).
 - Translations in strings.py, packs.py HELP and templates.py are DRAFTS by Claude: native-speaker review before launch.
 - Known gaps: owner_alert template now ends with fixed text (Meta rejects bodies ending in a variable); bill PDFs print "Rs." (no ₹ glyph
@@ -153,7 +156,7 @@ customer's 24 h window free. Goal: bigger limits at the same price; worst case B
 3. [x] AI cost — `AI_INTERPRET_MODEL` (default claude-haiku-5-5, no server-side fallbacks on Haiku) vs `AI_MODEL`
    (support, Opus 5.5). Meter every call: tokens × price → UsageCounter kind `ai_cost` (paise×100).
    `app/scripts/ai_eval.py`: labelled owner messages, accuracy + cost per model. Run it live before launch.
-4. [ ] Cost per business — `app/billing/costs.py` estimate (templates by category from MessageLog, AI metered,
+4. [x] Cost per business — `app/billing/costs.py` estimate (templates by category from MessageLog, AI metered,
    voice); founder brief line "est. cost / revenue this month" + top spenders; founder command `cost <business>`.
 5. [ ] Hardening — Alembic baseline migration (+ CLAUDE.md how-to); purge MessageLog bodies older than 180 days
    (tick, daily); simulator end-to-end run; fix whatever breaks.

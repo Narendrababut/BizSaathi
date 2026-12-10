@@ -8,16 +8,19 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.billing import plans
+from app.billing.costs import month_cost
 from app.bot.outbox import Outbox
 from app.config import get_settings
 from app.founder.brief import brief_text
 from app.i18n import tr
 from app.models import Approval, Business, SupportTicket
+from app.money import format_inr
 
 HELP = ("*Founder console*\n"
         "approvals · approve <id> [note] · reject <id> <reason>\n"
         "tickets · ticket <id> · reply <ticket> <text> · close <ticket>\n"
-        "pause <business> [reason] · resume <business> · brief")
+        "pause <business> [reason] · resume <business> · cost <business> · brief")
 
 COMMANDS = [
     (re.compile(r"^(?:admin|founder help)$", re.I), "help"),
@@ -31,6 +34,7 @@ COMMANDS = [
     (re.compile(r"^pause #?(\d+)(?:\s+(.+))?$", re.I | re.S), "pause"),
     (re.compile(r"^resume #?(\d+)$", re.I), "resume"),
     (re.compile(r"^brief$", re.I), "brief"),
+    (re.compile(r"^cost #?(\d+)$", re.I), "cost"),
 ]
 
 
@@ -150,6 +154,19 @@ def _resume(session, ob, now, business_id) -> str:
         return f"No business #{business_id}."
     b.paused, b.paused_reason = False, None
     return f"Resumed {_label(b)}."
+
+
+def _cost(session, ob, now, business_id) -> str:
+    b = _owner(session, int(business_id))
+    if b is None:
+        return f"No business #{business_id}."
+    c = month_cost(session, b, now)
+    rs = lambda p: format_inr(p).removesuffix(".00")  # noqa: E731
+    used = {k: "{} of {}".format(*plans.usage(session, b, k, now)) for k in ("reminder", "broadcast", "ai")}
+    return (f"*{_label(b)}* — plan {b.plan}, this month (estimate)\n"
+            f"WhatsApp {rs(c.whatsapp)} · AI {rs(c.ai)} · voice {rs(c.voice)} = *{rs(c.total)}*\n"
+            f"Revenue {rs(c.revenue)} · margin {rs(c.revenue - c.total)}\n"
+            f"Used: reminders/bills {used['reminder']}, offers {used['broadcast']}, AI+voice {used['ai']}")
 
 
 def _brief(session, ob, now) -> str:

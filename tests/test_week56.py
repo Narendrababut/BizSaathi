@@ -660,3 +660,25 @@ def test_extra_words_after_known_name_ask_instead_of_new_customer(ready):
     assert btns[0]["title"] == "Ramesh" and btns[-1]["id"] == "pick:new"
     ready.tap(btns[0]["id"])
     assert "700" in ready.say("Ramesh")
+
+
+# ---------------- cost tracking ----------------
+
+def test_month_cost_estimate(depot, founder):
+    from app.billing.costs import month_cost
+    depot.say("pricelist: Rice 1150")
+    depot.say("send pricelist")
+    depot.tap("ok:cmd")  # 2 marketing templates (Ramesh Traders, Kumar Stores) = 160 paise
+    depot.say("remind Ramesh Traders")  # no dues -> nothing sent
+    depot.say("Ramesh Traders 500")
+    depot.say("upi depot@okaxis")
+    depot.say("remind Ramesh Traders")  # 1 utility template = 12 paise
+    plans.add_cost(depot.db, depot.business, 5000, depot.now)  # 50 paise of AI
+    depot.voice()
+    depot.db.commit()
+    c = month_cost(depot.db, depot.business, depot.now)
+    assert c.whatsapp == 172 and c.ai == 50 and c.voice == 17 and c.total == 239 and c.revenue == 0
+    out = depot.say(f"cost {depot.business.id}", frm=FOUNDER)
+    assert "WhatsApp ₹1.72" in out and "AI ₹0.50" in out and "offers 2 of 50" in out
+    brief = depot.say("brief", frm=FOUNDER)
+    assert "est. cost ₹2.39" in brief and "costing more than they pay: Balaji Agencies" in brief

@@ -176,6 +176,7 @@ class MessageLog(Base):
     body: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(20), default="received")
     alerted: Mapped[bool] = mapped_column(default=False)  # owner told about a failed delivery
+    category: Mapped[str | None] = mapped_column(String(12))  # outbound: marketing | utility | service (pricing)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
 
 

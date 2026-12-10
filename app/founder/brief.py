@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.billing import plans
+from app.billing.costs import all_costs
 from app.bot.outbox import Outbox
 from app.config import get_settings
 from app.dates import fmt_date, ist_today, to_ist
@@ -56,6 +57,9 @@ def brief_text(session: Session, now: datetime) -> str:
     failed_msgs = _count(session, select(MessageLog.id).where(
         MessageLog.status == "failed", MessageLog.created_at >= day))
     paused = _count(session, select(Business.id).where(Business.paused.is_(True)))
+    costs = all_costs(session, now)
+    cost_total, rev_total = sum(c.total for _, c in costs), sum(c.revenue for _, c in costs)
+    losing = [f"{b.name or b.id} {_rs(c.total)}/{_rs(c.revenue)}" for b, c in costs if c.total > c.revenue][:3]
     return "\n".join([
         f"☀️ *BizSaathi brief — {fmt_date(to_ist(now))}*",
         f"Signups (24 h): {signups} · Businesses: {total} · Active (7 days): {active}",
@@ -63,7 +67,13 @@ def brief_text(session: Session, now: datetime) -> str:
         f"Paying: {paying} · MRR: {format_inr(mrr).removesuffix('.00')}",
         f"Open tickets: {tickets} · Approvals waiting: {approvals} · Low ratings (24 h): {low}",
         f"Failed jobs (24 h): {failed_jobs} · Failed messages (24 h): {failed_msgs} · Paused: {paused}",
+        f"Month so far: est. cost {_rs(cost_total)} · revenue {_rs(rev_total)}"
+        + (f" · costing more than they pay: {', '.join(losing)}" if losing else ""),
     ])
+
+
+def _rs(paise: int) -> str:
+    return format_inr(paise).removesuffix(".00")
 
 
 def send_daily_brief(session: Session, ob: Outbox, now: datetime) -> bool:

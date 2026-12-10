@@ -88,7 +88,7 @@ class Outbox:
         lang = spec.lang(lang)
         msg = {"type": "template", "template": {"name": name, "language": {"code": T.lang_code(lang)},
                                                 "components": comps}}
-        self._send(to, msg, "template", spec.render(params, lang), business_id)
+        self._send(to, msg, "template", spec.render(params, lang), business_id, spec.category.lower())
 
     # ---- owner notifications: free-form if possible, template otherwise ----
     def notify_owner(self, business: Business, body: str) -> None:
@@ -101,11 +101,12 @@ class Outbox:
         else:
             self.template(wa_id, "owner_alert", [body.replace("\n", " · ")[:900]], business_id, lang)
 
-    def _send(self, to: str, msg: dict[str, Any], kind: str, body: str, business_id: int | None) -> None:
+    def _send(self, to: str, msg: dict[str, Any], kind: str, body: str, business_id: int | None,
+              category: str = "service") -> None:
         b = self.session.get(Business, business_id) if business_id else None
         if b is not None and b.paused and to != b.owner_wa_id:  # founder kill switch
             self.session.add(MessageLog(business_id=business_id, direction="out", peer_wa_id=to, kind=kind,
-                                        body=body, status="blocked"))
+                                        body=body, status="blocked", category=category))
             self.session.flush()
             return
         status, wa_id = "sent", None
@@ -117,7 +118,7 @@ class Outbox:
             status, body = "failed", f"{body}\n[error: {e}]"
         self.session.add(MessageLog(
             business_id=business_id, direction="out", peer_wa_id=to, kind=kind, body=body,
-            wa_message_id=None if not wa_id or wa_id == "dry-run" else wa_id, status=status,
+            wa_message_id=None if not wa_id or wa_id == "dry-run" else wa_id, status=status, category=category,
         ))
         self.session.flush()
         if status == "failed":

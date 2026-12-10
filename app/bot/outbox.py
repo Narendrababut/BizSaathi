@@ -1,6 +1,5 @@
 """Every outbound message goes through here: it enforces the 24-hour rule and logs to message_log."""
 
-import json
 import logging
 from datetime import datetime, timedelta
 from typing import Any, Protocol
@@ -18,6 +17,7 @@ WINDOW = timedelta(hours=24)
 class Sender(Protocol):
     def send(self, to: str, message: dict[str, Any]) -> dict[str, Any]: ...
     def upload_media(self, data: bytes, filename: str, mime: str) -> str: ...
+    def download_media(self, media_id: str) -> tuple[bytes, str]: ...
 
 
 class Outbox:
@@ -84,17 +84,21 @@ class Outbox:
             comps.append({"type": "button", "sub_type": "quick_reply", "index": str(idx),
                           "parameters": [{"type": "payload", "payload": payload}]})
             idx += 1
+        lang = spec.lang(lang)
         msg = {"type": "template", "template": {"name": name, "language": {"code": T.lang_code(lang)},
                                                 "components": comps}}
-        self._send(to, msg, "template", spec.render(params), business_id)
+        self._send(to, msg, "template", spec.render(params, lang), business_id)
 
     # ---- owner notifications: free-form if possible, template otherwise ----
     def notify_owner(self, business: Business, body: str) -> None:
-        if self.in_window(business.owner_wa_id):
-            self.text(business.owner_wa_id, body, business.id)
+        self.notify(business.owner_wa_id, body, business.id, business.language)
+
+    def notify(self, wa_id: str, body: str, business_id: int | None, lang: str) -> None:
+        """Free-form text inside the 24 h window, otherwise the owner_alert template (one line)."""
+        if self.in_window(wa_id):
+            self.text(wa_id, body, business_id)
         else:
-            self.template(business.owner_wa_id, "owner_alert", [body.replace("\n", " · ")[:900]],
-                          business.id, business.language)
+            self.template(wa_id, "owner_alert", [body.replace("\n", " · ")[:900]], business_id, lang)
 
     def _send(self, to: str, msg: dict[str, Any], kind: str, body: str, business_id: int | None) -> None:
         status, wa_id = "sent", None
@@ -115,8 +119,3 @@ class Outbox:
 
 class SendFailed(Exception):
     pass
-
-
-def summarize(msg: dict[str, Any]) -> str:
-    """Readable one-liner of an outbound payload (simulator and logs)."""
-    return json.dumps(msg, ensure_ascii=False)[:500]

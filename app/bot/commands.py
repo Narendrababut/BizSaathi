@@ -6,6 +6,7 @@ from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime
 
 from app.dates import split_leading_when, split_trailing_when
+from app.i18n import match_language, normalize_digits
 from app.money import AMOUNT_PATTERN, parse_amount
 
 
@@ -90,13 +91,18 @@ class Bill(Cmd):
     paid: bool = False
 
 @dataclass
+class SetLanguage(Cmd):
+    lang: str
+
+
+@dataclass
 class Unknown(Cmd):
     text: str
     reason: str = ""
 
 
 ALL = {c.__name__: c for c in (Help, Undo, Dues, Summary, SetUpi, OwnerTask, AddContact, Ledger, Statement,
-                               Remind, Promise, Limit, Bill, Unknown)}
+                               Remind, Promise, Limit, Bill, SetLanguage, Unknown)}
 
 
 def from_dict(d: dict) -> Cmd:
@@ -112,26 +118,42 @@ def from_dict(d: dict) -> Cmd:
     return cls(**kw)
 
 
-PAY_WORDS = {"paid", "pay", "jama", "received", "recd", "rcvd", "returned", "wapas", "diye", "chukaya", "payment"}
-CREDIT_WORDS = {"udhaar", "udhar", "credit", "baki", "baaki", "liya", "liye", "took", "gave", "diya", "le", "gaya"}
-FILLER = {"ne", "ko", "se", "from", "to", "rs", "rs.", "inr", "₹", "ka", "ki", "ke", "has", "have", "by", "for"}
+PAY_WORDS = {"paid", "pay", "jama", "received", "recd", "rcvd", "returned", "wapas", "diye", "chukaya", "payment",
+             "जमा", "दिए", "दिये", "भुगतान", "चुकाए", "चुकाया", "वापस", "लौटाए",
+             "வரவு", "செலுத்தினார்", "கட்டினார்", "கொடுத்தார்", "చెల్లించారు", "కట్టారు", "జమ", "ఇచ్చారు"}
+CREDIT_WORDS = {"udhaar", "udhar", "credit", "baki", "baaki", "liya", "liye", "took", "gave", "diya", "le", "gaya",
+                "उधार", "बाकी", "बाक़ी", "लिया", "लिए", "दिया", "கடன்", "பாக்கி", "வாங்கினார்", "అప్పు", "బాకీ",
+                "తీసుకున్నారు"}
+FILLER = {"ne", "ko", "se", "from", "to", "rs", "rs.", "inr", "₹", "ka", "ki", "ke", "has", "have", "by", "for",
+          "ने", "को", "से", "का", "की", "के", "रुपये", "रुपए", "रु", "ரூபாய்", "ரூ", "రూపాయలు", "రూ", "किए", "किये"}
+AMBIGUOUS_GAVE = {"diye", "दिए", "दिये"}
+HELP_WORDS = {"help", "menu", "hi", "hello", "namaste", "madad", "?", "start", "मदद", "नमस्ते", "உதவி", "வணக்கம்",
+              "సహాయం", "నమస్తే"}
+DUES_WORDS = {"dues", "due", "list", "baki", "baaki", "udhaar", "udhar", "all dues", "who owes", "khata", "bakaya",
+              "bakaaya", "udhari", "nilluvai", "baaki list", "बकाया",
+              "बाकी", "उधार", "நிலுவை", "பாக்கி", "బాకీ", "బాకీలు"}
+UNDO_WORDS = {"undo", "cancel last", "galat", "wrong", "गलत", "ग़लत", "रद्द"}
+SUMMARY_WORDS = {"summary", "today", "aaj", "hisab", "report", "आज", "हिसाब", "இன்று", "ఈరోజు"}
 _AMT = re.compile(r"(?<![\w.])" + AMOUNT_PATTERN + r"(?![\w])", re.IGNORECASE)
 _PHONE = re.compile(r"(\+?\d[\d\s\-]{8,}\d)\s*$")
 
 
 def parse(text: str, now: datetime) -> Cmd:
-    raw = " ".join(text.strip().split())
-    t = raw.lower().rstrip(".!")
+    raw = " ".join(normalize_digits(text).strip().split())
+    t = raw.lower().rstrip(".!।")
     if not t:
         return Unknown(raw)
-    if t in ("help", "menu", "hi", "hello", "namaste", "madad", "?", "start"):
+    if t in HELP_WORDS:
         return Help()
-    if t in ("undo", "cancel last", "galat", "wrong"):
+    if t in UNDO_WORDS:
         return Undo()
-    if t in ("dues", "due", "list", "baki", "baaki", "udhaar", "udhar", "all dues", "who owes", "khata"):
+    if t in DUES_WORDS:
         return Dues()
-    if t in ("summary", "today", "aaj", "hisab", "report"):
+    if t in SUMMARY_WORDS:
         return Summary()
+    if m := re.fullmatch(r"(?:language|lang|bhasha|भाषा|மொழி|భాష)\s+(\S+)", t):
+        lang = match_language(m.group(1))
+        return SetLanguage(lang) if lang else Unknown(raw, "language")
     if m := re.fullmatch(r"upi\s*(?:id)?\s*:?\s*([\w.\-]{2,}@[a-z][a-z0-9]{1,})", t):
         return SetUpi(m.group(1))
     if m := re.fullmatch(r"remind\s+me\s+(.+)", raw, re.IGNORECASE):
@@ -181,7 +203,11 @@ def _parse_ledger(raw: str) -> Cmd:
         return Unknown(raw, "amount")
     before, after = raw[: m.start()].strip(), raw[m.end():].strip()
     tokens = [w.lower().strip(",.") for w in raw.split()]
-    kind = "payment" if any(w in PAY_WORDS for w in tokens) else "credit"
+    pay_found = {w for w in tokens if w in PAY_WORDS}
+    kind = "payment" if pay_found else "credit"
+    # Hindi: "X को 500 दिए" = gave X credit; "X ने 500 दिए" = X paid.
+    if pay_found and pay_found <= AMBIGUOUS_GAVE and ({"ko", "को"} & set(tokens)):
+        kind = "credit"
     kw = PAY_WORDS | CREDIT_WORDS
     name_words = [w for w in _words(before) if w.lower().strip(",.") not in kw]
     after_words = [w for w in _words(after) if w.lower().strip(",.") not in kw]

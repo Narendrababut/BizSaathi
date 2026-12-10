@@ -1,33 +1,74 @@
 # WhatsApp message templates to submit to Meta
 
-Submit these in WhatsApp Manager → Message templates. The names and variable order must match
-`app/bot/templates.py` exactly. Language: English first. Hindi, Tamil and Telugu versions come in week 4.
-Approval usually takes minutes to a day. Replace `<domain>` with the production URL (Cloud Run URL or your domain).
+Generated from `app/bot/templates.py` by `python -m app.scripts.templates_md`; edit the code, not this file.
+Submit each template once per language in WhatsApp Manager → Message templates, with the same name.
+Variable order must match exactly. Replace `<domain>` with the production URL.
+
+**Hindi, Tamil and Telugu texts are drafts: have a native speaker check them before submitting.**
+If Meta rejects `owner_alert` (almost all variable), split it into specific templates and update
+`Outbox.notify`.
+
 
 ## payment_reminder (Utility)
-Body:
-> Namaste {{1}}, this is a reminder from {{2}}. Your pending balance is {{3}}. Tap Pay now to pay by UPI. Reply STOP to stop these reminders.
-
 Sample values: `Ramesh`, `Sri Lakshmi Stores`, `₹1,250`
 
-Buttons (in this order):
-1. Visit website: text `Pay now`, dynamic URL `https://<domain>/pay/{{1}}`, sample `https://<domain>/pay/abc123`
-2. Quick reply: `I have paid`
-3. Quick reply: `Will pay later`
+**English** (`en`)
+> Namaste {{1}}, this is a reminder from {{2}}. Your pending balance is {{3}}. Tap Pay now to pay by UPI. Reply STOP to stop these reminders.
+
+- Button: URL 'Pay now' -> https://<domain>/pay/{{1}}
+- Button: Quick reply 'I have paid'
+- Button: Quick reply 'Will pay later'
+
+**हिंदी** (`hi`)
+> नमस्ते {{1}}, यह {{2}} की ओर से याद दिलाना है। आपका बकाया {{3}} है। UPI से भुगतान के लिए Pay now दबाएँ। ये रिमाइंडर बंद करने के लिए STOP भेजें।
+
+- Button: URL 'Pay now' -> https://<domain>/pay/{{1}}
+- Button: Quick reply 'मैंने भुगतान कर दिया'
+- Button: Quick reply 'बाद में दूँगा'
+
+**தமிழ்** (`ta`)
+> வணக்கம் {{1}}, இது {{2}} அனுப்பும் நினைவூட்டல். உங்கள் நிலுவைத் தொகை {{3}}. UPI மூலம் செலுத்த Pay now அழுத்தவும். இந்த நினைவூட்டல்களை நிறுத்த STOP அனுப்பவும்.
+
+- Button: URL 'Pay now' -> https://<domain>/pay/{{1}}
+- Button: Quick reply 'செலுத்திவிட்டேன்'
+- Button: Quick reply 'பிறகு செலுத்துவேன்'
+
+**తెలుగు** (`te`)
+> నమస్తే {{1}}, ఇది {{2}} నుండి రిమైండర్. మీ బాకీ {{3}}. UPI ద్వారా చెల్లించడానికి Pay now నొక్కండి. ఈ రిమైండర్లు ఆపడానికి STOP పంపండి.
+
+- Button: URL 'Pay now' -> https://<domain>/pay/{{1}}
+- Button: Quick reply 'చెల్లించాను'
+- Button: Quick reply 'తర్వాత చెల్లిస్తాను'
+
 
 ## bill_document (Utility)
 Header: Document
-Body:
-> Namaste {{1}}, here is your bill no. {{2}} from {{3}} for {{4}}. Reply STOP to stop bills on WhatsApp.
-
 Sample values: `Ramesh`, `12`, `Sri Lakshmi Stores`, `₹300`
 
+**English** (`en`)
+> Namaste {{1}}, here is your bill no. {{2}} from {{3}} for {{4}}. Reply STOP to stop bills on WhatsApp.
+
+**हिंदी** (`hi`)
+> नमस्ते {{1}}, {{3}} का आपका बिल नं. {{2}}, रकम {{4}}। WhatsApp पर बिल बंद करने के लिए STOP भेजें।
+
+**தமிழ்** (`ta`)
+> வணக்கம் {{1}}, {{3}} வழங்கும் உங்கள் பில் எண் {{2}}, தொகை {{4}}. WhatsApp-இல் பில்களை நிறுத்த STOP அனுப்பவும்.
+
+**తెలుగు** (`te`)
+> నమస్తే {{1}}, {{3}} నుండి మీ బిల్ నం. {{2}}, మొత్తం {{4}}. WhatsAppలో బిల్లులు ఆపడానికి STOP పంపండి.
+
+
 ## owner_alert (Utility)
-Body:
+Sample values: `Ramesh promised to pay ₹500 by 13 Dec.`
+
+**English** (`en`)
 > BizSaathi update for your business: {{1}}
 
-Sample value: `Ramesh promised to pay ₹500 by 13 Dec.`
+**हिंदी** (`hi`)
+> आपके बिज़नेस के लिए BizSaathi अपडेट: {{1}}
 
-Note: Meta may reject a template that is almost entirely one variable. If they do, split it into specific
-templates (`owner_task_reminder`, `owner_daily_summary`, `owner_payment_claim`) and update
-`Outbox.notify_owner`.
+**தமிழ்** (`ta`)
+> உங்கள் வணிகத்துக்கான BizSaathi தகவல்: {{1}}
+
+**తెలుగు** (`te`)
+> మీ వ్యాపారం కోసం BizSaathi అప్‌డేట్: {{1}}

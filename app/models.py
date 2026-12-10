@@ -168,4 +168,36 @@ class MessageLog(Base):
     kind: Mapped[str] = mapped_column(String(20))  # text | audio | image | template | interactive | ...
     body: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(20), default="received")
+    alerted: Mapped[bool] = mapped_column(default=False)  # owner told about a failed delivery
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
+
+
+class SupportTicket(Base):
+    """Level 3-4 support: bugs for the founder to fix, refunds/complaints/billing for the founder to decide."""
+
+    __tablename__ = "support_tickets"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    # bug | refund | billing | complaint | human | feature | low_rating | other
+    category: Mapped[str] = mapped_column(String(20))
+    summary: Mapped[str] = mapped_column(String(300))
+    details: Mapped[str | None] = mapped_column(Text)
+    needs_founder: Mapped[bool] = mapped_column(default=False)
+    status: Mapped[str] = mapped_column(String(10), default="open")  # open | closed
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class SupportInteraction(Base):
+    """One question answered by the support agent, with the owner's rating."""
+
+    __tablename__ = "support_interactions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    question: Mapped[str] = mapped_column(Text)
+    answer: Mapped[str | None] = mapped_column(Text)
+    tools_used: Mapped[list] = mapped_column(JSON, default=list)
+    rating: Mapped[str | None] = mapped_column(String(4))  # up | down
+    ticket_id: Mapped[int | None] = mapped_column(ForeignKey("support_tickets.id"))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)

@@ -18,6 +18,15 @@ class Settings(BaseSettings):
     wa_phone_number_id: str = ""
     wa_graph_version: str = "v21.0"
 
+    # AI. Claude via the Anthropic SDK (credentials: ANTHROPIC_API_KEY, or `ant auth login` locally).
+    ai_enabled: bool = False
+    ai_model: str = "claude-opus-5-5"
+    # Voice notes: Sarvam speech-to-text (Indian languages). Empty = voice notes politely refused.
+    sarvam_api_key: str = ""
+    sarvam_stt_model: str = "saaras:v4"
+    # Founder's WhatsApp number: gets refunds, complaints and hand-offs from the support agent.
+    founder_wa_id: str = ""
+
     # Shared secret Cloud Scheduler sends to POST /internal/tick (empty = tick endpoint disabled)
     tick_token: str = ""
 

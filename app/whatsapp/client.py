@@ -45,6 +45,19 @@ class WhatsAppClient:
         r.raise_for_status()
         return r.json()["id"]
 
+    def download_media(self, media_id: str) -> tuple[bytes, str]:
+        """Inbound media (voice notes): look up the short-lived URL, then fetch it with the same token."""
+        if self.s.wa_dry_run:
+            raise RuntimeError("cannot download media in dry-run mode")
+        meta = self.http.get(f"https://graph.facebook.com/{self.s.wa_graph_version}/{media_id}", headers=self._auth)
+        meta.raise_for_status()
+        info = meta.json()
+        if int(info.get("file_size") or 0) > 16 * 1024 * 1024:
+            raise ValueError("media too large")
+        r = self.http.get(info["url"], headers=self._auth)
+        r.raise_for_status()
+        return r.content, info.get("mime_type", "audio/ogg")
+
     # Convenience used by app/scripts/send_test.py
     def send_text(self, to: str, body: str) -> dict[str, Any]:
         return self.send(to, {"type": "text", "text": {"body": body, "preview_url": False}})

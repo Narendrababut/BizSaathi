@@ -1,47 +1,78 @@
-"""Message templates submitted to Meta for approval (see TEMPLATES.md). Fixed, checked text only:
-these carry money amounts, so they are never generated or translated by AI at send time."""
+"""Message templates submitted to Meta for approval (see TEMPLATES.md). Fixed, checked text only: these carry
+money amounts, so they are never generated or translated by AI at send time.
+Hindi/Tamil/Telugu bodies are DRAFTS - native-speaker review before submitting to Meta."""
 
 import re
 from dataclasses import dataclass, field
 
-LANG_CODES = {"en": "en", "hi": "hi", "ta": "ta", "te": "te", "mr": "mr", "gu": "gu", "bn": "bn", "kn": "kn",
-              "ml": "ml", "pa": "pa", "or": "or"}
+LANG_CODES = {"en": "en", "hi": "hi", "ta": "ta", "te": "te"}
+
+
+@dataclass(frozen=True)
+class Template:
+    category: str  # UTILITY | MARKETING | AUTHENTICATION
+    bodies: dict[str, str]  # language -> body with {{1}}..{{n}}
+    buttons: dict[str, list[str]] = field(default_factory=dict)  # language -> button texts, for TEMPLATES.md
+    header: str | None = None
+
+    @property
+    def params(self) -> int:
+        return len(set(re.findall(r"\{\{(\d+)\}\}", self.bodies["en"])))
+
+    def lang(self, lang: str) -> str:
+        """The language actually used: the requested one if this template has it, else English."""
+        return lang if lang in self.bodies else "en"
+
+    def render(self, params: list[str], lang: str = "en") -> str:
+        return re.sub(r"\{\{(\d+)\}\}", lambda m: params[int(m.group(1)) - 1], self.bodies[self.lang(lang)])
 
 
 def lang_code(lang: str) -> str:
     return LANG_CODES.get(lang, "en")
 
 
-@dataclass(frozen=True)
-class Template:
-    category: str  # UTILITY | MARKETING | AUTHENTICATION
-    body: str  # with {{1}}..{{n}}
-    buttons: list[str] = field(default_factory=list)  # human description for TEMPLATES.md
-    header: str | None = None
-
-    @property
-    def params(self) -> int:
-        return len(set(re.findall(r"\{\{(\d+)\}\}", self.body)))
-
-    def render(self, params: list[str]) -> str:
-        return re.sub(r"\{\{(\d+)\}\}", lambda m: params[int(m.group(1)) - 1], self.body)
-
-
 TEMPLATES: dict[str, Template] = {
     "payment_reminder": Template(
         "UTILITY",
-        "Namaste {{1}}, this is a reminder from {{2}}. Your pending balance is {{3}}. "
-        "Tap Pay now to pay by UPI. Reply STOP to stop these reminders.",
-        buttons=["URL 'Pay now' -> https://<domain>/pay/{{1}}", "Quick reply 'I have paid'",
-                 "Quick reply 'Will pay later'"],
+        {
+            "en": "Namaste {{1}}, this is a reminder from {{2}}. Your pending balance is {{3}}. "
+                  "Tap Pay now to pay by UPI. Reply STOP to stop these reminders.",
+            "hi": "नमस्ते {{1}}, यह {{2}} की ओर से याद दिलाना है। आपका बकाया {{3}} है। "
+                  "UPI से भुगतान के लिए Pay now दबाएँ। ये रिमाइंडर बंद करने के लिए STOP भेजें।",
+            "ta": "வணக்கம் {{1}}, இது {{2}} அனுப்பும் நினைவூட்டல். உங்கள் நிலுவைத் தொகை {{3}}. "
+                  "UPI மூலம் செலுத்த Pay now அழுத்தவும். இந்த நினைவூட்டல்களை நிறுத்த STOP அனுப்பவும்.",
+            "te": "నమస్తే {{1}}, ఇది {{2}} నుండి రిమైండర్. మీ బాకీ {{3}}. "
+                  "UPI ద్వారా చెల్లించడానికి Pay now నొక్కండి. ఈ రిమైండర్లు ఆపడానికి STOP పంపండి.",
+        },
+        buttons={
+            "en": ["URL 'Pay now' -> https://<domain>/pay/{{1}}", "Quick reply 'I have paid'",
+                   "Quick reply 'Will pay later'"],
+            "hi": ["URL 'Pay now' -> https://<domain>/pay/{{1}}", "Quick reply 'मैंने भुगतान कर दिया'",
+                   "Quick reply 'बाद में दूँगा'"],
+            "ta": ["URL 'Pay now' -> https://<domain>/pay/{{1}}", "Quick reply 'செலுத்திவிட்டேன்'",
+                   "Quick reply 'பிறகு செலுத்துவேன்'"],
+            "te": ["URL 'Pay now' -> https://<domain>/pay/{{1}}", "Quick reply 'చెల్లించాను'",
+                   "Quick reply 'తర్వాత చెల్లిస్తాను'"],
+        },
     ),
     "bill_document": Template(
         "UTILITY",
-        "Namaste {{1}}, here is your bill no. {{2}} from {{3}} for {{4}}. Reply STOP to stop bills on WhatsApp.",
+        {
+            "en": "Namaste {{1}}, here is your bill no. {{2}} from {{3}} for {{4}}. Reply STOP to stop bills on WhatsApp.",
+            "hi": "नमस्ते {{1}}, {{3}} का आपका बिल नं. {{2}}, रकम {{4}}। WhatsApp पर बिल बंद करने के लिए STOP भेजें।",
+            "ta": "வணக்கம் {{1}}, {{3}} வழங்கும் உங்கள் பில் எண் {{2}}, தொகை {{4}}. "
+                  "WhatsApp-இல் பில்களை நிறுத்த STOP அனுப்பவும்.",
+            "te": "నమస్తే {{1}}, {{3}} నుండి మీ బిల్ నం. {{2}}, మొత్తం {{4}}. WhatsAppలో బిల్లులు ఆపడానికి STOP పంపండి.",
+        },
         header="DOCUMENT",
     ),
     "owner_alert": Template(
         "UTILITY",
-        "BizSaathi update for your business: {{1}}",
+        {
+            "en": "BizSaathi update for your business: {{1}}",
+            "hi": "आपके बिज़नेस के लिए BizSaathi अपडेट: {{1}}",
+            "ta": "உங்கள் வணிகத்துக்கான BizSaathi தகவல்: {{1}}",
+            "te": "మీ వ్యాపారం కోసం BizSaathi అప్‌డేట్: {{1}}",
+        },
     ),
 }

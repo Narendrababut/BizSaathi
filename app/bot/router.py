@@ -9,8 +9,11 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.ai.claude import AI, get_ai
+from app.ai.stt import STT, STTError, get_stt
 from app.bot import customer, onboarding, owner
 from app.bot.outbox import Outbox, Sender
+from app.i18n import SUPPORTED, detect_script, normalize_digits, tr
 from app.models import Business, Contact, MessageLog
 
 log = logging.getLogger(__name__)
@@ -24,6 +27,8 @@ class Inbound:
     text: str = ""
     reply_id: str | None = None
     contacts: list[tuple[str, str]] = field(default_factory=list)  # (name, wa_id or phone)
+    media_id: str | None = None
+    source: str = "typed"  # typed | voice
 
     @classmethod
     def from_wa(cls, msg: dict[str, Any]) -> "Inbound":
@@ -37,6 +42,8 @@ class Inbound:
         if kind == "button":  # quick reply on a template
             b = msg.get("button", {})
             return cls(wa_id, kind, b.get("text", ""), b.get("payload"))
+        if kind in ("audio", "voice"):
+            return cls(wa_id, "audio", media_id=(msg.get(kind) or {}).get("id"))
         if kind == "contacts":
             cards = []
             for c in msg.get("contacts", []):
@@ -69,35 +76,70 @@ def record_inbound(session: Session, msg: dict[str, Any]) -> bool:
     return True
 
 
-def handle_inbound(session: Session, sender: Sender, msg: dict[str, Any], now: datetime) -> None:
+_UNSET = object()
+
+
+def handle_inbound(session: Session, sender: Sender, msg: dict[str, Any], now: datetime,
+                   ai: AI | None | object = _UNSET, stt: STT | None | object = _UNSET) -> None:
+    """ai/stt default to the configured services; tests and the simulator pass their own (or None)."""
     inbound = Inbound.from_wa(msg)
     ob = Outbox(session, sender, now)
+    ai = get_ai() if ai is _UNSET else ai
+    lang = "en"
     try:
-        _dispatch(session, ob, inbound, now)
+        business = session.scalar(select(Business).where(Business.owner_wa_id == inbound.wa_id))
+        lang = business.language if business else lang
+        if inbound.kind == "audio":
+            inbound, lang = _transcribe(ob, sender, inbound, business, get_stt() if stt is _UNSET else stt, lang)
+            if inbound is None:
+                session.commit()
+                return
+        _dispatch(session, ob, inbound, now, ai, business)
         session.commit()
     except Exception:
         session.rollback()
         log.exception("handling message from %s failed", inbound.wa_id)
         try:
-            ob.text(inbound.wa_id, "Sorry, something went wrong on our side. Please try again in a minute.")
+            ob.text(inbound.wa_id, tr("error", lang))
             session.commit()
         except Exception:  # noqa: BLE001
             session.rollback()
 
 
-def _dispatch(session: Session, ob: Outbox, inbound: Inbound, now: datetime) -> None:
+def _transcribe(ob: Outbox, sender: Sender, inbound: Inbound, business: Business | None, stt: STT | None,
+                lang: str) -> tuple[Inbound | None, str]:
+    """Voice note -> text. Owners see what was heard; money entries from voice are confirmed later."""
+    try:
+        if stt is None or not inbound.media_id:
+            raise STTError("voice notes not configured")
+        audio, mime = sender.download_media(inbound.media_id)
+        text, heard_lang = stt.transcribe(audio, mime)
+    except Exception:  # noqa: BLE001 - any failure: ask them to type instead
+        log.exception("voice note from %s failed", inbound.wa_id)
+        ob.text(inbound.wa_id, tr("voice_failed", lang), business.id if business else None)
+        return None, lang
+    lang = heard_lang or detect_script(text) or lang
+    if business is not None:
+        ob.text(inbound.wa_id, tr("voice_heard", lang, text=text), business.id)
+    return Inbound(inbound.wa_id, "text", normalize_digits(text), source="voice"), lang
+
+
+def _dispatch(session: Session, ob: Outbox, inbound: Inbound, now: datetime, ai: AI | None,
+              business: Business | None) -> None:
+    hint = detect_script(inbound.text) if inbound.kind == "text" else None
     if inbound.reply_id and inbound.reply_id.split(":")[0] in CUSTOMER_PREFIXES:
         customer.handle(session, ob, inbound, now)
         return
-    business = session.scalar(select(Business).where(Business.owner_wa_id == inbound.wa_id))
     if business is not None:
+        if hint and hint in SUPPORTED:  # owner wrote in Hindi/Tamil/Telugu script: reply in it
+            business.language = hint
         if business.onboarding_step != "done":
             onboarding.handle(session, ob, business, inbound, now)
         else:
-            owner.handle(session, ob, business, inbound, now)
+            owner.handle(session, ob, business, inbound, now, ai)
         return
     is_customer = session.scalar(select(Contact.id).where(Contact.wa_id == inbound.wa_id).limit(1))
     if is_customer and not onboarding.wants_to_join(inbound.text):
-        customer.handle(session, ob, inbound, now)
+        customer.handle(session, ob, inbound, now, hint)
         return
-    onboarding.start(session, ob, inbound.wa_id)
+    onboarding.start(session, ob, inbound.wa_id, hint or "en")

@@ -1,0 +1,490 @@
+"""Every fixed message the bot sends, in English, Hindi, Tamil and Telugu.
+
+DRAFT translations written with Claude Code: they MUST be checked by a native speaker before launch
+(see CLAUDE.md). Keep the {placeholders} and *bold* markers identical in every language. Command words
+inside examples (help, dues, undo, remind, add, upi, bill) stay in English letters: the parser knows them.
+"""
+
+S: dict[str, dict[str, str]] = {
+    # ---------------- generic ----------------
+    "error": {
+        "en": "Sorry, something went wrong on our side. Please try again in a minute.",
+        "hi": "माफ़ कीजिए, हमारी तरफ़ से कुछ गड़बड़ हुई। कृपया एक मिनट बाद फिर कोशिश करें।",
+        "ta": "மன்னிக்கவும், எங்கள் பக்கம் ஏதோ பிழை ஏற்பட்டது. ஒரு நிமிடம் கழித்து மீண்டும் முயற்சிக்கவும்.",
+        "te": "క్షమించండి, మా వైపు ఏదో సమస్య వచ్చింది. ఒక నిమిషం తర్వాత మళ్ళీ ప్రయత్నించండి.",
+    },
+    "didnt_get": {
+        "en": "Sorry, I didn't get that. Send *help* to see what I can do.",
+        "hi": "माफ़ कीजिए, मैं समझ नहीं पाया। मैं क्या-क्या कर सकता हूँ, देखने के लिए *help* भेजें।",
+        "ta": "மன்னிக்கவும், எனக்குப் புரியவில்லை. நான் என்ன செய்ய முடியும் என்று பார்க்க *help* அனுப்பவும்.",
+        "te": "క్షమించండి, నాకు అర్థం కాలేదు. నేను ఏమి చేయగలనో చూడటానికి *help* పంపండి.",
+    },
+    "yes": {"en": "Yes", "hi": "हाँ", "ta": "ஆம்", "te": "అవును"},
+    "no": {"en": "No", "hi": "नहीं", "ta": "இல்லை", "te": "కాదు"},
+
+    # ---------------- customers ----------------
+    "which_customer": {
+        "en": "Which customer do you mean by *{name}*?",
+        "hi": "*{name}* से आपका मतलब कौन-सा ग्राहक है?",
+        "ta": "*{name}* என்றால் எந்த வாடிக்கையாளர்?",
+        "te": "*{name}* అంటే ఏ కస్టమర్?",
+    },
+    "new_button": {"en": "New: {name}", "hi": "नया: {name}", "ta": "புதியவர்: {name}", "te": "కొత్త: {name}"},
+    "no_such_customer": {
+        "en": "I don't have a customer called *{name}*. Send *dues* to see your customers.",
+        "hi": "*{name}* नाम का कोई ग्राहक नहीं मिला। अपने ग्राहक देखने के लिए *dues* भेजें।",
+        "ta": "*{name}* என்ற வாடிக்கையாளர் இல்லை. உங்கள் வாடிக்கையாளர்களைப் பார்க்க *dues* அனுப்பவும்.",
+        "te": "*{name}* అనే కస్టమర్ లేరు. మీ కస్టమర్లను చూడటానికి *dues* పంపండి.",
+    },
+    "new_contact_hint": {
+        "en": "\n\n_New customer {name} added. To send them reminders: *add {first} 98XXXXXXXX*_",
+        "hi": "\n\n_नया ग्राहक {name} जोड़ा गया। उन्हें रिमाइंडर भेजने के लिए: *add {first} 98XXXXXXXX*_",
+        "ta": "\n\n_புதிய வாடிக்கையாளர் {name} சேர்க்கப்பட்டார். நினைவூட்டல் அனுப்ப: *add {first} 98XXXXXXXX*_",
+        "te": "\n\n_కొత్త కస్టమర్ {name} చేర్చబడ్డారు. రిమైండర్ పంపడానికి: *add {first} 98XXXXXXXX*_",
+    },
+    "bad_phone": {
+        "en": "*{phone}* doesn't look like an Indian mobile number. Please check and send again.",
+        "hi": "*{phone}* भारतीय मोबाइल नंबर नहीं लगता। कृपया जाँच कर फिर भेजें।",
+        "ta": "*{phone}* இந்திய மொபைல் எண் போல் இல்லை. சரிபார்த்து மீண்டும் அனுப்பவும்.",
+        "te": "*{phone}* భారతీయ మొబైల్ నంబర్ లాగా లేదు. దయచేసి సరిచూసి మళ్ళీ పంపండి.",
+    },
+    "phone_taken": {
+        "en": "That number is already saved for *{name}*.",
+        "hi": "यह नंबर पहले से *{name}* के नाम पर सेव है।",
+        "ta": "இந்த எண் ஏற்கனவே *{name}* பெயரில் சேமிக்கப்பட்டுள்ளது.",
+        "te": "ఈ నంబర్ ఇప్పటికే *{name}* పేరుతో సేవ్ చేయబడింది.",
+    },
+    "contact_saved": {
+        "en": "📇 Saved *{name}* — +{wa_id}.\nYou can now send reminders and bills: *remind {first}*",
+        "hi": "📇 *{name}* सेव हो गया — +{wa_id}।\nअब आप रिमाइंडर और बिल भेज सकते हैं: *remind {first}*",
+        "ta": "📇 *{name}* சேமிக்கப்பட்டது — +{wa_id}.\nஇப்போது நினைவூட்டல்களும் பில்களும் அனுப்பலாம்: *remind {first}*",
+        "te": "📇 *{name}* సేవ్ అయింది — +{wa_id}.\nఇప్పుడు రిమైండర్లు, బిల్లులు పంపవచ్చు: *remind {first}*",
+    },
+    "contact_updated": {
+        "en": "📇 Updated *{name}* — +{wa_id}.\nYou can now send reminders and bills: *remind {first}*",
+        "hi": "📇 *{name}* का नंबर अपडेट हुआ — +{wa_id}।\nअब आप रिमाइंडर और बिल भेज सकते हैं: *remind {first}*",
+        "ta": "📇 *{name}* புதுப்பிக்கப்பட்டது — +{wa_id}.\nஇப்போது நினைவூட்டல்களும் பில்களும் அனுப்பலாம்: *remind {first}*",
+        "te": "📇 *{name}* అప్‌డేట్ అయింది — +{wa_id}.\nఇప్పుడు రిమైండర్లు, బిల్లులు పంపవచ్చు: *remind {first}*",
+    },
+    "cards_saved": {"en": "📇 Saved: {names}.", "hi": "📇 सेव किए: {names}।", "ta": "📇 சேமிக்கப்பட்டது: {names}.",
+                    "te": "📇 సేవ్ చేయబడింది: {names}."},
+    "cards_none": {"en": "No new contacts saved.", "hi": "कोई नया संपर्क सेव नहीं हुआ।",
+                   "ta": "புதிய தொடர்புகள் எதுவும் சேமிக்கப்படவில்லை.", "te": "కొత్త కాంటాక్ట్‌లు ఏవీ సేవ్ కాలేదు."},
+    "cards_skipped": {
+        "en": "\nSkipped (already saved or not a valid Indian mobile): {names}.",
+        "hi": "\nछोड़ दिए (पहले से सेव या सही भारतीय मोबाइल नहीं): {names}।",
+        "ta": "\nவிடப்பட்டவை (ஏற்கனவே சேமித்தவை அல்லது சரியான இந்திய மொபைல் இல்லை): {names}.",
+        "te": "\nవదిలేసినవి (ఇప్పటికే సేవ్ అయినవి లేదా సరైన భారతీయ మొబైల్ కాదు): {names}.",
+    },
+
+    # ---------------- credit book ----------------
+    "bad_date": {
+        "en": "I couldn't understand the date. Try: *tomorrow 10am*, *20 dec*, *in 3 days*, *monday*.",
+        "hi": "तारीख समझ नहीं आई। ऐसे लिखें: *kal 10am*, *20 dec*, *in 3 days*, *monday*।",
+        "ta": "தேதி புரியவில்லை. இப்படி எழுதவும்: *tomorrow 10am*, *20 dec*, *in 3 days*, *monday*.",
+        "te": "తేదీ అర్థం కాలేదు. ఇలా రాయండి: *tomorrow 10am*, *20 dec*, *in 3 days*, *monday*.",
+    },
+    "bad_amount": {
+        "en": "I couldn't read that amount. Try: *Ramesh 500* or *Ramesh paid 1,250*.",
+        "hi": "रकम समझ नहीं आई। ऐसे लिखें: *रमेश 500* या *रमेश जमा 1,250*।",
+        "ta": "தொகை புரியவில்லை. இப்படி எழுதவும்: *ரமேஷ் 500* அல்லது *ரமேஷ் வரவு 1,250*.",
+        "te": "మొత్తం అర్థం కాలేదు. ఇలా రాయండి: *రమేష్ 500* లేదా *రమేష్ చెల్లించారు 1,250*.",
+    },
+    "bad_item": {
+        "en": "I couldn't read the item *{item}*. Write items like: *rice 2x60, oil 180*.",
+        "hi": "आइटम *{item}* समझ नहीं आया। ऐसे लिखें: *chawal 2x60, tel 180*।",
+        "ta": "*{item}* பொருள் புரியவில்லை. இப்படி எழுதவும்: *arisi 2x60, ennai 180*.",
+        "te": "*{item}* వస్తువు అర్థం కాలేదు. ఇలా రాయండి: *biyyam 2x60, nune 180*.",
+    },
+    "credit_done": {
+        "en": "✅ *{name}*: {amount} on credit{note}.",
+        "hi": "✅ *{name}*: {amount} उधार{note}।",
+        "ta": "✅ *{name}*: {amount} கடன்{note}.",
+        "te": "✅ *{name}*: {amount} అప్పు{note}.",
+    },
+    "payment_done": {
+        "en": "✅ *{name}* paid {amount}{note}.",
+        "hi": "✅ *{name}* ने {amount} जमा किए{note}।",
+        "ta": "✅ *{name}* {amount} செலுத்தினார்{note}.",
+        "te": "✅ *{name}* {amount} చెల్లించారు{note}.",
+    },
+    "over_limit": {
+        "en": "\n⚠️ Over the credit limit of {limit}.",
+        "hi": "\n⚠️ उधार सीमा {limit} से ज़्यादा हो गया।",
+        "ta": "\n⚠️ கடன் வரம்பு {limit} தாண்டிவிட்டது.",
+        "te": "\n⚠️ అప్పు పరిమితి {limit} దాటింది.",
+    },
+    "bal_due": {"en": "Balance due: *{amount}*", "hi": "बकाया: *{amount}*", "ta": "நிலுவை: *{amount}*",
+                "te": "బాకీ: *{amount}*"},
+    "bal_advance": {"en": "Advance with you: *{amount}*", "hi": "आपके पास एडवांस: *{amount}*",
+                    "ta": "உங்களிடம் முன்பணம்: *{amount}*", "te": "మీ దగ్గర అడ్వాన్స్: *{amount}*"},
+    "bal_settled": {"en": "All settled ✔️", "hi": "पूरा हिसाब साफ़ ✔️", "ta": "முழுவதும் தீர்ந்தது ✔️",
+                    "te": "మొత్తం సెటిల్ అయింది ✔️"},
+    "stmt_limit": {"en": "Credit limit: {amount}", "hi": "उधार सीमा: {amount}", "ta": "கடன் வரம்பு: {amount}",
+                   "te": "అప్పు పరిమితి: {amount}"},
+    "stmt_last": {"en": "\nLast entries:", "hi": "\nपिछली एंट्री:", "ta": "\nகடைசி பதிவுகள்:", "te": "\nచివరి ఎంట్రీలు:"},
+    "word_credit": {"en": "credit", "hi": "उधार", "ta": "கடன்", "te": "అప్పు"},
+    "word_paid": {"en": "paid", "hi": "जमा", "ta": "வரவு", "te": "చెల్లింపు"},
+    "stmt_oldest": {
+        "en": "\nOldest unpaid since {date}", "hi": "\nसबसे पुराना बकाया {date} से",
+        "ta": "\n{date} முதல் செலுத்தப்படாதது", "te": "\n{date} నుండి చెల్లించనిది",
+    },
+    "stmt_bucket": {"en": "\n• {bucket} days: {amount}", "hi": "\n• {bucket} दिन: {amount}",
+                    "ta": "\n• {bucket} நாட்கள்: {amount}", "te": "\n• {bucket} రోజులు: {amount}"},
+    "btn_send_reminder": {"en": "Send reminder", "hi": "रिमाइंडर भेजें", "ta": "நினைவூட்டு", "te": "రిమైండర్ పంపు"},
+    "dues_none": {
+        "en": "Nobody owes you anything right now. 🎉", "hi": "अभी किसी पर कोई बकाया नहीं है। 🎉",
+        "ta": "இப்போது யாரும் உங்களுக்கு நிலுவை வைக்கவில்லை. 🎉", "te": "ప్రస్తుతం ఎవరూ మీకు బాకీ లేరు. 🎉",
+    },
+    "dues_header": {
+        "en": "*Dues: {total}* from {count} customers\n",
+        "hi": "*कुल बकाया: {total}* — {count} ग्राहक\n",
+        "ta": "*மொத்த நிலுவை: {total}* — {count} வாடிக்கையாளர்கள்\n",
+        "te": "*మొత్తం బాకీ: {total}* — {count} కస్టమర్లు\n",
+    },
+    "dues_more": {"en": "…and {n} more", "hi": "…और {n} ग्राहक", "ta": "…மேலும் {n} பேர்", "te": "…ఇంకా {n} మంది"},
+    "dues_footer": {
+        "en": "\nSend a name to see their account, or *remind <name>*.",
+        "hi": "\nकिसी का हिसाब देखने के लिए उसका नाम भेजें, या *remind <नाम>*।",
+        "ta": "\nகணக்கைப் பார்க்க பெயரை அனுப்பவும், அல்லது *remind <பெயர்>*.",
+        "te": "\nఖాతా చూడటానికి పేరు పంపండి, లేదా *remind <పేరు>*.",
+    },
+    "summary": {
+        "en": "📊 *{shop} — {date}*\nGiven on credit today: {given}\nCollected today: {collected}\n"
+              "Total dues: {dues} from {count} customers",
+        "hi": "📊 *{shop} — {date}*\nआज उधार दिया: {given}\nआज वसूली: {collected}\nकुल बकाया: {dues} — {count} ग्राहक",
+        "ta": "📊 *{shop} — {date}*\nஇன்று கடன் கொடுத்தது: {given}\nஇன்று வசூல்: {collected}\n"
+              "மொத்த நிலுவை: {dues} — {count} வாடிக்கையாளர்கள்",
+        "te": "📊 *{shop} — {date}*\nఈరోజు అప్పు ఇచ్చింది: {given}\nఈరోజు వసూలు: {collected}\n"
+              "మొత్తం బాకీ: {dues} — {count} కస్టమర్లు",
+    },
+    "promises_due": {"en": "\n\nPromises due today:", "hi": "\n\nआज के वादे:", "ta": "\n\nஇன்றைய வாக்குறுதிகள்:",
+                     "te": "\n\nఈరోజు వాగ్దానాలు:"},
+    "promise_kept": {"en": "• {name}: paid ✔️", "hi": "• {name}: जमा किया ✔️", "ta": "• {name}: செலுத்தினார் ✔️",
+                     "te": "• {name}: చెల్లించారు ✔️"},
+    "promise_broken": {"en": "• {name}: still owes {amount} ✗", "hi": "• {name}: अभी भी {amount} बकाया ✗",
+                       "ta": "• {name}: இன்னும் {amount} நிலுவை ✗", "te": "• {name}: ఇంకా {amount} బాకీ ✗"},
+    "upi_saved": {
+        "en": "✅ UPI ID saved: *{vpa}*\nPayment reminders will now include a *Pay now* button that opens the "
+              "customer's UPI app. Money goes straight to you.",
+        "hi": "✅ UPI ID सेव हुआ: *{vpa}*\nअब रिमाइंडर में *Pay now* बटन होगा जो ग्राहक का UPI ऐप खोलेगा। "
+              "पैसा सीधे आपके खाते में आएगा।",
+        "ta": "✅ UPI ID சேமிக்கப்பட்டது: *{vpa}*\nஇனி நினைவூட்டல்களில் *Pay now* பொத்தான் இருக்கும்; அது "
+              "வாடிக்கையாளரின் UPI ஆப்பைத் திறக்கும். பணம் நேரடியாக உங்களுக்கு வரும்.",
+        "te": "✅ UPI ID సేవ్ అయింది: *{vpa}*\nఇకపై రిమైండర్లలో *Pay now* బటన్ ఉంటుంది, అది కస్టమర్ UPI "
+              "యాప్‌ను తెరుస్తుంది. డబ్బు నేరుగా మీకే వస్తుంది.",
+    },
+    "limit_set": {"en": "✅ Credit limit for *{name}*: {amount}.", "hi": "✅ *{name}* की उधार सीमा: {amount}।",
+                  "ta": "✅ *{name}* கடன் வரம்பு: {amount}.", "te": "✅ *{name}* అప్పు పరిమితి: {amount}."},
+    "limit_over": {"en": "\n⚠️ Already over the limit (owes {amount}).",
+                   "hi": "\n⚠️ पहले से सीमा से ज़्यादा ({amount} बकाया)।",
+                   "ta": "\n⚠️ ஏற்கனவே வரம்பைத் தாண்டிவிட்டது ({amount} நிலுவை).",
+                   "te": "\n⚠️ ఇప్పటికే పరిమితి దాటింది ({amount} బాకీ)."},
+
+    # ---------------- reminders and promises ----------------
+    "remind_scheduled": {
+        "en": "⏰ I'll remind *{name}* on {when}.", "hi": "⏰ मैं *{name}* को {when} को रिमाइंडर भेजूँगा।",
+        "ta": "⏰ *{name}*-க்கு {when} அன்று நினைவூட்டுவேன்.", "te": "⏰ *{name}*కు {when}న రిమైండర్ పంపుతాను.",
+    },
+    "remind_sent": {
+        "en": "📤 Reminder sent to *{name}* for {amount} with a UPI pay link.",
+        "hi": "📤 *{name}* को {amount} का रिमाइंडर UPI लिंक के साथ भेज दिया।",
+        "ta": "📤 *{name}*-க்கு {amount} நினைவூட்டல் UPI இணைப்புடன் அனுப்பப்பட்டது.",
+        "te": "📤 *{name}*కు {amount} రిమైండర్ UPI లింక్‌తో పంపబడింది.",
+    },
+    "remind_late": {
+        "en": "🌙 It's late, so I'll send *{name}*'s reminder at 9 am.",
+        "hi": "🌙 अभी देर हो गई है, *{name}* को रिमाइंडर सुबह 9 बजे भेजूँगा।",
+        "ta": "🌙 இப்போது தாமதமாகிவிட்டது; *{name}*-க்கு காலை 9 மணிக்கு நினைவூட்டல் அனுப்புவேன்.",
+        "te": "🌙 ఇప్పుడు ఆలస్యం అయింది; *{name}*కు ఉదయం 9 గంటలకు రిమైండర్ పంపుతాను.",
+    },
+    "no_number": {
+        "en": "I don't have {name}'s WhatsApp number. Send: *add {name} 98XXXXXXXX*",
+        "hi": "मेरे पास {name} का WhatsApp नंबर नहीं है। भेजें: *add {name} 98XXXXXXXX*",
+        "ta": "{name}-இன் WhatsApp எண் என்னிடம் இல்லை. அனுப்பவும்: *add {name} 98XXXXXXXX*",
+        "te": "{name} WhatsApp నంబర్ నా దగ్గర లేదు. పంపండి: *add {name} 98XXXXXXXX*",
+    },
+    "opted_out": {
+        "en": "{name} asked not to get WhatsApp reminders, so I can't send one.",
+        "hi": "{name} ने WhatsApp रिमाइंडर बंद करवाए हैं, इसलिए मैं नहीं भेज सकता।",
+        "ta": "{name} WhatsApp நினைவூட்டல்களை நிறுத்தச் சொன்னார், எனவே அனுப்ப முடியாது.",
+        "te": "{name} WhatsApp రిమైండర్లు వద్దన్నారు, కాబట్టి పంపలేను.",
+    },
+    "no_consent": {
+        "en": "{name} hasn't agreed to WhatsApp reminders yet.",
+        "hi": "{name} ने अभी WhatsApp रिमाइंडर के लिए सहमति नहीं दी है।",
+        "ta": "{name} இன்னும் WhatsApp நினைவூட்டல்களுக்கு ஒப்புதல் தரவில்லை.",
+        "te": "{name} ఇంకా WhatsApp రిమైండర్లకు అంగీకరించలేదు.",
+    },
+    "no_upi": {
+        "en": "Add your UPI ID first so customers can pay you: *upi yourname@okaxis*",
+        "hi": "पहले अपना UPI ID जोड़ें ताकि ग्राहक आपको पैसे भेज सकें: *upi yourname@okaxis*",
+        "ta": "வாடிக்கையாளர்கள் பணம் செலுத்த முதலில் உங்கள் UPI ID-ஐச் சேர்க்கவும்: *upi yourname@okaxis*",
+        "te": "కస్టమర్లు మీకు చెల్లించడానికి ముందుగా మీ UPI ID జోడించండి: *upi yourname@okaxis*",
+    },
+    "no_dues": {"en": "{name} has nothing pending.", "hi": "{name} पर कोई बकाया नहीं है।",
+                "ta": "{name}-க்கு நிலுவை எதுவும் இல்லை.", "te": "{name}కు బాకీ ఏమీ లేదు."},
+    "promise_nothing": {
+        "en": "*{name}* has nothing pending, so there's no promise to track.",
+        "hi": "*{name}* पर कोई बकाया नहीं है, इसलिए वादा दर्ज करने की ज़रूरत नहीं।",
+        "ta": "*{name}*-க்கு நிலுவை இல்லை, எனவே வாக்குறுதி பதிவு தேவையில்லை.",
+        "te": "*{name}*కు బాకీ లేదు, కాబట్టి వాగ్దానం నమోదు అవసరం లేదు.",
+    },
+    "promise_noted": {
+        "en": "📝 Noted: *{name}* will pay {amount} by {date}.",
+        "hi": "📝 दर्ज किया: *{name}* {date} तक {amount} देंगे।",
+        "ta": "📝 பதிவு செய்யப்பட்டது: *{name}* {date}-க்குள் {amount} செலுத்துவார்.",
+        "te": "📝 నమోదు చేశాను: *{name}* {date} లోపు {amount} చెల్లిస్తారు.",
+    },
+    "promise_will_remind": {
+        "en": " I'll send them a reminder that morning.", "hi": " उस दिन सुबह मैं उन्हें रिमाइंडर भेजूँगा।",
+        "ta": " அன்று காலை அவருக்கு நினைவூட்டல் அனுப்புவேன்.", "te": " ఆ రోజు ఉదయం వారికి రిమైండర్ పంపుతాను.",
+    },
+    "task_set": {
+        "en": "⏰ OK, I'll remind you on {when}: _{text}_", "hi": "⏰ ठीक है, मैं आपको {when} को याद दिलाऊँगा: _{text}_",
+        "ta": "⏰ சரி, {when} அன்று உங்களுக்கு நினைவூட்டுவேன்: _{text}_",
+        "te": "⏰ సరే, {when}న మీకు గుర్తు చేస్తాను: _{text}_",
+    },
+    "task_due": {"en": "⏰ Reminder: {text}", "hi": "⏰ याद दिलाना: {text}", "ta": "⏰ நினைவூட்டல்: {text}",
+                 "te": "⏰ గుర్తు: {text}"},
+
+    # ---------------- bills ----------------
+    "bill_caption": {
+        "en": "🧾 Bill {number} · {name} · {amount}\n{status}", "hi": "🧾 बिल {number} · {name} · {amount}\n{status}",
+        "ta": "🧾 பில் {number} · {name} · {amount}\n{status}", "te": "🧾 బిల్ {number} · {name} · {amount}\n{status}",
+    },
+    "bill_paid": {"en": "Paid", "hi": "भुगतान हो गया", "ta": "செலுத்தப்பட்டது", "te": "చెల్లించబడింది"},
+    "bill_added": {"en": "Added to credit. {balance}", "hi": "उधार में जोड़ा गया। {balance}",
+                   "ta": "கடனில் சேர்க்கப்பட்டது. {balance}", "te": "అప్పులో చేర్చబడింది. {balance}"},
+    "bill_sent": {"en": "📤 Bill sent to {name} on WhatsApp.", "hi": "📤 बिल {name} को WhatsApp पर भेज दिया।",
+                  "ta": "📤 பில் {name}-க்கு WhatsApp-இல் அனுப்பப்பட்டது.",
+                  "te": "📤 బిల్ {name}కు WhatsAppలో పంపబడింది."},
+
+    # ---------------- undo, buttons, payments ----------------
+    "undo_none": {"en": "Nothing to undo from the last 24 hours.", "hi": "पिछले 24 घंटों में रद्द करने को कुछ नहीं है।",
+                  "ta": "கடந்த 24 மணி நேரத்தில் ரத்து செய்ய எதுவும் இல்லை.",
+                  "te": "గత 24 గంటల్లో రద్దు చేయడానికి ఏమీ లేదు."},
+    "undo_done": {"en": "↩️ Cancelled: *{name}* {amount} {kind}.", "hi": "↩️ रद्द किया: *{name}* {amount} {kind}।",
+                  "ta": "↩️ ரத்து செய்யப்பட்டது: *{name}* {amount} {kind}.",
+                  "te": "↩️ రద్దు చేయబడింది: *{name}* {amount} {kind}."},
+    "choice_expired": {"en": "That choice has expired. Please send the command again.",
+                       "hi": "यह विकल्प अब मान्य नहीं है। कृपया दोबारा भेजें।",
+                       "ta": "இந்தத் தேர்வு காலாவதியானது. மீண்டும் அனுப்பவும்.",
+                       "te": "ఈ ఎంపిక గడువు ముగిసింది. దయచేసి మళ్ళీ పంపండి."},
+    "customer_not_found": {"en": "That customer wasn't found.", "hi": "वह ग्राहक नहीं मिला।",
+                           "ta": "அந்த வாடிக்கையாளர் கிடைக்கவில்லை.", "te": "ఆ కస్టమర్ కనబడలేదు."},
+    "payment_handled": {"en": "This payment was already handled.", "hi": "यह भुगतान पहले ही दर्ज हो चुका है।",
+                        "ta": "இந்தக் கட்டணம் ஏற்கனவே கையாளப்பட்டது.", "te": "ఈ చెల్లింపు ఇప్పటికే నమోదైంది."},
+    "payment_denied": {
+        "en": "OK, not recorded. *{name}* still owes {amount}.", "hi": "ठीक है, दर्ज नहीं किया। *{name}* पर अभी भी {amount} बकाया है।",
+        "ta": "சரி, பதிவு செய்யவில்லை. *{name}* இன்னும் {amount} நிலுவை.",
+        "te": "సరే, నమోదు చేయలేదు. *{name}* ఇంకా {amount} బాకీ.",
+    },
+    "payment_settled": {
+        "en": "*{name}*'s account is already settled, so I didn't record it again.",
+        "hi": "*{name}* का हिसाब पहले से साफ़ है, इसलिए दोबारा दर्ज नहीं किया।",
+        "ta": "*{name}* கணக்கு ஏற்கனவே தீர்ந்துவிட்டது, மீண்டும் பதிவு செய்யவில்லை.",
+        "te": "*{name}* ఖాతా ఇప్పటికే సెటిల్ అయింది, మళ్ళీ నమోదు చేయలేదు.",
+    },
+    "payment_recorded": {
+        "en": "✅ Recorded: *{name}* paid {amount}.", "hi": "✅ दर्ज किया: *{name}* ने {amount} जमा किए।",
+        "ta": "✅ பதிவு: *{name}* {amount} செலுத்தினார்.", "te": "✅ నమోదు: *{name}* {amount} చెల్లించారు.",
+    },
+    "owner_payment_claim": {
+        "en": "💰 *{name}* says they paid {amount}. Please check your UPI app.",
+        "hi": "💰 *{name}* का कहना है कि उन्होंने {amount} भेज दिए। कृपया अपना UPI ऐप देखें।",
+        "ta": "💰 *{name}* {amount} செலுத்தியதாகச் சொல்கிறார். உங்கள் UPI ஆப்பைச் சரிபார்க்கவும்.",
+        "te": "💰 *{name}* {amount} చెల్లించానని చెబుతున్నారు. మీ UPI యాప్ చూడండి.",
+    },
+    "owner_claim_q": {"en": "\n\nDid you receive it?", "hi": "\n\nक्या पैसा मिल गया?", "ta": "\n\nபணம் வந்ததா?",
+                      "te": "\n\nడబ్బు అందిందా?"},
+    "owner_claim_howto": {
+        "en": " If you got it, send: {name} paid {rupees}", "hi": " अगर मिल गया हो तो भेजें: {name} paid {rupees}",
+        "ta": " பணம் வந்திருந்தால் அனுப்பவும்: {name} paid {rupees}",
+        "te": " డబ్బు అందితే పంపండి: {name} paid {rupees}",
+    },
+    "btn_received": {"en": "Yes, received", "hi": "हाँ, मिल गया", "ta": "ஆம், வந்தது", "te": "అవును, అందింది"},
+    "btn_not_received": {"en": "Not received", "hi": "नहीं मिला", "ta": "வரவில்லை", "te": "అందలేదు"},
+    "owner_promise_note": {
+        "en": "📝 {name} promised to pay {amount} by {date}.", "hi": "📝 {name} ने {date} तक {amount} देने का वादा किया।",
+        "ta": "📝 {name} {date}-க்குள் {amount} செலுத்துவதாக வாக்களித்தார்.",
+        "te": "📝 {name} {date} లోపు {amount} చెల్లిస్తానని మాట ఇచ్చారు.",
+    },
+    "delivery_failed": {
+        "en": "⚠️ A message to *{name}* (+{wa_id}) could not be delivered. Their number may not be on WhatsApp — "
+              "please check it.",
+        "hi": "⚠️ *{name}* (+{wa_id}) को मैसेज नहीं पहुँच सका। शायद यह नंबर WhatsApp पर नहीं है — कृपया जाँचें।",
+        "ta": "⚠️ *{name}* (+{wa_id})-க்கு செய்தி சேரவில்லை. அந்த எண் WhatsApp-இல் இல்லாமல் இருக்கலாம் — சரிபார்க்கவும்.",
+        "te": "⚠️ *{name}* (+{wa_id})కు మెసేజ్ చేరలేదు. ఆ నంబర్ WhatsAppలో లేకపోవచ్చు — దయచేసి చూడండి.",
+    },
+
+    # ---------------- voice, AI confirmations, language ----------------
+    "voice_heard": {"en": "🎤 I heard: _{text}_", "hi": "🎤 मैंने सुना: _{text}_", "ta": "🎤 நான் கேட்டது: _{text}_",
+                    "te": "🎤 నేను విన్నది: _{text}_"},
+    "voice_failed": {
+        "en": "Sorry, I couldn't understand that voice note. Please speak clearly (under 30 seconds) or type it.",
+        "hi": "माफ़ कीजिए, वॉइस नोट समझ नहीं आया। साफ़ बोलें (30 सेकंड से कम) या टाइप करें।",
+        "ta": "மன்னிக்கவும், குரல் பதிவு புரியவில்லை. தெளிவாகப் பேசவும் (30 வினாடிக்குள்) அல்லது தட்டச்சு செய்யவும்.",
+        "te": "క్షమించండి, వాయిస్ నోట్ అర్థం కాలేదు. స్పష్టంగా మాట్లాడండి (30 సెకన్ల లోపు) లేదా టైప్ చేయండి.",
+    },
+    "photo_soon": {
+        "en": "Bill photos are coming soon. For now, please type or send a voice note — for example *Ramesh 500*.",
+        "hi": "बिल की फ़ोटो की सुविधा जल्द आ रही है। अभी टाइप करें या वॉइस नोट भेजें — जैसे *रमेश 500*।",
+        "ta": "பில் புகைப்பட வசதி விரைவில் வரும். இப்போது தட்டச்சு செய்யவும் அல்லது குரல் பதிவு அனுப்பவும் — எ.கா. *ரமேஷ் 500*.",
+        "te": "బిల్ ఫోటో సౌకర్యం త్వరలో వస్తుంది. ఇప్పుడు టైప్ చేయండి లేదా వాయిస్ నోట్ పంపండి — ఉదా. *రమేష్ 500*.",
+    },
+    "confirm_q": {"en": "Shall I do this?\n{what}", "hi": "क्या यह करूँ?\n{what}", "ta": "இதைச் செய்யட்டுமா?\n{what}",
+                  "te": "ఇది చేయనా?\n{what}"},
+    "confirm_cancelled": {"en": "OK, cancelled. Nothing was changed.", "hi": "ठीक है, रद्द किया। कुछ नहीं बदला।",
+                          "ta": "சரி, ரத்து செய்யப்பட்டது. எதுவும் மாற்றப்படவில்லை.",
+                          "te": "సరే, రద్దు చేశాను. ఏమీ మారలేదు."},
+    "desc_credit": {"en": "• {name}: {amount} on credit{note}", "hi": "• {name}: {amount} उधार{note}",
+                    "ta": "• {name}: {amount} கடன்{note}", "te": "• {name}: {amount} అప్పు{note}"},
+    "desc_payment": {"en": "• {name} paid {amount}{note}", "hi": "• {name} ने {amount} जमा किए{note}",
+                     "ta": "• {name} {amount} செலுத்தினார்{note}", "te": "• {name} {amount} చెల్లించారు{note}"},
+    "desc_bill": {"en": "• Bill for {name}: {items} = {amount}{paid}", "hi": "• {name} का बिल: {items} = {amount}{paid}",
+                  "ta": "• {name}-க்கான பில்: {items} = {amount}{paid}", "te": "• {name}కు బిల్: {items} = {amount}{paid}"},
+    "desc_remind": {"en": "• Send {name} a payment reminder{when}", "hi": "• {name} को भुगतान रिमाइंडर भेजें{when}",
+                    "ta": "• {name}-க்கு கட்டண நினைவூட்டல் அனுப்பு{when}", "te": "• {name}కు చెల్లింపు రిమైండర్ పంపు{when}"},
+    "desc_promise": {"en": "• {name} will pay by {date}", "hi": "• {name} {date} तक देंगे",
+                     "ta": "• {name} {date}-க்குள் செலுத்துவார்", "te": "• {name} {date} లోపు చెల్లిస్తారు"},
+    "desc_limit": {"en": "• Credit limit for {name}: {amount}", "hi": "• {name} की उधार सीमा: {amount}",
+                   "ta": "• {name} கடன் வரம்பு: {amount}", "te": "• {name} అప్పు పరిమితి: {amount}"},
+    "desc_add": {"en": "• Save {name}: {phone}", "hi": "• {name} का नंबर सेव करें: {phone}",
+                 "ta": "• {name} எண்ணைச் சேமி: {phone}", "te": "• {name} నంబర్ సేవ్ చేయి: {phone}"},
+    "desc_upi": {"en": "• Set UPI ID: {vpa}", "hi": "• UPI ID: {vpa}", "ta": "• UPI ID: {vpa}", "te": "• UPI ID: {vpa}"},
+    "desc_undo": {"en": "• Cancel your last entry", "hi": "• आख़िरी एंट्री रद्द करें", "ta": "• கடைசி பதிவை ரத்து செய்",
+                  "te": "• చివరి ఎంట్రీ రద్దు చేయి"},
+    "language_set": {"en": "✅ I'll reply in English from now on.", "hi": "✅ अब से मैं हिंदी में जवाब दूँगा।",
+                     "ta": "✅ இனி தமிழில் பதில் சொல்வேன்.", "te": "✅ ఇకపై తెలుగులో సమాధానం ఇస్తాను."},
+    "support_rate": {"en": "Did this help?", "hi": "क्या इससे मदद मिली?", "ta": "இது உதவியதா?", "te": "ఇది సహాయపడిందా?"},
+    "btn_helpful": {"en": "👍 Yes", "hi": "👍 हाँ", "ta": "👍 ஆம்", "te": "👍 అవును"},
+    "btn_not_helpful": {"en": "👎 No", "hi": "👎 नहीं", "ta": "👎 இல்லை", "te": "👎 లేదు"},
+    "support_thanks": {"en": "Thanks for telling us! 🙏", "hi": "बताने के लिए धन्यवाद! 🙏", "ta": "தெரிவித்ததற்கு நன்றி! 🙏",
+                       "te": "తెలియజేసినందుకు ధన్యవాదాలు! 🙏"},
+    "support_sorry": {
+        "en": "Sorry about that. I've passed this to our team and they'll get back to you.",
+        "hi": "माफ़ कीजिए। मैंने यह हमारी टीम को भेज दिया है, वे आपसे संपर्क करेंगे।",
+        "ta": "மன்னிக்கவும். இதை எங்கள் குழுவிடம் அனுப்பியுள்ளேன்; அவர்கள் உங்களைத் தொடர்புகொள்வார்கள்.",
+        "te": "క్షమించండి. దీన్ని మా టీమ్‌కు పంపాను; వారు మిమ్మల్ని సంప్రదిస్తారు.",
+    },
+    "support_unavailable": {
+        "en": "Sorry, I can't answer that right now. I've noted your question and our team will reply.",
+        "hi": "माफ़ कीजिए, अभी इसका जवाब नहीं दे सकता। आपका सवाल दर्ज कर लिया है, हमारी टीम जवाब देगी।",
+        "ta": "மன்னிக்கவும், இப்போது பதில் சொல்ல முடியவில்லை. உங்கள் கேள்வியைப் பதிவு செய்துள்ளேன்; எங்கள் குழு பதில் தரும்.",
+        "te": "క్షమించండి, ఇప్పుడు దీనికి సమాధానం ఇవ్వలేను. మీ ప్రశ్న నమోదు చేశాను; మా టీమ్ సమాధానం ఇస్తుంది.",
+    },
+
+    # ---------------- onboarding ----------------
+    "onb_welcome": {
+        "en": "Namaste! 🙏 I'm *BizSaathi*, your business assistant on WhatsApp.\n\nI keep your credit book "
+              "(udhaar), send payment reminders with UPI links, make bills and remind you of what's due — all "
+              "right here in WhatsApp. You can type or send voice notes, in English, Hindi, Tamil or Telugu.\n\n"
+              "Let's set you up in under 2 minutes. *What kind of business do you run?*",
+        "hi": "नमस्ते! 🙏 मैं *BizSaathi* हूँ, WhatsApp पर आपका बिज़नेस सहायक।\n\nमैं आपका उधार खाता रखता हूँ, "
+              "UPI लिंक के साथ भुगतान रिमाइंडर भेजता हूँ, बिल बनाता हूँ और ज़रूरी काम याद दिलाता हूँ — सब कुछ यहीं "
+              "WhatsApp पर। आप टाइप करें या वॉइस नोट भेजें।\n\n2 मिनट में शुरू करते हैं। *आपका बिज़नेस किस तरह का है?*",
+        "ta": "வணக்கம்! 🙏 நான் *BizSaathi*, WhatsApp-இல் உங்கள் வணிக உதவியாளர்.\n\nஉங்கள் கடன் கணக்கைப் "
+              "பராமரிப்பேன், UPI இணைப்புடன் கட்டண நினைவூட்டல்கள் அனுப்புவேன், பில் தயாரிப்பேன், செய்ய வேண்டியவற்றை "
+              "நினைவூட்டுவேன் — எல்லாமே இங்கே WhatsApp-இல். தட்டச்சு செய்யலாம் அல்லது குரல் பதிவு அனுப்பலாம்.\n\n"
+              "2 நிமிடத்தில் தொடங்கலாம். *உங்கள் வணிகம் எந்த வகை?*",
+        "te": "నమస్తే! 🙏 నేను *BizSaathi*, WhatsAppలో మీ వ్యాపార సహాయకుడిని.\n\nమీ అప్పుల ఖాతా నిర్వహిస్తాను, "
+              "UPI లింక్‌తో చెల్లింపు రిమైండర్లు పంపుతాను, బిల్లులు తయారు చేస్తాను, చేయాల్సినవి గుర్తు చేస్తాను — "
+              "అన్నీ ఇక్కడే WhatsAppలో. టైప్ చేయవచ్చు లేదా వాయిస్ నోట్ పంపవచ్చు.\n\n2 నిమిషాల్లో మొదలుపెడదాం. "
+              "*మీ వ్యాపారం ఏ రకం?*",
+    },
+    "onb_pick_again": {"en": "Please pick one of these:", "hi": "कृपया इनमें से एक चुनें:",
+                       "ta": "இவற்றில் ஒன்றைத் தேர்ந்தெடுக்கவும்:", "te": "దయచేసి వీటిలో ఒకటి ఎంచుకోండి:"},
+    "onb_list_button": {"en": "Business type", "hi": "बिज़नेस का प्रकार", "ta": "வணிக வகை", "te": "వ్యాపార రకం"},
+    "seg_retail": {"en": "Retail shop", "hi": "दुकान (रिटेल)", "ta": "சில்லறைக் கடை", "te": "రిటైల్ షాప్"},
+    "seg_retail_d": {"en": "Kirana, medical, clothes, hardware…", "hi": "किराना, मेडिकल, कपड़े, हार्डवेयर…",
+                     "ta": "மளிகை, மருந்து, துணி, ஹார்ட்வேர்…", "te": "కిరాణా, మెడికల్, బట్టలు, హార్డ్‌వేర్…"},
+    "seg_wholesale": {"en": "Wholesaler", "hi": "होलसेलर", "ta": "மொத்த வியாபாரி", "te": "హోల్‌సేల్ వ్యాపారి"},
+    "seg_wholesale_d": {"en": "Distributor or trader selling to shops", "hi": "दुकानों को माल बेचने वाले",
+                        "ta": "கடைகளுக்கு விற்கும் விநியோகஸ்தர்", "te": "షాపులకు అమ్మే డిస్ట్రిబ్యూటర్"},
+    "seg_real_estate": {"en": "Real-estate agent", "hi": "प्रॉपर्टी एजेंट", "ta": "ரியல் எஸ்டேட் முகவர்",
+                        "te": "రియల్ ఎస్టేట్ ఏజెంట్"},
+    "seg_real_estate_d": {"en": "Property broker or agent", "hi": "प्रॉपर्टी ब्रोकर", "ta": "சொத்து தரகர்",
+                          "te": "ప్రాపర్టీ బ్రోకర్"},
+    "seg_clinic": {"en": "Clinic / hospital", "hi": "क्लिनिक / अस्पताल", "ta": "கிளினிக் / மருத்துவமனை",
+                   "te": "క్లినిక్ / ఆసుపత్రి"},
+    "seg_clinic_d": {"en": "Clinic, nursing home, small hospital", "hi": "क्लिनिक, नर्सिंग होम, छोटा अस्पताल",
+                     "ta": "கிளினிக், நர்சிங் ஹோம், சிறிய மருத்துவமனை", "te": "క్లినిక్, నర్సింగ్ హోమ్, చిన్న ఆసుపత్రి"},
+    "onb_ask_name": {"en": "Great — {label}. *What's your business name?*", "hi": "बढ़िया — {label}। *आपके बिज़नेस का नाम क्या है?*",
+                     "ta": "அருமை — {label}. *உங்கள் வணிகத்தின் பெயர் என்ன?*", "te": "బాగుంది — {label}. *మీ వ్యాపారం పేరు ఏమిటి?*"},
+    "onb_bad_name": {"en": "Please type your business name (for example: *Sri Lakshmi Stores*).",
+                     "hi": "कृपया अपने बिज़नेस का नाम लिखें (जैसे: *श्री लक्ष्मी स्टोर्स*)।",
+                     "ta": "உங்கள் வணிகப் பெயரை எழுதவும் (எ.கா: *ஸ்ரீ லட்சுமி ஸ்டோர்ஸ்*).",
+                     "te": "మీ వ్యాపారం పేరు రాయండి (ఉదా: *శ్రీ లక్ష్మి స్టోర్స్*)."},
+    "onb_ask_city": {"en": "*{name}* 👍  Which *city or town* are you in?", "hi": "*{name}* 👍  आप किस *शहर या कस्बे* में हैं?",
+                     "ta": "*{name}* 👍  நீங்கள் எந்த *நகரம் அல்லது ஊரில்* இருக்கிறீர்கள்?",
+                     "te": "*{name}* 👍  మీరు ఏ *నగరం లేదా ఊరిలో* ఉన్నారు?"},
+    "onb_bad_city": {"en": "Please type your city or town.", "hi": "कृपया अपना शहर या कस्बा लिखें।",
+                     "ta": "உங்கள் நகரம் அல்லது ஊரை எழுதவும்.", "te": "దయచేసి మీ నగరం లేదా ఊరు రాయండి."},
+    "onb_ready": {
+        "en": "🎉 *{name}* is ready! Your 14-day free trial has started.\n\nTry it now — send:\n*Ramesh 500*\n"
+              "(that records ₹500 credit for Ramesh)\n\nThen set your UPI ID so customers can pay you from "
+              "reminders:\n*upi yourname@okaxis*\n\nOnly add customers who agreed to get WhatsApp messages from "
+              "your business.\nSend *help* any time to see everything I can do.",
+        "hi": "🎉 *{name}* तैयार है! आपका 14 दिन का फ़्री ट्रायल शुरू हो गया।\n\nअभी आज़माएँ — भेजें:\n*रमेश 500*\n"
+              "(इससे रमेश के नाम ₹500 उधार दर्ज होगा)\n\nफिर अपना UPI ID जोड़ें ताकि ग्राहक रिमाइंडर से सीधे पैसे भेज "
+              "सकें:\n*upi yourname@okaxis*\n\nसिर्फ़ उन्हीं ग्राहकों को जोड़ें जिन्होंने WhatsApp मैसेज के लिए हाँ कहा "
+              "है।\nसब सुविधाएँ देखने के लिए कभी भी *help* भेजें।",
+        "ta": "🎉 *{name}* தயார்! உங்கள் 14 நாள் இலவச சோதனை தொடங்கியது.\n\nஇப்போதே முயற்சிக்கவும் — அனுப்பவும்:\n"
+              "*ரமேஷ் 500*\n(ரமேஷ் பெயரில் ₹500 கடன் பதிவாகும்)\n\nபிறகு உங்கள் UPI ID-ஐச் சேர்க்கவும், அப்போது "
+              "வாடிக்கையாளர்கள் நினைவூட்டலில் இருந்தே பணம் செலுத்தலாம்:\n*upi yourname@okaxis*\n\nWhatsApp செய்திகளுக்கு "
+              "ஒப்புக்கொண்ட வாடிக்கையாளர்களை மட்டும் சேர்க்கவும்.\nஎல்லா வசதிகளையும் பார்க்க எப்போது வேண்டுமானாலும் *help* அனுப்பவும்.",
+        "te": "🎉 *{name}* సిద్ధం! మీ 14 రోజుల ఉచిత ట్రయల్ మొదలైంది.\n\nఇప్పుడే ప్రయత్నించండి — పంపండి:\n*రమేష్ 500*\n"
+              "(రమేష్ పేరు మీద ₹500 అప్పు నమోదవుతుంది)\n\nతర్వాత మీ UPI ID జోడించండి, కస్టమర్లు రిమైండర్ నుండే "
+              "చెల్లించవచ్చు:\n*upi yourname@okaxis*\n\nWhatsApp మెసేజ్‌లకు అంగీకరించిన కస్టమర్లను మాత్రమే జోడించండి.\n"
+              "అన్ని సౌకర్యాలు చూడటానికి ఎప్పుడైనా *help* పంపండి.",
+    },
+    "onb_soon": {
+        "en": "\n\nFull features for {label} are coming soon. Until then you can use the credit book, reminders and bills.",
+        "hi": "\n\n{label} के लिए पूरी सुविधाएँ जल्द आ रही हैं। तब तक आप उधार खाता, रिमाइंडर और बिल इस्तेमाल कर सकते हैं।",
+        "ta": "\n\n{label}-க்கான முழு வசதிகள் விரைவில் வரும். அதுவரை கடன் கணக்கு, நினைவூட்டல், பில் பயன்படுத்தலாம்.",
+        "te": "\n\n{label}కు పూర్తి సౌకర్యాలు త్వరలో వస్తాయి. అప్పటివరకు అప్పుల ఖాతా, రిమైండర్లు, బిల్లులు వాడుకోవచ్చు.",
+    },
+
+    # ---------------- shop's customers ----------------
+    "cust_expired": {"en": "Sorry, this link has expired.", "hi": "माफ़ कीजिए, यह लिंक अब मान्य नहीं है।",
+                     "ta": "மன்னிக்கவும், இந்த இணைப்பு காலாவதியானது.", "te": "క్షమించండి, ఈ లింక్ గడువు ముగిసింది."},
+    "cust_when_pay": {"en": "No problem. When will you pay?", "hi": "कोई बात नहीं। आप कब भुगतान करेंगे?",
+                      "ta": "பரவாயில்லை. எப்போது செலுத்துவீர்கள்?", "te": "పర్వాలేదు. ఎప్పుడు చెల్లిస్తారు?"},
+    "cust_choose_day": {"en": "Choose a day", "hi": "दिन चुनें", "ta": "நாளைத் தேர்வு செய்", "te": "రోజు ఎంచుకోండి"},
+    "day_1": {"en": "Tomorrow", "hi": "कल", "ta": "நாளை", "te": "రేపు"},
+    "day_3": {"en": "In 3 days", "hi": "3 दिन में", "ta": "3 நாட்களில்", "te": "3 రోజుల్లో"},
+    "day_7": {"en": "In a week", "hi": "एक हफ़्ते में", "ta": "ஒரு வாரத்தில்", "te": "ఒక వారంలో"},
+    "cust_stopped": {
+        "en": "You won't get any more reminders or bills on WhatsApp from these shops. Reply *START REMINDERS* if "
+              "you change your mind.",
+        "hi": "अब आपको इन दुकानों से WhatsApp पर रिमाइंडर या बिल नहीं आएँगे। फिर से चाहें तो *START REMINDERS* भेजें।",
+        "ta": "இனி இந்தக் கடைகளிலிருந்து WhatsApp-இல் நினைவூட்டல்களோ பில்களோ வராது. மனம் மாறினால் *START REMINDERS* அனுப்பவும்.",
+        "te": "ఇకపై ఈ షాపుల నుండి WhatsAppలో రిమైండర్లు లేదా బిల్లులు రావు. మళ్ళీ కావాలంటే *START REMINDERS* పంపండి.",
+    },
+    "cust_resumed": {"en": "Done — you'll get reminders and bills on WhatsApp again.",
+                     "hi": "हो गया — आपको फिर से WhatsApp पर रिमाइंडर और बिल मिलेंगे।",
+                     "ta": "முடிந்தது — மீண்டும் WhatsApp-இல் நினைவூட்டல்களும் பில்களும் வரும்.",
+                     "te": "అయింది — మళ్ళీ WhatsAppలో రిమైండర్లు, బిల్లులు వస్తాయి."},
+    "cust_generic": {
+        "en": "This number sends reminders and bills for {names}. For anything else, please contact the shop "
+              "directly.\n\nReply *STOP* to stop these messages. Own a business? Reply *JOIN* to try BizSaathi free.",
+        "hi": "यह नंबर {names} की ओर से रिमाइंडर और बिल भेजता है। किसी और बात के लिए कृपया सीधे दुकान से संपर्क करें।\n\n"
+              "ये मैसेज बंद करने के लिए *STOP* भेजें। आपका अपना बिज़नेस है? BizSaathi फ़्री आज़माने के लिए *JOIN* भेजें।",
+        "ta": "இந்த எண் {names} சார்பாக நினைவூட்டல்களும் பில்களும் அனுப்புகிறது. மற்ற விஷயங்களுக்கு நேரடியாகக் "
+              "கடையைத் தொடர்புகொள்ளவும்.\n\nஇந்தச் செய்திகளை நிறுத்த *STOP* அனுப்பவும். சொந்த வணிகம் உள்ளதா? "
+              "BizSaathi-ஐ இலவசமாக முயற்சிக்க *JOIN* அனுப்பவும்.",
+        "te": "ఈ నంబర్ {names} తరఫున రిమైండర్లు, బిల్లులు పంపుతుంది. మిగతా విషయాలకు నేరుగా షాపును సంప్రదించండి.\n\n"
+              "ఈ మెసేజ్‌లు ఆపడానికి *STOP* పంపండి. మీకు సొంత వ్యాపారం ఉందా? BizSaathi ఉచితంగా ప్రయత్నించడానికి *JOIN* పంపండి.",
+    },
+    "cust_thanks_paid": {
+        "en": "Thank you! 🙏 We've told {shop}. They'll confirm once they see the payment.",
+        "hi": "धन्यवाद! 🙏 हमने {shop} को बता दिया है। पैसा देखकर वे पुष्टि करेंगे।",
+        "ta": "நன்றி! 🙏 {shop}-க்குத் தெரிவித்துவிட்டோம். பணம் வந்ததைப் பார்த்ததும் உறுதிசெய்வார்கள்.",
+        "te": "ధన్యవాదాలు! 🙏 {shop}కు తెలియజేశాము. డబ్బు చూసిన తర్వాత వారు నిర్ధారిస్తారు.",
+    },
+    "cust_settled": {"en": "Your account is already settled. Thank you! 🙏", "hi": "आपका हिसाब पहले से साफ़ है। धन्यवाद! 🙏",
+                     "ta": "உங்கள் கணக்கு ஏற்கனவே தீர்ந்துவிட்டது. நன்றி! 🙏", "te": "మీ ఖాతా ఇప్పటికే సెటిల్ అయింది. ధన్యవాదాలు! 🙏"},
+    "cust_promise_noted": {"en": "Thank you, noted for {date}. 🙏", "hi": "धन्यवाद, {date} के लिए दर्ज कर लिया। 🙏",
+                           "ta": "நன்றி, {date}-க்குப் பதிவு செய்யப்பட்டது. 🙏", "te": "ధన్యవాదాలు, {date}కు నమోదు చేశాను. 🙏"},
+}

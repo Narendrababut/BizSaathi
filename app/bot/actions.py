@@ -8,17 +8,10 @@ from app.bot.outbox import Outbox
 from app.dates import QUIET_END, QUIET_START, quiet_adjust, to_ist
 from app.engines import credit
 from app.engines.schedule import schedule
+from app.i18n import tr
 from app.models import Business, Contact
 from app.money import format_inr
 from app.payments.upi import create_paylink
-
-REASONS = {
-    "no_number": "I don't have {name}'s WhatsApp number. Send: *add {name} 98XXXXXXXX*",
-    "opted_out": "{name} asked not to get WhatsApp reminders, so I can't send one.",
-    "no_consent": "{name} hasn't agreed to WhatsApp reminders yet.",
-    "no_upi": "Add your UPI ID first so customers can pay you: *upi yourname@okaxis*",
-    "no_dues": "{name} has nothing pending.",
-}
 
 
 def in_quiet_hours(now: datetime) -> bool:
@@ -28,7 +21,7 @@ def in_quiet_hours(now: datetime) -> bool:
 
 def send_payment_reminder(session: Session, ob: Outbox, business: Business, contact: Contact,
                           now: datetime, promise_id: int | None = None) -> str:
-    """Returns 'sent', 'scheduled' (quiet hours) or a reason key from REASONS."""
+    """Returns 'sent', 'scheduled' (quiet hours) or a reason key for reason_text()."""
     if not contact.wa_id:
         return "no_number"
     if contact.opted_out_at:
@@ -53,5 +46,6 @@ def send_payment_reminder(session: Session, ob: Outbox, business: Business, cont
     return "sent"
 
 
-def reason_text(reason: str, contact: Contact) -> str:
-    return REASONS[reason].format(name=contact.name.split()[0] if contact.name else "this customer")
+def reason_text(reason: str, contact: Contact, lang: str) -> str:
+    """reason is one of: no_number, opted_out, no_consent, no_upi, no_dues (keys in app/bot/strings.py)."""
+    return tr(reason, lang, name=contact.name.split()[0] if contact.name else "?")

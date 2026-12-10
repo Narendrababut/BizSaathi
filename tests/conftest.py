@@ -35,6 +35,9 @@ class FakeWA:
         self.uploads.append((filename, data))
         return f"media{len(self.uploads)}"
 
+    def download_media(self, media_id):
+        return b"OggS-fake-audio", "audio/ogg; codecs=opus"
+
     # helpers for assertions
     def to(self, wa_id):
         return [m for t, m in self.sent if t == wa_id]

@@ -2,7 +2,7 @@
 
 import logging
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -12,7 +12,8 @@ from app.bot.outbox import Outbox, Sender
 from app.bot.owner import promise_due_lines, summary_text
 from app.dates import ist_today, to_ist
 from app.engines.schedule import claim_due, finish
-from app.models import Business, Contact, LedgerEntry, PaymentPromise, ScheduledJob
+from app.i18n import tr
+from app.models import Business, Contact, LedgerEntry, MessageLog, PaymentPromise, ScheduledJob
 
 log = logging.getLogger(__name__)
 SUMMARY_HOUR = 20
@@ -23,6 +24,7 @@ class TickResult:
     jobs_done: int = 0
     jobs_failed: int = 0
     summaries: int = 0
+    delivery_alerts: int = 0
 
 
 def run_tick(session: Session, sender: Sender, now: datetime) -> TickResult:
@@ -39,6 +41,7 @@ def run_tick(session: Session, sender: Sender, now: datetime) -> TickResult:
             job = session.get(ScheduledJob, job.id)
             finish(session, job, now, repr(e))
             out.jobs_failed += 1
+    out.delivery_alerts = _delivery_alerts(session, ob, now)
     if to_ist(now).hour >= SUMMARY_HOUR:
         out.summaries = _daily_summaries(session, ob, now)
     return out
@@ -47,7 +50,7 @@ def run_tick(session: Session, sender: Sender, now: datetime) -> TickResult:
 def _run_job(session: Session, ob: Outbox, job: ScheduledJob, now: datetime) -> None:
     business = session.get(Business, job.business_id)
     if job.kind == "owner_task":
-        ob.notify_owner(business, f"⏰ Reminder: {job.payload['text']}")
+        ob.notify_owner(business, tr("task_due", business.language, text=job.payload["text"]))
     elif job.kind == "customer_reminder":
         contact = session.get(Contact, job.payload["contact_id"])
         promise_id = job.payload.get("promise_id")
@@ -74,7 +77,7 @@ def _daily_summaries(session: Session, ob: Outbox, now: datetime) -> int:
             body = summary_text(session, b, today)
             promises = promise_due_lines(session, b, today)
             if promises:
-                body += "\n\nPromises due today:\n" + "\n".join(promises)
+                body += tr("promises_due", b.language) + "\n" + "\n".join(promises)
             ob.notify_owner(b, body)
             b.last_summary_on = today
             session.commit()
@@ -82,4 +85,25 @@ def _daily_summaries(session: Session, ob: Outbox, now: datetime) -> int:
         except Exception:  # noqa: BLE001
             session.rollback()
             log.exception("summary for business %s failed", b.id)
+    return n
+
+
+def _delivery_alerts(session: Session, ob: Outbox, now: datetime) -> int:
+    """Proactive help: tell the owner when a message to one of their customers could not be delivered."""
+    failed = session.scalars(select(MessageLog).where(
+        MessageLog.direction == "out", MessageLog.status == "failed", MessageLog.alerted.is_(False),
+        MessageLog.business_id.is_not(None), MessageLog.created_at >= now - timedelta(days=2))).all()
+    n = 0
+    for m in failed:
+        m.alerted = True
+        b = session.get(Business, m.business_id)
+        contact = session.scalar(select(Contact).where(Contact.business_id == b.id, Contact.wa_id == m.peer_wa_id))
+        if contact is None:  # a failed message to the owner themselves
+            continue
+        try:
+            ob.notify_owner(b, tr("delivery_failed", b.language, name=contact.name, wa_id=contact.wa_id))
+            n += 1
+        except Exception:  # noqa: BLE001
+            log.exception("delivery alert for business %s failed", b.id)
+    session.commit()
     return n

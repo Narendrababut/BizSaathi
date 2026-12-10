@@ -11,6 +11,7 @@ dependencies = [
     "psycopg[binary]>=3.2",
     "fpdf2>=2.8",
     "segno>=1.6",
+    "anthropic>=2.19",
 ]
 
 [project.optional-dependencies]
@@ -31,6 +32,8 @@ select = ["E", "F", "I", "B", "UP"]
 
 [tool.ruff.lint.per-file-ignores]
 "app/payments/upi.py" = ["E501"]  # inline HTML page
+"app/bot/strings.py" = ["E501"]  # translated messages
+"app/bot/templates.py" = ["E501"]
 
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Header"]

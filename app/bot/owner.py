@@ -1,237 +1,314 @@
-"""Owner commands: credit book, customers, reminders, promises, bills, summaries."""
+"""Owner commands: credit book, customers, reminders, promises, bills, summaries.
+
+Typed text goes through the deterministic parser first. Only when it can't read a message does the AI
+interpreter run; anything the AI or a voice note produces that changes data is shown back for a Yes/No."""
 
 from datetime import datetime, time, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.ai.claude import AI, AIError
+from app.ai.intent import to_cmd
 from app.bot import commands as C
 from app.bot.actions import reason_text, send_payment_reminder
 from app.bot.outbox import Outbox
-from app.bot.packs import PACKS
+from app.bot.packs import help_text
 from app.dates import IST, fmt_date, fmt_when, ist_today
 from app.engines import bills, credit
 from app.engines.schedule import cancel_jobs, schedule
+from app.i18n import tr
 from app.models import Business, Contact, PayLink, PaymentPromise, utcnow
-from app.money import format_inr
+from app.money import format_inr, line_total
+from app.support import agent as support
 
 CREATES_CONTACT = (C.Ledger, C.Bill, C.AddContact)
-VOICE_SOON = "Voice notes and photos are coming very soon. For now, please type — for example *Ramesh 500*."
+CHANGES_DATA = (C.Ledger, C.Bill, C.Limit, C.Promise, C.Remind, C.AddContact, C.SetUpi, C.Undo)
 
 
-def handle(session: Session, ob: Outbox, business: Business, inbound, now: datetime) -> None:
-    to = business.owner_wa_id
+class Ctx:
+    """Per-message context: the business, the outbox and a translator that follows language changes."""
 
-    def say(body: str) -> None:
-        ob.text(to, body, business.id)
+    def __init__(self, session: Session, ob: Outbox, business: Business, now: datetime, ai: AI | None):
+        self.session, self.ob, self.b, self.now, self.ai = session, ob, business, now, ai
 
+    def t(self, key: str, **kw) -> str:
+        return tr(key, self.b.language, **kw)
+
+    def say(self, body: str) -> None:
+        self.ob.text(self.b.owner_wa_id, body, self.b.id)
+
+    def buttons(self, body: str, buttons: list[tuple[str, str]]) -> None:
+        self.ob.buttons(self.b.owner_wa_id, body, buttons, self.b.id)
+
+
+def handle(session: Session, ob: Outbox, business: Business, inbound, now: datetime, ai: AI | None = None) -> None:
+    x = Ctx(session, ob, business, now, ai)
     if inbound.reply_id:
-        _button(session, ob, business, inbound.reply_id, now, say)
+        _button(x, inbound.reply_id)
         return
     if inbound.kind == "contacts":
-        _add_cards(session, business, inbound.contacts, say)
+        _add_cards(x, inbound.contacts)
         return
-    if inbound.kind != "text":
-        say(VOICE_SOON)
+    if inbound.kind == "image":
+        x.say(x.t("photo_soon"))
         return
-    business.pending = None  # a new typed command abandons any half-finished one
-    _run(session, ob, business, C.parse(inbound.text, now), now, say)
+    if inbound.kind != "text" or not inbound.text.strip():
+        x.say(x.t("didnt_get"))
+        return
+    business.pending = None  # a new message abandons any half-finished command
+    from_voice = inbound.source == "voice"
+    cmd = C.parse(inbound.text, now)
+    if _needs_ai(x, cmd):
+        _ask_ai(x, inbound.text, from_voice)
+        return
+    _run(x, cmd, confirm=from_voice)
 
 
-def _run(session, ob, business, cmd: C.Cmd, now, say, contact: Contact | None = None) -> None:
+def _needs_ai(x: Ctx, cmd: C.Cmd) -> bool:
+    if isinstance(cmd, C.Unknown):
+        return cmd.reason in ("", "language")
+    if isinstance(cmd, C.Statement) and not cmd.explicit:
+        return credit.resolve_contact(x.session, x.b, cmd.name).status == "none"
+    return False
+
+
+def _ask_ai(x: Ctx, text: str, from_voice: bool) -> None:
+    if x.ai is None:
+        x.say(x.t("didnt_get"))
+        return
+    names = [c.name for c in x.session.scalars(select(Contact).where(Contact.business_id == x.b.id))]
+    try:
+        intent = x.ai.interpret(text, x.b.language, names)
+    except AIError:
+        x.say(x.t("didnt_get"))
+        return
+    kind = intent.get("intent")
+    if kind == "support":
+        support.answer(x.session, x.ob, x.b, text, x.ai, x.now)
+    elif kind == "chat":
+        x.say(intent.get("reply") or x.t("didnt_get"))
+    else:
+        cmd = to_cmd(intent, x.now)
+        if cmd is None:
+            x.say(x.t("didnt_get"))
+        else:
+            _run(x, cmd, confirm=True)
+
+
+def _run(x: Ctx, cmd: C.Cmd, confirm: bool = False, contact: Contact | None = None) -> None:
+    if confirm and isinstance(cmd, CHANGES_DATA):
+        x.b.pending = {"kind": "confirm", "cmd": cmd.to_dict()}
+        x.buttons(x.t("confirm_q", what=_describe(x, cmd)), [("ok:cmd", x.t("yes")), ("no:cmd", x.t("no"))])
+        return
     name = getattr(cmd, "name", None)
     if name is not None and contact is None:
-        res = credit.resolve_contact(session, business, name)
+        res = credit.resolve_contact(x.session, x.b, name)
         if res.status == "found":
             contact = res.contact
         elif res.status == "ambiguous":
-            business.pending = cmd.to_dict()
+            x.b.pending = {"kind": "pick", "cmd": cmd.to_dict()}
             buttons = [(f"pick:{c.id}", c.name) for c in res.candidates]
             if isinstance(cmd, CREATES_CONTACT):
-                buttons.append(("pick:new", f"New: {name}"))
-            ob.buttons(business.owner_wa_id, f"Which customer do you mean by *{name}*?", buttons, business.id)
+                buttons.append(("pick:new", x.t("new_button", name=name)))
+            x.buttons(x.t("which_customer", name=name), buttons)
             return
-        elif isinstance(cmd, CREATES_CONTACT):
-            contact = None  # created inside the handler (AddContact needs the phone first)
-        elif isinstance(cmd, C.Statement) and not cmd.explicit:
-            say("Sorry, I didn't get that. Send *help* to see what I can do.")
+        elif not isinstance(cmd, CREATES_CONTACT):
+            x.say(x.t("no_such_customer", name=name))
             return
-        else:
-            say(f"I don't have a customer called *{name}*. Send *dues* to see your customers.")
-            return
-    HANDLERS[type(cmd)](session, ob, business, cmd, contact, now, say)
+    HANDLERS[type(cmd)](x, cmd, contact)
+
+
+def _describe(x: Ctx, cmd: C.Cmd) -> str:
+    note = f" ({cmd.note})" if getattr(cmd, "note", "") else ""
+    if isinstance(cmd, C.Ledger):
+        key = "desc_credit" if cmd.kind == "credit" else "desc_payment"
+        return x.t(key, name=cmd.name, amount=format_inr(cmd.amount), note=note)
+    if isinstance(cmd, C.Bill):
+        items = ", ".join(f"{i.name} {i.qty}×{format_inr(i.price)}" if i.qty != "1"
+                          else f"{i.name} {format_inr(i.price)}" for i in cmd.items)
+        total = sum(line_total(i.qty, i.price) for i in cmd.items)
+        paid = f" ({x.t('bill_paid')})" if cmd.paid else ""
+        return x.t("desc_bill", name=cmd.name, items=items, amount=format_inr(total), paid=paid)
+    if isinstance(cmd, C.Remind):
+        return x.t("desc_remind", name=cmd.name, when=f" — {fmt_when(cmd.when)}" if cmd.when else "")
+    if isinstance(cmd, C.Promise):
+        return x.t("desc_promise", name=cmd.name, date=fmt_date(cmd.when))
+    if isinstance(cmd, C.Limit):
+        return x.t("desc_limit", name=cmd.name, amount=format_inr(cmd.amount))
+    if isinstance(cmd, C.AddContact):
+        return x.t("desc_add", name=cmd.name, phone=cmd.phone)
+    if isinstance(cmd, C.SetUpi):
+        return x.t("desc_upi", vpa=cmd.vpa)
+    return x.t("desc_undo")
 
 
 # ---------------- handlers ----------------
 
-def _help(session, ob, business, cmd, contact, now, say):
-    say(PACKS[business.segment or "retail"].help)
+def _help(x: Ctx, cmd, contact):
+    x.say(help_text(x.b.segment, x.b.language))
 
 
-def _unknown(session, ob, business, cmd, contact, now, say):
+def _unknown(x: Ctx, cmd, contact):
     if cmd.reason == "when":
-        say("I couldn't understand the date. Try: *tomorrow 10am*, *20 dec*, *in 3 days*, *monday*.")
+        x.say(x.t("bad_date"))
     elif cmd.reason == "amount":
-        say("I couldn't read that amount. Try: *Ramesh 500* or *Ramesh paid 1,250*.")
+        x.say(x.t("bad_amount"))
     elif cmd.reason.startswith("item:"):
-        say(f"I couldn't read the item *{cmd.reason[5:]}*. Write items like: *rice 2x60, oil 180*.")
+        x.say(x.t("bad_item", item=cmd.reason[5:]))
     else:
-        say("Sorry, I didn't get that. Send *help* to see what I can do.")
+        x.say(x.t("didnt_get"))
 
 
-def _new_contact_hint(contact: Contact) -> str:
-    first = contact.name.split()[0]
-    return f"\n\n_New customer {contact.name} added. To send them reminders: *add {first} 98XXXXXXXX*_"
+def _set_language(x: Ctx, cmd: C.SetLanguage, contact):
+    x.b.language = cmd.lang
+    x.say(x.t("language_set"))
 
 
-def _ledger(session, ob, business, cmd: C.Ledger, contact, now, say):
+def _new_contact_hint(x: Ctx, contact: Contact) -> str:
+    return x.t("new_contact_hint", name=contact.name, first=contact.name.split()[0])
+
+
+def _bal_line(x: Ctx, bal: int) -> str:
+    if bal > 0:
+        return x.t("bal_due", amount=format_inr(bal))
+    if bal < 0:
+        return x.t("bal_advance", amount=format_inr(-bal))
+    return x.t("bal_settled")
+
+
+def _ledger(x: Ctx, cmd: C.Ledger, contact):
     hint = ""
     if contact is None:
-        contact = credit.create_contact(session, business, cmd.name)
-        hint = _new_contact_hint(contact)
-    credit.add_entry(session, business, contact, cmd.kind, cmd.amount, cmd.note)
-    bal = credit.balance(session, contact)
+        contact = credit.create_contact(x.session, x.b, cmd.name)
+        hint = _new_contact_hint(x, contact)
+    credit.add_entry(x.session, x.b, contact, cmd.kind, cmd.amount, cmd.note)
+    bal = credit.balance(x.session, contact)
     note = f" ({cmd.note})" if cmd.note else ""
-    if cmd.kind == "credit":
-        msg = f"✅ *{contact.name}*: {format_inr(cmd.amount)} on credit{note}.\n{_bal_line(bal)}"
-        if contact.credit_limit_paise and bal > contact.credit_limit_paise:
-            msg += f"\n⚠️ Over the credit limit of {format_inr(contact.credit_limit_paise)}."
-    else:
-        msg = f"✅ *{contact.name}* paid {format_inr(cmd.amount)}{note}.\n{_bal_line(bal)}"
-    say(msg + hint)
+    key = "credit_done" if cmd.kind == "credit" else "payment_done"
+    msg = x.t(key, name=contact.name, amount=format_inr(cmd.amount), note=note) + "\n" + _bal_line(x, bal)
+    if cmd.kind == "credit" and contact.credit_limit_paise and bal > contact.credit_limit_paise:
+        msg += x.t("over_limit", limit=format_inr(contact.credit_limit_paise))
+    x.say(msg + hint)
 
 
-def _bal_line(bal: int) -> str:
-    if bal > 0:
-        return f"Balance due: *{format_inr(bal)}*"
-    if bal < 0:
-        return f"Advance with you: *{format_inr(-bal)}*"
-    return "All settled ✔️"
-
-
-def _add_contact(session, ob, business, cmd: C.AddContact, contact, now, say):
+def _add_contact(x: Ctx, cmd: C.AddContact, contact):
     wa_id = credit.normalize_phone(cmd.phone)
     if not wa_id:
-        say(f"*{cmd.phone}* doesn't look like an Indian mobile number. Please check and send again.")
+        x.say(x.t("bad_phone", phone=cmd.phone))
         return
-    other = session.scalar(select(Contact).where(Contact.business_id == business.id, Contact.wa_id == wa_id))
+    other = x.session.scalar(select(Contact).where(Contact.business_id == x.b.id, Contact.wa_id == wa_id))
     if other and (contact is None or other.id != contact.id):
-        say(f"That number is already saved for *{other.name}*.")
+        x.say(x.t("phone_taken", name=other.name))
         return
     if contact is None:
-        contact = credit.create_contact(session, business, cmd.name, wa_id, "owner_attested")
-        verb = "Saved"
+        contact = credit.create_contact(x.session, x.b, cmd.name, wa_id, "owner_attested")
+        key = "contact_saved"
     else:
         contact.wa_id = wa_id
         if not contact.opted_out_at:
             contact.opted_in_at, contact.opt_in_source = utcnow(), "owner_attested"
-        verb = "Updated"
-    say(f"📇 {verb} *{contact.name}* — +{wa_id}.\nYou can now send reminders and bills: *remind "
-        f"{contact.name.split()[0]}*")
+        key = "contact_updated"
+    x.say(x.t(key, name=contact.name, wa_id=wa_id, first=contact.name.split()[0]))
 
 
-def _add_cards(session, business, cards, say):
+def _add_cards(x: Ctx, cards):
     added, skipped = [], []
     for name, phone in cards:
         wa_id = credit.normalize_phone(phone)
-        exists = wa_id and session.scalar(
-            select(Contact.id).where(Contact.business_id == business.id, Contact.wa_id == wa_id))
+        exists = wa_id and x.session.scalar(
+            select(Contact.id).where(Contact.business_id == x.b.id, Contact.wa_id == wa_id))
         if not wa_id or exists or not name:
             skipped.append(name or phone)
             continue
-        credit.create_contact(session, business, name, wa_id, "contact_card")
+        credit.create_contact(x.session, x.b, name, wa_id, "contact_card")
         added.append(name)
-    msg = f"📇 Saved: {', '.join(added)}." if added else "No new contacts saved."
+    msg = x.t("cards_saved", names=", ".join(added)) if added else x.t("cards_none")
     if skipped:
-        msg += f"\nSkipped (already saved or not a valid Indian mobile): {', '.join(skipped)}."
-    say(msg)
+        msg += x.t("cards_skipped", names=", ".join(skipped))
+    x.say(msg)
 
 
-def _statement(session, ob, business, cmd, contact, now, say):
-    entries = credit.effective_entries(session, contact)
-    age = credit.ageing(entries, ist_today(now))
-    lines = [f"*{contact.name}*" + (f" · +{contact.wa_id}" if contact.wa_id else ""), _bal_line(age.total)]
+def _statement(x: Ctx, cmd, contact):
+    entries = credit.effective_entries(x.session, contact)
+    age = credit.ageing(entries, ist_today(x.now))
+    lines = [f"*{contact.name}*" + (f" · +{contact.wa_id}" if contact.wa_id else ""), _bal_line(x, age.total)]
     if contact.credit_limit_paise:
-        lines.append(f"Credit limit: {format_inr(contact.credit_limit_paise)}")
+        lines.append(x.t("stmt_limit", amount=format_inr(contact.credit_limit_paise)))
     if entries:
-        lines.append("\nLast entries:")
+        lines.append(x.t("stmt_last"))
         for e in entries[-8:]:
             sign = "+" if e.amount_paise > 0 else "−"
-            word = "credit" if e.amount_paise > 0 else "paid"
+            word = x.t("word_credit") if e.amount_paise > 0 else x.t("word_paid")
             lines.append(f"{fmt_date(e.created_at)}  {sign}{format_inr(abs(e.amount_paise))} {word}"
                          + (f" · {e.note}" if e.note else ""))
     if age.total > 0 and age.oldest_unpaid:
-        old = {k: v for k, v in age.buckets.items() if v and k != "0-30"}
-        lines.append(f"\nOldest unpaid since {fmt_date(age.oldest_unpaid)}"
-                     + ("".join(f"\n• {k} days: {format_inr(v)}" for k, v in old.items()) if old else ""))
+        old = "".join(x.t("stmt_bucket", bucket=k, amount=format_inr(v))
+                      for k, v in age.buckets.items() if v and k != "0-30")
+        lines.append(x.t("stmt_oldest", date=fmt_date(age.oldest_unpaid)) + old)
     body = "\n".join(lines)
     if age.total > 0 and contact.can_message:
-        ob.buttons(business.owner_wa_id, body, [(f"remind:{contact.id}", "Send reminder")], business.id)
+        x.buttons(body, [(f"remind:{contact.id}", x.t("btn_send_reminder"))])
     else:
-        say(body)
+        x.say(body)
 
 
-def _dues(session, ob, business, cmd, contact, now, say):
-    all_dues = credit.dues(session, business, now)
+def _dues(x: Ctx, cmd, contact):
+    all_dues = credit.dues(x.session, x.b, x.now)
     if not all_dues:
-        say("Nobody owes you anything right now. 🎉")
+        x.say(x.t("dues_none"))
         return
-    total = sum(d.balance for d in all_dues)
-    today = ist_today(now)
-    lines = [f"*Dues: {format_inr(total)}* from {len(all_dues)} customer{'s' if len(all_dues) > 1 else ''}\n"]
+    today = ist_today(x.now)
+    lines = [x.t("dues_header", total=format_inr(sum(d.balance for d in all_dues)), count=len(all_dues))]
     for i, d in enumerate(all_dues[:25], 1):
         days = (today - d.oldest_unpaid).days if d.oldest_unpaid else 0
-        flag = " ⚠️" if days > 60 else ""
-        lines.append(f"{i}. {d.contact.name} — {format_inr(d.balance)} · {days}d{flag}")
+        lines.append(f"{i}. {d.contact.name} — {format_inr(d.balance)} · {days}d" + (" ⚠️" if days > 60 else ""))
     if len(all_dues) > 25:
-        lines.append(f"…and {len(all_dues) - 25} more")
-    lines.append("\nSend a name to see their account, or *remind <name>*.")
-    say("\n".join(lines))
+        lines.append(x.t("dues_more", n=len(all_dues) - 25))
+    lines.append(x.t("dues_footer"))
+    x.say("\n".join(lines))
 
 
-def _summary(session, ob, business, cmd, contact, now, say):
-    say(summary_text(session, business, ist_today(now)))
+def _summary(x: Ctx, cmd, contact):
+    x.say(summary_text(x.session, x.b, ist_today(x.now)))
 
 
 def summary_text(session: Session, business: Business, day) -> str:
     s = credit.day_summary(session, business, day)
-    return (f"📊 *{business.name} — {day.strftime('%d %b')}*\n"
-            f"Given on credit today: {format_inr(s.credit_given)}\n"
-            f"Collected today: {format_inr(s.collected)}\n"
-            f"Total dues: {format_inr(s.total_dues)} from {s.customers_owing} customers")
+    return tr("summary", business.language, shop=business.name, date=day.strftime("%d %b"),
+              given=format_inr(s.credit_given), collected=format_inr(s.collected),
+              dues=format_inr(s.total_dues), count=s.customers_owing)
 
 
-def _set_upi(session, ob, business, cmd: C.SetUpi, contact, now, say):
-    business.upi_vpa = cmd.vpa
-    say(f"✅ UPI ID saved: *{cmd.vpa}*\nPayment reminders will now include a *Pay now* button that "
-        "opens the customer's UPI app. Money goes straight to you.")
+def _set_upi(x: Ctx, cmd: C.SetUpi, contact):
+    x.b.upi_vpa = cmd.vpa
+    x.say(x.t("upi_saved", vpa=cmd.vpa))
 
 
-def _limit(session, ob, business, cmd: C.Limit, contact, now, say):
+def _limit(x: Ctx, cmd: C.Limit, contact):
     contact.credit_limit_paise = cmd.amount
-    bal = credit.balance(session, contact)
-    warn = f"\n⚠️ Already over the limit (owes {format_inr(bal)})." if bal > cmd.amount else ""
-    say(f"✅ Credit limit for *{contact.name}*: {format_inr(cmd.amount)}.{warn}")
+    bal = credit.balance(x.session, contact)
+    warn = x.t("limit_over", amount=format_inr(bal)) if bal > cmd.amount else ""
+    x.say(x.t("limit_set", name=contact.name, amount=format_inr(cmd.amount)) + warn)
 
 
-def _remind(session, ob, business, cmd: C.Remind, contact, now, say):
+def _remind(x: Ctx, cmd: C.Remind, contact):
     if cmd.when is not None:
-        if not contact.can_message or not business.upi_vpa:
+        if not contact.can_message or not x.b.upi_vpa:
             reason = "no_upi" if contact.can_message else (
                 "no_number" if not contact.wa_id else "opted_out" if contact.opted_out_at else "no_consent")
-            say(reason_text(reason, contact))
+            x.say(reason_text(reason, contact, x.b.language))
             return
-        schedule(session, business, "customer_reminder", cmd.when, {"contact_id": contact.id})
-        say(f"⏰ I'll remind *{contact.name}* on {fmt_when(cmd.when)}.")
+        schedule(x.session, x.b, "customer_reminder", cmd.when, {"contact_id": contact.id})
+        x.say(x.t("remind_scheduled", name=contact.name, when=fmt_when(cmd.when)))
         return
-    result = send_payment_reminder(session, ob, business, contact, now)
+    result = send_payment_reminder(x.session, x.ob, x.b, contact, x.now)
     if result == "sent":
-        say(f"📤 Reminder sent to *{contact.name}* for {format_inr(credit.balance(session, contact))} "
-            "with a UPI pay link.")
+        x.say(x.t("remind_sent", name=contact.name, amount=format_inr(credit.balance(x.session, contact))))
     elif result == "scheduled":
-        say(f"🌙 It's late, so I'll send *{contact.name}*'s reminder at 9 am.")
+        x.say(x.t("remind_late", name=contact.name))
     else:
-        say(reason_text(result, contact))
+        x.say(reason_text(result, contact, x.b.language))
 
 
 def record_promise(session, business, contact, when: datetime, now: datetime) -> tuple[PaymentPromise, bool]:
@@ -252,109 +329,120 @@ def record_promise(session, business, contact, when: datetime, now: datetime) ->
     return promise, remind
 
 
-def _promise(session, ob, business, cmd: C.Promise, contact, now, say):
-    bal = credit.balance(session, contact)
+def _promise(x: Ctx, cmd: C.Promise, contact):
+    bal = credit.balance(x.session, contact)
     if bal <= 0:
-        say(f"*{contact.name}* has nothing pending, so there's no promise to track.")
+        x.say(x.t("promise_nothing", name=contact.name))
         return
-    _, reminded = record_promise(session, business, contact, cmd.when, now)
-    tail = " I'll send them a reminder that morning." if reminded else ""
-    say(f"📝 Noted: *{contact.name}* will pay {format_inr(bal)} by {fmt_date(cmd.when)}.{tail}")
+    _, reminded = record_promise(x.session, x.b, contact, cmd.when, x.now)
+    tail = x.t("promise_will_remind") if reminded else ""
+    x.say(x.t("promise_noted", name=contact.name, amount=format_inr(bal), date=fmt_date(cmd.when)) + tail)
 
 
-def _owner_task(session, ob, business, cmd: C.OwnerTask, contact, now, say):
-    schedule(session, business, "owner_task", cmd.when, {"text": cmd.text})
-    say(f"⏰ OK, I'll remind you on {fmt_when(cmd.when)}: _{cmd.text}_")
+def _owner_task(x: Ctx, cmd: C.OwnerTask, contact):
+    schedule(x.session, x.b, "owner_task", cmd.when, {"text": cmd.text})
+    x.say(x.t("task_set", when=fmt_when(cmd.when), text=cmd.text))
 
 
-def _bill(session, ob, business, cmd: C.Bill, contact, now, say):
+def _bill(x: Ctx, cmd: C.Bill, contact):
     hint = ""
     if contact is None:
-        contact = credit.create_contact(session, business, cmd.name)
-        hint = _new_contact_hint(contact)
-    bill = bills.create_bill(session, business, contact,
+        contact = credit.create_contact(x.session, x.b, cmd.name)
+        hint = _new_contact_hint(x, contact)
+    bill = bills.create_bill(x.session, x.b, contact,
                              [{"name": i.name, "qty": i.qty, "price": i.price} for i in cmd.items], cmd.paid)
-    pdf = bills.render_pdf(business, contact, bill, now)
+    pdf = bills.render_pdf(x.b, contact, bill, x.now)
     filename = f"Bill-{bill.number}.pdf"
-    status = "Paid" if bill.paid else f"Added to credit. {_bal_line(credit.balance(session, contact))}"
-    ob.document(business.owner_wa_id, pdf, filename,
-                f"🧾 Bill {bill.number} · {contact.name} · {format_inr(bill.total_paise)}\n{status}", business.id)
+    status = x.t("bill_paid") if bill.paid else x.t("bill_added", balance=_bal_line(
+        x, credit.balance(x.session, contact)))
+    x.ob.document(x.b.owner_wa_id, pdf, filename, x.t("bill_caption", number=bill.number, name=contact.name,
+                                                       amount=format_inr(bill.total_paise), status=status), x.b.id)
     if contact.can_message:
-        ob.template(contact.wa_id, "bill_document",
-                    [contact.name, str(bill.number), business.name or "your shop", format_inr(bill.total_paise)],
-                    business.id, contact.language, document=(pdf, filename))
-        say(f"📤 Bill sent to {contact.name} on WhatsApp.{hint}")
+        x.ob.template(contact.wa_id, "bill_document",
+                      [contact.name, str(bill.number), x.b.name or "your shop", format_inr(bill.total_paise)],
+                      x.b.id, contact.language, document=(pdf, filename))
+        x.say(x.t("bill_sent", name=contact.name) + hint)
     elif hint:
-        say(hint.strip())
+        x.say(hint.strip())
 
 
-def _undo(session, ob, business, cmd, contact, now, say):
-    entry = credit.undo_last(session, business, now)
+def _undo(x: Ctx, cmd, contact):
+    entry = credit.undo_last(x.session, x.b, x.now)
     if entry is None:
-        say("Nothing to undo from the last 24 hours.")
+        x.say(x.t("undo_none"))
         return
-    c = session.get(Contact, entry.contact_id)
-    word = "credit" if entry.amount_paise > 0 else "payment"
-    say(f"↩️ Cancelled: *{c.name}* {format_inr(abs(entry.amount_paise))} {word}.\n"
-        f"{_bal_line(credit.balance(session, c))}")
+    c = x.session.get(Contact, entry.contact_id)
+    kind = x.t("word_credit") if entry.amount_paise > 0 else x.t("word_paid")
+    x.say(x.t("undo_done", name=c.name, amount=format_inr(abs(entry.amount_paise)), kind=kind) + "\n"
+          + _bal_line(x, credit.balance(x.session, c)))
 
 
 HANDLERS = {
     C.Help: _help, C.Unknown: _unknown, C.Ledger: _ledger, C.AddContact: _add_contact, C.Statement: _statement,
     C.Dues: _dues, C.Summary: _summary, C.SetUpi: _set_upi, C.Limit: _limit, C.Remind: _remind,
-    C.Promise: _promise, C.OwnerTask: _owner_task, C.Bill: _bill, C.Undo: _undo,
+    C.Promise: _promise, C.OwnerTask: _owner_task, C.Bill: _bill, C.Undo: _undo, C.SetLanguage: _set_language,
 }
 
 
 # ---------------- owner buttons ----------------
 
-def _button(session, ob, business, reply_id: str, now, say) -> None:
+def _button(x: Ctx, reply_id: str) -> None:
     action, _, arg = reply_id.partition(":")
-    if action == "pick":
-        if not business.pending:
-            say("That choice has expired. Please send the command again.")
+    pending = x.b.pending or {}
+    if action in ("pick", "ok", "no"):
+        x.b.pending = None
+        want = "pick" if action == "pick" else "confirm"
+        if pending.get("kind") != want:
+            x.say(x.t("choice_expired"))
             return
-        cmd = C.from_dict(business.pending)
-        business.pending = None
-        if arg == "new":
-            if not isinstance(cmd, CREATES_CONTACT):
-                say("Please send the command again.")
-                return
-            contact = None  # CREATES_CONTACT handlers create the customer themselves
+        cmd = C.from_dict(pending["cmd"])
+        if action == "no":
+            x.say(x.t("confirm_cancelled"))
+        elif action == "ok":
+            _run(x, cmd)
+        elif arg == "new":
+            if isinstance(cmd, CREATES_CONTACT):
+                HANDLERS[type(cmd)](x, cmd, None)  # these handlers create the customer themselves
+            else:
+                x.say(x.t("choice_expired"))
         else:
-            contact = session.get(Contact, int(arg))
-            if contact is None or contact.business_id != business.id:
-                say("That customer wasn't found.")
+            contact = x.session.get(Contact, int(arg))
+            if contact is None or contact.business_id != x.b.id:
+                x.say(x.t("customer_not_found"))
                 return
-        HANDLERS[type(cmd)](session, ob, business, cmd, contact, now, say)
+            HANDLERS[type(cmd)](x, cmd, contact)
     elif action == "remind":
-        contact = session.get(Contact, int(arg))
-        if contact and contact.business_id == business.id:
-            _remind(session, ob, business, C.Remind(contact.name), contact, now, say)
+        contact = x.session.get(Contact, int(arg))
+        if contact and contact.business_id == x.b.id:
+            _remind(x, C.Remind(contact.name), contact)
     elif action in ("confirm", "deny"):
-        _confirm_payment(session, business, arg, action == "confirm", say)
+        _confirm_payment(x, arg, action == "confirm")
+    elif action == "rate":
+        it_id, _, verdict = arg.partition(":")
+        support.rate(x.session, x.ob, x.b, int(it_id), verdict == "up")
     else:
-        say(PACKS[business.segment or "retail"].help)
+        _help(x, None, None)
 
 
-def _confirm_payment(session, business, token: str, ok: bool, say) -> None:
-    link = session.scalar(select(PayLink).where(PayLink.token == token, PayLink.business_id == business.id))
+def _confirm_payment(x: Ctx, token: str, ok: bool) -> None:
+    link = x.session.scalar(select(PayLink).where(PayLink.token == token, PayLink.business_id == x.b.id))
     if link is None or link.status != "claimed":
-        say("This payment was already handled.")
+        x.say(x.t("payment_handled"))
         return
-    contact = session.get(Contact, link.contact_id)
+    contact = x.session.get(Contact, link.contact_id)
     if not ok:
         link.status = "denied"
-        say(f"OK, not recorded. *{contact.name}* still owes {format_inr(credit.balance(session, contact))}.")
+        x.say(x.t("payment_denied", name=contact.name, amount=format_inr(credit.balance(x.session, contact))))
         return
     link.status = "confirmed"
-    bal = credit.balance(session, contact)
+    bal = credit.balance(x.session, contact)
     if bal <= 0:
-        say(f"*{contact.name}*'s account is already settled, so I didn't record it again.")
+        x.say(x.t("payment_settled", name=contact.name))
         return
     amount = min(link.amount_paise, bal)
-    credit.add_entry(session, business, contact, "payment", amount, "UPI (confirmed)")
-    say(f"✅ Recorded: *{contact.name}* paid {format_inr(amount)}.\n{_bal_line(credit.balance(session, contact))}")
+    credit.add_entry(x.session, x.b, contact, "payment", amount, "UPI (confirmed)")
+    x.say(x.t("payment_recorded", name=contact.name, amount=format_inr(amount)) + "\n"
+          + _bal_line(x, credit.balance(x.session, contact)))
 
 
 def promise_due_lines(session: Session, business: Business, day) -> list[str]:
@@ -367,5 +455,6 @@ def promise_due_lines(session: Session, business: Business, day) -> list[str]:
         c = session.get(Contact, p.contact_id)
         bal = credit.balance(session, c)
         p.status = "kept" if bal <= 0 else "broken"
-        lines.append(f"• {c.name}: " + ("paid ✔️" if bal <= 0 else f"still owes {format_inr(bal)} ✗"))
+        key = "promise_kept" if bal <= 0 else "promise_broken"
+        lines.append(tr(key, business.language, name=c.name, amount=format_inr(bal)))
     return lines

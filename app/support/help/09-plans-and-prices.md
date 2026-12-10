@@ -2,6 +2,12 @@
 - Free trial: 14 days.
 - Basic: ₹100 a month or ₹999 a year. 1 owner, 1 business type, up to 50 reminders and bills a month.
 - Pro: ₹200 a month or ₹1,999 a year. Owner + 2 staff, all business types, up to 100 reminders and bills a month, up to 20 promotional broadcasts.
-- Extra reminders: ₹50 per 100.
-- Payment is by UPI Autopay; online payment for plans is being set up and will be offered before your trial ends.
+- Clinic: ₹499 a month or ₹4,999 a year. Up to 1,000 reminders a month.
+- Yearly plans = 2 months free.
+- Extra reminders: ₹50 per 100 for the current month. Send *buy 100* for a payment link.
+- To start a plan send *upgrade*, pick a plan, open the link and approve UPI Autopay. The plan starts when the first payment goes through. *pay* re-sends the link. *plan* shows your plan and this month's usage.
+- Reminders are sent 3 days before the trial ends, 1 day before and on the last day.
+- When a trial or paid period ends, everything keeps working for 3 more days. After that the account is read-only: records, dues and summaries stay available, but reminders and bills to customers stop until a plan is active again. Nothing is deleted.
+- If an Autopay payment fails, check the UPI app or bank balance, then send *upgrade* to set it up again.
+- To change from one paid plan to another, or to cancel, ask and the BizSaathi team will do it.
 - Refunds, discounts and billing disputes are decided by the BizSaathi team, not the assistant.

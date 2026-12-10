@@ -42,8 +42,12 @@ only the files the task needs.
   voice/AI changes (`Business.pending` kind confirm|pick), owner buttons (pick/ok/no/remind/confirm/deny/rate)
 - `app/bot/customer.py` — `paid:`/`later:`/`promise:` buttons, STOP / START REMINDERS
 - `app/bot/actions.py` — send_payment_reminder (consent, UPI, balance, quiet-hours checks)
-- `app/billing/plans.py` — PLANS, UsageCounter per IST month; `consume()` before every reminder/bill to a customer
-- `app/bot/tick.py` — run due jobs + 8 pm daily summary (settles due promises)
+- `app/billing/plans.py` — PLANS, UsageCounter per IST month; `consume()` before every reminder/bill to a customer;
+  `access()` full | grace (3 days) | read_only (nothing sent to customers, records still viewable)
+- `app/billing/provider.py` — RazorpayProvider (subscriptions + payment links, webhook HMAC); DryRunProvider without keys
+- `app/billing/service.py` — start_plan / start_topup / apply_event (webhook -> Business.plan, paid_until, extras);
+  `app/billing/webhook.py` — POST /webhooks/razorpay (signed, each event id once via BillingEvent)
+- `app/bot/tick.py` — run due jobs, trial/plan nudges (10 am–8 pm, once a day), 8 pm daily summary
 - `app/bot/outbox.py` — ALL outbound goes here: logging, 24 h window check, templates, notify_owner fallback
 - `app/bot/templates.py` + `TEMPLATES.md` — Meta templates per language (fixed text); `app/bot/packs.py` — packs + help per language
 - `app/i18n.py` — script detection (hi/ta/te), Indic digits, `tr(key, lang)`; `app/bot/strings.py` — ALL bot texts, 4 languages
@@ -77,18 +81,21 @@ only the files the task needs.
   voice notes via Sarvam with confirmation, AI fallback interpreter, support agent (help library, tools, tickets,
   founder alerts, ratings), failed-delivery alerts. 99 tests pass. AI not yet tried live (no credentials on dev machine).
 - 2026-12-10: Weeks 5–6 item 1 done (plan limits, `plan` command, 80%/100% notices). 108 tests pass.
-- Not done yet: Alembic migrations (still `create_all`; add before first prod data), plan limits/billing
-  (weeks 5–6), founder approval queue + daily brief (weeks 5–6; tickets and low ratings are stored for it), deploy (needs GCP + Meta setup).
+- 2026-12-11: Item 2 done (Razorpay UPI Autopay billing behind a provider interface, `upgrade`/`pay`/`buy 100`,
+  trial nudges day 11/13/14, grace + read-only). Ledger rows/bills now take the request time (`at=`). 117 tests pass.
+- Not done yet: Alembic migrations (still `create_all`; add before first prod data), founder approval queue + daily brief (weeks 5–6; tickets and low ratings are stored for it), deploy (needs GCP + Meta setup).
 - Translations in strings.py, packs.py HELP and templates.py are DRAFTS by Claude: native-speaker review before launch.
 - Known gaps: owner_alert template may need splitting if Meta rejects it; bill PDFs print "Rs." (no ₹ glyph
   in built-in fonts; add a TTF font with Indic scripts in week 4); contact cards from the owner are treated as consent.
+- Billing gaps: plan change/cancel is manual by the founder (support ticket); no GST invoice yet; Razorpay plans must
+  be created in the dashboard and listed in RAZORPAY_PLANS; live Razorpay not tried (test mode first).
 
 ## Weeks 5–6 plan (tick items off; resume from the first unticked one)
 Order matters: each step has tests before the next starts. Keep new text in strings.py (4 languages).
 1. [x] Plans + usage limits — `app/billing/plans.py` (trial=Pro limits; basic 50 reminders+bills/mo; pro 100 + 20
    broadcasts; clinic 1000), `UsageCounter(business_id, month, kind, count)`; enforce in `actions.send_payment_reminder`
    and bill sending; owner told when 80% / 100% used; command `plan` shows usage.
-2. [ ] Billing (UPI Autopay) — provider interface `app/billing/provider.py`, Razorpay impl (subscriptions API,
+2. [x] Billing (UPI Autopay) — provider interface `app/billing/provider.py`, Razorpay impl (subscriptions API,
    webhook `/webhooks/razorpay`, HMAC-SHA256 of raw body with webhook secret, header X-Razorpay-Signature).
    `Subscription` model. Trial-end nudges day 11/13/14 via tick (annual plan offered first). Grace 3 days, then
    read-only (records viewable, no reminders/bills). Commands `upgrade`, `pay`, `buy 100` (top-up ₹50 → `plans.add_extra`;

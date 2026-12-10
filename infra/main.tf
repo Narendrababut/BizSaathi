@@ -26,7 +26,8 @@ provider "google" {
 locals {
   envs    = ["staging", "prod"]
   secrets = ["DATABASE_URL", "WA_VERIFY_TOKEN", "WA_APP_SECRET", "WA_ACCESS_TOKEN", "WA_PHONE_NUMBER_ID", "TICK_TOKEN",
-    "ANTHROPIC_API_KEY", "SARVAM_API_KEY", "FOUNDER_WA_ID"]
+    "ANTHROPIC_API_KEY", "SARVAM_API_KEY", "FOUNDER_WA_ID",
+  "RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET", "RAZORPAY_PLANS"]
   env_secrets = { for p in setproduct(local.envs, local.secrets) : "${p[0]}-${p[1]}" => { env = p[0], name = p[1] } }
 }
 

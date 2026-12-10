@@ -2,7 +2,7 @@
 'reminder' counts payment reminders and bills sent to customers; 'broadcast' counts promotional messages."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -29,6 +29,28 @@ PLANS = {
     "pro": Plan("pro", 200_00, 1999_00, 100, 20, 2),
     "clinic": Plan("clinic", 499_00, 4999_00, 1000, 0, 2),
 }
+
+
+GRACE = timedelta(days=3)  # after the trial / paid period ends, everything still works for 3 days
+TOPUP_UNITS, TOPUP_PAISE = 100, 50_00
+PAID = ("basic", "pro", "clinic")
+
+
+def paid_through(business: Business) -> datetime | None:
+    return business.trial_ends_at if business.plan == "trial" else business.paid_until
+
+
+def access(business: Business, now: datetime) -> str:
+    """'full', 'grace' (period over, still working) or 'read_only' (records viewable, nothing sent to customers)."""
+    end = paid_through(business)
+    if end is None or now < end:
+        return "full"
+    return "grace" if now < end + GRACE else "read_only"
+
+
+def price(plan: str, period: str) -> int:
+    p = PLANS[plan]
+    return p.yearly_paise if period == "yearly" else p.monthly_paise
 
 
 def month_key(now: datetime) -> str:
@@ -61,7 +83,10 @@ def usage(session: Session, business: Business, kind: str, now: datetime) -> tup
 
 
 def consume(session: Session, business: Business, kind: str, now: datetime) -> tuple[bool, str | None]:
-    """Use one unit. Returns (allowed, notice) where notice is 'usage_80' or 'usage_full' when a threshold is hit."""
+    """Use one unit. Returns (allowed, notice): notice is 'usage_80'/'usage_full' when a threshold is hit, and
+    'plan_expired' when the account is read-only (then allowed is False)."""
+    if access(business, now) == "read_only":
+        return False, "plan_expired"
     c = _counter(session, business, kind, now, create=True)
     limit = limit_for(business, kind, c)
     if c.count >= limit:

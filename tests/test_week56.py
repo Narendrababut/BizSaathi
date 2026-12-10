@@ -1,15 +1,20 @@
-"""Weeks 5-6: plans and usage limits."""
+"""Weeks 5-6: plans, usage limits, billing."""
 
+import json
 from datetime import timedelta
 
+import httpx
 import pytest
 from conftest import NOW
 from sqlalchemy import select
 from test_week4 import CUST, OWNER, Chat, FakeAI, FakeSTT  # noqa: F401
 
 from app.billing import plans
+from app.billing.provider import RazorpayProvider, sign
+from app.bot import owner
 from app.bot.tick import run_tick
-from app.models import UsageCounter
+from app.config import Settings
+from app.models import Subscription, UsageCounter
 
 
 @pytest.fixture
@@ -90,3 +95,150 @@ def test_scheduled_reminder_over_limit_tells_owner(ready):
     run_tick(ready.db, ready.wa, NOW.replace(hour=4) + timedelta(days=1))
     assert len(ready.wa.to(CUST)) == before
     assert any("used all" in m for m in ready.wa.texts(OWNER))
+
+
+# ---------------- billing ----------------
+
+@pytest.fixture
+def rzp(monkeypatch):
+    """Real RazorpayProvider over a mocked HTTP transport; records the API calls."""
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        calls.append((request.url.path, body))
+        n = len(calls)
+        if request.url.path.endswith("/subscriptions"):
+            return httpx.Response(200, json={"id": f"sub_{n}", "short_url": f"https://rzp.io/i/s{n}"})
+        return httpx.Response(200, json={"id": f"plink_{n}", "short_url": f"https://rzp.io/i/p{n}"})
+
+    settings = Settings(razorpay_key_id="rzp_test", razorpay_key_secret="x", razorpay_webhook_secret="rzp-test-secret",
+                        razorpay_plans="pro_monthly=plan_PM,pro_yearly=plan_PY,basic_monthly=plan_BM")
+    provider = RazorpayProvider(settings, http=httpx.Client(transport=httpx.MockTransport(handler)))
+    monkeypatch.setattr(owner, "get_provider", lambda: provider)
+    return calls
+
+
+def _rzp(client, event, secret="rzp-test-secret", event_id="evt_1"):
+    raw = json.dumps(event).encode()
+    return client.post("/webhooks/razorpay", content=raw, headers={
+        "X-Razorpay-Signature": sign(raw, secret), "X-Razorpay-Event-Id": event_id,
+        "Content-Type": "application/json"})
+
+
+def _sub_event(name, ref, end):
+    return {"event": name, "payload": {"subscription": {"entity": {
+        "id": ref, "status": "active", "current_end": int(end.timestamp())}}}}
+
+
+def _buttons(c):
+    return [b["reply"] for b in c.wa.to(OWNER)[-1]["interactive"]["action"]["buttons"]]
+
+
+def test_upgrade_offers_yearly_first(ready):
+    ready.say("upgrade")
+    btns = _buttons(ready)
+    assert btns[0] == {"id": "up:pro:yearly", "title": "Pro ₹1,999/yr"}
+    assert [b["id"] for b in btns] == ["up:pro:yearly", "up:pro:monthly", "up:basic:monthly"]
+
+
+def test_clinic_gets_clinic_plan(db, fake_wa):
+    c = Chat(db, fake_wa)
+    c.say("hi")
+    c.tap("seg:clinic")
+    c.say("Care Clinic")
+    c.say("Chennai")
+    c.say("upgrade")
+    assert [b["id"] for b in _buttons(c)] == ["up:clinic:yearly", "up:clinic:monthly"]
+
+
+def test_choose_plan_gives_link_and_pay_resends(ready, rzp):
+    out = ready.tap("up:pro:yearly")
+    sub = ready.db.scalar(select(Subscription))
+    assert sub.plan == "pro" and sub.period == "yearly" and sub.amount_paise == 1999_00 and sub.status == "created"
+    assert sub.url in out and "₹1,999/yr" in out
+    assert sub.url in ready.say("pay")
+    assert rzp[0] == ("/v1/subscriptions", {"plan_id": "plan_PY", "total_count": 10, "customer_notify": 1,
+                                            "notes": {"business_id": str(sub.business_id), "plan": "pro",
+                                                      "period": "yearly"}})
+    for forged in ("up:basic:yearly", "up:gold:yearly"):  # no Razorpay plan id / not a plan -> polite error
+        assert "couldn't make the payment link" in ready.tap(forged)
+    assert len(rzp) == 1
+
+
+def test_webhook_activates_plan(ready, client, rzp):
+    ready.tap("up:pro:monthly")
+    sub = ready.db.scalar(select(Subscription))
+    end = NOW + timedelta(days=30)
+    r = _rzp(client, _sub_event("subscription.activated", sub.provider_ref, end))
+    assert r.json() == {"status": "active"}
+    assert _rzp(client, _sub_event("subscription.activated", sub.provider_ref, end)).json() == {"status": "duplicate"}
+    # 'charged' for the same period does not message the owner twice
+    n = len(ready.wa.to(OWNER))
+    _rzp(client, _sub_event("subscription.charged", sub.provider_ref, end), event_id="evt_2")
+    assert len(ready.wa.to(OWNER)) == n
+    ready.db.expire_all()
+    b = ready.business
+    assert b.plan == "pro" and b.paid_until == end.replace(microsecond=0)
+    assert any("Pro* plan is active" in m for m in ready.wa.texts(OWNER))
+    assert "change it" in ready.say("upgrade")
+    assert "paid until" in ready.say("plan")
+
+
+def test_webhook_rejects_bad_signature_and_unknown(ready, client):
+    assert _rzp(client, {"event": "x"}, secret="wrong").status_code == 401
+    r = _rzp(client, _sub_event("subscription.charged", "sub_unknown", NOW), event_id="evt_9")
+    assert r.json() == {"status": "unknown_subscription"}
+
+
+def test_payment_failed_tells_owner(ready, client, rzp):
+    ready.tap("up:pro:monthly")
+    sub = ready.db.scalar(select(Subscription))
+    _rzp(client, {"event": "subscription.halted", "payload": {"subscription": {"entity": {"id": sub.provider_ref}}}})
+    assert any("didn't go through" in m for m in ready.wa.texts(OWNER))
+
+
+def test_topup(ready, client, rzp):
+    out = ready.say("buy 100")
+    sub = ready.db.scalar(select(Subscription).where(Subscription.kind == "topup"))
+    assert sub.url in out and "₹50" in out
+    paid = {"event": "payment_link.paid", "payload": {"payment_link": {"entity": {
+        "id": sub.provider_ref, "amount_paid": 4000}}}}
+    assert _rzp(client, paid).json() == {"status": "underpaid"}
+    paid["payload"]["payment_link"]["entity"]["amount_paid"] = 5000
+    assert _rzp(client, paid, event_id="evt_2").json() == {"status": "topup"}
+    assert _rzp(client, paid, event_id="evt_3").json() == {"status": "duplicate"}
+    ready.db.expire_all()
+    assert plans.usage(ready.db, ready.business, "reminder", ready.now)[1] == 200
+
+
+def test_trial_nudges_once_a_day(ready):
+    def tick(days, hours=0):
+        before = len(ready.wa.to(OWNER))
+        run_tick(ready.db, ready.wa, NOW + timedelta(days=days, hours=hours))
+        new = ready.wa.to(OWNER)[before:]
+        return [m["text"]["body"] if m["type"] == "text" else m["template"]["components"][0]["parameters"][0]["text"]
+                for m in new]
+
+    assert tick(10) == []
+    day11 = tick(11)
+    assert len(day11) == 1 and "ends in 3 days" in day11[0] and "₹1,999" in day11[0]
+    assert tick(11, hours=1) == []
+    assert "ends in 1 days" in tick(13)[0]
+    assert "ends today" in tick(14)[0]
+    assert "keeps working until" in tick(15)[0]
+    assert tick(16) == [] and tick(17) == []
+    assert "paused" in tick(18)[0]
+
+
+def test_read_only_after_grace(ready):
+    ready.say("remind Ramesh")  # trial: works
+    n = len(ready.wa.to(CUST))
+    ready.now = NOW + timedelta(days=16)  # trial ended 2 days ago: grace
+    ready.say("remind Ramesh")
+    assert len(ready.wa.to(CUST)) == n + 1
+    ready.now = NOW + timedelta(days=18)
+    assert "plan has ended" in ready.say("remind Ramesh")
+    assert len(ready.wa.to(CUST)) == n + 1
+    assert "Ramesh" in ready.say("dues")  # records still viewable
+    assert "ended" in ready.say("plan")

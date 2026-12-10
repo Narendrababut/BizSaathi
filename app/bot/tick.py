@@ -7,16 +7,19 @@ from datetime import datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.billing import plans
+from app.billing.service import price_label
 from app.bot.actions import send_payment_reminder
 from app.bot.outbox import Outbox, Sender
 from app.bot.owner import promise_due_lines, summary_text
-from app.dates import ist_today, to_ist
+from app.dates import fmt_date, ist_today, to_ist
 from app.engines.schedule import claim_due, finish
 from app.i18n import tr
 from app.models import Business, Contact, LedgerEntry, MessageLog, PaymentPromise, ScheduledJob
 
 log = logging.getLogger(__name__)
 SUMMARY_HOUR = 20
+NUDGE_HOUR = 10  # trial / plan nudges between 10 am and 8 pm IST
 
 
 @dataclass
@@ -25,6 +28,7 @@ class TickResult:
     jobs_failed: int = 0
     summaries: int = 0
     delivery_alerts: int = 0
+    nudges: int = 0
 
 
 def run_tick(session: Session, sender: Sender, now: datetime) -> TickResult:
@@ -42,6 +46,7 @@ def run_tick(session: Session, sender: Sender, now: datetime) -> TickResult:
             finish(session, job, now, repr(e))
             out.jobs_failed += 1
     out.delivery_alerts = _delivery_alerts(session, ob, now)
+    out.nudges = _billing_nudges(session, ob, now)
     if to_ist(now).hour >= SUMMARY_HOUR:
         out.summaries = _daily_summaries(session, ob, now)
     return out
@@ -59,12 +64,48 @@ def _run_job(session: Session, ob: Outbox, job: ScheduledJob, now: datetime) -> 
             if promise is None or promise.status != "open":
                 return
         result = send_payment_reminder(session, ob, business, contact, now, promise_id)
-        if result == "limit_reached":
-            ob.notify_owner(business, tr("limit_reached", business.language))
+        if result in ("limit_reached", "plan_expired"):
+            ob.notify_owner(business, tr(result, business.language))
         elif result not in ("sent", "scheduled", "no_dues"):
             log.info("reminder job %s skipped: %s", job.id, result)
     else:
         raise ValueError(f"unknown job kind {job.kind}")
+
+
+def nudge_text(b: Business, now: datetime) -> str | None:
+    """Trial ending (3 days, 1 day, last day), plan ended (grace), read-only (first full day). Annual offered first."""
+    end = plans.paid_through(b)
+    if end is None:
+        return None
+    days = (to_ist(end).date() - ist_today(now)).days
+    plan = "clinic" if b.segment == "clinic" else "pro"
+    offer = {"plan": plan.title(), "y": price_label(plan, "yearly"), "m": price_label(plan, "monthly")}
+    if b.plan == "trial" and days in (3, 1):
+        return tr("trial_nudge", b.language, days=days, date=fmt_date(end), **offer)
+    if b.plan == "trial" and days == 0:
+        return tr("trial_last_day", b.language, **offer)
+    if days == -1:
+        return tr("grace_notice", b.language, date=fmt_date(end + plans.GRACE))
+    if days == -4:
+        return tr("readonly_notice", b.language)
+    return None
+
+
+def _billing_nudges(session: Session, ob: Outbox, now: datetime) -> int:
+    if not NUDGE_HOUR <= to_ist(now).hour < SUMMARY_HOUR:
+        return 0
+    today = ist_today(now)
+    n = 0
+    for b in session.scalars(select(Business).where(
+            Business.onboarding_step == "done",
+            (Business.last_nudge_on.is_(None)) | (Business.last_nudge_on < today))).all():
+        body = nudge_text(b, now)
+        if body:
+            ob.notify_owner(b, body)
+            n += 1
+        b.last_nudge_on = today
+    session.commit()
+    return n
 
 
 def _daily_summaries(session: Session, ob: Outbox, now: datetime) -> int:

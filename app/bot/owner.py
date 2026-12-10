@@ -3,6 +3,7 @@
 Typed text goes through the deterministic parser first. Only when it can't read a message does the AI
 interpreter run; anything the AI or a voice note produces that changes data is shown back for a Yes/No."""
 
+import logging
 from datetime import datetime, time, timedelta
 
 from sqlalchemy import select
@@ -11,6 +12,8 @@ from sqlalchemy.orm import Session
 from app.ai.claude import AI, AIError
 from app.ai.intent import to_cmd
 from app.billing import plans
+from app.billing import service as billing
+from app.billing.provider import BillingError, get_provider
 from app.bot import commands as C
 from app.bot.actions import reason_text, send_payment_reminder, usage_notice
 from app.bot.outbox import Outbox
@@ -25,6 +28,8 @@ from app.support import agent as support
 
 CREATES_CONTACT = (C.Ledger, C.Bill, C.AddContact)
 CHANGES_DATA = (C.Ledger, C.Bill, C.Limit, C.Promise, C.Remind, C.AddContact, C.SetUpi, C.Undo)
+
+log = logging.getLogger(__name__)
 
 
 class Ctx:
@@ -183,7 +188,7 @@ def _ledger(x: Ctx, cmd: C.Ledger, contact):
     if contact is None:
         contact = credit.create_contact(x.session, x.b, cmd.name)
         hint = _new_contact_hint(x, contact)
-    credit.add_entry(x.session, x.b, contact, cmd.kind, cmd.amount, cmd.note)
+    credit.add_entry(x.session, x.b, contact, cmd.kind, cmd.amount, cmd.note, at=x.now)
     bal = credit.balance(x.session, contact)
     note = f" ({cmd.note})" if cmd.note else ""
     key = "credit_done" if cmd.kind == "credit" else "payment_done"
@@ -284,10 +289,65 @@ def summary_text(session: Session, business: Business, day) -> str:
 def _plan_info(x: Ctx, cmd, contact):
     used, limit = plans.usage(x.session, x.b, "reminder", x.now)
     b_used, b_limit = plans.usage(x.session, x.b, "broadcast", x.now)
-    trial = (x.t("plan_trial_ends", date=fmt_date(x.b.trial_ends_at))
-             if x.b.plan == "trial" and x.b.trial_ends_at else "")
+    end = plans.paid_through(x.b)
+    if plans.access(x.b, x.now) == "read_only":
+        trial = x.t("plan_ended_tag")
+    elif end:
+        trial = x.t("plan_trial_ends" if x.b.plan == "trial" else "plan_renews", date=fmt_date(end))
+    else:
+        trial = ""
     x.say(x.t("plan_info", plan=x.b.plan.title(), trial=trial, used=used, limit=limit, b_used=b_used,
               b_limit=b_limit))
+
+
+def _price_text(x: Ctx, plan: str, period: str) -> str:
+    return billing.price_label(plan, period) + x.t("per_year" if period == "yearly" else "per_month")
+
+
+def _plan_label(x: Ctx, plan: str, period: str) -> str:
+    return f"{plan.title()} {_price_text(x, plan, period)}"
+
+
+def _upgrade(x: Ctx, cmd, contact):
+    if x.b.plan in plans.PAID and plans.access(x.b, x.now) == "full":
+        x.say(x.t("plan_change", plan=x.b.plan.title()))
+        return
+    if x.b.segment == "clinic":
+        options, lines = [("clinic", "yearly"), ("clinic", "monthly")], x.t("line_clinic")
+    else:
+        options = [("pro", "yearly"), ("pro", "monthly"), ("basic", "monthly")]
+        lines = x.t("line_pro") + "\n" + x.t("line_basic")
+    x.buttons(x.t("upgrade_body", lines=lines), [(f"up:{p}:{per}", _plan_label(x, p, per)) for p, per in options])
+
+
+def _start_plan(x: Ctx, arg: str) -> None:
+    plan, _, period = arg.partition(":")
+    try:
+        sub = billing.start_plan(x.session, x.b, plan, period, get_provider())
+    except (BillingError, ValueError):
+        log.exception("start plan failed")
+        x.say(x.t("billing_error"))
+        return
+    x.say(x.t("plan_checkout", plan=plan.title(), price=_price_text(x, plan, period), url=sub.url))
+
+
+def _pay_plan(x: Ctx, cmd, contact):
+    sub = billing.pending_checkout(x.session, x.b)
+    if sub is None:
+        _upgrade(x, cmd, contact)
+        return
+    x.say(x.t("plan_checkout", plan=sub.plan.title(), price=_price_text(x, sub.plan, sub.period),
+              url=sub.url))
+
+
+def _buy_topup(x: Ctx, cmd, contact):
+    try:
+        sub = billing.start_topup(x.session, x.b, get_provider())
+    except BillingError:
+        log.exception("topup failed")
+        x.say(x.t("billing_error"))
+        return
+    x.say(x.t("topup_checkout", price=format_inr(sub.amount_paise).removesuffix(".00"), units=sub.units, url=sub.url))
 
 
 def _set_upi(x: Ctx, cmd: C.SetUpi, contact):
@@ -360,7 +420,7 @@ def _bill(x: Ctx, cmd: C.Bill, contact):
         contact = credit.create_contact(x.session, x.b, cmd.name)
         hint = _new_contact_hint(x, contact)
     bill = bills.create_bill(x.session, x.b, contact,
-                             [{"name": i.name, "qty": i.qty, "price": i.price} for i in cmd.items], cmd.paid)
+                             [{"name": i.name, "qty": i.qty, "price": i.price} for i in cmd.items], cmd.paid, at=x.now)
     pdf = bills.render_pdf(x.b, contact, bill, x.now)
     filename = f"Bill-{bill.number}.pdf"
     status = x.t("bill_paid") if bill.paid else x.t("bill_added", balance=_bal_line(
@@ -369,7 +429,7 @@ def _bill(x: Ctx, cmd: C.Bill, contact):
                                                        amount=format_inr(bill.total_paise), status=status), x.b.id)
     allowed, notice = plans.consume(x.session, x.b, "reminder", x.now) if contact.can_message else (False, None)
     if contact.can_message and not allowed:
-        x.say(x.t("limit_reached") + hint)
+        x.say(x.t(notice or "limit_reached") + hint)
     elif contact.can_message:
         x.ob.template(contact.wa_id, "bill_document",
                       [contact.name, str(bill.number), x.b.name or "your shop", format_inr(bill.total_paise)],
@@ -396,6 +456,9 @@ HANDLERS = {
     C.Dues: _dues, C.Summary: _summary, C.SetUpi: _set_upi, C.Limit: _limit, C.Remind: _remind,
     C.Promise: _promise, C.OwnerTask: _owner_task, C.Bill: _bill, C.Undo: _undo, C.SetLanguage: _set_language,
     C.PlanInfo: _plan_info,
+    C.Upgrade: _upgrade,
+    C.PayPlan: _pay_plan,
+    C.BuyTopup: _buy_topup,
 }
 
 
@@ -432,6 +495,8 @@ def _button(x: Ctx, reply_id: str) -> None:
             _remind(x, C.Remind(contact.name), contact)
     elif action in ("confirm", "deny"):
         _confirm_payment(x, arg, action == "confirm")
+    elif action == "up":
+        _start_plan(x, arg)
     elif action == "rate":
         it_id, _, verdict = arg.partition(":")
         support.rate(x.session, x.ob, x.b, int(it_id), verdict == "up")
@@ -455,7 +520,7 @@ def _confirm_payment(x: Ctx, token: str, ok: bool) -> None:
         x.say(x.t("payment_settled", name=contact.name))
         return
     amount = min(link.amount_paise, bal)
-    credit.add_entry(x.session, x.b, contact, "payment", amount, "UPI (confirmed)")
+    credit.add_entry(x.session, x.b, contact, "payment", amount, "UPI (confirmed)", at=x.now)
     x.say(x.t("payment_recorded", name=contact.name, amount=format_inr(amount)) + "\n"
           + _bal_line(x, credit.balance(x.session, contact)))
 

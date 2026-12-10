@@ -12,17 +12,21 @@ from app.models import Bill, Business, Contact
 from app.money import format_inr, line_total
 
 
-def create_bill(session: Session, business: Business, contact: Contact, items: list[dict], paid: bool) -> Bill:
+def create_bill(session: Session, business: Business, contact: Contact, items: list[dict], paid: bool,
+                at: datetime | None = None) -> Bill:
     """items: [{"name", "qty", "price"}] with price in paise. Unpaid bills go to the credit book."""
     lines = [{"name": i["name"], "qty": i["qty"], "price_paise": i["price"],
               "total_paise": line_total(i["qty"], i["price"])} for i in items]
     number = (session.scalar(select(func.max(Bill.number)).where(Bill.business_id == business.id)) or 0) + 1
     bill = Bill(business_id=business.id, contact_id=contact.id, number=number, items=lines,
                 total_paise=sum(x["total_paise"] for x in lines), paid=paid)
+    if at is not None:
+        bill.created_at = at
     session.add(bill)
     session.flush()
     if not paid:
-        credit.add_entry(session, business, contact, "credit", bill.total_paise, f"Bill #{number}", bill_id=bill.id)
+        credit.add_entry(session, business, contact, "credit", bill.total_paise, f"Bill #{number}", bill_id=bill.id,
+                         at=at)
     return bill
 
 

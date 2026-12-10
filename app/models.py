@@ -54,6 +54,8 @@ class Business(Base):
     onboarding_step: Mapped[str] = mapped_column(String(12), default="type")  # type | name | city | done
     upi_vpa: Mapped[str | None] = mapped_column(String(80))
     trial_ends_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    paid_until: Mapped[datetime | None] = mapped_column(UTCDateTime)  # paid plans: end of the paid period
+    last_nudge_on: Mapped[date | None] = mapped_column(Date)  # trial / renewal nudges, at most one a day
     pending: Mapped[dict | None] = mapped_column(JSON)  # command waiting for the owner to pick a customer
     last_summary_on: Mapped[date | None] = mapped_column(Date)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
@@ -184,6 +186,39 @@ class UsageCounter(Base):
     kind: Mapped[str] = mapped_column(String(12))  # reminder | broadcast
     count: Mapped[int] = mapped_column(Integer, default=0)
     extra: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class Subscription(Base):
+    """A plan subscription (UPI Autopay) or a one-time top-up, as created at the billing provider."""
+
+    __tablename__ = "subscriptions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    provider: Mapped[str] = mapped_column(String(20))
+    provider_ref: Mapped[str] = mapped_column(String(64), unique=True)
+    kind: Mapped[str] = mapped_column(String(10))  # plan | topup
+    plan: Mapped[str | None] = mapped_column(String(12))
+    period: Mapped[str | None] = mapped_column(String(8))  # monthly | yearly
+    units: Mapped[int] = mapped_column(Integer, default=0)  # top-up: extra reminders
+    amount_paise: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16), default="created")  # created|active|halted|cancelled|paid
+    url: Mapped[str] = mapped_column(String(300))
+    current_end: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class BillingEvent(Base):
+    """Provider webhook ids already handled (providers retry; handle each event once)."""
+
+    __tablename__ = "billing_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    provider: Mapped[str] = mapped_column(String(20))
+    event_id: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    __table_args__ = (UniqueConstraint("provider", "event_id"),)
 
 
 class SupportTicket(Base):

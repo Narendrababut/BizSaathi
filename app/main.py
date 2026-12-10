@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.billing.webhook import router as billing_router
 from app.config import get_settings
 from app.db import init_db
 from app.internal import router as internal_router
@@ -22,6 +23,7 @@ app = FastAPI(title="BizSaathi", lifespan=lifespan)
 app.include_router(whatsapp_router)
 app.include_router(pay_router)
 app.include_router(internal_router)
+app.include_router(billing_router)
 
 
 @app.get("/health")

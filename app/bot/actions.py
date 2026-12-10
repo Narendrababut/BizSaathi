@@ -40,7 +40,7 @@ def send_payment_reminder(session: Session, ob: Outbox, business: Business, cont
         return "scheduled"
     allowed, notice = plans.consume(session, business, "reminder", now)
     if not allowed:
-        return "limit_reached"
+        return notice or "limit_reached"
     link = create_paylink(session, business, contact, bal)
     ob.template(
         contact.wa_id, "payment_reminder", [contact.name, business.name or "your shop", format_inr(bal)],
@@ -58,5 +58,5 @@ def usage_notice(session: Session, ob: Outbox, business: Business, notice: str |
 
 
 def reason_text(reason: str, contact: Contact, lang: str) -> str:
-    """reason: no_number, opted_out, no_consent, no_upi, no_dues, limit_reached (keys in strings.py)."""
+    """reason: no_number, opted_out, no_consent, no_upi, no_dues, limit_reached, plan_expired (keys in strings.py)."""
     return tr(reason, lang, name=contact.name.split()[0] if contact.name else "?")

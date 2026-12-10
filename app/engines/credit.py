@@ -72,7 +72,7 @@ def normalize_phone(raw: str) -> str | None:
 # ---------- ledger ----------
 
 def add_entry(session: Session, business: Business, contact: Contact, kind: str, amount_paise: int,
-              note: str | None = None, bill_id: int | None = None) -> LedgerEntry:
+              note: str | None = None, bill_id: int | None = None, at: datetime | None = None) -> LedgerEntry:
     if kind not in ("credit", "payment") or amount_paise <= 0:
         raise ValueError(f"bad ledger entry: {kind} {amount_paise}")
     entry = LedgerEntry(
@@ -80,6 +80,8 @@ def add_entry(session: Session, business: Business, contact: Contact, kind: str,
         amount_paise=amount_paise if kind == "credit" else -amount_paise,
         note=(note or None) and note[:200], bill_id=bill_id,
     )
+    if at is not None:
+        entry.created_at = at
     session.add(entry)
     session.flush()
     return entry

@@ -6,6 +6,8 @@ os.environ["WA_APP_SECRET"] = "test-secret"
 os.environ["WA_VERIFY_TOKEN"] = "test-verify"
 os.environ["WA_ACCESS_TOKEN"] = ""
 os.environ["TICK_TOKEN"] = "test-tick"
+os.environ["RAZORPAY_WEBHOOK_SECRET"] = "rzp-test-secret"
+os.environ["RAZORPAY_KEY_ID"] = ""
 
 from datetime import UTC, datetime  # noqa: E402
 

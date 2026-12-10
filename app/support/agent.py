@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.ai.claude import AI, AIError
+from app.billing import plans
 from app.bot.outbox import Outbox
 from app.config import get_settings
 from app.engines import credit
@@ -50,7 +51,8 @@ with the details, and tell them the team will fix it.
 
 TOOLS = [
     {"name": "get_account_status", "strict": True,
-     "description": "This business's account: name, type, plan, trial end, UPI ID set or not, language, number of "
+     "description": "This business's account: name, type, plan, trial end, paid until, access (full, grace or "
+                    "read_only), reminders and bills used this month, UPI ID set or not, language, number of "
                     "customers and how many have WhatsApp numbers saved, total dues.",
      "input_schema": {"type": "object", "properties": {}, "required": [], "additionalProperties": False}},
     {"name": "get_customer_status", "strict": True,
@@ -94,6 +96,9 @@ class Tools:
         dues = credit.dues(s, b, self.now)
         return {"business_name": b.name, "type": b.segment, "city": b.city, "plan": b.plan,
                 "trial_ends": b.trial_ends_at.date().isoformat() if b.trial_ends_at else None,
+                "paid_until": b.paid_until.date().isoformat() if b.paid_until else None,
+                "access": plans.access(b, self.now),  # full | grace | read_only
+                "reminders_and_bills_this_month": "{} of {}".format(*plans.usage(s, b, "reminder", self.now)),
                 "upi_id_set": bool(b.upi_vpa), "language": NAMES.get(b.language, b.language),
                 "customers": len(contacts), "customers_with_whatsapp": sum(1 for c in contacts if c.can_message),
                 "customers_opted_out": sum(1 for c in contacts if c.opted_out_at),

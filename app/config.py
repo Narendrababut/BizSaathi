@@ -27,6 +27,13 @@ class Settings(BaseSettings):
     # Founder's WhatsApp number: gets refunds, complaints and hand-offs from the support agent.
     founder_wa_id: str = ""
 
+    # Billing: Razorpay subscriptions (UPI Autopay) + payment links for top-ups. Empty key = dry run (no charge).
+    razorpay_key_id: str = ""
+    razorpay_key_secret: str = ""
+    razorpay_webhook_secret: str = ""  # empty = /webhooks/razorpay refuses everything
+    # Razorpay plan ids made in the dashboard: "basic_monthly=plan_X,basic_yearly=plan_Y,pro_monthly=..."
+    razorpay_plans: str = ""
+
     # Shared secret Cloud Scheduler sends to POST /internal/tick (empty = tick endpoint disabled)
     tick_token: str = ""
 
@@ -40,4 +47,6 @@ def get_settings() -> Settings:
     s = Settings()
     if s.env == "production" and (not s.wa_app_secret or s.wa_verify_token == DEV_VERIFY_TOKEN):
         raise RuntimeError("Production requires WA_APP_SECRET and a real WA_VERIFY_TOKEN")
+    if s.razorpay_key_id and not s.razorpay_webhook_secret:
+        raise RuntimeError("RAZORPAY_KEY_ID needs RAZORPAY_WEBHOOK_SECRET")
     return s

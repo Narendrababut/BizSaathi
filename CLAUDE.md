@@ -16,6 +16,8 @@ only the files the task needs.
 
 ## Commands
 - Install: `python -m venv .venv && .venv/Scripts/pip install -e ".[dev]"`
+- DB migration after changing models.py: `.venv/Scripts/alembic revision --autogenerate -m "what changed"` (run
+  against a db at head), review the file, commit it. tests/test_migrations.py fails until you do.
 - Run: `.venv/Scripts/uvicorn app.main:app --reload`
 - Test: `.venv/Scripts/pytest -q` (~2 min: use a 400 s timeout; never pipe to tail before `&& git commit`: it hides the exit code) · Lint: `.venv/Scripts/ruff check .` · Scan: `.venv/Scripts/bandit -q -r app`
 - **Simulator** (no Meta account needed): `.venv/Scripts/python -m app.scripts.chat`. Commands: `/as <num>`,
@@ -114,7 +116,13 @@ only the files the task needs.
   starts with a known customer's name -> pick buttons. 165 tests.
 - 2026-12-11: Item 4 done: `app/billing/costs.py` (MessageLog.category per outbound message; rates WA_PAISE,
   VOICE_PAISE are estimates), brief line "est. cost / revenue" + who costs more than they pay, founder `cost <id>`.
-- Not done yet: Alembic migrations (still `create_all`; add before first prod data), deploy (needs GCP + Meta setup).
+- 2026-12-11: Item 5 done: Alembic (`alembic.ini`, `migrations/`, baseline 20261211_c8214c75ce35; init_db only
+  create_all on SQLite; Dockerfile runs migrations first), daily purge of message text > 180 days, simulator run
+  (found + fixed: "Sugar 50kg 2100" became a customer -> names with digits are refused). 169 tests pass.
+  WEEKS 7–8 COMPLETE. Next plan not written: ask the user (see "Open before launch" below).
+- Open before launch: deploy (GCP + Meta + Razorpay accounts), run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
+  live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
+  SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, Cloud SQL backups).
 - Translations in strings.py, packs.py HELP and templates.py are DRAFTS by Claude: native-speaker review before launch.
 - Known gaps: owner_alert template now ends with fixed text (Meta rejects bodies ending in a variable); bill PDFs print "Rs." (no ₹ glyph
   in built-in fonts; add a TTF font with Indic scripts in week 4); contact cards from the owner are treated as consent.
@@ -158,5 +166,5 @@ customer's 24 h window free. Goal: bigger limits at the same price; worst case B
    `app/scripts/ai_eval.py`: labelled owner messages, accuracy + cost per model. Run it live before launch.
 4. [x] Cost per business — `app/billing/costs.py` estimate (templates by category from MessageLog, AI metered,
    voice); founder brief line "est. cost / revenue this month" + top spenders; founder command `cost <business>`.
-5. [ ] Hardening — Alembic baseline migration (+ CLAUDE.md how-to); purge MessageLog bodies older than 180 days
+5. [x] Hardening — Alembic baseline migration (+ CLAUDE.md how-to); purge MessageLog bodies older than 180 days
    (tick, daily); simulator end-to-end run; fix whatever breaks.

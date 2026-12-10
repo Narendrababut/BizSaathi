@@ -4,7 +4,7 @@ import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.billing import plans
@@ -16,7 +16,17 @@ from app.dates import fmt_date, ist_today, to_ist
 from app.engines.schedule import claim_due, finish
 from app.founder.brief import send_daily_brief
 from app.i18n import tr
-from app.models import Business, Contact, Lead, LedgerEntry, MessageLog, PaymentPromise, ScheduledJob
+from app.models import (
+    AppState,
+    Business,
+    Contact,
+    Lead,
+    LedgerEntry,
+    MessageLog,
+    PaymentPromise,
+    ScheduledJob,
+    utcnow,
+)
 
 log = logging.getLogger(__name__)
 SUMMARY_HOUR = 20
@@ -31,6 +41,7 @@ class TickResult:
     delivery_alerts: int = 0
     nudges: int = 0
     brief: bool = False
+    purged: int = 0
 
 
 def run_tick(session: Session, sender: Sender, now: datetime) -> TickResult:
@@ -50,6 +61,7 @@ def run_tick(session: Session, sender: Sender, now: datetime) -> TickResult:
     out.delivery_alerts = _delivery_alerts(session, ob, now)
     out.nudges = _billing_nudges(session, ob, now)
     out.brief = send_daily_brief(session, ob, now)
+    out.purged = purge_old_bodies(session, now)
     if to_ist(now).hour >= SUMMARY_HOUR:
         out.summaries = _daily_summaries(session, ob, now)
     return out
@@ -79,6 +91,25 @@ def _run_job(session: Session, ob: Outbox, job: ScheduledJob, now: datetime) -> 
             lead.next_follow_up = None
     else:
         raise ValueError(f"unknown job kind {job.kind}")
+
+
+KEEP_BODIES = timedelta(days=180)  # DPDP: message text is personal data; keep metadata (costs, audit), drop text
+
+
+def purge_old_bodies(session: Session, now: datetime) -> int:
+    """Once a day: blank MessageLog.body older than KEEP_BODIES. Counts by wall clock, like created_at."""
+    today = ist_today(now).isoformat()
+    state = session.get(AppState, "purge_on")
+    if state is not None and state.value == today:
+        return 0
+    if state is None:
+        session.add(AppState(key="purge_on", value=today))
+    else:
+        state.value = today
+    n = session.execute(update(MessageLog).where(
+        MessageLog.created_at < utcnow() - KEEP_BODIES, MessageLog.body.is_not(None)).values(body=None)).rowcount
+    session.commit()
+    return n or 0
 
 
 def nudge_text(b: Business, now: datetime) -> str | None:

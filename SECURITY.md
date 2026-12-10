@@ -3,6 +3,11 @@
 Reviewed 2026-12-11, after weeks 5–6. Tick again before each production release and after any new endpoint,
 model or outside service. `[x]` = in place and tested, `[ ]` = open (owner and plan in the line).
 
+## Database
+- [x] Schema changes only through Alembic migrations (`migrations/`); the container runs `alembic upgrade head`
+      before starting; a test checks migrations match `app/models.py`
+- [ ] Cloud SQL: automated backups + point-in-time recovery on, and one restore rehearsed *(founder, before launch)*
+
 ## Every release
 - [ ] `ruff check .`, `pytest -q`, `bandit -q -r app`, `pip-audit --skip-editable` all clean (CI runs them on every PR)
 - [ ] No secrets in the diff (`.env`, keys, tokens); new secrets added to `infra/main.tf` + `.env.example` only as names
@@ -57,8 +62,9 @@ model or outside service. `[x]` = in place and tested, `[ ]` = open (owner and p
 - [ ] Consent from a contact card or `add <name> <phone>` is the owner's word (`owner_attested`), not the customer's.
       Before launch: first message to a new contact asks them to confirm, or the onboarding terms make owners
       responsible *(founder + lawyer)*
-- [ ] `MessageLog.body` keeps message text forever. Add a purge job (e.g. 180 days) and state retention in the
-      privacy notice *(next sprint)*
+- [x] Message text (`MessageLog.body`) is blanked after 180 days by the daily tick; metadata stays for costs/audit.
+      State this retention in the privacy notice *(before launch)*
+- [x] Customers who ask for a price list (`PRICE <code>`) and tap Yes give their own consent (`customer_request`)
 - [ ] No self-service export/delete. Requests go to the founder as tickets; write the manual steps *(before launch)*
 - [ ] Privacy notice + terms linked from onboarding *(before launch)*
 - [ ] Dry-run mode logs full outgoing payloads (dev only: production always has a WhatsApp token)

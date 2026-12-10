@@ -682,3 +682,17 @@ def test_month_cost_estimate(depot, founder):
     assert "WhatsApp ₹1.72" in out and "AI ₹0.50" in out and "offers 2 of 50" in out
     brief = depot.say("brief", frm=FOUNDER)
     assert "est. cost ₹2.39" in brief and "costing more than they pay: Balaji Agencies" in brief
+
+
+def test_old_message_text_is_purged_daily(ready):
+    from app.bot.tick import purge_old_bodies
+    from app.models import MessageLog, utcnow
+    old = MessageLog(direction="in", peer_wa_id=CUST, kind="text", body="my secret", status="received",
+                     created_at=utcnow() - timedelta(days=200))
+    ready.db.add(old)
+    ready.db.commit()
+    assert purge_old_bodies(ready.db, NOW) == 1
+    ready.db.refresh(old)
+    assert old.body is None and old.peer_wa_id == CUST
+    assert ready.db.scalar(select(func.count()).select_from(MessageLog).where(MessageLog.body.is_not(None))) > 0
+    assert purge_old_bodies(ready.db, NOW + timedelta(hours=1)) == 0  # once a day

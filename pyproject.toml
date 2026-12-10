@@ -12,6 +12,7 @@ dependencies = [
     "fpdf2>=2.8",
     "segno>=1.6",
     "anthropic>=2.19",
+    "alembic>=1.13",
 ]
 
 [project.optional-dependencies]

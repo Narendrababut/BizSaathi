@@ -331,6 +331,8 @@ def _parse_ledger(raw: str) -> Cmd:
         if not fm:
             return Unknown(raw, "name")
         name_words, after_words = fm.group(1).split(), []
+    if any(ch.isdigit() for w in name_words for ch in w):  # "Sugar 50kg 2100" is a price line, not a customer
+        return Unknown(raw, "")
     return Ledger(" ".join(name_words), kind, amount, " ".join(after_words))
 
 

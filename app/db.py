@@ -25,7 +25,9 @@ def get_session() -> Iterator[Session]:
 
 
 def init_db() -> None:
-    # Dev/test convenience. Replace with Alembic migrations before the first production data.
+    """SQLite (dev, tests, simulator): create tables directly. Postgres (staging/prod): schema comes only from
+    Alembic migrations (`alembic upgrade head`, run by the container before the app starts)."""
     from app import models  # noqa: F401
 
-    Base.metadata.create_all(engine)
+    if _url.startswith("sqlite"):
+        Base.metadata.create_all(engine)

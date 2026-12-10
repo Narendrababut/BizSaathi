@@ -100,6 +100,9 @@ only the files the task needs.
   masked phone numbers in logs, pay links expire after 30 days, pip upgraded in CI/Docker. 141 tests pass.
   WEEKS 5–6 COMPLETE.
 - 2026-12-11: Weeks 7–8 item 1 done (limits v2 in plans.PLANS incl. `ai` field; TOPUPS; `buy offers`). 142 tests.
+- 2026-12-11: Item 2 done: `app/bot/pricelist.py` (PRICE <code> handled in router before owner routing; buttons
+  plsub/plno = customer's own opt-in), `app/shop_page.py` (/shop/{code} QR page), Inbound.profile_name from webhook
+  contacts. 147 tests.
 - Not done yet: Alembic migrations (still `create_all`; add before first prod data), deploy (needs GCP + Meta setup).
 - Translations in strings.py, packs.py HELP and templates.py are DRAFTS by Claude: native-speaker review before launch.
 - Known gaps: owner_alert template now ends with fixed text (Meta rejects bodies ending in a variable); bill PDFs print "Rs." (no ₹ glyph
@@ -135,7 +138,7 @@ customer's 24 h window free. Goal: bigger limits at the same price; worst case B
 1. [x] Limits v2 — basic: 150 reminders+bills, 0 pushes, 200 AI+voice; pro/trial: 300, 50 pushes, 500;
    clinic: 1000, 0, 500. Broadcast pack `buy offers` = 100 pushes for ₹100 (top-up `Subscription.counter`).
    Update strings, help article 09, upgrade lines.
-2. [ ] Price list on request — `Business.code` (short, unique); anyone sends `PRICE <code>` → free reply with the
+2. [x] Price list on request — `Business.code` (short, unique); anyone sends `PRICE <code>` → free reply with the
    list (inside their window); unknown number → asked "get price updates?" Yes = real opt-in (source
    customer_request) + Lead(source=pricelist) + owner told. Owner gets link `wa.me/<WA_DISPLAY_NUMBER>?text=PRICE+code`
    and printable page `GET /shop/{code}` (QR). Settings WA_DISPLAY_NUMBER, PUBLIC_BASE_URL.

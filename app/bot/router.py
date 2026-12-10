@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.ai.claude import AI, get_ai
 from app.ai.stt import STT, STTError, get_stt
 from app.billing import plans
-from app.bot import customer, onboarding, owner
+from app.bot import customer, onboarding, owner, pricelist
 from app.bot.outbox import Outbox, Sender
 from app.founder import console
 from app.i18n import SUPPORTED, detect_script, normalize_digits, tr
@@ -32,9 +32,16 @@ class Inbound:
     contacts: list[tuple[str, str]] = field(default_factory=list)  # (name, wa_id or phone)
     media_id: str | None = None
     source: str = "typed"  # typed | voice
+    profile_name: str | None = None  # sender's WhatsApp profile name (webhook "contacts"), if Meta sent it
 
     @classmethod
     def from_wa(cls, msg: dict[str, Any]) -> "Inbound":
+        inbound = cls._parse(msg)
+        inbound.profile_name = (msg.get("profile_name") or "").strip()[:60] or None
+        return inbound
+
+    @classmethod
+    def _parse(cls, msg: dict[str, Any]) -> "Inbound":
         kind, wa_id = msg.get("type", "unknown"), msg["from"]
         if kind == "text":
             return cls(wa_id, kind, msg.get("text", {}).get("body", ""))
@@ -147,6 +154,11 @@ def _dispatch(session: Session, ob: Outbox, inbound: Inbound, now: datetime, ai:
     hint = detect_script(inbound.text) if inbound.kind == "text" else None
     if inbound.kind == "text" and console.is_founder(inbound.wa_id) and console.handle(
             session, ob, inbound.wa_id, inbound.text, now):
+        return
+    if pricelist.wants_list(inbound) and pricelist.handle_request(session, ob, inbound, hint):
+        return
+    if inbound.reply_id and inbound.reply_id.split(":")[0] in pricelist.PREFIXES:
+        pricelist.handle_button(session, ob, inbound)
         return
     if inbound.reply_id and inbound.reply_id.split(":")[0] in CUSTOMER_PREFIXES:
         customer.handle(session, ob, inbound, now)

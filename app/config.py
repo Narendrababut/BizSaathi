@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     # Razorpay plan ids made in the dashboard: "basic_monthly=plan_X,basic_yearly=plan_Y,pro_monthly=..."
     razorpay_plans: str = ""
 
+    # Public bits for links owners share: the BizSaathi WhatsApp number (digits, 91XXXXXXXXXX) and site address.
+    wa_display_number: str = ""
+    public_base_url: str = "http://localhost:8000"
+
     # Shared secret Cloud Scheduler sends to POST /internal/tick (empty = tick endpoint disabled)
     tick_token: str = ""
 

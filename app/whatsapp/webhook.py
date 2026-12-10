@@ -51,7 +51,9 @@ async def receive(
         raise HTTPException(status_code=400, detail="invalid json") from e
 
     for value in _values(payload):
+        names = {c.get("wa_id"): (c.get("profile") or {}).get("name") for c in value.get("contacts", [])}
         for msg in value.get("messages", []):
+            msg = {**msg, "profile_name": names.get(msg.get("from"))}
             if record_inbound(session, msg):
                 background.add_task(_process, wa, msg)
         for st in value.get("statuses", []):

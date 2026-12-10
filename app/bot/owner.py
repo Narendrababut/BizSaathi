@@ -15,6 +15,7 @@ from app.billing import plans
 from app.billing import service as billing
 from app.billing.provider import BillingError, get_provider
 from app.bot import commands as C
+from app.bot import pricelist
 from app.bot.actions import in_quiet_hours, reason_text, send_payment_reminder, usage_notice
 from app.bot.outbox import Outbox, SendFailed
 from app.bot.packs import help_text
@@ -462,11 +463,12 @@ def _hold_order(x: Ctx, cmd: C.Bill, contact: Contact) -> bool:
 
 
 def _price_list(x: Ctx, cmd: C.PriceList, contact):
+    share = "\n\n" + pricelist.share_text(x.session, x.b)
     if cmd.text:
         x.b.price_list, x.b.price_list_at = cmd.text, x.now
-        x.say(x.t("pricelist_saved"))
+        x.say(x.t("pricelist_saved") + share)
     elif x.b.price_list:
-        x.say(x.t("pricelist_show", date=fmt_date(x.b.price_list_at), text=x.b.price_list))
+        x.say(x.t("pricelist_show", date=fmt_date(x.b.price_list_at), text=x.b.price_list) + share)
     else:
         x.say(x.t("pricelist_none"))
 

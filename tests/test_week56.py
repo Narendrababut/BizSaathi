@@ -14,7 +14,7 @@ from app.billing.provider import RazorpayProvider, sign
 from app.bot import owner
 from app.bot.tick import run_tick
 from app.config import Settings
-from app.models import Approval, Business, Subscription, SupportTicket, UsageCounter
+from app.models import Approval, Business, Contact, Subscription, SupportTicket, UsageCounter
 
 
 @pytest.fixture
@@ -546,3 +546,73 @@ def test_limits_v2_and_offer_pack(ready, client, rzp):
     assert plans.usage(ready.db, ready.business, "broadcast", ready.now) == (0, 100)
     assert "promotional messages added" in ready.wa.last_text(OWNER)
     assert "to 1 customers" in ready.say("send pricelist")
+
+
+# ---------------- price list on request ----------------
+
+R3 = "919876500003"
+
+
+def test_price_on_request_new_number(depot, monkeypatch):
+    from app.config import get_settings
+    monkeypatch.setattr(get_settings(), "wa_display_number", "919000012345")
+    out = depot.say("pricelist: Rice 25kg 1150\nSugar 50kg 2100")
+    code = depot.business.code
+    assert len(code) == 6 and f"PRICE {code}" in out and "wa.me/919000012345?text=PRICE%20" in out
+    assert f"/shop/{code}" in out
+    depot._send({"from": R3, "type": "text", "text": {"body": f"price {code}"}, "profile_name": "Anand Stores"})
+    msgs = depot.wa.to(R3)
+    assert "Sugar 50kg 2100" in msgs[-2]["text"]["body"] and msgs[-1]["type"] == "interactive"
+    assert "Anand Stores (+919876500003) asked for your price list" in " ".join(depot.wa.texts(OWNER))
+    from app.models import Lead
+    lead = depot.db.scalar(select(Lead))
+    assert lead.source == "pricelist" and lead.name == "Anand Stores"
+    # Yes = consent given by the customer
+    depot.tap(f"plsub:{code}", frm=R3)
+    c = depot.db.scalar(select(Contact).where(Contact.wa_id == R3))
+    assert c.can_message and c.opt_in_source == "customer_request" and c.name == "Anand Stores"
+    # second request: list only, no question, no new lead
+    n = len(depot.wa.to(R3))
+    depot.say(f"PRICE {code}", frm=R3)
+    assert len(depot.wa.to(R3)) == n + 1
+    assert depot.db.scalar(select(func.count()).select_from(Lead)) == 1
+
+
+def test_price_request_no_thanks_and_unknown_code(depot):
+    depot.say("pricelist: Rice 1150")
+    code = depot.business.code
+    depot.say(f"PRICE {code}", frm=R3)
+    assert "No, thanks" in str(depot.wa.to(R3)[-1])
+    assert "no updates" in depot.tap(f"plno:{code}", frm=R3)
+    assert depot.db.scalar(select(Contact).where(Contact.wa_id == R3)) is None
+    depot.say("PRICE 999999", frm="919876500004")  # not a shop: normal routing (onboarding)
+    assert depot.wa.to("919876500004")[-1]["interactive"]["type"] == "list"
+
+
+def test_price_request_respects_stop_and_pause(depot, founder):
+    depot.say("pricelist: Rice 1150")
+    code = depot.business.code
+    depot.say("STOP", frm=R2)
+    n = len(depot.wa.to(R2))
+    depot.say(f"PRICE {code}", frm=R2)
+    assert len(depot.wa.to(R2)) == n + 1 and "Rice 1150" in depot.wa.last_text(R2)  # list, but no question
+    depot.say(f"pause {depot.business.id}", frm=FOUNDER)
+    depot.say(f"PRICE {code}", frm=R2)
+    assert "isn't available" in depot.wa.last_text(R2)
+
+
+def test_price_request_before_list_saved(depot):
+    from app.bot import pricelist
+    code = pricelist.ensure_code(depot.db, depot.business)
+    depot.db.commit()
+    assert "hasn't shared a price list" in depot.say(f"PRICE {code}", frm=R3)
+
+
+def test_shop_page(depot, client, monkeypatch):
+    from app.config import get_settings
+    monkeypatch.setattr(get_settings(), "wa_display_number", "919000012345")
+    depot.say("pricelist: Rice 1150")
+    code = depot.business.code
+    r = client.get(f"/shop/{code}")
+    assert r.status_code == 200 and "Balaji Agencies" in r.text and f"PRICE {code}" in r.text and "<svg" in r.text
+    assert client.get("/shop/000000").status_code == 404 and client.get("/shop/abc").status_code == 404

@@ -806,4 +806,57 @@ S: dict[str, dict[str, str]] = {
         "ta": "✅ இந்த மாதத்துக்கு கூடுதல் {units} விளம்பரச் செய்திகள் சேர்க்கப்பட்டன.",
         "te": "✅ ఈ నెలకు అదనంగా {units} ప్రమోషనల్ మెసేజ్‌లు జోడించబడ్డాయి.",
     },
+    # ---------------- price list on request ----------------
+    "pl_share": {
+        "en": "📲 Retailers can get this list free any time: they send *PRICE {code}* to this WhatsApp number.{link}\nPrintable QR for your counter: {page}",
+        "hi": "📲 रिटेलर यह लिस्ट कभी भी मुफ़्त पा सकते हैं: इस WhatsApp नंबर पर *PRICE {code}* भेजें।{link}\nकाउंटर के लिए प्रिंट करने वाला QR: {page}",
+        "ta": "📲 சில்லறை வியாபாரிகள் இந்தப் பட்டியலை எப்போதும் இலவசமாகப் பெறலாம்: இந்த WhatsApp எண்ணுக்கு *PRICE {code}* அனுப்பவும்.{link}\nகவுண்டருக்கான அச்சிடக்கூடிய QR: {page}",
+        "te": "📲 రిటైలర్లు ఈ లిస్ట్‌ను ఎప్పుడైనా ఉచితంగా పొందవచ్చు: ఈ WhatsApp నంబర్‌కు *PRICE {code}* పంపండి.{link}\nకౌంటర్ కోసం ప్రింట్ చేసే QR: {page}",
+    },
+    "pl_reply": {
+        "en": "*{shop}: price list* ({date})\n{text}",
+        "hi": "*{shop}: रेट लिस्ट* ({date})\n{text}",
+        "ta": "*{shop}: விலைப் பட்டியல்* ({date})\n{text}",
+        "te": "*{shop}: ధరల లిస్ట్* ({date})\n{text}",
+    },
+    "pl_none_customer": {
+        "en": "{shop} hasn't shared a price list yet. Please contact the shop directly.",
+        "hi": "{shop} ने अभी रेट लिस्ट नहीं डाली है। कृपया दुकान से सीधे संपर्क करें।",
+        "ta": "{shop} இன்னும் விலைப் பட்டியலைப் பகிரவில்லை. கடையை நேரடியாகத் தொடர்புகொள்ளவும்.",
+        "te": "{shop} ఇంకా ధరల లిస్ట్ పెట్టలేదు. దయచేసి షాప్‌ను నేరుగా సంప్రదించండి.",
+    },
+    "pl_unavailable": {
+        "en": "{shop}'s price list isn't available right now. Please contact the shop directly.",
+        "hi": "{shop} की रेट लिस्ट अभी उपलब्ध नहीं है। कृपया दुकान से सीधे संपर्क करें।",
+        "ta": "{shop} விலைப் பட்டியல் இப்போது கிடைக்கவில்லை. கடையை நேரடியாகத் தொடர்புகொள்ளவும்.",
+        "te": "{shop} ధరల లిస్ట్ ఇప్పుడు అందుబాటులో లేదు. దయచేసి షాప్‌ను నేరుగా సంప్రదించండి.",
+    },
+    "pl_subscribe_q": {
+        "en": "Would you like {shop} to send you new price lists and offers on WhatsApp? You can reply STOP any time.",
+        "hi": "क्या आप चाहते हैं कि {shop} आपको नई रेट लिस्ट और ऑफ़र WhatsApp पर भेजे? कभी भी STOP भेजकर बंद कर सकते हैं।",
+        "ta": "{shop} புதிய விலைப் பட்டியல்கள் மற்றும் சலுகைகளை WhatsApp-இல் அனுப்ப வேண்டுமா? எப்போது வேண்டுமானாலும் STOP அனுப்பலாம்.",
+        "te": "{shop} కొత్త ధరల లిస్ట్‌లు, ఆఫర్లు WhatsAppలో పంపాలా? ఎప్పుడైనా STOP పంపి ఆపవచ్చు.",
+    },
+    "pl_yes_btn": {"en": "Yes, send updates", "hi": "हाँ, भेजें", "ta": "ஆம், அனுப்பவும்", "te": "అవును, పంపండి"},
+    "pl_no_btn": {"en": "No, thanks", "hi": "नहीं, धन्यवाद", "ta": "வேண்டாம், நன்றி", "te": "వద్దు, ధన్యవాదాలు"},
+    "pl_subscribed": {
+        "en": "✅ Done. You'll get {shop}'s price updates here. Send STOP any time to stop.",
+        "hi": "✅ हो गया। {shop} की रेट अपडेट यहाँ मिलेंगी। बंद करने के लिए कभी भी STOP भेजें।",
+        "ta": "✅ முடிந்தது. {shop} விலை புதுப்பிப்புகள் இங்கே வரும். நிறுத்த எப்போதும் STOP அனுப்பவும்.",
+        "te": "✅ అయింది. {shop} ధరల అప్‌డేట్‌లు ఇక్కడ వస్తాయి. ఆపడానికి ఎప్పుడైనా STOP పంపండి.",
+    },
+    "pl_no_thanks": {
+        "en": "OK, no updates. Send PRICE with the shop code whenever you want the latest list.",
+        "hi": "ठीक है, कोई अपडेट नहीं। जब भी नई लिस्ट चाहिए, दुकान कोड के साथ PRICE भेजें।",
+        "ta": "சரி, புதுப்பிப்புகள் இல்லை. சமீபத்திய பட்டியல் வேண்டும்போது கடைக் குறியீட்டுடன் PRICE அனுப்பவும்.",
+        "te": "సరే, అప్‌డేట్‌లు లేవు. తాజా లిస్ట్ కావాలంటే షాప్ కోడ్‌తో PRICE పంపండి.",
+    },
+    "pl_new_lead": {
+        "en": "🆕 {name} (+{phone}) asked for your price list. Saved as an enquiry: *leads* to see it.",
+        "hi": "🆕 {name} (+{phone}) ने आपकी रेट लिस्ट माँगी। पूछताछ में सेव किया: देखने के लिए *leads* भेजें।",
+        "ta": "🆕 {name} (+{phone}) உங்கள் விலைப் பட்டியலைக் கேட்டார். விசாரணையாகச் சேமிக்கப்பட்டது: பார்க்க *leads*.",
+        "te": "🆕 {name} (+{phone}) మీ ధరల లిస్ట్ అడిగారు. ఎంక్వైరీగా సేవ్ చేశాను: చూడటానికి *leads*.",
+    },
+    "pl_lead_note": {"en": "asked for price list", "hi": "रेट लिस्ट माँगी", "ta": "விலைப் பட்டியல் கேட்டார்",
+                     "te": "ధరల లిస్ట్ అడిగారు"},
 }

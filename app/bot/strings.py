@@ -718,4 +718,68 @@ S: dict[str, dict[str, str]] = {
         "ta": "📣 விலைப் பட்டியல் {count} வாடிக்கையாளர்களுக்கு அனுப்பப்பட்டது.",
         "te": "📣 ధరల లిస్ట్ {count} కస్టమర్లకు పంపబడింది.",
     },
+    # ---------------- leads ----------------
+    "help_leads": {
+        "en": "\n\n*Enquiries (leads)*\n• *lead Suresh 9876543210 wants 2BHK* — save an enquiry; I'll remind you tomorrow 10 am\n• *leads* — open enquiries · *follow Suresh friday 11am* — next follow-up\n• *won Suresh* — became a customer · *lost Suresh* — close it",
+        "hi": "\n\n*पूछताछ (लीड)*\n• *lead Suresh 9876543210 wants 2BHK* — पूछताछ सेव करें; कल सुबह 10 बजे याद दिलाऊँगा\n• *leads* — खुली पूछताछ · *follow Suresh friday 11am* — अगला फ़ॉलो-अप\n• *won Suresh* — ग्राहक बन गए · *lost Suresh* — बंद करें",
+        "ta": "\n\n*விசாரணைகள் (லீட்)*\n• *lead Suresh 9876543210 wants 2BHK* — விசாரணையைச் சேமிக்க; நாளை காலை 10 மணிக்கு நினைவூட்டுவேன்\n• *leads* — திறந்த விசாரணைகள் · *follow Suresh friday 11am* — அடுத்த தொடர்பு\n• *won Suresh* — வாடிக்கையாளர் ஆனார் · *lost Suresh* — மூட",
+        "te": "\n\n*ఎంక్వైరీలు (లీడ్స్)*\n• *lead Suresh 9876543210 wants 2BHK* — ఎంక్వైరీ సేవ్ చేయండి; రేపు ఉదయం 10కి గుర్తు చేస్తాను\n• *leads* — ఓపెన్ ఎంక్వైరీలు · *follow Suresh friday 11am* — తదుపరి ఫాలో-అప్\n• *won Suresh* — కస్టమర్ అయ్యారు · *lost Suresh* — మూసివేయండి",
+    },
+    "lead_saved": {
+        "en": "✅ Enquiry saved: {name}. I'll remind you to follow up {when}.",
+        "hi": "✅ पूछताछ सेव: {name}। {when} फ़ॉलो-अप की याद दिलाऊँगा।",
+        "ta": "✅ விசாரணை சேமிக்கப்பட்டது: {name}. {when} தொடர்புகொள்ள நினைவூட்டுவேன்.",
+        "te": "✅ ఎంక్వైరీ సేవ్ అయింది: {name}. {when} ఫాలో-అప్ గుర్తు చేస్తాను.",
+    },
+    "lead_exists": {
+        "en": "{name} is already an open enquiry. Send *follow {name} <when>* to set the next follow-up.",
+        "hi": "{name} पहले से खुली पूछताछ है। अगला फ़ॉलो-अप तय करने के लिए *follow {name} <कब>* भेजें।",
+        "ta": "{name} ஏற்கனவே திறந்த விசாரணை. அடுத்த தொடர்புக்கு *follow {name} <எப்போது>* அனுப்பவும்.",
+        "te": "{name} ఇప్పటికే ఓపెన్ ఎంక్వైరీ. తదుపరి ఫాలో-అప్ కోసం *follow {name} <ఎప్పుడు>* పంపండి.",
+    },
+    "leads_none": {
+        "en": "No open enquiries. Save one with *lead <name> <phone> <note>*.",
+        "hi": "कोई खुली पूछताछ नहीं। *lead <नाम> <फ़ोन> <नोट>* से सेव करें।",
+        "ta": "திறந்த விசாரணைகள் இல்லை. *lead <பெயர்> <போன்> <குறிப்பு>* மூலம் சேமிக்கவும்.",
+        "te": "ఓపెన్ ఎంక్వైరీలు లేవు. *lead <పేరు> <ఫోన్> <నోట్>* తో సేవ్ చేయండి.",
+    },
+    "leads_header": {"en": "*Open enquiries ({count})*", "hi": "*खुली पूछताछ ({count})*",
+                     "ta": "*திறந்த விசாரணைகள் ({count})*", "te": "*ఓపెన్ ఎంక్వైరీలు ({count})*"},
+    "lead_next": {"en": " · next: {when}", "hi": " · अगला: {when}", "ta": " · அடுத்து: {when}", "te": " · తదుపరి: {when}"},
+    "lead_follow_set": {
+        "en": "⏰ I'll remind you to follow up with {name} {when}.",
+        "hi": "⏰ {when} {name} से फ़ॉलो-अप की याद दिलाऊँगा।",
+        "ta": "⏰ {when} {name}-ஐத் தொடர்புகொள்ள நினைவூட்டுவேன்.",
+        "te": "⏰ {when} {name}తో ఫాలో-అప్ గుర్తు చేస్తాను.",
+    },
+    "lead_due": {
+        "en": "📞 Follow up with {name} (+{phone}){note}. Then send *won {name}*, *lost {name}* or *follow {name} <when>*.",
+        "hi": "📞 {name} (+{phone}) से फ़ॉलो-अप करें{note}। फिर *won {name}*, *lost {name}* या *follow {name} <कब>* भेजें।",
+        "ta": "📞 {name} (+{phone}) உடன் தொடர்புகொள்ளவும்{note}. பிறகு *won {name}*, *lost {name}* அல்லது *follow {name} <எப்போது>* அனுப்பவும்.",
+        "te": "📞 {name} (+{phone})తో ఫాలో-అప్ చేయండి{note}. తర్వాత *won {name}*, *lost {name}* లేదా *follow {name} <ఎప్పుడు>* పంపండి.",
+    },
+    "lead_won": {
+        "en": "🎉 {name} is now a customer. Record sales as usual, e.g. *{name} 5000*.",
+        "hi": "🎉 {name} अब ग्राहक हैं। हमेशा की तरह लिखें, जैसे *{name} 5000*।",
+        "ta": "🎉 {name} இப்போது வாடிக்கையாளர். வழக்கம்போல் பதிவு செய்யவும், உ.தா. *{name} 5000*.",
+        "te": "🎉 {name} ఇప్పుడు కస్టమర్. ఎప్పటిలాగే రాయండి, ఉదా. *{name} 5000*.",
+    },
+    "lead_lost": {
+        "en": "Closed the enquiry from {name}. Follow-ups cancelled.",
+        "hi": "{name} की पूछताछ बंद की। फ़ॉलो-अप रद्द।",
+        "ta": "{name} விசாரணை மூடப்பட்டது. நினைவூட்டல்கள் ரத்து.",
+        "te": "{name} ఎంక్వైరీ మూసివేయబడింది. ఫాలో-అప్‌లు రద్దు.",
+    },
+    "lead_not_found": {
+        "en": "No open enquiry called {name}. Send *leads* to see them.",
+        "hi": "{name} नाम की कोई खुली पूछताछ नहीं। देखने के लिए *leads* भेजें।",
+        "ta": "{name} என்ற திறந்த விசாரணை இல்லை. பார்க்க *leads* அனுப்பவும்.",
+        "te": "{name} పేరుతో ఓపెన్ ఎంక్వైరీ లేదు. చూడటానికి *leads* పంపండి.",
+    },
+    "lead_ambiguous": {
+        "en": "More than one enquiry matches: {names}. Please use the full name.",
+        "hi": "एक से ज़्यादा पूछताछ मिलीं: {names}। पूरा नाम लिखें।",
+        "ta": "ஒன்றுக்கு மேற்பட்ட விசாரணைகள் பொருந்துகின்றன: {names}. முழுப் பெயரைப் பயன்படுத்தவும்.",
+        "te": "ఒకటి కంటే ఎక్కువ ఎంక్వైరీలు సరిపోతున్నాయి: {names}. పూర్తి పేరు వాడండి.",
+    },
 }

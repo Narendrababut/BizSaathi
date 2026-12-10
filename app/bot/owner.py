@@ -18,8 +18,8 @@ from app.bot import commands as C
 from app.bot.actions import in_quiet_hours, reason_text, send_payment_reminder, usage_notice
 from app.bot.outbox import Outbox, SendFailed
 from app.bot.packs import help_text
-from app.dates import IST, fmt_date, fmt_when, ist_today
-from app.engines import bills, credit
+from app.dates import IST, fmt_date, fmt_when, ist_today, parse_when
+from app.engines import bills, credit, leads
 from app.engines.schedule import cancel_jobs, schedule
 from app.i18n import tr
 from app.models import Business, Contact, LedgerEntry, PayLink, PaymentPromise, utcnow
@@ -27,7 +27,9 @@ from app.money import format_inr, line_total
 from app.support import agent as support
 
 CREATES_CONTACT = (C.Ledger, C.Bill, C.AddContact)
-CHANGES_DATA = (C.Ledger, C.Bill, C.PriceList, C.Limit, C.Promise, C.Remind, C.AddContact, C.SetUpi, C.Undo)
+NOT_A_CUSTOMER = (C.AddLead, C.FollowLead, C.CloseLead)  # `name` is a lead's name, not a customer's
+CHANGES_DATA = (C.Ledger, C.Bill, C.PriceList, C.AddLead, C.FollowLead, C.CloseLead, C.Limit, C.Promise, C.Remind,
+                C.AddContact, C.SetUpi, C.Undo)
 
 log = logging.getLogger(__name__)
 
@@ -107,7 +109,7 @@ def _run(x: Ctx, cmd: C.Cmd, confirm: bool = False, contact: Contact | None = No
         x.b.pending = {"kind": "confirm", "cmd": cmd.to_dict()}
         x.buttons(x.t("confirm_q", what=_describe(x, cmd)), [("ok:cmd", x.t("yes")), ("no:cmd", x.t("no"))])
         return
-    name = getattr(cmd, "name", None)
+    name = None if isinstance(cmd, NOT_A_CUSTOMER) else getattr(cmd, "name", None)
     if name is not None and contact is None:
         res = credit.resolve_contact(x.session, x.b, name)
         if res.status == "found":
@@ -518,6 +520,55 @@ def _send_price_list(x: Ctx, cmd: C.SendPriceList, contact):
     x.say(x.t("broadcast_sent", count=sent))
 
 
+def _one_lead(x: Ctx, name: str):
+    found = leads.find(x.session, x.b, name)
+    if not found:
+        x.say(x.t("lead_not_found", name=name))
+    elif len(found) > 1:
+        x.say(x.t("lead_ambiguous", names=", ".join(lead.name for lead in found[:5])))
+    else:
+        return found[0]
+    return None
+
+
+def _add_lead(x: Ctx, cmd: C.AddLead, contact):
+    wa_id = credit.normalize_phone(cmd.phone)
+    if not wa_id:
+        x.say(x.t("bad_phone", phone=cmd.phone))
+        return
+    if existing := leads.by_phone(x.session, x.b, wa_id):
+        x.say(x.t("lead_exists", name=existing.name))
+        return
+    when = parse_when("tomorrow", x.now)
+    lead = leads.add(x.session, x.b, cmd.name, wa_id, cmd.note, when)
+    x.say(x.t("lead_saved", name=lead.name, when=fmt_when(when)))
+
+
+def _leads(x: Ctx, cmd, contact):
+    rows = leads.open_leads(x.session, x.b)
+    if not rows:
+        x.say(x.t("leads_none"))
+        return
+    lines = [x.t("leads_header", count=len(rows))]
+    for lead in rows[:30]:
+        nxt = x.t("lead_next", when=fmt_when(lead.next_follow_up)) if lead.next_follow_up else ""
+        note = f" — {lead.note}" if lead.note else ""
+        lines.append(f"• {lead.name} (+{lead.wa_id}){note}{nxt}")
+    x.say("\n".join(lines))
+
+
+def _follow_lead(x: Ctx, cmd: C.FollowLead, contact):
+    if lead := _one_lead(x, cmd.name):
+        leads.set_follow_up(x.session, x.b, lead, cmd.when)
+        x.say(x.t("lead_follow_set", name=lead.name, when=fmt_when(cmd.when)))
+
+
+def _close_lead(x: Ctx, cmd: C.CloseLead, contact):
+    if lead := _one_lead(x, cmd.name):
+        c = leads.close(x.session, x.b, lead, "won" if cmd.won else "lost")
+        x.say(x.t("lead_won", name=c.name) if c else x.t("lead_lost", name=lead.name))
+
+
 def _undo(x: Ctx, cmd, contact):
     entry = credit.undo_last(x.session, x.b, x.now)
     if entry is None:
@@ -539,6 +590,10 @@ HANDLERS = {
     C.BuyTopup: _buy_topup,
     C.PriceList: _price_list,
     C.SendPriceList: _send_price_list,
+    C.AddLead: _add_lead,
+    C.Leads: _leads,
+    C.FollowLead: _follow_lead,
+    C.CloseLead: _close_lead,
 }
 
 

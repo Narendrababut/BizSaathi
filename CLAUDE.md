@@ -33,6 +33,7 @@ only the files the task needs.
 - `app/dates.py` — IST when-phrase parsing ("kal 5", "20 dec", "in 3 days"), quiet hours 21:00–09:00
 - `app/engines/credit.py` — contacts (resolve/create, phone normalize), ledger, balance, undo, FIFO ageing, dues
 - `app/engines/schedule.py` — jobs table: schedule/cancel/claim (conditional UPDATE)/finish with retries
+- `app/engines/leads.py` — enquiries: add, follow-up jobs, won (→ Contact) / lost
 - `app/engines/bills.py` — create bill (unpaid → credit entry), render PDF
 - `app/payments/upi.py` — upi:// URI, PayLink, `/pay/{token}` page with button + QR
 - `app/bot/router.py` — Inbound parsing, record_inbound (idempotent), dispatch: customer buttons → owner → customer → onboarding
@@ -91,6 +92,9 @@ only the files the task needs.
 - 2026-12-11: Item 4 done: wholesale pack live (`order` = bill held over credit limit via pending confirm with
   approved=True; `pricelist:` keeps line breaks; `send pricelist` = MARKETING template `price_list`, 1 broadcast
   unit PER RECIPIENT, confirm first, refused in quiet hours). 132 tests pass. New template needs Meta approval.
+- 2026-12-11: Item 5 done: leads (`app/engines/leads.py`, job kind lead_followup, default follow-up tomorrow 10 am;
+  `won` reuses a customer with the same number). Lead commands are in owner.NOT_A_CUSTOMER (no customer lookup).
+  AI interpreter doesn't know lead/order/pricelist yet (typed commands only). 136 tests pass.
 - Not done yet: Alembic migrations (still `create_all`; add before first prod data), deploy (needs GCP + Meta setup).
 - Translations in strings.py, packs.py HELP and templates.py are DRAFTS by Claude: native-speaker review before launch.
 - Known gaps: owner_alert template now ends with fixed text (Meta rejects bodies ending in a variable); bill PDFs print "Rs." (no ₹ glyph
@@ -115,7 +119,7 @@ Order matters: each step has tests before the next starts. Keep new text in stri
 4. [x] Wholesale pack — `order <retailer>: item qty x price` (bill + credit; HOLD if over credit limit → owner
    approves with button), dues by retailer (exists), `pricelist` saved text + broadcast to opted-in contacts
    (marketing template `price_list`, counts against broadcast limit, opt-out line).
-5. [ ] Basic lead engine — `Lead` model; `lead <name> <phone> <note>`, `leads`, follow-up via schedule engine;
+5. [x] Basic lead engine — `Lead` model; `lead <name> <phone> <note>`, `leads`, follow-up via schedule engine;
    lead → customer conversion. (Channel capture from ads/IG comes in weeks 7–10.)
 6. [ ] Security review — run /security-review, bandit, pip-audit; write SECURITY.md checklist (auth on every
    endpoint, tenant scoping, secrets, rate limits on webhooks, PII in logs, DPDP consent records).

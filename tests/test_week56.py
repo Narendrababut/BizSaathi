@@ -6,7 +6,7 @@ from datetime import timedelta
 import httpx
 import pytest
 from conftest import NOW
-from sqlalchemy import select
+from sqlalchemy import func, select
 from test_week4 import CUST, OWNER, Chat, FakeAI, FakeSTT, intent
 
 from app.billing import plans
@@ -443,3 +443,52 @@ def test_every_template_has_samples_and_all_languages():
         assert set(t.bodies) == {"en", "hi", "ta", "te"}, name
         for body in t.bodies.values():  # Meta rejects bodies that start or end with a variable
             assert not body.startswith("{{") and not body.rstrip(".।").endswith("}}"), name
+
+
+# ---------------- leads ----------------
+
+def test_parse_leads():
+    from app.bot import commands as C
+    assert C.parse("lead Suresh Kumar 98765 43210 wants 2BHK near bus stand", NOW) == C.AddLead(
+        "Suresh Kumar", "98765 43210", "wants 2BHK near bus stand")
+    assert C.parse("leads", NOW) == C.Leads()
+    cmd = C.parse("follow Suresh friday 11am", NOW)
+    assert isinstance(cmd, C.FollowLead) and cmd.name == "Suresh" and cmd.when is not None
+    assert C.parse("won Suresh", NOW) == C.CloseLead("Suresh", True)
+    assert C.parse("lost Suresh", NOW) == C.CloseLead("Suresh", False)
+
+
+def test_lead_follow_up_and_win(ready):
+    assert "Enquiry saved: Suresh" in ready.say("lead Suresh 9876512345 wants 2BHK")
+    assert "already an open enquiry" in ready.say("lead Suresh K 98765 12345")
+    out = ready.say("leads")
+    assert "Suresh (+919876512345) — wants 2BHK" in out and "next:" in out
+    res = run_tick(ready.db, ready.wa, NOW + timedelta(days=1, hours=1))  # tomorrow 12:00 IST
+    assert res.jobs_done >= 1
+    assert any("Follow up with Suresh" in m for m in ready.wa.texts(OWNER))
+    assert "follow up with Suresh" in ready.say("follow Suresh in 3 days")
+    assert "Suresh" in ready.say("won Suresh") and "now a customer" in ready.wa.last_text(OWNER)
+    assert "No open enquiries" in ready.say("leads")
+    ready.say("Suresh 5000")
+    assert "5,000" in ready.say("Suresh")
+    # the 3-day follow-up was cancelled on win
+    n = len(ready.wa.texts(OWNER))
+    run_tick(ready.db, ready.wa, NOW + timedelta(days=4, hours=1))
+    assert not any("Follow up with" in m for m in ready.wa.texts(OWNER)[n:])
+
+
+def test_lead_lost_and_lookup(ready):
+    ready.say("lead Suresh 9876512345")
+    ready.say("lead Suma 9876512346")
+    assert "More than one" in ready.say("lost Su")
+    assert "No open enquiry called Ganesh" in ready.say("lost Ganesh")
+    assert "Closed the enquiry from Suma" in ready.say("lost suma")
+    assert "Suma" not in ready.say("leads")
+
+
+def test_lead_won_reuses_existing_customer(ready):
+    ready.say("lead Ramesh Bhai 9876543210")  # same number as customer Ramesh
+    ready.say("won Ramesh Bhai")
+    from app.models import Contact, Lead
+    assert ready.db.scalar(select(func.count()).select_from(Contact)) == 1
+    assert ready.db.scalar(select(Lead)).contact_id == ready.db.scalar(select(Contact)).id

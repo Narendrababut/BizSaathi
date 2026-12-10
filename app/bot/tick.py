@@ -16,7 +16,7 @@ from app.dates import fmt_date, ist_today, to_ist
 from app.engines.schedule import claim_due, finish
 from app.founder.brief import send_daily_brief
 from app.i18n import tr
-from app.models import Business, Contact, LedgerEntry, MessageLog, PaymentPromise, ScheduledJob
+from app.models import Business, Contact, Lead, LedgerEntry, MessageLog, PaymentPromise, ScheduledJob
 
 log = logging.getLogger(__name__)
 SUMMARY_HOUR = 20
@@ -71,6 +71,12 @@ def _run_job(session: Session, ob: Outbox, job: ScheduledJob, now: datetime) -> 
             ob.notify_owner(business, tr(result, business.language))
         elif result not in ("sent", "scheduled", "no_dues"):
             log.info("reminder job %s skipped: %s", job.id, result)
+    elif job.kind == "lead_followup":
+        lead = session.get(Lead, job.payload["lead_id"])
+        if lead and lead.business_id == business.id and lead.status == "open":
+            note = f": {lead.note}" if lead.note else ""
+            ob.notify_owner(business, tr("lead_due", business.language, name=lead.name, phone=lead.wa_id, note=note))
+            lead.next_follow_up = None
     else:
         raise ValueError(f"unknown job kind {job.kind}")
 

@@ -192,6 +192,23 @@ class UsageCounter(Base):
     extra: Mapped[int] = mapped_column(Integer, default=0)
 
 
+class Lead(Base):
+    """An enquiry that is not a customer yet. Converted leads point to the Contact they became."""
+
+    __tablename__ = "leads"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    wa_id: Mapped[str] = mapped_column(String(20))
+    note: Mapped[str | None] = mapped_column(String(300))
+    source: Mapped[str] = mapped_column(String(20), default="manual")  # manual (ads / Instagram later)
+    status: Mapped[str] = mapped_column(String(10), default="open", index=True)  # open | won | lost
+    next_follow_up: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    contact_id: Mapped[int | None] = mapped_column(ForeignKey("contacts.id"))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
 class Subscription(Base):
     """A plan subscription (UPI Autopay) or a one-time top-up, as created at the billing provider."""
 

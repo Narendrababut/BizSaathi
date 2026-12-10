@@ -116,7 +116,7 @@ HELP = {
 
 def help_text(segment: str | None, lang: str) -> str:
     extra = tr("help_wholesale", lang) if segment == "wholesale" else ""
-    return (HELP.get(lang) or HELP["en"]) + extra
+    return (HELP.get(lang) or HELP["en"]) + extra + tr("help_leads", lang)
 
 
 TYPE_WORDS = {

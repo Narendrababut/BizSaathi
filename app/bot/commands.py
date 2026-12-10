@@ -108,6 +108,30 @@ class SendPriceList(Cmd):
 
 
 @dataclass
+class AddLead(Cmd):
+    name: str
+    phone: str
+    note: str = ""
+
+
+@dataclass
+class Leads(Cmd):
+    pass
+
+
+@dataclass
+class FollowLead(Cmd):
+    name: str
+    when: datetime | None = None
+
+
+@dataclass
+class CloseLead(Cmd):
+    name: str
+    won: bool = False
+
+
+@dataclass
 class Upgrade(Cmd):
     pass
 
@@ -135,7 +159,7 @@ class Unknown(Cmd):
 
 ALL = {c.__name__: c for c in (Help, Undo, Dues, Summary, SetUpi, OwnerTask, AddContact, Ledger, Statement,
                                Remind, Promise, Limit, Bill, SetLanguage, PlanInfo, Upgrade, PayPlan, BuyTopup,
-                               PriceList, SendPriceList,
+                               PriceList, SendPriceList, AddLead, Leads, FollowLead, CloseLead,
                                Unknown)}
 
 
@@ -183,6 +207,15 @@ def parse(text: str, now: datetime) -> Cmd:
         return PriceList()
     if t in ("send pricelist", "send price list", "send rate list", "broadcast pricelist"):
         return SendPriceList()
+    if m := re.fullmatch(r"(?:lead|enquiry|inquiry)\s+(.+?)\s+(\+?\d[\d\s\-]{8,}\d)(?:\s+(.+))?", raw, re.IGNORECASE):
+        return AddLead(m.group(1).strip(), m.group(2), (m.group(3) or "").strip())
+    if t in ("leads", "enquiries", "inquiries", "लीड", "லீட்", "లీడ్స్"):
+        return Leads()
+    if m := re.fullmatch(r"follow(?:\s*-?\s*up)?\s+(?:with\s+)?(.+)", raw, re.IGNORECASE):
+        name, when = split_trailing_when(m.group(1), now)
+        return FollowLead(name.strip(), when) if when else Unknown(raw, "when")
+    if m := re.fullmatch(r"(won|lost)\s+(.+)", raw, re.IGNORECASE):
+        return CloseLead(m.group(2).strip(), m.group(1).lower() == "won")
     if t in HELP_WORDS:
         return Help()
     if t in UNDO_WORDS:

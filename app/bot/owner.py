@@ -91,7 +91,7 @@ def _ask_ai(x: Ctx, text: str, from_voice: bool) -> None:
         return
     names = [c.name for c in x.session.scalars(select(Contact).where(Contact.business_id == x.b.id))]
     try:
-        intent = x.ai.interpret(text, x.b.language, names)
+        intent = x.ai.interpret(text, x.b.language, names, meter=plans.meter_for(x.session, x.b, x.now))
     except AIError:
         x.say(x.t("didnt_get"))
         return

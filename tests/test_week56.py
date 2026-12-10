@@ -616,3 +616,47 @@ def test_shop_page(depot, client, monkeypatch):
     r = client.get(f"/shop/{code}")
     assert r.status_code == 200 and "Balaji Agencies" in r.text and f"PRICE {code}" in r.text and "<svg" in r.text
     assert client.get("/shop/000000").status_code == 404 and client.get("/shop/abc").status_code == 404
+
+
+def test_ai_cost_is_metered_per_business(ready):
+    ready.ai.intents = [intent(intent="chat", reply="Hello!")]
+    ready.say("good morning bhai")
+    from app.models import UsageCounter
+    row = ready.db.scalar(select(UsageCounter).where(UsageCounter.kind == "ai_cost"))
+    assert row.count == 250 and row.business_id == ready.business.id
+
+
+def test_ai_eval_scoring():
+    from app.scripts.ai_eval import CASES, Case, evaluate, score
+
+    class Perfect:
+        def interpret(self, text, lang, customers, meter=None):
+            meter(100)
+            case = next(c for c in CASES if c.text == text)
+            e = case.expect
+            amount = str(e["amount"] // 100) if e.get("amount") else None
+            return {"intent": e["intent"], "action": e["action"], "customer_name": e.get("customer_name"),
+                    "amount": amount, "when": "tomorrow" if e.get("when") else None, "language": e.get("language")}
+
+    r = evaluate(Perfect())
+    assert r["accuracy"] == 1 and r["dangerous"] == 0 and r["paise_per_call"] == 1
+    wrong = {"intent": "command", "action": "payment", "customer_name": "Ramesh", "amount": "5000"}
+    assert score(Case("x", {"intent": "command", "action": "payment", "customer_name": "Ramesh",
+                            "amount": 500_00}), wrong) == (False, True)
+
+
+def test_ai_eval_cases_need_ai():
+    """Every eval case must be something the plain parser can't read, or the AI would never see it."""
+    from app.bot import commands as C
+    from app.scripts.ai_eval import CASES
+    parsed = [(c.text, C.parse(c.text, NOW)) for c in CASES]
+    handled = [(t, p) for t, p in parsed if not isinstance(p, (C.Unknown, C.Statement))]
+    assert handled == []
+
+
+def test_extra_words_after_known_name_ask_instead_of_new_customer(ready):
+    ready.say("Ramesh Bhai 200")  # Ramesh exists: is it him, or a new customer?
+    btns = _buttons(ready)
+    assert btns[0]["title"] == "Ramesh" and btns[-1]["id"] == "pick:new"
+    ready.tap(btns[0]["id"])
+    assert "700" in ready.say("Ramesh")

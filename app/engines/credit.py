@@ -32,7 +32,9 @@ def resolve_contact(session: Session, business: Business, name: str) -> Resoluti
         return Resolution("found", exact[0])
     if len(exact) > 1:
         return Resolution("ambiguous", candidates=exact[:2])
-    close = [c for c in contacts if c.name.lower().startswith(key + " ") or key in c.name.lower().split()]
+    # "ramesh" -> "Ramesh Kumar"; "ramesh aaj" -> "Ramesh" (extra words): ask, don't create a new customer
+    close = [c for c in contacts if c.name.lower().startswith(key + " ") or key in c.name.lower().split()
+             or key.startswith(c.name.lower() + " ")]
     by_ratio = difflib.get_close_matches(key, [c.name.lower() for c in contacts], n=2, cutoff=0.75)
     for c in contacts:
         if c.name.lower() in by_ratio and c not in close:

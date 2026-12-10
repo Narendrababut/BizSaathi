@@ -25,13 +25,17 @@ class FakeAI:
         self.support_script: list = []  # ("tool", name, args) then ("answer", text)
         self.calls = 0
 
-    def interpret(self, text, lang, customers):
+    def interpret(self, text, lang, customers, meter=None):
         self.calls += 1
+        if meter:
+            meter(250)  # 2.5 paise
         if not self.intents:
             raise AIError("no scripted intent")
         return self.intents.pop(0)
 
-    def support(self, system, messages, tools, run_tool):
+    def support(self, system, messages, tools, run_tool, meter=None):
+        if meter:
+            meter(1000)
         assert "<help_library>" in system and "UPI" in system
         used = []
         for step in self.support_script:
@@ -337,3 +341,27 @@ def test_claude_refusal_and_interpret():
     client, msgs = _client([ok])
     assert ClaudeAI(model="m", client=client).interpret("hi", "en", ["Ramesh"])["intent"] == "chat"
     assert msgs.calls[0]["output_config"]["format"]["type"] == "json_schema"
+
+
+def test_interpret_on_haiku_without_fallbacks_and_metered():
+    usage = SimpleNamespace(input_tokens=1000, output_tokens=200, cache_read_input_tokens=2000,
+                            cache_creation_input_tokens=0)
+    thinking = SimpleNamespace(type="thinking", thinking="")
+    ok = SimpleNamespace(stop_reason="end_turn", model="claude-haiku-5-5", usage=usage,
+                         content=[thinking, SimpleNamespace(type="text", text=json.dumps(intent(intent="chat")))])
+    client, msgs = _client([ok])
+    costs = []
+    ai = ClaudeAI(client=client, model="claude-opus-5-5", interpret_model="claude-haiku-5-5")
+    assert ai.interpret("hi", "en", [], meter=costs.append)["intent"] == "chat"
+    call = msgs.calls[0]
+    assert call["model"] == "claude-haiku-5-5" and "fallbacks" not in call and "betas" not in call
+    # (1000*0.10 + 2000*0.01 + 200*0.50) / 1e6 USD = $0.00022 -> x86 INR -> 1.892 paise -> 189 centipaise
+    assert costs == [189]
+
+
+def test_cost_of_opus_call():
+    from app.ai.claude import cost_centipaise
+    usage = SimpleNamespace(input_tokens=1500, output_tokens=200)
+    # (1500*4 + 200*20)/1e6 = $0.01 -> ₹0.86 = 86 paise
+    assert cost_centipaise("claude-opus-5-5", usage, 86.0) == 8600
+    assert cost_centipaise("unknown-model", usage, 86.0) == 8600  # priced as Opus

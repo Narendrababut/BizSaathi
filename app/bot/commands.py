@@ -177,13 +177,21 @@ def from_dict(d: dict) -> Cmd:
 
 
 PAY_WORDS = {"paid", "pay", "jama", "received", "recd", "rcvd", "returned", "wapas", "diye", "chukaya", "payment",
+             "aaye", "aaya", "aye", "aya", "mile", "mila", "got", "आए", "आये", "आया", "मिले", "मिला",
              "जमा", "दिए", "दिये", "भुगतान", "चुकाए", "चुकाया", "वापस", "लौटाए",
              "வரவு", "செலுத்தினார்", "கட்டினார்", "கொடுத்தார்", "చెల్లించారు", "కట్టారు", "జమ", "ఇచ్చారు"}
 CREDIT_WORDS = {"udhaar", "udhar", "credit", "baki", "baaki", "liya", "liye", "took", "gave", "diya", "le", "gaya",
                 "उधार", "बाकी", "बाक़ी", "लिया", "लिए", "दिया", "கடன்", "பாக்கி", "வாங்கினார்", "అప్పు", "బాకీ",
                 "తీసుకున్నారు"}
 FILLER = {"ne", "ko", "se", "from", "to", "rs", "rs.", "inr", "₹", "ka", "ki", "ke", "has", "have", "by", "for",
-          "ने", "को", "से", "का", "की", "के", "रुपये", "रुपए", "रु", "ரூபாய்", "ரூ", "రూపాయలు", "రూ", "किए", "किये"}
+          "ने", "को", "से", "का", "की", "के", "रुपये", "रुपए", "रु", "ரூபாய்", "ரூ", "రూపాయలు", "రూ", "किए", "किये",
+          # time words and "write it down" verbs: never part of a name (the entry is dated now anyway)
+          "aaj", "abhi", "today", "now", "आज", "अभी", "இன்று", "ఈరోజు", "on", "in", "me", "mein", "में", "waale",
+          "wale", "wala", "waala", "वाले", "वाला", "likh", "likho", "likhna", "karo", "kar", "do", "dena", "लिखो",
+          "करो", "rupees", "rupaye", "rupay", "rupiya"}
+_PHONE_ANY = re.compile(r"(?<!\d)(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\d)")
+_NUMBER_SAVE = re.compile(r"(.+?)\s+(?:ka|ki|ke|का|की|के)?\s*(?:number|no\.?|phone|mobile|नंबर|नम्बर)\s*"
+                          r"(?:is|hai|है)?\s*[:\-]?\s*(" + _PHONE_ANY.pattern + r")(?:\s+\S+){0,3}", re.IGNORECASE)
 AMBIGUOUS_GAVE = {"diye", "दिए", "दिये"}
 HELP_WORDS = {"help", "menu", "hi", "hello", "namaste", "madad", "?", "start", "मदद", "नमस्ते", "உதவி", "வணக்கம்",
               "సహాయం", "నమస్తే"}
@@ -258,6 +266,8 @@ def parse(text: str, now: datetime) -> Cmd:
     if m := re.fullmatch(r"(?:add|new|save|phone|number)\s+(?:customer\s+)?(.+?)\s*[:\-]?\s*" + _PHONE.pattern,
                          raw, re.IGNORECASE):
         return AddContact(m.group(1).strip(), m.group(2))
+    if (m := _NUMBER_SAVE.fullmatch(raw)) and (name := " ".join(_words(m.group(1)))):
+        return AddContact(name, m.group(2))  # "Meena ka number 98765 43210 save karo"
     if m := re.fullmatch(r"(bill|order)\s+(.+?)\s*:\s*(.+)", raw, re.IGNORECASE):
         return _parse_bill(m.group(2), m.group(3), raw, order=m.group(1).lower() == "order")
     if m := re.fullmatch(r"(.+?)\s+(?:will\s+pay|promised?\s+to\s+pay|promised?|dega|degi|de\s+dega|de\s+degi)"
@@ -279,8 +289,19 @@ def _words(s: str) -> list[str]:
     return [w for w in s.split() if w.lower().strip(",.") not in FILLER]
 
 
+COMMAND_STARTS = {"bill", "order", "set", "limit", "remind", "lead", "follow", "won", "lost", "add", "save", "upi",
+                  "pricelist", "send", "language", "bhasha", "plan", "buy", "make", "create", "banao", "delete"}
+
+
 def _parse_ledger(raw: str) -> Cmd:
-    m = _AMT.search(raw)
+    if _PHONE_ANY.search(raw):  # a phone number is never an amount
+        return Unknown(raw, "")
+    if raw.split()[0].lower() in COMMAND_STARTS:  # a command we couldn't read: don't guess a ledger entry
+        return Unknown(raw, "")
+    amounts = list(_AMT.finditer(raw))
+    if len(amounts) > 1:  # "3 hazaar baaki the, aaj 1000 aaye": which one? Never guess money.
+        return Unknown(raw, "")
+    m = amounts[0]
     amount = parse_amount(m.group(0))
     if amount is None:
         return Unknown(raw, "amount")
@@ -292,8 +313,18 @@ def _parse_ledger(raw: str) -> Cmd:
     if pay_found and pay_found <= AMBIGUOUS_GAVE and ({"ko", "को"} & set(tokens)):
         kind = "credit"
     kw = PAY_WORDS | CREDIT_WORDS
-    name_words = [w for w in _words(before) if w.lower().strip(",.") not in kw]
-    after_words = [w for w in _words(after) if w.lower().strip(",.") not in kw]
+    # The name ends at the first keyword: "Suresh took rice and dal for 1250" -> Suresh, note "rice and dal".
+    name_words, middle = [], []
+    for w in _words(before):
+        if w.lower().strip(",.") in kw or middle:
+            if w.lower().strip(",.") not in kw:
+                middle.append(w)
+            else:
+                middle.append("")  # marks that the name has ended
+        else:
+            name_words.append(w)
+    middle = [w for w in middle if w]
+    after_words = middle + [w for w in _words(after) if w.lower().strip(",.") not in kw]
     if not name_words:
         # "received 500 from Ramesh"
         fm = re.search(r"\bfrom\s+(.+)$", after, re.IGNORECASE)

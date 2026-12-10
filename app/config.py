@@ -20,7 +20,11 @@ class Settings(BaseSettings):
 
     # AI. Claude via the Anthropic SDK (credentials: ANTHROPIC_API_KEY, or `ant auth login` locally).
     ai_enabled: bool = False
-    ai_model: str = "claude-opus-5-5"
+    ai_model: str = "claude-opus-5-5"  # support answers (rarer; quality matters most)
+    # Interpreting free text into a command: high volume, simple task, our code re-checks the result.
+    # ~40x cheaper than Opus. Run `python -m app.scripts.ai_eval` before launch; set to claude-opus-5-5 if it fails.
+    ai_interpret_model: str = "claude-haiku-5-5"
+    usd_inr: float = 86.0  # for cost tracking only
     # Voice notes: Sarvam speech-to-text (Indian languages). Empty = voice notes politely refused.
     sarvam_api_key: str = ""
     sarvam_stt_model: str = "saaras:v4"

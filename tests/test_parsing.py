@@ -99,3 +99,31 @@ def test_command_roundtrip():
     for cmd in (C.parse("Ramesh will pay on 20 dec", NOW), C.parse("bill R: rice 2x60", NOW),
                 C.Ledger("A", "credit", 100)):
         assert C.from_dict(cmd.to_dict()) == cmd
+
+
+# ---- natural sentences (found by the AI eval cases): the parser must read them right or not at all ----
+from app.bot import commands as C2  # noqa: E402
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("ramesh ne aaj 500 diye cash me", C2.Ledger("ramesh", "payment", 500_00, "cash")),
+    ("suresh kumar took rice and dal for 1250 on credit", C2.Ledger("suresh kumar", "credit", 1250_00, "rice and dal")),
+    ("lakshmi stores waale ka 2 hazaar udhaar likh do", C2.Ledger("lakshmi stores", "credit", 2000_00, "")),
+    ("anand se 1.5k aaye", C2.Ledger("anand", "payment", 1500_00, "")),
+    ("meena ka number 98765 43210 save karo", C2.AddContact("meena", "98765 43210")),
+    ("रमेश का उधार 300 लिखो, चीनी ली", C2.Ledger("रमेश", "credit", 300_00, "चीनी ली")),
+    ("Ramesh 5 sau", C2.Ledger("Ramesh", "credit", 500_00, "")),
+    ("Ramesh paid 2 thousand", C2.Ledger("Ramesh", "payment", 2000_00, "")),
+])
+def test_natural_sentences(text, expected):
+    assert C2.parse(text, NOW) == expected
+
+
+@pytest.mark.parametrize("text", [
+    "anand ke 3 hazaar baaki the, aaj 1000 aaye",  # two amounts
+    "meena 98765 43210",  # phone, not ₹98,765
+    "bill banao anand ke liye 2 kg sugar 45",  # command we can't read
+    "set credit limit 5000 for suresh",
+])
+def test_never_guess_money(text):
+    assert isinstance(C2.parse(text, NOW), C2.Unknown)

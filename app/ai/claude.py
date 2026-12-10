@@ -15,6 +15,9 @@ from app.config import get_settings
 
 log = logging.getLogger(__name__)
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
+# USD per million tokens (input, output). Cache reads cost 0.1x input, 5-minute cache writes 1.25x input.
+PRICES = {"claude-opus-5-5": (4.0, 20.0), "claude-sonnet-5-5": (2.0, 10.0), "claude-haiku-5-5": (0.10, 0.50)}
+Meter = Callable[[int], None]  # receives the cost of one API call in 1/100 paise
 MAX_TOOL_ROUNDS = 5
 
 
@@ -23,9 +26,20 @@ class AIError(Exception):
 
 
 class AI(Protocol):
-    def interpret(self, text: str, lang: str, customers: list[str]) -> dict[str, Any]: ...
+    def interpret(self, text: str, lang: str, customers: list[str], meter: Meter | None = None) -> dict[str, Any]: ...
+
     def support(self, system: str, messages: list[dict], tools: list[dict],
-                run_tool: Callable[[str, dict], str]) -> tuple[str, list[str]]: ...
+                run_tool: Callable[[str, dict], str], meter: Meter | None = None) -> tuple[str, list[str]]: ...
+
+
+def cost_centipaise(model: str, usage: Any, usd_inr: float) -> int:
+    """Cost of one response in 1/100 paise, from its usage block. Unknown models are priced as Opus (safe side)."""
+    inp, out = PRICES.get(model, PRICES["claude-opus-5-5"])
+    tokens_usd = ((getattr(usage, "input_tokens", 0) or 0) * inp
+                  + (getattr(usage, "cache_read_input_tokens", 0) or 0) * inp * 0.1
+                  + (getattr(usage, "cache_creation_input_tokens", 0) or 0) * inp * 1.25
+                  + (getattr(usage, "output_tokens", 0) or 0) * out) / 1_000_000
+    return round(tokens_usd * usd_inr * 100 * 100)
 
 
 ACTIONS = ["credit", "payment", "statement", "dues", "summary", "remind", "promise", "add_contact", "set_limit",
@@ -85,29 +99,37 @@ Otherwise write the name as the owner wrote it.
 
 
 class ClaudeAI:
-    def __init__(self, model: str | None = None, client: anthropic.Anthropic | None = None):
-        self.model = model or get_settings().ai_model
+    def __init__(self, model: str | None = None, client: anthropic.Anthropic | None = None,
+                 interpret_model: str | None = None):
+        s = get_settings()
+        self.model = model or s.ai_model
+        self.interpret_model = interpret_model or s.ai_interpret_model
+        self.usd_inr = s.usd_inr
         self.client = client or anthropic.Anthropic(timeout=30.0, max_retries=2)
 
-    def _create(self, **kw):
+    def _create(self, model: str, meter: Meter | None, **kw):
+        # Haiku has no server-side refusal fallback: don't send `fallbacks` to it.
+        extra = {} if model.startswith("claude-haiku") else {"betas": [FALLBACK_BETA], "fallbacks": "default"}
         try:
-            resp = self.client.beta.messages.create(
-                model=self.model, betas=[FALLBACK_BETA], fallbacks="default", **kw)
+            resp = self.client.beta.messages.create(model=model, **extra, **kw)
         except anthropic.APIConnectionError as e:
             raise AIError(f"connection: {e}") from e
         except anthropic.RateLimitError as e:
             raise AIError("rate limited") from e
         except anthropic.APIStatusError as e:
             raise AIError(f"status {e.status_code}: {e.message}") from e
+        if meter is not None:  # bill what was used, even if the answer turns out unusable
+            meter(cost_centipaise(getattr(resp, "model", None) or model, resp.usage, self.usd_inr))
         if resp.stop_reason == "refusal":
             raise AIError("refused")
         if resp.stop_reason == "max_tokens":
             raise AIError("max_tokens")
         return resp
 
-    def interpret(self, text: str, lang: str, customers: list[str]) -> dict[str, Any]:
+    def interpret(self, text: str, lang: str, customers: list[str], meter: Meter | None = None) -> dict[str, Any]:
         names = ", ".join(customers[:200]) or "(none yet)"
         resp = self._create(
+            self.interpret_model, meter,
             max_tokens=4000,
             system=[{"type": "text", "text": INTERPRET_SYSTEM, "cache_control": {"type": "ephemeral"}}],
             output_config={"effort": "low", "format": {"type": "json_schema", "schema": INTENT_SCHEMA}},
@@ -118,11 +140,12 @@ class ClaudeAI:
         return json.loads(raw)
 
     def support(self, system: str, messages: list[dict], tools: list[dict],
-                run_tool: Callable[[str, dict], str]) -> tuple[str, list[str]]:
+                run_tool: Callable[[str, dict], str], meter: Meter | None = None) -> tuple[str, list[str]]:
         msgs = list(messages)
         used: list[str] = []
         for _ in range(MAX_TOOL_ROUNDS):
             resp = self._create(
+                self.model, meter,
                 max_tokens=8000,
                 system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
                 output_config={"effort": "medium"},

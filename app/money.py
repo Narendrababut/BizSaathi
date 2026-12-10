@@ -30,9 +30,14 @@ def format_inr(paise: int) -> str:
 
 
 _AMOUNT = re.compile(
-    r"^(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d{1,2})?)\s*(k|l|lakh|lakhs|lac)?$", re.IGNORECASE
+    r"^(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d{1,2})?)\s*"
+    r"(k|l|lakh|lakhs|lac|hazaa?r|hajaa?r|thousand|sau|hundred|हज़ार|हजार|सौ)?$", re.IGNORECASE
 )
-AMOUNT_PATTERN = r"(?:₹|rs\.?\s*|inr\s*)?\d[\d,]*(?:\.\d{1,2})?(?:\s*(?:k|lakhs?|lac|l)\b)?"
+AMOUNT_PATTERN = (r"(?:₹|rs\.?\s*|inr\s*)?\d[\d,]*(?:\.\d{1,2})?"
+                  r"(?:\s*(?:k|lakhs?|lac|l|hazaa?r|hajaa?r|thousand|sau|hundred|हज़ार|हजार|सौ)(?![\w\u0900-\u097F]))?")
+MULTIPLIERS = {"": 1, "k": 1000, "l": 100000, "lakh": 100000, "lakhs": 100000, "lac": 100000, "hazar": 1000,
+               "hazaar": 1000, "hajar": 1000, "hajaar": 1000, "thousand": 1000, "हज़ार": 1000, "हजार": 1000,
+               "sau": 100, "hundred": 100, "सौ": 100}
 MAX_AMOUNT_PAISE = 10_000_000_00  # ₹1 crore: anything above is almost surely a typo or a phone number
 
 
@@ -44,7 +49,7 @@ def parse_amount(text: str) -> int | None:
     digits, unit = m.group(1).replace(",", ""), (m.group(2) or "").lower()
     if len(digits.split(".")[0]) >= 9:  # phone numbers etc.
         return None
-    value = Decimal(digits) * {"": 1, "k": 1000, "l": 100000, "lakh": 100000, "lakhs": 100000, "lac": 100000}[unit]
+    value = Decimal(digits) * MULTIPLIERS[unit]
     paise = rupees_to_paise(value)
     return paise if 0 < paise <= MAX_AMOUNT_PAISE else None
 

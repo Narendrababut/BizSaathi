@@ -187,7 +187,8 @@ def answer(session: Session, ob: Outbox, business: Business, question: str, ai: 
     try:
         if ai is None:
             raise AIError("AI disabled")
-        text, used = ai.support(SYSTEM.replace("{library}", help_library()), messages, TOOLS, tools.run)
+        text, used = ai.support(SYSTEM.replace("{library}", help_library()), messages, TOOLS, tools.run,
+                                meter=plans.meter_for(session, business, now))
     except AIError:
         tools.t_open_ticket("other", "Support agent could not answer", question)
         interaction.ticket_id = tools.ticket_id

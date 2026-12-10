@@ -106,6 +106,16 @@ def consume(session: Session, business: Business, kind: str, now: datetime) -> t
     return True, None
 
 
+def add_cost(session: Session, business: Business, centipaise: int, now: datetime) -> None:
+    """Running AI cost this month (kind 'ai_cost', in 1/100 paise). Tracked, not limited."""
+    c = _counter(session, business, "ai_cost", now, create=True)
+    c.count += centipaise
+
+
+def meter_for(session: Session, business: Business, now: datetime):
+    return lambda centipaise: add_cost(session, business, centipaise, now)
+
+
 def add_extra(session: Session, business: Business, kind: str, units: int, now: datetime) -> None:
     """Extra pack bought this month (see TOPUPS)."""
     _counter(session, business, kind, now, create=True).extra += units

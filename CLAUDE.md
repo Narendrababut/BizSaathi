@@ -56,6 +56,7 @@ only the files the task needs.
 - `app/bot/outbox.py` — ALL outbound goes here: logging, 24 h window check, templates, notify_owner fallback
 - `app/bot/templates.py` + `TEMPLATES.md` — Meta templates per language (fixed text); `app/bot/packs.py` — packs + help per language
 - `app/i18n.py` — script detection (hi/ta/te), Indic digits, `tr(key, lang)`; `app/bot/strings.py` — ALL bot texts, 4 languages
+- `app/scripts/ai_eval.py` — model accuracy/cost check on labelled owner messages (cases must be parser-proof)
 - `app/ai/claude.py` — ClaudeAI: `interpret()` (structured output intent) and `support()` (tool loop); `get_ai()`
 - `app/ai/intent.py` — AI intent -> Cmd, re-parsing amounts/dates with our own code (AI never computes them)
 - `app/ai/stt.py` — Sarvam speech-to-text; `get_stt()`
@@ -103,6 +104,13 @@ only the files the task needs.
 - 2026-12-11: Item 2 done: `app/bot/pricelist.py` (PRICE <code> handled in router before owner routing; buttons
   plsub/plno = customer's own opt-in), `app/shop_page.py` (/shop/{code} QR page), Inbound.profile_name from webhook
   contacts. 147 tests.
+- 2026-12-11: Item 3 done: interpret on AI_INTERPRET_MODEL (Haiku 5.5, no `fallbacks`), support on AI_MODEL (Opus);
+  every call metered into UsageCounter kind `ai_cost` (1/100 paise). `app/scripts/ai_eval.py` NOT RUN LIVE yet (no
+  credentials): run it before launch; if Haiku fails, set AI_INTERPRET_MODEL=claude-opus-5-5 and lower `ai` limits.
+  The eval cases exposed parser bugs, fixed: "2 hazaar"/"5 sau" amounts, phone numbers read as amounts, "aaye/mile" =
+  payment, names swallowing words (name stops at first keyword; aaj/waale/likho are filler), two amounts or an
+  unreadable command word -> Unknown (never guess money), "X ka number <phone>" -> AddContact, unknown name that
+  starts with a known customer's name -> pick buttons. 165 tests.
 - Not done yet: Alembic migrations (still `create_all`; add before first prod data), deploy (needs GCP + Meta setup).
 - Translations in strings.py, packs.py HELP and templates.py are DRAFTS by Claude: native-speaker review before launch.
 - Known gaps: owner_alert template now ends with fixed text (Meta rejects bodies ending in a variable); bill PDFs print "Rs." (no ₹ glyph
@@ -142,7 +150,7 @@ customer's 24 h window free. Goal: bigger limits at the same price; worst case B
    list (inside their window); unknown number → asked "get price updates?" Yes = real opt-in (source
    customer_request) + Lead(source=pricelist) + owner told. Owner gets link `wa.me/<WA_DISPLAY_NUMBER>?text=PRICE+code`
    and printable page `GET /shop/{code}` (QR). Settings WA_DISPLAY_NUMBER, PUBLIC_BASE_URL.
-3. [ ] AI cost — `AI_INTERPRET_MODEL` (default claude-haiku-5-5, no server-side fallbacks on Haiku) vs `AI_MODEL`
+3. [x] AI cost — `AI_INTERPRET_MODEL` (default claude-haiku-5-5, no server-side fallbacks on Haiku) vs `AI_MODEL`
    (support, Opus 5.5). Meter every call: tokens × price → UsageCounter kind `ai_cost` (paise×100).
    `app/scripts/ai_eval.py`: labelled owner messages, accuracy + cost per model. Run it live before launch.
 4. [ ] Cost per business — `app/billing/costs.py` estimate (templates by category from MessageLog, AI metered,

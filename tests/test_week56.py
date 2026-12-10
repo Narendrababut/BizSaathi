@@ -433,3 +433,13 @@ def test_broadcast_partial_when_few_left(depot):
     assert "to 1 customers" in out and "You have 2 customers" in out
     depot.tap("ok:cmd")
     assert "sent to 1" in depot.wa.last_text(OWNER)
+
+
+def test_every_template_has_samples_and_all_languages():
+    from app.bot.templates import TEMPLATES
+    from app.scripts.templates_md import SAMPLES
+    for name, t in TEMPLATES.items():
+        assert len(SAMPLES[name]) == t.params, name
+        assert set(t.bodies) == {"en", "hi", "ta", "te"}, name
+        for body in t.bodies.values():  # Meta rejects bodies that start or end with a variable
+            assert not body.startswith("{{") and not body.rstrip(".।").endswith("}}"), name

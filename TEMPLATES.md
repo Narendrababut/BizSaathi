@@ -72,3 +72,19 @@ Sample values: `Ramesh promised to pay ₹500 by 13 Dec.`
 
 **తెలుగు** (`te`)
 > మీ వ్యాపారం కోసం BizSaathi అప్‌డేట్: {{1}}
+
+
+## price_list (Marketing)
+Sample values: `Balaji Agencies`, `Rice 25kg ₹1,150 · Sugar 50kg ₹2,100`
+
+**English** (`en`)
+> Today's price list from {{1}}: {{2}}. Reply STOP to stop these messages.
+
+**हिंदी** (`hi`)
+> आज की रेट लिस्ट, {{1}} की ओर से: {{2}}। ये मैसेज बंद करने के लिए STOP भेजें।
+
+**தமிழ்** (`ta`)
+> இன்றைய விலைப் பட்டியல், {{1}} வழங்குவது: {{2}}. இந்தச் செய்திகளை நிறுத்த STOP அனுப்பவும்.
+
+**తెలుగు** (`te`)
+> ఈరోజు ధరల లిస్ట్, {{1}} నుండి: {{2}}. ఈ మెసేజ్‌లు ఆపడానికి STOP పంపండి.

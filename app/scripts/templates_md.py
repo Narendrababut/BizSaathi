@@ -9,6 +9,7 @@ SAMPLES = {
     "payment_reminder": ["Ramesh", "Sri Lakshmi Stores", "₹1,250"],
     "bill_document": ["Ramesh", "12", "Sri Lakshmi Stores", "₹300"],
     "owner_alert": ["Ramesh promised to pay ₹500 by 13 Dec."],
+    "price_list": ["Balaji Agencies", "Rice 25kg ₹1,150 · Sugar 50kg ₹2,100"],
 }
 
 HEAD = """# WhatsApp message templates to submit to Meta

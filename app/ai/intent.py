@@ -60,7 +60,21 @@ def to_cmd(intent: dict[str, Any], now: datetime) -> C.Cmd | None:
     if a == "set_language":
         lang = intent.get("language")
         return C.SetLanguage(lang) if lang in SUPPORTED else None
-    if a == "bill":
+    if a == "leads":
+        return C.Leads()
+    if a == "show_pricelist":
+        return C.PriceList()
+    if a == "plan":
+        return C.PlanInfo()
+    if a == "add_lead":
+        phone = intent.get("phone") or ""
+        return C.AddLead(name, phone, note) if name and phone else None
+    if a == "follow_lead":
+        when = _when(intent.get("when"), now)
+        return C.FollowLead(name, when) if name and when else None
+    if a in ("lead_won", "lead_lost"):
+        return C.CloseLead(name, a == "lead_won") if name else None
+    if a in ("bill", "order"):
         items = []
         for it in intent.get("items") or []:
             price = _amount(it.get("price"))
@@ -72,5 +86,5 @@ def to_cmd(intent: dict[str, Any], now: datetime) -> C.Cmd | None:
             if not (price and ok and it.get("name")):
                 return None
             items.append(C.BillItem(it["name"].strip(), qty, price))
-        return C.Bill(name, items, bool(intent.get("paid"))) if name and items else None
+        return C.Bill(name, items, bool(intent.get("paid")), order=a == "order") if name and items else None
     return None

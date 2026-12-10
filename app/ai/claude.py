@@ -43,7 +43,8 @@ def cost_centipaise(model: str, usage: Any, usd_inr: float) -> int:
 
 
 ACTIONS = ["credit", "payment", "statement", "dues", "summary", "remind", "promise", "add_contact", "set_limit",
-           "set_upi", "owner_task", "bill", "undo", "help", "set_language", "none"]
+           "set_upi", "owner_task", "bill", "order", "undo", "help", "set_language", "add_lead", "leads",
+           "follow_lead", "lead_won", "lead_lost", "show_pricelist", "plan", "none"]
 _S = {"type": ["string", "null"]}
 INTENT_SCHEMA = {
     "type": "object",
@@ -87,6 +88,11 @@ Actions and fields (null for any field that doesn't apply):
 - owner_task: remind the owner about something. when, task.
 - bill: make a bill. customer_name, items [{name, qty, price}], paid (true only if already paid).
 - set_language: reply language. language.
+- order: a wholesale order on credit for a retailer. customer_name, items [{name, qty, price}].
+- add_lead: a new enquiry from someone who is not a customer yet. customer_name (their name), phone, note.
+- leads: list open enquiries.  follow_lead: next follow-up with an enquiry. customer_name, when.
+- lead_won: the enquiry became a customer. customer_name.  lead_lost: close the enquiry. customer_name.
+- show_pricelist: show the saved price list.  plan: show the owner's plan and this month's usage.
 
 Rules:
 - Copy numbers exactly as the owner said them, as digits ("500", "1.5 lakh", "2k"). Never add, multiply, \

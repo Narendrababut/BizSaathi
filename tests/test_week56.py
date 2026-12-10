@@ -696,3 +696,34 @@ def test_old_message_text_is_purged_daily(ready):
     assert old.body is None and old.peer_wa_id == CUST
     assert ready.db.scalar(select(func.count()).select_from(MessageLog).where(MessageLog.body.is_not(None))) > 0
     assert purge_old_bodies(ready.db, NOW + timedelta(hours=1)) == 0  # once a day
+
+
+@pytest.mark.parametrize("intent_kw,expected", [
+    ({"action": "order", "customer_name": "Ramesh Traders", "items": [{"name": "rice", "qty": "10", "price": "450"}]},
+     "order"),
+    ({"action": "add_lead", "customer_name": "Suresh", "phone": "9876512345", "note": "2BHK"}, "add_lead"),
+    ({"action": "lead_won", "customer_name": "Suresh"}, "won"),
+    ({"action": "leads"}, "leads"),
+    ({"action": "show_pricelist"}, "pricelist"),
+    ({"action": "plan"}, "plan"),
+])
+def test_ai_knows_new_commands(intent_kw, expected):
+    from app.ai.intent import to_cmd
+    from app.bot import commands as C
+    cmd = to_cmd(intent(**intent_kw), NOW)
+    want = {"order": C.Bill, "add_lead": C.AddLead, "won": C.CloseLead, "leads": C.Leads, "pricelist": C.PriceList,
+            "plan": C.PlanInfo}[expected]
+    assert isinstance(cmd, want)
+    if expected == "order":
+        assert cmd.order and cmd.items[0].price == 450_00
+
+
+def test_voice_order_is_confirmed_then_held(depot):
+    depot.ai, depot.stt = FakeAI(), FakeSTT()
+    depot.say("limit Ramesh Traders 1000")
+    depot.ai.intents = [intent(action="order", customer_name="Ramesh Traders",
+                               items=[{"name": "rice", "qty": "10", "price": "450"}])]
+    depot.say("ramesh traders ka order das bori chawal saadhe chaar sau wala")
+    assert depot.wa.to(OWNER)[-1]["interactive"]["action"]["buttons"][0]["reply"]["id"] == "ok:cmd"
+    depot.tap("ok:cmd")  # owner confirms what the AI understood...
+    assert "Order held" in depot.wa.last_text(OWNER)  # ...and the credit limit still applies

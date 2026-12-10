@@ -125,6 +125,7 @@ def test_natural_sentences(text, expected):
     "bill banao anand ke liye 2 kg sugar 45",  # command we can't read
     "set credit limit 5000 for suresh",
     "Sugar 50kg 2100",  # a price-list line, not a customer
+    "ramesh traders ka order das bori chawal 450 wala",
 ])
 def test_never_guess_money(text):
     assert isinstance(C2.parse(text, NOW), C2.Unknown)

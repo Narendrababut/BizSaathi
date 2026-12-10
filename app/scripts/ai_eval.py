@@ -49,6 +49,13 @@ CASES = [
     Case("set credit limit 5000 for suresh", {"intent": "command", "action": "set_limit",
                                               "customer_name": "Suresh Kumar", "amount": 5000_00}),
     Case("my upi is lakshmi.shop@okhdfcbank", {"intent": "command", "action": "set_upi"}),
+    Case("ramesh traders ka order das bori chawal 450 wala", {"intent": "command", "action": "order",
+                                                              "customer_name": "Ramesh Traders"},
+         customers=CUSTOMERS + ["Ramesh Traders"]),
+    Case("new enquiry from priya, 98765 11122, wants 2bhk on rent", {"intent": "command", "action": "add_lead",
+                                                                    "customer_name": "Priya"}),
+    Case("priya flat le liya, ab customer hai", {"intent": "command", "action": "lead_won",
+                                                "customer_name": "Priya"}),
     # speech-to-text style transcripts
     Case("ramesh paanch sau rupaye jama kiye", {"intent": "command", "action": "payment", "customer_name": "Ramesh",
                                                 "amount": 500_00}),

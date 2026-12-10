@@ -99,7 +99,7 @@ only the files the task needs.
   unit PER RECIPIENT, confirm first, refused in quiet hours). 132 tests pass. New template needs Meta approval.
 - 2026-12-11: Item 5 done: leads (`app/engines/leads.py`, job kind lead_followup, default follow-up tomorrow 10 am;
   `won` reuses a customer with the same number). Lead commands are in owner.NOT_A_CUSTOMER (no customer lookup).
-  AI interpreter doesn't know lead/order/pricelist yet (typed commands only). 136 tests pass.
+  136 tests pass.
 - 2026-12-11: Item 6 done: SECURITY.md (open items marked [ ]), per-sender rate limit, AI+voice cap 100/month,
   masked phone numbers in logs, pay links expire after 30 days, pip upgraded in CI/Docker. 141 tests pass.
   WEEKS 5–6 COMPLETE.
@@ -120,6 +120,9 @@ only the files the task needs.
   create_all on SQLite; Dockerfile runs migrations first), daily purge of message text > 180 days, simulator run
   (found + fixed: "Sugar 50kg 2100" became a customer -> names with digits are refused). 169 tests pass.
   WEEKS 7–8 COMPLETE. Next plan not written: ask the user (see "Open before launch" below).
+- 2026-12-11: AI interpreter knows order/add_lead/leads/follow/won/lost/pricelist/plan (voice orders are confirmed,
+  then the credit-limit hold still applies). Ledger parse refuses text containing order/bill/lead/limit words.
+  177 tests pass.
 - Open before launch: deploy (GCP + Meta + Razorpay accounts), run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, Cloud SQL backups).

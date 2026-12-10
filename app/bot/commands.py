@@ -289,6 +289,7 @@ def _words(s: str) -> list[str]:
     return [w for w in s.split() if w.lower().strip(",.") not in FILLER]
 
 
+OTHER_COMMAND_WORDS = {"order", "bill", "invoice", "lead", "enquiry", "limit", "pricelist", "ऑर्डर", "बिल"}
 COMMAND_STARTS = {"bill", "order", "set", "limit", "remind", "lead", "follow", "won", "lost", "add", "save", "upi",
                   "pricelist", "send", "language", "bhasha", "plan", "buy", "make", "create", "banao", "delete"}
 
@@ -297,6 +298,8 @@ def _parse_ledger(raw: str) -> Cmd:
     if _PHONE_ANY.search(raw):  # a phone number is never an amount
         return Unknown(raw, "")
     if raw.split()[0].lower() in COMMAND_STARTS:  # a command we couldn't read: don't guess a ledger entry
+        return Unknown(raw, "")
+    if {w.lower().strip(",.:") for w in raw.split()} & OTHER_COMMAND_WORDS:  # "ramesh ka order ... 450 wala"
         return Unknown(raw, "")
     amounts = list(_AMT.finditer(raw))
     if len(amounts) > 1:  # "3 hazaar baaki the, aaj 1000 aaye": which one? Never guess money.

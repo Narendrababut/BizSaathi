@@ -487,4 +487,34 @@ S: dict[str, dict[str, str]] = {
                      "ta": "உங்கள் கணக்கு ஏற்கனவே தீர்ந்துவிட்டது. நன்றி! 🙏", "te": "మీ ఖాతా ఇప్పటికే సెటిల్ అయింది. ధన్యవాదాలు! 🙏"},
     "cust_promise_noted": {"en": "Thank you, noted for {date}. 🙏", "hi": "धन्यवाद, {date} के लिए दर्ज कर लिया। 🙏",
                            "ta": "நன்றி, {date}-க்குப் பதிவு செய்யப்பட்டது. 🙏", "te": "ధన్యవాదాలు, {date}కు నమోదు చేశాను. 🙏"},
+
+    # ---------------- plans and usage ----------------
+    "limit_reached": {
+        "en": "You've used all your reminders and bills for this month, so I didn't send it. Send *upgrade* for a bigger plan or *buy 100* for ₹50 more.",
+        "hi": "इस महीने के सभी रिमाइंडर और बिल इस्तेमाल हो चुके हैं, इसलिए नहीं भेजा। बड़े प्लान के लिए *upgrade* या ₹50 में 100 और के लिए *buy 100* भेजें।",
+        "ta": "இந்த மாதத்துக்கான நினைவூட்டல்கள்/பில்கள் முடிந்துவிட்டன, அதனால் அனுப்பவில்லை. பெரிய திட்டத்துக்கு *upgrade* அல்லது ₹50-க்கு மேலும் 100-க்கு *buy 100* அனுப்பவும்.",
+        "te": "ఈ నెల రిమైండర్లు, బిల్లులు అయిపోయాయి, కాబట్టి పంపలేదు. పెద్ద ప్లాన్ కోసం *upgrade* లేదా ₹50కి మరో 100 కోసం *buy 100* పంపండి.",
+    },
+    "usage_80": {
+        "en": "ℹ️ You've used {used} of {limit} reminders and bills this month.",
+        "hi": "ℹ️ इस महीने आपने {limit} में से {used} रिमाइंडर और बिल इस्तेमाल किए हैं।",
+        "ta": "ℹ️ இந்த மாதம் {limit}-இல் {used} நினைவூட்டல்கள்/பில்கள் பயன்படுத்தியுள்ளீர்கள்.",
+        "te": "ℹ️ ఈ నెల {limit}లో {used} రిమైండర్లు, బిల్లులు వాడారు.",
+    },
+    "usage_full": {
+        "en": "⚠️ That was the last of your {limit} reminders and bills this month. Send *upgrade* or *buy 100* (₹50) to keep sending.",
+        "hi": "⚠️ इस महीने के {limit} रिमाइंडर और बिल पूरे हो गए। भेजते रहने के लिए *upgrade* या *buy 100* (₹50) भेजें।",
+        "ta": "⚠️ இந்த மாதத்துக்கான {limit} நினைவூட்டல்கள்/பில்கள் முடிந்தன. தொடர *upgrade* அல்லது *buy 100* (₹50) அனுப்பவும்.",
+        "te": "⚠️ ఈ నెల {limit} రిమైండర్లు, బిల్లులు పూర్తయ్యాయి. కొనసాగించడానికి *upgrade* లేదా *buy 100* (₹50) పంపండి.",
+    },
+    "plan_info": {
+        "en": "*Your plan: {plan}*{trial}\nReminders and bills this month: {used} of {limit}\nPromotional broadcasts: {b_used} of {b_limit}",
+        "hi": "*आपका प्लान: {plan}*{trial}\nइस महीने रिमाइंडर और बिल: {limit} में से {used}\nप्रमोशनल मैसेज: {b_limit} में से {b_used}",
+        "ta": "*உங்கள் திட்டம்: {plan}*{trial}\nஇந்த மாத நினைவூட்டல்/பில்கள்: {limit}-இல் {used}\nவிளம்பரச் செய்திகள்: {b_limit}-இல் {b_used}",
+        "te": "*మీ ప్లాన్: {plan}*{trial}\nఈ నెల రిమైండర్లు, బిల్లులు: {limit}లో {used}\nప్రమోషనల్ మెసేజ్‌లు: {b_limit}లో {b_used}",
+    },
+    "plan_trial_ends": {
+        "en": " (free trial until {date})", "hi": " (फ़्री ट्रायल {date} तक)", "ta": " ({date} வரை இலவச சோதனை)",
+        "te": " ({date} వరకు ఉచిత ట్రయల్)",
+    },
 }

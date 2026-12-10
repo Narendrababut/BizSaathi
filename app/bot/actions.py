@@ -4,6 +4,7 @@ from datetime import datetime
 
 from sqlalchemy.orm import Session
 
+from app.billing import plans
 from app.bot.outbox import Outbox
 from app.dates import QUIET_END, QUIET_START, quiet_adjust, to_ist
 from app.engines import credit
@@ -37,15 +38,25 @@ def send_payment_reminder(session: Session, ob: Outbox, business: Business, cont
         payload = {"contact_id": contact.id, **({"promise_id": promise_id} if promise_id else {})}
         schedule(session, business, "customer_reminder", quiet_adjust(now), payload)
         return "scheduled"
+    allowed, notice = plans.consume(session, business, "reminder", now)
+    if not allowed:
+        return "limit_reached"
     link = create_paylink(session, business, contact, bal)
     ob.template(
         contact.wa_id, "payment_reminder", [contact.name, business.name or "your shop", format_inr(bal)],
         business.id, contact.language, url_suffix=link.token,
         quick_replies=[f"paid:{link.token}", f"later:{link.token}"],
     )
+    usage_notice(session, ob, business, notice, now)
     return "sent"
 
 
+def usage_notice(session: Session, ob: Outbox, business: Business, notice: str | None, now: datetime) -> None:
+    if notice:
+        used, limit = plans.usage(session, business, "reminder", now)
+        ob.notify_owner(business, tr(notice, business.language, used=used, limit=limit))
+
+
 def reason_text(reason: str, contact: Contact, lang: str) -> str:
-    """reason is one of: no_number, opted_out, no_consent, no_upi, no_dues (keys in app/bot/strings.py)."""
+    """reason: no_number, opted_out, no_consent, no_upi, no_dues, limit_reached (keys in strings.py)."""
     return tr(reason, lang, name=contact.name.split()[0] if contact.name else "?")

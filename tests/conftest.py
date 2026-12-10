@@ -42,6 +42,9 @@ class FakeWA:
     def to(self, wa_id):
         return [m for t, m in self.sent if t == wa_id]
 
+    def texts(self, wa_id):
+        return [m["text"]["body"] for m in self.to(wa_id) if m["type"] == "text"]
+
     def last_text(self, wa_id):
         m = self.to(wa_id)[-1]
         if m["type"] == "text":

@@ -59,7 +59,9 @@ def _run_job(session: Session, ob: Outbox, job: ScheduledJob, now: datetime) -> 
             if promise is None or promise.status != "open":
                 return
         result = send_payment_reminder(session, ob, business, contact, now, promise_id)
-        if result not in ("sent", "scheduled", "no_dues"):
+        if result == "limit_reached":
+            ob.notify_owner(business, tr("limit_reached", business.language))
+        elif result not in ("sent", "scheduled", "no_dues"):
             log.info("reminder job %s skipped: %s", job.id, result)
     else:
         raise ValueError(f"unknown job kind {job.kind}")

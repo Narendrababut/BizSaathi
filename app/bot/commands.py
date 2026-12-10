@@ -91,6 +91,11 @@ class Bill(Cmd):
     paid: bool = False
 
 @dataclass
+class PlanInfo(Cmd):
+    pass
+
+
+@dataclass
 class SetLanguage(Cmd):
     lang: str
 
@@ -102,7 +107,7 @@ class Unknown(Cmd):
 
 
 ALL = {c.__name__: c for c in (Help, Undo, Dues, Summary, SetUpi, OwnerTask, AddContact, Ledger, Statement,
-                               Remind, Promise, Limit, Bill, SetLanguage, Unknown)}
+                               Remind, Promise, Limit, Bill, SetLanguage, PlanInfo, Unknown)}
 
 
 def from_dict(d: dict) -> Cmd:
@@ -151,6 +156,8 @@ def parse(text: str, now: datetime) -> Cmd:
         return Dues()
     if t in SUMMARY_WORDS:
         return Summary()
+    if t in ("plan", "my plan", "usage", "mera plan", "प्लान", "मेरा प्लान", "திட்டம்", "என் திட்டம்", "ప్లాన్", "నా ప్లాన్"):
+        return PlanInfo()
     if m := re.fullmatch(r"(?:language|lang|bhasha|भाषा|மொழி|భాష)\s+(\S+)", t):
         lang = match_language(m.group(1))
         return SetLanguage(lang) if lang else Unknown(raw, "language")

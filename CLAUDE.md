@@ -42,6 +42,7 @@ only the files the task needs.
   voice/AI changes (`Business.pending` kind confirm|pick), owner buttons (pick/ok/no/remind/confirm/deny/rate)
 - `app/bot/customer.py` — `paid:`/`later:`/`promise:` buttons, STOP / START REMINDERS
 - `app/bot/actions.py` — send_payment_reminder (consent, UPI, balance, quiet-hours checks)
+- `app/billing/plans.py` — PLANS, UsageCounter per IST month; `consume()` before every reminder/bill to a customer
 - `app/bot/tick.py` — run due jobs + 8 pm daily summary (settles due promises)
 - `app/bot/outbox.py` — ALL outbound goes here: logging, 24 h window check, templates, notify_owner fallback
 - `app/bot/templates.py` + `TEMPLATES.md` — Meta templates per language (fixed text); `app/bot/packs.py` — packs + help per language
@@ -75,6 +76,7 @@ only the files the task needs.
 - 2026-12-10: Week 4 built: Hindi/Tamil/Telugu (script detection, translated catalog + templates + help),
   voice notes via Sarvam with confirmation, AI fallback interpreter, support agent (help library, tools, tickets,
   founder alerts, ratings), failed-delivery alerts. 99 tests pass. AI not yet tried live (no credentials on dev machine).
+- 2026-12-10: Weeks 5–6 item 1 done (plan limits, `plan` command, 80%/100% notices). 108 tests pass.
 - Not done yet: Alembic migrations (still `create_all`; add before first prod data), plan limits/billing
   (weeks 5–6), founder approval queue + daily brief (weeks 5–6; tickets and low ratings are stored for it), deploy (needs GCP + Meta setup).
 - Translations in strings.py, packs.py HELP and templates.py are DRAFTS by Claude: native-speaker review before launch.
@@ -83,13 +85,14 @@ only the files the task needs.
 
 ## Weeks 5–6 plan (tick items off; resume from the first unticked one)
 Order matters: each step has tests before the next starts. Keep new text in strings.py (4 languages).
-1. [ ] Plans + usage limits — `app/billing/plans.py` (trial=Pro limits; basic 50 reminders+bills/mo; pro 100 + 20
+1. [x] Plans + usage limits — `app/billing/plans.py` (trial=Pro limits; basic 50 reminders+bills/mo; pro 100 + 20
    broadcasts; clinic 1000), `UsageCounter(business_id, month, kind, count)`; enforce in `actions.send_payment_reminder`
    and bill sending; owner told when 80% / 100% used; command `plan` shows usage.
 2. [ ] Billing (UPI Autopay) — provider interface `app/billing/provider.py`, Razorpay impl (subscriptions API,
    webhook `/webhooks/razorpay`, HMAC-SHA256 of raw body with webhook secret, header X-Razorpay-Signature).
    `Subscription` model. Trial-end nudges day 11/13/14 via tick (annual plan offered first). Grace 3 days, then
-   read-only (records viewable, no reminders/bills). Commands `upgrade`, `pay`.
+   read-only (records viewable, no reminders/bills). Commands `upgrade`, `pay`, `buy 100` (top-up ₹50 → `plans.add_extra`;
+   limit texts already mention it).
 3. [ ] Founder console on WhatsApp — router sends FOUNDER_WA_ID to `app/founder/`. `Approval` queue (refund,
    discount, partner, other) created by support tickets needing founder; commands `approvals`, `approve <id>`,
    `reject <id> <reason>`, `ticket <id>`, `pause <business_id>` (kill switch). Daily brief 9 am IST: signups,

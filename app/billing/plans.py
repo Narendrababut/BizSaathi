@@ -1,0 +1,79 @@
+"""Plans and monthly usage limits. Each WhatsApp message costs us money, so limits protect the margin.
+'reminder' counts payment reminders and bills sent to customers; 'broadcast' counts promotional messages."""
+
+from dataclasses import dataclass
+from datetime import datetime
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.dates import to_ist
+from app.models import Business, UsageCounter
+
+KINDS = ("reminder", "broadcast")
+
+
+@dataclass(frozen=True)
+class Plan:
+    key: str
+    monthly_paise: int
+    yearly_paise: int
+    reminders: int
+    broadcasts: int
+    staff: int
+
+
+PLANS = {
+    "trial": Plan("trial", 0, 0, 100, 20, 2),  # trial gets Pro limits so owners see everything
+    "basic": Plan("basic", 100_00, 999_00, 50, 0, 0),
+    "pro": Plan("pro", 200_00, 1999_00, 100, 20, 2),
+    "clinic": Plan("clinic", 499_00, 4999_00, 1000, 0, 2),
+}
+
+
+def month_key(now: datetime) -> str:
+    return to_ist(now).strftime("%Y-%m")
+
+
+def plan_of(business: Business) -> Plan:
+    return PLANS.get(business.plan, PLANS["basic"])
+
+
+def _counter(session: Session, business: Business, kind: str, now: datetime, create: bool) -> UsageCounter | None:
+    c = session.scalar(select(UsageCounter).where(
+        UsageCounter.business_id == business.id, UsageCounter.month == month_key(now), UsageCounter.kind == kind))
+    if c is None and create:
+        c = UsageCounter(business_id=business.id, month=month_key(now), kind=kind, count=0, extra=0)
+        session.add(c)
+        session.flush()
+    return c
+
+
+def limit_for(business: Business, kind: str, counter: UsageCounter | None) -> int:
+    p = plan_of(business)
+    base = p.reminders if kind == "reminder" else p.broadcasts
+    return base + (counter.extra if counter else 0)
+
+
+def usage(session: Session, business: Business, kind: str, now: datetime) -> tuple[int, int]:
+    c = _counter(session, business, kind, now, create=False)
+    return (c.count if c else 0), limit_for(business, kind, c)
+
+
+def consume(session: Session, business: Business, kind: str, now: datetime) -> tuple[bool, str | None]:
+    """Use one unit. Returns (allowed, notice) where notice is 'usage_80' or 'usage_full' when a threshold is hit."""
+    c = _counter(session, business, kind, now, create=True)
+    limit = limit_for(business, kind, c)
+    if c.count >= limit:
+        return False, None
+    c.count += 1
+    if c.count == limit:
+        return True, "usage_full"
+    if limit >= 10 and c.count == (limit * 8) // 10:
+        return True, "usage_80"
+    return True, None
+
+
+def add_extra(session: Session, business: Business, kind: str, units: int, now: datetime) -> None:
+    """Extra pack bought this month (₹50 per 100 reminders)."""
+    _counter(session, business, kind, now, create=True).extra += units

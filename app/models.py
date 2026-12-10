@@ -172,6 +172,20 @@ class MessageLog(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
 
 
+class UsageCounter(Base):
+    """Messages used per business per month (IST), by kind. extra = units bought on top of the plan."""
+
+    __tablename__ = "usage_counters"
+    __table_args__ = (UniqueConstraint("business_id", "month", "kind"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    month: Mapped[str] = mapped_column(String(7))  # 2026-12
+    kind: Mapped[str] = mapped_column(String(12))  # reminder | broadcast
+    count: Mapped[int] = mapped_column(Integer, default=0)
+    extra: Mapped[int] = mapped_column(Integer, default=0)
+
+
 class SupportTicket(Base):
     """Level 3-4 support: bugs for the founder to fix, refunds/complaints/billing for the founder to decide."""
 

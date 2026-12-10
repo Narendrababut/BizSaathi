@@ -10,8 +10,9 @@ from sqlalchemy.orm import Session
 
 from app.ai.claude import AI, AIError
 from app.ai.intent import to_cmd
+from app.billing import plans
 from app.bot import commands as C
-from app.bot.actions import reason_text, send_payment_reminder
+from app.bot.actions import reason_text, send_payment_reminder, usage_notice
 from app.bot.outbox import Outbox
 from app.bot.packs import help_text
 from app.dates import IST, fmt_date, fmt_when, ist_today
@@ -280,6 +281,15 @@ def summary_text(session: Session, business: Business, day) -> str:
               dues=format_inr(s.total_dues), count=s.customers_owing)
 
 
+def _plan_info(x: Ctx, cmd, contact):
+    used, limit = plans.usage(x.session, x.b, "reminder", x.now)
+    b_used, b_limit = plans.usage(x.session, x.b, "broadcast", x.now)
+    trial = (x.t("plan_trial_ends", date=fmt_date(x.b.trial_ends_at))
+             if x.b.plan == "trial" and x.b.trial_ends_at else "")
+    x.say(x.t("plan_info", plan=x.b.plan.title(), trial=trial, used=used, limit=limit, b_used=b_used,
+              b_limit=b_limit))
+
+
 def _set_upi(x: Ctx, cmd: C.SetUpi, contact):
     x.b.upi_vpa = cmd.vpa
     x.say(x.t("upi_saved", vpa=cmd.vpa))
@@ -357,11 +367,15 @@ def _bill(x: Ctx, cmd: C.Bill, contact):
         x, credit.balance(x.session, contact)))
     x.ob.document(x.b.owner_wa_id, pdf, filename, x.t("bill_caption", number=bill.number, name=contact.name,
                                                        amount=format_inr(bill.total_paise), status=status), x.b.id)
-    if contact.can_message:
+    allowed, notice = plans.consume(x.session, x.b, "reminder", x.now) if contact.can_message else (False, None)
+    if contact.can_message and not allowed:
+        x.say(x.t("limit_reached") + hint)
+    elif contact.can_message:
         x.ob.template(contact.wa_id, "bill_document",
                       [contact.name, str(bill.number), x.b.name or "your shop", format_inr(bill.total_paise)],
                       x.b.id, contact.language, document=(pdf, filename))
         x.say(x.t("bill_sent", name=contact.name) + hint)
+        usage_notice(x.session, x.ob, x.b, notice, x.now)
     elif hint:
         x.say(hint.strip())
 
@@ -381,6 +395,7 @@ HANDLERS = {
     C.Help: _help, C.Unknown: _unknown, C.Ledger: _ledger, C.AddContact: _add_contact, C.Statement: _statement,
     C.Dues: _dues, C.Summary: _summary, C.SetUpi: _set_upi, C.Limit: _limit, C.Remind: _remind,
     C.Promise: _promise, C.OwnerTask: _owner_task, C.Bill: _bill, C.Undo: _undo, C.SetLanguage: _set_language,
+    C.PlanInfo: _plan_info,
 }
 
 

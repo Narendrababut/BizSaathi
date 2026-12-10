@@ -1,6 +1,16 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    Date,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    TypeDecorator,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -8,6 +18,25 @@ from app.db import Base
 
 def utcnow() -> datetime:
     return datetime.now(UTC)
+
+
+class UTCDateTime(TypeDecorator):
+    """Stores naive UTC, always returns aware UTC (SQLite drops tz info; Postgres keeps it)."""
+
+    impl = DateTime
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            raise ValueError("naive datetime not allowed; use aware UTC")
+        return value.astimezone(UTC).replace(tzinfo=None)
+
+    def process_result_value(self, value, dialect):
+        if value is None:
+            return None
+        return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
 
 class Business(Base):
@@ -22,7 +51,12 @@ class Business(Base):
     segment: Mapped[str | None] = mapped_column(String(20))  # retail | wholesale | real_estate | clinic
     language: Mapped[str] = mapped_column(String(8), default="en")
     plan: Mapped[str] = mapped_column(String(12), default="trial")  # trial | basic | pro | clinic
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    onboarding_step: Mapped[str] = mapped_column(String(12), default="type")  # type | name | city | done
+    upi_vpa: Mapped[str | None] = mapped_column(String(80))
+    trial_ends_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    pending: Mapped[dict | None] = mapped_column(JSON)  # command waiting for the owner to pick a customer
+    last_summary_on: Mapped[date | None] = mapped_column(Date)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
 class Contact(Base):
@@ -33,11 +67,92 @@ class Contact(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
-    wa_id: Mapped[str] = mapped_column(String(20))
-    name: Mapped[str | None] = mapped_column(String(120))
+    wa_id: Mapped[str | None] = mapped_column(String(20), index=True)  # None until the owner adds a number
+    name: Mapped[str] = mapped_column(String(120))
     language: Mapped[str] = mapped_column(String(8), default="en")
-    opted_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    opted_out_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    credit_limit_paise: Mapped[int | None] = mapped_column(Integer)
+    opted_in_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    opt_in_source: Mapped[str | None] = mapped_column(String(20))  # owner_attested | contact_card | self
+    opted_out_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    @property
+    def can_message(self) -> bool:
+        return bool(self.wa_id and self.opted_in_at and not self.opted_out_at)
+
+
+class LedgerEntry(Base):
+    """Credit book. Append-only: corrections are reversal rows, never edits or deletes.
+    amount_paise > 0 means the customer owes more (credit given); < 0 means they paid."""
+
+    __tablename__ = "ledger_entries"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    contact_id: Mapped[int] = mapped_column(ForeignKey("contacts.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(10))  # credit | payment | reversal
+    amount_paise: Mapped[int] = mapped_column(Integer)
+    note: Mapped[str | None] = mapped_column(String(200))
+    reverses_id: Mapped[int | None] = mapped_column(ForeignKey("ledger_entries.id"), unique=True)
+    bill_id: Mapped[int | None] = mapped_column(ForeignKey("bills.id"))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
+
+
+class Bill(Base):
+    __tablename__ = "bills"
+    __table_args__ = (UniqueConstraint("business_id", "number"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    contact_id: Mapped[int] = mapped_column(ForeignKey("contacts.id"))
+    number: Mapped[int] = mapped_column(Integer)
+    items: Mapped[list] = mapped_column(JSON)  # [{"name", "qty", "price_paise", "total_paise"}]
+    total_paise: Mapped[int] = mapped_column(Integer)
+    paid: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class PayLink(Base):
+    """Short link behind the 'Pay now' button: /pay/<token> opens the customer's UPI app."""
+
+    __tablename__ = "pay_links"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token: Mapped[str] = mapped_column(String(32), unique=True, index=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    contact_id: Mapped[int] = mapped_column(ForeignKey("contacts.id"))
+    amount_paise: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(12), default="open")  # open | claimed | confirmed | denied
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class PaymentPromise(Base):
+    __tablename__ = "payment_promises"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    contact_id: Mapped[int] = mapped_column(ForeignKey("contacts.id"))
+    due_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    balance_at_promise_paise: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(10), default="open")  # open | kept | broken | replaced
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class ScheduledJob(Base):
+    """Schedule engine. Claimed with a conditional UPDATE so two ticks never run the same job."""
+
+    __tablename__ = "scheduled_jobs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(24))  # customer_reminder | promise_followup | owner_task
+    run_at: Mapped[datetime] = mapped_column(UTCDateTime, index=True)
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    # pending | running | done | failed | cancelled
+    status: Mapped[str] = mapped_column(String(10), default="pending", index=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    last_error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
 class MessageLog(Base):
@@ -50,7 +165,7 @@ class MessageLog(Base):
     direction: Mapped[str] = mapped_column(String(3))  # in | out
     wa_message_id: Mapped[str | None] = mapped_column(String(128), unique=True)
     peer_wa_id: Mapped[str] = mapped_column(String(20), index=True)
-    kind: Mapped[str] = mapped_column(String(20))  # text | audio | image | template | ...
+    kind: Mapped[str] = mapped_column(String(20))  # text | audio | image | template | interactive | ...
     body: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(20), default="received")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)

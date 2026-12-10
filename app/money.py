@@ -1,5 +1,6 @@
 """All money math lives here. Amounts are integer paise. AI agents never compute amounts."""
 
+import re
 from decimal import ROUND_HALF_UP, Decimal
 
 
@@ -26,6 +27,31 @@ def format_inr(paise: int) -> str:
             groups.insert(0, head)
         s = ",".join(groups) + "," + tail
     return f"{sign}₹{s}" + (f".{p:02d}" if p else "")
+
+
+_AMOUNT = re.compile(
+    r"^(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d{1,2})?)\s*(k|l|lakh|lakhs|lac)?$", re.IGNORECASE
+)
+AMOUNT_PATTERN = r"(?:₹|rs\.?\s*|inr\s*)?\d[\d,]*(?:\.\d{1,2})?(?:\s*(?:k|lakhs?|lac|l)\b)?"
+MAX_AMOUNT_PAISE = 10_000_000_00  # ₹1 crore: anything above is almost surely a typo or a phone number
+
+
+def parse_amount(text: str) -> int | None:
+    """'500', '1,250.50', '₹2k', 'rs 1.5 lakh' -> paise. None if not a sensible amount."""
+    m = _AMOUNT.match(text.strip())
+    if not m:
+        return None
+    digits, unit = m.group(1).replace(",", ""), (m.group(2) or "").lower()
+    if len(digits.split(".")[0]) >= 9:  # phone numbers etc.
+        return None
+    value = Decimal(digits) * {"": 1, "k": 1000, "l": 100000, "lakh": 100000, "lakhs": 100000, "lac": 100000}[unit]
+    paise = rupees_to_paise(value)
+    return paise if 0 < paise <= MAX_AMOUNT_PAISE else None
+
+
+def line_total(qty: str | Decimal, price_paise: int) -> int:
+    """Quantity (may be decimal, e.g. 1.5 kg) x unit price, rounded half-up to the paisa."""
+    return int((Decimal(qty) * price_paise).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
 def gst_on(paise: int, rate_percent: int) -> int:

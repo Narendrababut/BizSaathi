@@ -5,6 +5,8 @@ from fastapi import FastAPI
 
 from app.config import get_settings
 from app.db import init_db
+from app.internal import router as internal_router
+from app.payments.upi import router as pay_router
 from app.whatsapp.webhook import router as whatsapp_router
 
 logging.basicConfig(level=logging.INFO)
@@ -18,6 +20,8 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="BizSaathi", lifespan=lifespan)
 app.include_router(whatsapp_router)
+app.include_router(pay_router)
+app.include_router(internal_router)
 
 
 @app.get("/health")

@@ -8,3 +8,5 @@ __pycache__/
 infra/.terraform/
 infra/*.tfstate*
 infra/terraform.tfvars
+simulator.db
+sim_out/

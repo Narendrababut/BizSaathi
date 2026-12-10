@@ -4,23 +4,17 @@ from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.bot.router import handle_inbound, record_inbound
 from app.config import get_settings
 from app.db import SessionLocal, get_session
-from app.models import MessageLog
+from app.models import MessageLog, utcnow
 from app.whatsapp.client import WhatsAppClient
 from app.whatsapp.signature import verify_signature
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/webhooks/whatsapp", tags=["whatsapp"])
-
-# Week-1 placeholder reply. Replaced by the onboarding agent in weeks 2–3.
-WELCOME = (
-    "Namaste! 🙏 This is BizSaathi, your business assistant on WhatsApp. "
-    "We're getting ready to launch — we'll message you soon."
-)
 
 
 def get_wa_client() -> WhatsAppClient:
@@ -58,8 +52,8 @@ async def receive(
 
     for value in _values(payload):
         for msg in value.get("messages", []):
-            if _record_inbound(session, msg):
-                background.add_task(_reply, wa, msg["from"])
+            if record_inbound(session, msg):
+                background.add_task(_process, wa, msg)
         for st in value.get("statuses", []):
             _record_status(session, st)
 
@@ -76,22 +70,6 @@ def _values(payload: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
-def _record_inbound(session: Session, msg: dict[str, Any]) -> bool:
-    """Store an inbound message. Returns False if this message id was already processed."""
-    kind = msg.get("type", "unknown")
-    body = msg.get("text", {}).get("body") if kind == "text" else None
-    session.add(MessageLog(
-        direction="in", wa_message_id=msg["id"], peer_wa_id=msg["from"], kind=kind, body=body,
-    ))
-    try:
-        session.commit()
-    except IntegrityError:
-        session.rollback()
-        log.info("duplicate inbound message %s ignored", msg["id"])
-        return False
-    return True
-
-
 def _record_status(session: Session, st: dict[str, Any]) -> None:
     row = session.scalar(select(MessageLog).where(MessageLog.wa_message_id == st.get("id")))
     if row is not None:
@@ -99,17 +77,6 @@ def _record_status(session: Session, st: dict[str, Any]) -> None:
         session.commit()
 
 
-def _reply(wa: WhatsAppClient, to: str) -> None:
-    try:
-        result = wa.send_text(to, WELCOME)
-        wa_id = result.get("messages", [{}])[0].get("id")
-        status = "sent"
-    except Exception:
-        log.exception("reply to %s failed", to)
-        wa_id, status = None, "failed"
+def _process(wa: WhatsAppClient, msg: dict[str, Any]) -> None:
     with SessionLocal() as s:
-        s.add(MessageLog(
-            direction="out", wa_message_id=None if wa_id == "dry-run" else wa_id,
-            peer_wa_id=to, kind="text", body=WELCOME, status=status,
-        ))
-        s.commit()
+        handle_inbound(s, wa, msg, utcnow())

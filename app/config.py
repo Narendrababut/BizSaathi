@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     wa_phone_number_id: str = ""
     wa_graph_version: str = "v21.0"
 
+    # Shared secret Cloud Scheduler sends to POST /internal/tick (empty = tick endpoint disabled)
+    tick_token: str = ""
+
     @property
     def wa_dry_run(self) -> bool:
         return not (self.wa_access_token and self.wa_phone_number_id)

@@ -13,42 +13,45 @@ class WhatsAppClient:
 
     def __init__(self, settings: Settings | None = None, http: httpx.Client | None = None):
         self.s = settings or get_settings()
-        self.http = http or httpx.Client(timeout=10)
+        self.http = http or httpx.Client(timeout=15)
 
     @property
-    def _url(self) -> str:
-        return f"https://graph.facebook.com/{self.s.wa_graph_version}/{self.s.wa_phone_number_id}/messages"
+    def _base(self) -> str:
+        return f"https://graph.facebook.com/{self.s.wa_graph_version}/{self.s.wa_phone_number_id}"
 
-    def _post(self, payload: dict[str, Any]) -> dict[str, Any]:
+    @property
+    def _auth(self) -> dict[str, str]:
+        return {"Authorization": f"Bearer {self.s.wa_access_token}"}
+
+    def send(self, to: str, message: dict[str, Any]) -> dict[str, Any]:
+        """message = {"type": ..., <type>: {...}} per the Cloud API."""
+        payload = {"messaging_product": "whatsapp", "recipient_type": "individual", "to": to, **message}
         if self.s.wa_dry_run:
             log.info("WA dry-run send: %s", payload)
             return {"dry_run": True, "messages": [{"id": "dry-run"}]}
-        r = self.http.post(
-            self._url,
-            json=payload,
-            headers={"Authorization": f"Bearer {self.s.wa_access_token}"},
-        )
+        r = self.http.post(f"{self._base}/messages", json=payload, headers=self._auth)
         r.raise_for_status()
         return r.json()
 
-    def send_text(self, to: str, body: str) -> dict[str, Any]:
-        """Free-form text. Only allowed inside the 24-hour window opened by the recipient's message."""
-        return self._post({
-            "messaging_product": "whatsapp",
-            "to": to,
-            "type": "text",
-            "text": {"body": body, "preview_url": False},
-        })
-
-    def send_template(
-        self, to: str, name: str, lang: str = "en_US", params: list[str] | None = None
-    ) -> dict[str, Any]:
-        """Approved template message (required outside the 24-hour window)."""
-        template: dict[str, Any] = {"name": name, "language": {"code": lang}}
-        if params:
-            template["components"] = [
-                {"type": "body", "parameters": [{"type": "text", "text": p} for p in params]}
-            ]
-        return self._post(
-            {"messaging_product": "whatsapp", "to": to, "type": "template", "template": template}
+    def upload_media(self, data: bytes, filename: str, mime: str) -> str:
+        if self.s.wa_dry_run:
+            log.info("WA dry-run upload: %s (%d bytes)", filename, len(data))
+            return "dry-run-media"
+        r = self.http.post(
+            f"{self._base}/media", headers=self._auth,
+            data={"messaging_product": "whatsapp", "type": mime},
+            files={"file": (filename, data, mime)},
         )
+        r.raise_for_status()
+        return r.json()["id"]
+
+    # Convenience used by app/scripts/send_test.py
+    def send_text(self, to: str, body: str) -> dict[str, Any]:
+        return self.send(to, {"type": "text", "text": {"body": body, "preview_url": False}})
+
+    def send_template(self, to: str, name: str, lang: str = "en_US",
+                      components: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+        template: dict[str, Any] = {"name": name, "language": {"code": lang}}
+        if components:
+            template["components"] = components
+        return self.send(to, {"type": "template", "template": template})

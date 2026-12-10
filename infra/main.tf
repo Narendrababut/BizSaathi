@@ -7,6 +7,7 @@
 terraform {
   required_providers {
     google = { source = "hashicorp/google", version = "~> 6.0" }
+    random = { source = "hashicorp/random", version = "~> 3.6" }
   }
 }
 
@@ -24,7 +25,7 @@ provider "google" {
 
 locals {
   envs    = ["staging", "prod"]
-  secrets = ["DATABASE_URL", "WA_VERIFY_TOKEN", "WA_APP_SECRET", "WA_ACCESS_TOKEN", "WA_PHONE_NUMBER_ID"]
+  secrets = ["DATABASE_URL", "WA_VERIFY_TOKEN", "WA_APP_SECRET", "WA_ACCESS_TOKEN", "WA_PHONE_NUMBER_ID", "TICK_TOKEN"]
   env_secrets = { for p in setproduct(local.envs, local.secrets) : "${p[0]}-${p[1]}" => { env = p[0], name = p[1] } }
 }
 
@@ -32,6 +33,7 @@ resource "google_project_service" "apis" {
   for_each = toset([
     "run.googleapis.com", "sqladmin.googleapis.com", "secretmanager.googleapis.com",
     "artifactregistry.googleapis.com", "iamcredentials.googleapis.com", "sts.googleapis.com",
+    "cloudscheduler.googleapis.com",
   ])
   service            = each.value
   disable_on_destroy = false
@@ -150,6 +152,35 @@ resource "google_cloud_run_v2_service_iam_member" "public" {
   location = var.region
   role     = "roles/run.invoker"
   member   = "allUsers"
+}
+
+# --- Scheduler: POST /internal/tick every 5 minutes (reminders, promises, 8 pm summaries) ---
+# The token is generated here, so it is in Terraform state: keep state in a private bucket.
+resource "random_password" "tick" {
+  for_each = toset(local.envs)
+  length   = 40
+  special  = false
+}
+
+resource "google_secret_manager_secret_version" "tick" {
+  for_each    = toset(local.envs)
+  secret      = google_secret_manager_secret.s["${each.value}-TICK_TOKEN"].id
+  secret_data = random_password.tick[each.value].result
+}
+
+resource "google_cloud_scheduler_job" "tick" {
+  for_each  = toset(local.envs)
+  name      = "bizsaathi-${each.value}-tick"
+  region    = var.region
+  schedule  = "*/5 * * * *"
+  time_zone = "Asia/Kolkata"
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.app[each.value].uri}/internal/tick"
+    headers     = { "X-Tick-Token" = random_password.tick[each.value].result }
+  }
+  retry_config { retry_count = 0 } # the next tick picks up anything missed
+  depends_on = [google_project_service.apis]
 }
 
 # --- GitHub Actions deploy identity (keyless, via OIDC) ---

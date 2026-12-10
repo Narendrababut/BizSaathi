@@ -69,10 +69,10 @@ TEMPLATES: dict[str, Template] = {
     "owner_alert": Template(
         "UTILITY",
         {
-            "en": "BizSaathi update for your business: {{1}}",
-            "hi": "आपके बिज़नेस के लिए BizSaathi अपडेट: {{1}}",
-            "ta": "உங்கள் வணிகத்துக்கான BizSaathi தகவல்: {{1}}",
-            "te": "మీ వ్యాపారం కోసం BizSaathi అప్‌డేట్: {{1}}",
+            "en": "BizSaathi update for your business: {{1}}. Reply here to see more.",
+            "hi": "आपके बिज़नेस के लिए BizSaathi अपडेट: {{1}}। ज़्यादा जानने के लिए यहाँ जवाब दें।",
+            "ta": "உங்கள் வணிகத்துக்கான BizSaathi தகவல்: {{1}}. மேலும் அறிய இங்கே பதில் அனுப்பவும்.",
+            "te": "మీ వ్యాపారం కోసం BizSaathi అప్‌డేట్: {{1}}. మరింత తెలుసుకోవడానికి ఇక్కడ రిప్లై ఇవ్వండి.",
         },
     ),
     "price_list": Template(

@@ -17,7 +17,7 @@ only the files the task needs.
 ## Commands
 - Install: `python -m venv .venv && .venv/Scripts/pip install -e ".[dev]"`
 - Run: `.venv/Scripts/uvicorn app.main:app --reload`
-- Test: `.venv/Scripts/pytest -q` · Lint: `.venv/Scripts/ruff check .` · Scan: `.venv/Scripts/bandit -q -r app`
+- Test: `.venv/Scripts/pytest -q` (never pipe to tail before `&& git commit`: it hides the exit code) · Lint: `.venv/Scripts/ruff check .` · Scan: `.venv/Scripts/bandit -q -r app`
 - **Simulator** (no Meta account needed): `.venv/Scripts/python -m app.scripts.chat`. Commands: `/as <num>`,
   `/b <button-id>`, `/card <name> <phone>`, `/tick +1d`. Uses simulator.db; PDFs go to sim_out/.
 - Send test template: `.venv/Scripts/python -m app.scripts.send_test --to 91XXXXXXXXXX`
@@ -90,10 +90,10 @@ only the files the task needs.
 - 2026-12-11: Item 3 done (founder console + approvals + kill switch + daily brief). 124 tests pass.
 - 2026-12-11: Item 4 done: wholesale pack live (`order` = bill held over credit limit via pending confirm with
   approved=True; `pricelist:` keeps line breaks; `send pricelist` = MARKETING template `price_list`, 1 broadcast
-  unit PER RECIPIENT, confirm first, refused in quiet hours). 131 tests pass. New template needs Meta approval.
+  unit PER RECIPIENT, confirm first, refused in quiet hours). 132 tests pass. New template needs Meta approval.
 - Not done yet: Alembic migrations (still `create_all`; add before first prod data), deploy (needs GCP + Meta setup).
 - Translations in strings.py, packs.py HELP and templates.py are DRAFTS by Claude: native-speaker review before launch.
-- Known gaps: owner_alert template may need splitting if Meta rejects it; bill PDFs print "Rs." (no ₹ glyph
+- Known gaps: owner_alert template now ends with fixed text (Meta rejects bodies ending in a variable); bill PDFs print "Rs." (no ₹ glyph
   in built-in fonts; add a TTF font with Indic scripts in week 4); contact cards from the owner are treated as consent.
 - Billing gaps: plan change/cancel is manual by the founder (support ticket); no GST invoice yet; Razorpay plans must
   be created in the dashboard and listed in RAZORPAY_PLANS; live Razorpay not tried (test mode first).

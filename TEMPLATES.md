@@ -62,16 +62,16 @@ Sample values: `Ramesh`, `12`, `Sri Lakshmi Stores`, `₹300`
 Sample values: `Ramesh promised to pay ₹500 by 13 Dec.`
 
 **English** (`en`)
-> BizSaathi update for your business: {{1}}
+> BizSaathi update for your business: {{1}}. Reply here to see more.
 
 **हिंदी** (`hi`)
-> आपके बिज़नेस के लिए BizSaathi अपडेट: {{1}}
+> आपके बिज़नेस के लिए BizSaathi अपडेट: {{1}}। ज़्यादा जानने के लिए यहाँ जवाब दें।
 
 **தமிழ்** (`ta`)
-> உங்கள் வணிகத்துக்கான BizSaathi தகவல்: {{1}}
+> உங்கள் வணிகத்துக்கான BizSaathi தகவல்: {{1}}. மேலும் அறிய இங்கே பதில் அனுப்பவும்.
 
 **తెలుగు** (`te`)
-> మీ వ్యాపారం కోసం BizSaathi అప్‌డేట్: {{1}}
+> మీ వ్యాపారం కోసం BizSaathi అప్‌డేట్: {{1}}. మరింత తెలుసుకోవడానికి ఇక్కడ రిప్లై ఇవ్వండి.
 
 
 ## price_list (Marketing)

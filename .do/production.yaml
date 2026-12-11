@@ -44,6 +44,6 @@ databases:
   - name: db
     engine: PG
     production: true
-    cluster_name: bizsaathi-db
+    cluster_name: db-pgsql-blr1-00702
     db_name: bizsaathi_prod
     db_user: bizsaathi_prod

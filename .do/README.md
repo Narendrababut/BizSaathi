@@ -1,9 +1,9 @@
 # Hosting BizSaathi on DigitalOcean (Bangalore)
 
 Layout:
-- One managed PostgreSQL cluster `bizsaathi-db` (BLR1) with two databases: `bizsaathi_staging` and `bizsaathi_prod`.
+- One managed PostgreSQL cluster `db-pgsql-blr1-00702` (BLR1) with two databases: `bizsaathi_staging` and `bizsaathi_prod`.
   Kept separate from any other project's database.
-- App `bizsaathi-staging` ([staging.yaml](staging.yaml)) deploys every push to `main`.
+- App `bizsaathi` = staging, https://whale-app-3nqe2.ondigitalocean.app ([staging.yaml](staging.yaml)) deploys every push to `main`.
 - App `bizsaathi-prod` ([production.yaml](production.yaml)) deploys the `production` branch. GitHub Actions →
   "Promote to production" moves that branch to a SHA you've checked on staging (an older SHA = rollback).
 - Each app runs ONE instance. The 5-minute scheduler (reminders, nudges, summaries) runs inside it
@@ -12,7 +12,7 @@ Layout:
 
 ## 1. Database cluster (control panel)
 1. Create → Databases → PostgreSQL (newest version) → datacenter **Bangalore (BLR1)** → the smallest plan → name
-   `bizsaathi-db` → Create. Ready in ~5 minutes.
+   `bizsaathi-db` → Create (if DigitalOcean gives it another name, put that name in `cluster_name` in both .yaml files). Ready in ~5 minutes.
 2. Tab **Users & Databases**: add databases `bizsaathi_staging` and `bizsaathi_prod`; add users
    `bizsaathi_staging` and `bizsaathi_prod`.
 3. Give the users rights on their databases (Postgres 15+ needs this), on your PC in the BizSaathi folder:

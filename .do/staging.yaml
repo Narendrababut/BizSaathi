@@ -1,7 +1,7 @@
 # BizSaathi STAGING on DigitalOcean App Platform, Bangalore. How to use: see .do/README.md.
 # NO SECRETS IN THIS FILE. Secret values are added in the control panel (Settings -> Environment Variables ->
 # Encrypt); they are kept when you later edit the spec there.
-name: bizsaathi-staging
+name: bizsaathi
 region: blr
 alerts:
   - rule: DEPLOYMENT_FAILED
@@ -44,6 +44,6 @@ databases:
   - name: db
     engine: PG
     production: true
-    cluster_name: bizsaathi-db
+    cluster_name: db-pgsql-blr1-00702
     db_name: bizsaathi_staging
     db_user: bizsaathi_staging

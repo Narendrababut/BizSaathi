@@ -9,12 +9,12 @@ only the files the task needs.
 - WhatsApp Cloud API (Meta Graph API) via httpx; fpdf2 for bill PDFs; segno for UPI QR codes
 - AI: Claude (`anthropic` SDK, model from `AI_MODEL`, default claude-opus-5-5, server-side refusal fallbacks on);
   voice notes: Sarvam speech-to-text (`saaras:v4`). Both optional: with AI_ENABLED=false typed commands still work
-- Hosting: DigitalOcean App Platform, Bangalore (`.do/README.md`): apps bizsaathi-staging (deploys main) and
-  bizsaathi-prod (deploys branch `production`, moved by Actions "Promote to production"), managed Postgres cluster
-  bizsaathi-db (BLR1). Built-in scheduler TICK_INTERVAL=300 (one instance per app). Secrets = encrypted app env vars.
+- Hosting: DigitalOcean App Platform, Bangalore (`.do/README.md`): app `bizsaathi` = staging (deploys main,
+  https://whale-app-3nqe2.ondigitalocean.app) and bizsaathi-prod (not created yet; deploys branch `production`, moved by
+  Actions "Promote to production"), managed Postgres cluster db-pgsql-blr1-00702 (BLR1). Built-in scheduler TICK_INTERVAL=300 (one instance per app). Secrets = encrypted app env vars.
   (`infra/gcp/main.tf` = unused Google Cloud alternative.)
-- GitHub Actions: `ci.yml` (tests + lint + security scan on every PR), `deploy.yml` (main → staging
-  automatically; production only via manual "Run workflow" = one-click promote / rollback by image tag)
+- GitHub Actions: `ci.yml` (tests + lint + security scan on every PR), `deploy.yml` = "Promote to production"
+  (manual Run workflow with a checked SHA moves branch `production`; older SHA = rollback). main → staging is DigitalOcean's own deploy-on-push
 
 ## Commands
 - Install: `python -m venv .venv && .venv/Scripts/pip install -e ".[dev]"`
@@ -159,7 +159,10 @@ only the files the task needs.
 - 2026-12-11: Hosting moved to DigitalOcean (founder already uses it): .do/ specs + README, built-in ticker
   (app/ticker.py), DATABASE_URL driver fix, CLIENT_IP_HEADER=do-connecting-ip, deploy.yml = promote workflow.
 - 2026-12-11: Daily agent turned back ON (6 am IST), under the scope freeze: fixes, polish, pilot report only.
-- Open before launch: deploy (GCP + Meta + Razorpay accounts), run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
+- 2026-12-11: STAGING LIVE on DigitalOcean (https://whale-app-3nqe2.ondigitalocean.app): /health, /login, Postgres OK;
+  WEB_SECRET/FOUNDER_WA_ID/FOUNDER_PIN_HASH set as encrypted env vars. No WhatsApp keys yet (dry-run: login codes in
+  Runtime Logs). Next for founder: restrict DB trusted sources, Meta verification + number, production app.
+- Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).
 - Translations in strings.py, packs.py HELP and templates.py are DRAFTS by Claude: native-speaker review before launch.

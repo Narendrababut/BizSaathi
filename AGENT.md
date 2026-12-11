@@ -34,7 +34,8 @@ When the two conflict, prefer the owner's long-term trust over short-term revenu
 2. **Choose one thing**, smallest valuable step first. Priority order:
    a. Founder feedback on an open PR → revise that PR. Don't start new work while a revision is pending.
    b. Bugs, failing checks, security/privacy items.
-   c. The next unticked item of the newest plan in CLAUDE.md (currently: Weeks 9–13 owner web app). Build items in
+   c. The next unticked item of the newest plan in CLAUDE.md (currently: Weeks 9–13 owner web app, then Weeks 14–16
+      Promote once web-app items 1–3 are ticked). Build items in
       order; one item (or one clear part of an item) per PR; tick it in the same PR.
    d. Things that raise owners' collections or cut BizSaathi's cost per business.
    e. Roadmap ideas below.
@@ -64,6 +65,7 @@ When the two conflict, prefer the owner's long-term trust over short-term revenu
 - If a run would take more than about an hour of work, split it and do the first part.
 
 ## Roadmap ideas (founder may reorder; not commitments)
+- Don't build a customer-facing chatbot/catalogue: Meta's free Business AI covers that. Focus on money + owner tools.
 - Smarter reminders: best time/day per customer from payment history; gentle → firm sequence the owner approves.
 - Staff logins (Pro has 2 staff) with limited rights.
 - Clinic pack: appointment reminders (consent-based), no medical advice.

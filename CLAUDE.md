@@ -204,3 +204,24 @@ strings.py), language picked from Business.language with a switcher.
    login = FOUNDER_WA_ID + code + separate PIN (`FOUNDER_PIN_HASH` secret).
 7. [ ] Hardening — /security-review, bandit, pip-audit, CSP check, slow-phone test (throttled), accessibility basics,
    simulator + web end-to-end tests, SECURITY.md endpoint table updated, help articles for the web app.
+
+## Weeks 14–16 plan: Promote (approved 2026-12-11; starts after web-app items 1–3; tick off in order)
+Positioning: BizSaathi is the owner's money manager (collections, bookkeeping, dashboard). Meta's free Business AI
+(WhatsApp Business app, India, May 2026) already answers customers, shows catalogues, takes leads/appointments: do
+NOT build a competing customer chatbot. Promote = one tap from today's offer to poster/video/post, then show which
+customers came and paid. Rules: owner previews and approves every post and every rupee; offers only to opted-in
+customers; no false or unverifiable claims (ASCI code: "lowest price", "best in city" only if the owner confirms it is
+true); AI writes text only (no prices/discount maths: amounts come from the owner's input via money.py).
+1. [ ] Posters + short videos — web page "Promote": pick products/offer, AI drafts text in the owner's language
+   (en/hi/ta/te, editable), poster from built-in templates (Pillow; Indic TTF font bundled) and a 15–30 s template
+   video (ffmpeg slideshow: photos + text + licence-free music bundled in repo), 9:16 and 1:1. Owner photos stored per
+   business (Cloud Storage, private, signed URLs). Cost metered (AI text into ai_cost).
+2. [ ] Share — send to opted-in customers (existing marketing template + broadcast limit, confirm with count and
+   cost), download for WhatsApp Status/Channels (no API: manual), post to Facebook Page + Instagram via the owner's
+   connected account (Meta Graph API, OAuth, tokens encrypted in Secret Manager/DB with KMS; needs Meta app review),
+   YouTube Shorts later.
+3. [ ] Results — each promotion gets a code/link (`PRICE <code>`-style or tracked wa.me text); count enquiries, new
+   customers, and payments in the next 14 days; show on dashboard; "what worked" tip in the weekly summary.
+4. [ ] Boost (later, needs founder decision + ⚖️ legal check) — Click-to-WhatsApp ad from the OWNER's own Meta ad
+   account; owner sets and approves budget; BizSaathi never pays or holds ad money.
+Not planned: AI-generated video from scratch (rupees per few seconds; only as a paid add-on if owners ask).

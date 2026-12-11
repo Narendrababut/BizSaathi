@@ -33,6 +33,11 @@ class Dues(Cmd):
 
 
 @dataclass
+class Overdue(Cmd):
+    pass
+
+
+@dataclass
 class Summary(Cmd):
     pass
 
@@ -157,7 +162,7 @@ class Unknown(Cmd):
     reason: str = ""
 
 
-ALL = {c.__name__: c for c in (Help, Undo, Dues, Summary, SetUpi, OwnerTask, AddContact, Ledger, Statement,
+ALL = {c.__name__: c for c in (Help, Undo, Dues, Overdue, Summary, SetUpi, OwnerTask, AddContact, Ledger, Statement,
                                Remind, Promise, Limit, Bill, SetLanguage, PlanInfo, Upgrade, PayPlan, BuyTopup,
                                PriceList, SendPriceList, AddLead, Leads, FollowLead, CloseLead,
                                Unknown)}
@@ -195,6 +200,8 @@ _NUMBER_SAVE = re.compile(r"(.+?)\s+(?:ka|ki|ke|का|की|के)?\s*(?:numb
 AMBIGUOUS_GAVE = {"diye", "दिए", "दिये"}
 HELP_WORDS = {"help", "menu", "hi", "hello", "namaste", "madad", "?", "start", "मदद", "नमस्ते", "உதவி", "வணக்கம்",
               "సహాయం", "నమస్తే"}
+OVERDUE_WORDS = {"overdue", "oldest dues", "top overdue", "who is late", "purane baaki", "purana baaki", "पुराना बकाया",
+                 "பழைய நிலுவை", "పాత బాకీ"}
 DUES_WORDS = {"dues", "due", "list", "baki", "baaki", "udhaar", "udhar", "all dues", "who owes", "khata", "bakaya",
               "bakaaya", "udhari", "nilluvai", "baaki list", "बकाया",
               "बाकी", "उधार", "நிலுவை", "பாக்கி", "బాకీ", "బాకీలు"}
@@ -230,6 +237,8 @@ def parse(text: str, now: datetime) -> Cmd:
         return Undo()
     if t in DUES_WORDS:
         return Dues()
+    if t in OVERDUE_WORDS:
+        return Overdue()
     if t in SUMMARY_WORDS:
         return Summary()
     if t in ("plan", "my plan", "usage", "mera plan", "प्लान", "मेरा प्लान", "திட்டம்", "என் திட்டம்", "ప్లాన్", "నా ప్లాన్"):

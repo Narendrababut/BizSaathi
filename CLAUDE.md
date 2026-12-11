@@ -175,3 +175,32 @@ customer's 24 h window free. Goal: bigger limits at the same price; worst case B
    voice); founder brief line "est. cost / revenue this month" + top spenders; founder command `cost <business>`.
 5. [x] Hardening — Alembic baseline migration (+ CLAUDE.md how-to); purge MessageLog bodies older than 180 days
    (tick, daily); simulator end-to-end run; fix whatever breaks.
+
+## Weeks 9–13 plan: owner web app + WhatsApp (approved 2026-12-11; tick off, resume from first unticked)
+Decision: the owner works mainly in a **web app** (PWA: installable from the browser, no Play Store, fast on cheap
+Android phones). WhatsApp stays for customer messages (reminders, bills, pay links), promotions/price lists to
+opted-in customers, customer enquiries, and quick chat/voice entries for owners who prefer them. The web app calls
+the SAME engines (`app/engines/`, `app/billing/`, `money.py`): no business logic in web handlers, all invariants apply.
+Tech: server-rendered Jinja2 templates + HTMX (vendored file in `app/web/static/`, no CDN, no JS build step), one
+small mobile-first CSS file, pages < 100 KB. Package `app/web/`. Web text in 4 languages (`app/web/strings.py` or
+strings.py), language picked from Business.language with a switcher.
+1. [ ] Foundation + login — `app/web/` router, base layout, PWA manifest + service worker (offline shell only, never
+   cache customer data). Login: phone -> 6-digit code sent by WhatsApp AUTHENTICATION template `login_code`
+   (code hashed, 5 min expiry, 5 tries, rate limit per phone and IP) -> `WebSession` (random token, HttpOnly + Secure
+   + SameSite=Lax cookie, 30-day expiry, logout, logout-all). CSRF token on every POST. Security headers (CSP without
+   inline script, X-Frame-Options DENY). Tests for tenant isolation: a session only ever sees its own business_id.
+2. [ ] Dashboard + customers — home: total due, overdue by age (0–30/31–60/60+), collected today/this month, promises
+   due; customer list with search + sort by due; customer page: ledger, balance, add credit/payment (confirm dialog),
+   undo last (reversal row), send reminder (same `actions.send_payment_reminder`, same limits/quiet hours), edit
+   phone/consent shown read-only with source.
+3. [ ] Bills, price list, leads — create bill (items, totals in code), view/download PDF, send on WhatsApp; price
+   list edit + shop QR/link + "send to opted-in customers" (confirm, count, cost shown); leads list/add/follow/won/lost.
+4. [ ] Plan, billing, settings — usage meters, upgrade/annual/top-ups via `billing.service`, payment history,
+   shop details, language, reminder tone, quiet-hours notice; privacy notice page + data export (CSV) for the owner.
+5. [ ] Staff — `StaffUser(business_id, phone, name, role)`: owner invites by phone (counts against plan.staff);
+   staff can add entries/bills and send reminders; only owner sees reports, billing, settings, undo, staff list.
+   Every web action logged with who did it.
+6. [ ] Founder admin web — `/admin`: businesses, MRR, cost vs revenue, approvals, tickets, pause/resume. Founder
+   login = FOUNDER_WA_ID + code + separate PIN (`FOUNDER_PIN_HASH` secret).
+7. [ ] Hardening — /security-review, bandit, pip-audit, CSP check, slow-phone test (throttled), accessibility basics,
+   simulator + web end-to-end tests, SECURITY.md endpoint table updated, help articles for the web app.

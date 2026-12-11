@@ -6,7 +6,7 @@ model or outside service. `[x]` = in place and tested, `[ ]` = open (owner and p
 ## Database
 - [x] Schema changes only through Alembic migrations (`migrations/`); the container runs `alembic upgrade head`
       before starting; a test checks migrations match `app/models.py`
-- [ ] Cloud SQL: automated backups + point-in-time recovery on, and one restore rehearsed *(founder, before launch)*
+- [ ] DigitalOcean managed Postgres: daily backups are automatic; rehearse one restore (fork the cluster) *(founder, before launch)*
 
 ## Every release
 - [ ] `ruff check .`, `pytest -q`, `bandit -q -r app`, `pip-audit --skip-editable` all clean (CI runs them on every PR)
@@ -64,13 +64,13 @@ model or outside service. `[x]` = in place and tested, `[ ]` = open (owner and p
 - [x] Per-sender inbound limit: more than 30 messages a minute are dropped (`router.MAX_PER_MINUTE`)
 - [x] Monthly caps per business: reminders/bills by plan, broadcasts by plan (1 per recipient), AI + voice 100
 - [x] Founder kill switch `pause <business>`: blocked in `Outbox._send` and `plans.consume`
-- [ ] No HTTP-level rate limit or WAF yet. Before public launch: Cloud Armor rate rule on the Cloud Run load balancer,
+- [ ] No HTTP-level rate limit or WAF yet. Before public launch: App Platform `enhanced_threat_control_enabled` / a rate rule at the edge,
       or a per-IP limit on `/pay/*` *(founder, before launch)*
 - [ ] Anyone who messages the number gets a free trial business. Watch signups in the daily brief; add a per-day
       signup cap if abused *(watch)*
 
 ## Secrets
-- [x] Only from env / Secret Manager (`infra/main.tf`); `.env` is git-ignored
+- [x] Only from env (App Platform encrypted variables, `.do/README.md`); `.env` is git-ignored; no secrets in `.do/*.yaml`
 - [x] WhatsApp, Razorpay and tick secrets compared with `hmac.compare_digest`
 - [ ] Rotate `WA_ACCESS_TOKEN` (system-user token), Razorpay keys and `TICK_TOKEN` at least yearly and when anyone
       with access leaves *(founder)*

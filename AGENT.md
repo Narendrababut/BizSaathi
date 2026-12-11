@@ -60,7 +60,7 @@ When the two conflict, prefer the owner's long-term trust over short-term revenu
 
 ## Limits
 - One run a day; at most one open agent PR at a time (plus revisions).
-- Never touch: `.github/workflows/`, `infra/`, secrets, `AGENT.md` itself, prices in `app/billing/plans.py`
+- Never touch: `.github/workflows/`, `infra/`, `.do/`, the `production` branch, secrets, `AGENT.md` itself, prices in `app/billing/plans.py`
   (propose instead). Changes to `alembic` migrations must be additive (no dropping columns/data).
 - Don't add paid services or new dependencies without saying why and what they cost.
 - If a run would take more than about an hour of work, split it and do the first part.

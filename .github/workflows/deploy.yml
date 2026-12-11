@@ -1,61 +1,35 @@
-name: Deploy
+name: Promote to production
 
-# push to main      -> tests, build image, deploy to STAGING automatically
-# Run workflow (UI) -> deploy a given image tag to PRODUCTION (one-click promote; pick an older tag to roll back)
+# Hosting: DigitalOcean App Platform, Bangalore (.do/README.md).
+# STAGING deploys by itself on every push to main (App Platform watches main).
+# PRODUCTION deploys the `production` branch. Run this workflow with a commit SHA that works on staging to move
+# production to it; pick an older SHA to roll back. Needs your approval (environment "production").
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
-      tag:
-        description: "Image tag (git SHA) to put in production. Use an older SHA to roll back."
+      sha:
+        description: "Commit SHA (already on main and checked on staging). An older SHA rolls back."
         required: true
 
-env:
-  REGION: asia-south1
-  IMAGE: asia-south1-docker.pkg.dev/${{ vars.GCP_PROJECT }}/bizsaathi/app
-
 permissions:
-  contents: read
-  id-token: write
+  contents: write
 
 jobs:
-  staging:
-    if: github.event_name == 'push'
+  promote:
     runs-on: ubuntu-latest
-    environment: staging
+    environment: production # add yourself as required reviewer in GitHub settings
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-      - run: pip install -e ".[dev]" && pytest -q
-      - uses: google-github-actions/auth@v2
-        with:
-          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
-          service_account: ${{ vars.GCP_DEPLOY_SA }}
-      - uses: google-github-actions/setup-gcloud@v2
-      - run: gcloud auth configure-docker ${{ env.REGION }}-docker.pkg.dev --quiet
-      - run: docker build -t $IMAGE:${{ github.sha }} . && docker push $IMAGE:${{ github.sha }}
-      - run: gcloud run deploy bizsaathi-staging --image $IMAGE:${{ github.sha }} --region $REGION --quiet
-      - name: Smoke test
+          fetch-depth: 0
+      - name: Check the SHA and that it is on main
+        env:
+          SHA: ${{ inputs.sha }}
         run: |
-          URL=$(gcloud run services describe bizsaathi-staging --region $REGION --format 'value(status.url)')
-          curl -fsS "$URL/health"
-
-  production:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    environment: production  # add yourself as required reviewer in GitHub settings
-    steps:
-      - uses: google-github-actions/auth@v2
-        with:
-          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
-          service_account: ${{ vars.GCP_DEPLOY_SA }}
-      - uses: google-github-actions/setup-gcloud@v2
-      - run: gcloud run deploy bizsaathi-prod --image $IMAGE:${{ inputs.tag }} --region $REGION --quiet
-      - name: Smoke test
-        run: |
-          URL=$(gcloud run services describe bizsaathi-prod --region $REGION --format 'value(status.url)')
-          curl -fsS "$URL/health"
+          [[ "$SHA" =~ ^[0-9a-f]{7,40}$ ]] || { echo "Not a commit SHA"; exit 1; }
+          git merge-base --is-ancestor "$SHA" origin/main || { echo "That commit is not on main"; exit 1; }
+      - name: Move the production branch (App Platform then deploys it)
+        env:
+          SHA: ${{ inputs.sha }}
+        run: git push --force origin "$SHA:refs/heads/production"

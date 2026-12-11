@@ -25,7 +25,17 @@ logging.basicConfig(level=logging.INFO)
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
+    task = None
+    interval = get_settings().tick_interval
+    if interval > 0:
+        import asyncio
+
+        from app.ticker import run_forever
+
+        task = asyncio.create_task(run_forever(interval))
     yield
+    if task:
+        task.cancel()
 
 
 app = FastAPI(title="BizSaathi", lifespan=lifespan)

@@ -1,3 +1,4 @@
+# NOT IN USE: BizSaathi runs on DigitalOcean App Platform (see .do/README.md). Kept as a ready alternative.
 # BizSaathi on Google Cloud, Mumbai (asia-south1).
 # Creates: APIs, Artifact Registry, Cloud SQL Postgres (one small instance, staging + prod databases),
 # secrets, runtime + deploy service accounts, GitHub OIDC (no keys), Cloud Run staging + prod.

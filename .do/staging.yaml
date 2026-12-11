@@ -1,0 +1,49 @@
+# BizSaathi STAGING on DigitalOcean App Platform, Bangalore. How to use: see .do/README.md.
+# NO SECRETS IN THIS FILE. Secret values are added in the control panel (Settings -> Environment Variables ->
+# Encrypt); they are kept when you later edit the spec there.
+name: bizsaathi-staging
+region: blr
+alerts:
+  - rule: DEPLOYMENT_FAILED
+  - rule: DOMAIN_FAILED
+services:
+  - name: web
+    github:
+      repo: Narendrababut/BizSaathi
+      branch: main
+      deploy_on_push: true
+    dockerfile_path: Dockerfile
+    http_port: 8080
+    instance_count: 1 # keep 1: the built-in 5-minute scheduler runs inside this instance
+    instance_size_slug: apps-s-1vcpu-1gb-fixed # 1 GB: poster + video making needs more than 512 MB
+    health_check:
+      http_path: /health
+      initial_delay_seconds: 30 # database migrations run before the app starts
+    alerts:
+      - rule: RESTART_COUNT
+        operator: GREATER_THAN
+        value: 3
+        window: TEN_MINUTES
+    envs:
+      - key: ENV
+        value: staging
+        scope: RUN_TIME
+      - key: DATABASE_URL
+        value: ${db.DATABASE_URL}
+        scope: RUN_TIME
+      - key: PUBLIC_BASE_URL
+        value: ${APP_URL}
+        scope: RUN_TIME
+      - key: TICK_INTERVAL
+        value: "300"
+        scope: RUN_TIME
+      - key: CLIENT_IP_HEADER
+        value: do-connecting-ip
+        scope: RUN_TIME
+databases:
+  - name: db
+    engine: PG
+    production: true
+    cluster_name: bizsaathi-db
+    db_name: bizsaathi_staging
+    db_user: bizsaathi_staging

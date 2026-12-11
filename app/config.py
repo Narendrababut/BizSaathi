@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEV_VERIFY_TOKEN = "dev-verify-token"  # nosec B105 - placeholder; production refuses to start with it
@@ -53,6 +54,21 @@ class Settings(BaseSettings):
 
     # Shared secret Cloud Scheduler sends to POST /internal/tick (empty = tick endpoint disabled)
     tick_token: str = ""
+    # Seconds between built-in scheduler runs (hosts without a 5-minute cron, e.g. DigitalOcean App Platform).
+    # 0 = off: an external scheduler calls POST /internal/tick instead. Run ONE instance when this is on.
+    tick_interval: int = 0
+    # Header the host's front end sets to the visitor's IP (DigitalOcean App Platform: do-connecting-ip).
+    # Empty = last X-Forwarded-For hop (Google Cloud Run). Only set it on a host that overwrites the header.
+    client_ip_header: str = ""
+
+    @field_validator("database_url")
+    @classmethod
+    def _driver(cls, v: str) -> str:
+        """Hosts hand out postgres:// or postgresql:// URLs; SQLAlchemy needs the psycopg (v3) driver named."""
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+psycopg://" + v[len(prefix):]
+        return v
 
     @property
     def wa_dry_run(self) -> bool:

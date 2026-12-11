@@ -22,8 +22,11 @@ router = APIRouter(tags=["web-auth"])
 
 
 def _ip(request: Request) -> str | None:
-    """Client IP for rate limits. The LAST X-Forwarded-For entry is the one Google's front end added; earlier
-    entries come from the client and can be faked."""
+    """Client IP for rate limits. CLIENT_IP_HEADER if the host sets one (DigitalOcean: do-connecting-ip); else the
+    LAST X-Forwarded-For entry, the one Google's front end added (earlier entries can be faked by the client)."""
+    header = get_settings().client_ip_header
+    if header and request.headers.get(header):
+        return request.headers[header].strip()[:45]
     fwd = request.headers.get("x-forwarded-for")
     return (fwd.split(",")[-1].strip() if fwd else (request.client.host if request.client else None)) or None
 

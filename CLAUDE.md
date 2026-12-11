@@ -5,12 +5,14 @@ clinics) at ₹100–200/month. Built by one founder with Claude Code. Read this
 only the files the task needs.
 
 ## Stack
-- Python 3.12, FastAPI, SQLAlchemy 2.0 (SQLite locally/tests, Postgres on Cloud SQL in prod)
+- Python 3.12, FastAPI, SQLAlchemy 2.0 (SQLite locally/tests, managed Postgres in staging/prod)
 - WhatsApp Cloud API (Meta Graph API) via httpx; fpdf2 for bill PDFs; segno for UPI QR codes
 - AI: Claude (`anthropic` SDK, model from `AI_MODEL`, default claude-opus-5-5, server-side refusal fallbacks on);
   voice notes: Sarvam speech-to-text (`saaras:v4`). Both optional: with AI_ENABLED=false typed commands still work
-- Google Cloud, region asia-south1 (Mumbai): Cloud Run + Cloud SQL + Secret Manager + Cloud Scheduler,
-  Terraform in `infra/`
+- Hosting: DigitalOcean App Platform, Bangalore (`.do/README.md`): apps bizsaathi-staging (deploys main) and
+  bizsaathi-prod (deploys branch `production`, moved by Actions "Promote to production"), managed Postgres cluster
+  bizsaathi-db (BLR1). Built-in scheduler TICK_INTERVAL=300 (one instance per app). Secrets = encrypted app env vars.
+  (`infra/gcp/main.tf` = unused Google Cloud alternative.)
 - GitHub Actions: `ci.yml` (tests + lint + security scan on every PR), `deploy.yml` (main → staging
   automatically; production only via manual "Run workflow" = one-click promote / rollback by image tag)
 
@@ -87,7 +89,7 @@ only the files the task needs.
 5. Agents never: send money, issue refunds, give medical diagnoses, or investment/loan/tax-filing advice.
 6. Webhook POSTs need a valid signature (when `WA_APP_SECRET` set); `/internal/tick` needs `TICK_TOKEN`.
 7. Inbound handling is idempotent on WhatsApp message id; scheduled jobs are claimed atomically.
-8. Fixed customer-facing text comes from templates, not live AI translation. Secrets only from env/Secret Manager.
+8. Fixed customer-facing text comes from templates, not live AI translation. Secrets only from env (encrypted host env vars).
 9. AI only runs when the deterministic parser fails, or for support questions. Anything from AI or a voice note
    that changes data is shown back and needs the owner's Yes. Customer messages never go to AI.
 10. All bot text lives in `app/bot/strings.py` with en/hi/ta/te; add every new message in all four languages.
@@ -154,10 +156,12 @@ only the files the task needs.
   escalating auto reminders (payment_reminder_firm; Settings switch, off by default), Today's top actions on the
   dashboard, Sunday weekly summary. Migration 4aa5c8ee1e7b. 3 new templates need Meta approval. Help article 13.
 - 2026-12-11: SCOPE FREEZE by founder: stay a WhatsApp business assistant; next is the pilot plan above.
+- 2026-12-11: Hosting moved to DigitalOcean (founder already uses it): .do/ specs + README, built-in ticker
+  (app/ticker.py), DATABASE_URL driver fix, CLIENT_IP_HEADER=do-connecting-ip, deploy.yml = promote workflow.
 - 2026-12-11: Daily agent turned back ON (6 am IST), under the scope freeze: fixes, polish, pilot report only.
 - Open before launch: deploy (GCP + Meta + Razorpay accounts), run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
-  SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, Cloud SQL backups).
+  SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).
 - Translations in strings.py, packs.py HELP and templates.py are DRAFTS by Claude: native-speaker review before launch.
 - Known gaps: `overdue` (PR #1) shows days as "75d" (English-only; move to strings.py) and the AI interpreter
   doesn't know `overdue` yet (add action + intent mapping); owner_alert template now ends with fixed text (Meta rejects bodies ending in a variable); bill PDFs print "Rs." (no ₹ glyph
@@ -171,8 +175,8 @@ price list, offers/Promote, growth automations, owner web app). **No new feature
 and the numbers say what helps. Grocery owners are not the main target: shops that want NEW customers (dealers of
 tools/hardware/electrical, showrooms, services) are, but we first learn from pilots.
 Pilot plan (tick off in order; founder items marked):
-1. [ ] Go live (founder): GCP project + Terraform, Meta Business verification + WhatsApp number, submit all
-   templates in TEMPLATES.md, WEB_SECRET + FOUNDER_PIN_HASH secrets, Razorpay test mode, Cloud SQL backups.
+1. [ ] Go live (founder): DigitalOcean staging per `.do/README.md`, Meta Business verification + WhatsApp number,
+   submit all templates in TEMPLATES.md, production app, Razorpay test mode, a database restore rehearsed.
 2. [ ] Pre-pilot checks: `ai_smoke` + `ai_eval` live, native-speaker pass on hi/ta/te text, privacy notice reviewed.
 3. [ ] Pilot 5–10 shops for 4 weeks, mixed types (at least 2 dealers who want leads, e.g. power tools/hardware,
    plus retail/wholesale). Founder onboards them in person; collect feedback every week.

@@ -11,3 +11,9 @@ infra/*.tfstate*
 infra/terraform.tfvars
 simulator.db
 sim_out/
+
+# Terraform (state holds generated passwords)
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl

@@ -2,7 +2,10 @@
 # Creates: APIs, Artifact Registry, Cloud SQL Postgres (one small instance, staging + prod databases),
 # secrets, runtime + deploy service accounts, GitHub OIDC (no keys), Cloud Run staging + prod.
 # Usage: terraform init && terraform apply -var project_id=... -var github_repo=owner/repo
-# Then add secret VALUES in Secret Manager (WA_* and DATABASE_URL per env) and redeploy.
+# Terraform itself makes DATABASE_URL (own DB user + password per env), TICK_TOKEN and WEB_SECRET.
+# Every other secret is optional: add its value in Secret Manager, list its name in extra_secrets (terraform.tfvars),
+# and apply again. Only listed secrets are passed to the app (Cloud Run refuses secrets that have no value).
+# State holds generated passwords: keep terraform.tfstate private (never commit it).
 
 terraform {
   required_providers {
@@ -13,6 +16,11 @@ terraform {
 
 variable "project_id" { type = string }
 variable "github_repo" { type = string } # e.g. "yourname/bizsaathi"
+variable "extra_secrets" {
+  description = "Per environment: optional secrets you have already given a value in Secret Manager."
+  type        = map(list(string))
+  default     = { staging = [], prod = [] }
+}
 variable "region" {
   type    = string
   default = "asia-south1"
@@ -24,12 +32,16 @@ provider "google" {
 }
 
 locals {
-  envs    = ["staging", "prod"]
-  secrets = ["DATABASE_URL", "WA_VERIFY_TOKEN", "WA_APP_SECRET", "WA_ACCESS_TOKEN", "WA_PHONE_NUMBER_ID", "TICK_TOKEN",
-    "ANTHROPIC_API_KEY", "SARVAM_API_KEY", "FOUNDER_WA_ID",
-  "RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET", "RAZORPAY_PLANS",
-  "WEB_SECRET", "FOUNDER_PIN_HASH", "META_APP_ID", "META_APP_SECRET"]
+  envs      = ["staging", "prod"]
+  generated = ["DATABASE_URL", "TICK_TOKEN", "WEB_SECRET"] # values made below
+  optional = ["WA_VERIFY_TOKEN", "WA_APP_SECRET", "WA_ACCESS_TOKEN", "WA_PHONE_NUMBER_ID", "WA_DISPLAY_NUMBER",
+    "PUBLIC_BASE_URL", "FOUNDER_WA_ID", "FOUNDER_PIN_HASH", "ANTHROPIC_API_KEY", "SARVAM_API_KEY",
+    "RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET", "RAZORPAY_PLANS",
+  "META_APP_ID", "META_APP_SECRET"]
+  secrets     = concat(local.generated, local.optional)
   env_secrets = { for p in setproduct(local.envs, local.secrets) : "${p[0]}-${p[1]}" => { env = p[0], name = p[1] } }
+  mounted = { for e in local.envs : e => concat(local.generated,
+  [for n in lookup(var.extra_secrets, e, []) : n if contains(local.optional, n)]) }
 }
 
 resource "google_project_service" "apis" {
@@ -73,9 +85,40 @@ resource "google_sql_database" "env" {
   instance = google_sql_database_instance.db.name
 }
 
+resource "random_password" "db" {
+  for_each = toset(local.envs)
+  length   = 32
+  special  = false
+}
+
+resource "google_sql_user" "app" {
+  for_each = toset(local.envs)
+  name     = "bizsaathi_${each.value}"
+  instance = google_sql_database_instance.db.name
+  password = random_password.db[each.value].result
+}
+
+resource "google_secret_manager_secret_version" "db_url" {
+  for_each    = toset(local.envs)
+  secret      = google_secret_manager_secret.s["${each.value}-DATABASE_URL"].id
+  secret_data = "postgresql+psycopg://bizsaathi_${each.value}:${random_password.db[each.value].result}@/bizsaathi_${each.value}?host=/cloudsql/${google_sql_database_instance.db.connection_name}"
+}
+
+resource "random_password" "web" {
+  for_each = toset(local.envs)
+  length   = 48
+  special  = false
+}
+
+resource "google_secret_manager_secret_version" "web" {
+  for_each    = toset(local.envs)
+  secret      = google_secret_manager_secret.s["${each.value}-WEB_SECRET"].id
+  secret_data = random_password.web[each.value].result
+}
+
 resource "google_secret_manager_secret" "s" {
   for_each  = local.env_secrets
-  secret_id = "${each.key}"
+  secret_id = each.key
   replication {
     user_managed {
       replicas { location = var.region } # keep data in India
@@ -128,10 +171,10 @@ resource "google_cloud_run_v2_service" "app" {
       }
       env {
         name  = "AI_ENABLED"
-        value = "true"
+        value = contains(local.mounted[each.value], "ANTHROPIC_API_KEY") ? "true" : "false"
       }
       dynamic "env" {
-        for_each = local.secrets
+        for_each = local.mounted[each.value]
         content {
           name = env.value
           value_source {
@@ -149,7 +192,8 @@ resource "google_cloud_run_v2_service" "app" {
     }
   }
   lifecycle { ignore_changes = [template[0].containers[0].image, client, client_version] }
-  depends_on = [google_project_service.apis]
+  depends_on = [google_project_service.apis, google_secret_manager_secret_version.db_url,
+  google_secret_manager_secret_version.web, google_secret_manager_secret_version.tick, google_sql_user.app]
 }
 
 # Public webhook endpoint (Meta must reach it; requests are authenticated by signature).

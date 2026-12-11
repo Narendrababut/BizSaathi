@@ -41,3 +41,19 @@ def test_client_ip_header_on_digitalocean(monkeypatch):
     assert _ip(req) == "49.36.1.2"
     req = Request({"type": "http", "headers": [(b"x-forwarded-for", b"1.2.3.4")], "client": ("10.0.0.2", 1)})
     assert _ip(req) == "1.2.3.4"  # header missing: fall back
+
+
+def test_staging_refuses_sqlite(monkeypatch):
+    import pytest
+
+    from app.config import get_settings
+
+    get_settings.cache_clear()
+    monkeypatch.setenv("ENV", "staging")
+    monkeypatch.setenv("DATABASE_URL", "sqlite:///./x.db")
+    try:
+        with pytest.raises(RuntimeError, match="DATABASE_URL is not set"):
+            get_settings()
+    finally:
+        monkeypatch.undo()
+        get_settings.cache_clear()

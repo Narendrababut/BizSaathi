@@ -78,6 +78,9 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     s = Settings()
+    if s.env != "dev" and s.database_url.startswith("sqlite"):
+        raise RuntimeError(f"DATABASE_URL is not set for env={s.env}: staging/production need the Postgres address "
+                           "(DigitalOcean: attach the database component and set DATABASE_URL=${db.DATABASE_URL})")
     if s.env == "production" and (not s.wa_app_secret or s.wa_verify_token == DEV_VERIFY_TOKEN):
         raise RuntimeError("Production requires WA_APP_SECRET and a real WA_VERIFY_TOKEN")
     if s.env == "production" and (s.web_secret == DEV_WEB_SECRET or len(s.web_secret) < 32):

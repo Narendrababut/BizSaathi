@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card"><ul class="list">
+  <li><a class="row" href="/app/bills">🧾 {{ t('bills') }}</a></li>
+  <li><a class="row" href="/app/pricelist">🏷 {{ t('pricelist') }}</a></li>
+  {% if v.is_owner %}
+  <li><a class="row" href="/app/plan">💳 {{ t('plan') }}</a></li>
+  <li><a class="row" href="/app/settings">⚙ {{ t('settings') }}</a></li>
+  <li><a class="row" href="/app/staff">👥 {{ t('staff') }}</a></li>
+  <li><a class="row" href="/app/export.csv">⬇ {{ t('export') }}</a></li>
+  {% endif %}
+  <li><a class="row" href="/privacy">🔒 {{ t('privacy') }}</a></li>
+</ul></div>
+<form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="alt block">{{ t('logout') }}</button></form>
+<form method="post" action="/logout-all"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="bad block">{{ t('logout_all') }}</button></form>
+{% endblock %}

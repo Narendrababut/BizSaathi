@@ -13,6 +13,11 @@ dependencies = [
     "segno>=1.6",
     "anthropic>=2.19",
     "alembic>=1.13",
+    "jinja2>=3.1",
+    "python-multipart>=0.0.18",
+    "imageio-ffmpeg>=0.5",
+    "cryptography>=43",
+    "pillow>=10",
 ]
 
 [project.optional-dependencies]
@@ -34,10 +39,14 @@ select = ["E", "F", "I", "B", "UP"]
 [tool.ruff.lint.per-file-ignores]
 "app/payments/upi.py" = ["E501"]  # inline HTML page
 "app/bot/strings.py" = ["E501"]  # translated messages
+"app/web/strings.py" = ["E501"]
 "app/bot/templates.py" = ["E501"]
 
 [tool.ruff.lint.flake8-bugbear]
-extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Header"]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Header", "fastapi.Form", "fastapi.File"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.setuptools.package-data]
+app = ["web/templates/*.html", "web/static/*", "promote/fonts/*"]

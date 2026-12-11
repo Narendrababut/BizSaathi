@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block heading %}BizSaathi admin{% endblock %}
+{% block topright %}<form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="alt small">Log out</button></form>{% endblock %}
+{% block content %}
+<div class="grid2">
+  <div class="stat"><span class="mut small">Paying shops</span><b>{{ paying }}</b></div>
+  <div class="stat"><span class="mut small">MRR</span><b>{{ inr(mrr) }}</b></div>
+</div><br>
+<div class="card"><h2>Daily brief</h2><p class="small pre">{{ brief|replace('*','') }}</p></div>
+<div class="card"><h2>Approvals ({{ approvals|length }})</h2>
+{% for a in approvals %}
+<div class="card"><b>#{{ a.id }} {{ a.kind }}</b> · {{ names.get(a.business_id) }}<br><span class="small">{{ a.summary }}</span>
+<form method="post" action="/admin/approvals/{{ a.id }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input name="note" placeholder="Note to the owner (needed to reject)" maxlength="300">
+  <div class="row2"><button name="decision" value="approve">Approve</button><button class="bad" name="decision" value="reject">Reject</button></div>
+</form></div>
+{% else %}<p class="mut">Nothing waiting.</p>{% endfor %}
+</div>
+<div class="card"><h2>Open tickets</h2><ul class="list">
+{% for tk in tickets %}<li><span>#{{ tk.id }} · {{ names.get(tk.business_id) }} · {{ tk.category }}<br><span class="small mut">{{ tk.summary }}</span></span></li>
+{% else %}<li class="mut">None.</li>{% endfor %}
+</ul><p class="small mut">Reply to tickets from WhatsApp: <code>reply &lt;id&gt; &lt;text&gt;</code></p></div>
+<div class="card"><h2>Shops: cost vs revenue this month</h2>
+<table><tr><th>Shop</th><th>Plan</th><th>Cost</th><th>Revenue</th><th></th></tr>
+{% for b, c in costs %}<tr>
+<td>#{{ b.id }} {{ b.name or '' }}{% if b.paused %} ⏸{% endif %}</td><td>{{ b.plan }}</td>
+<td class="{{ 'cr' if c.total > c.revenue }}">{{ inr(c.total) }}</td><td>{{ inr(c.revenue) }}</td>
+<td><form method="post" action="/admin/business/{{ b.id }}/{{ 'resume' if b.paused else 'pause' }}"><input type="hidden" name="csrf" value="{{ csrf }}">
+{% if b.paused %}<button class="alt small">Resume</button>{% else %}<button class="bad small" data-confirm="Pause #{{ b.id }}? Nothing will go to its customers.">Pause</button>{% endif %}</form></td>
+</tr>{% endfor %}</table></div>
+{% endblock %}

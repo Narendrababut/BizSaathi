@@ -3,6 +3,7 @@ from functools import lru_cache
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEV_VERIFY_TOKEN = "dev-verify-token"  # nosec B105 - placeholder; production refuses to start with it
+DEV_WEB_SECRET = "dev-web-secret-change-me"  # nosec B105 - placeholder; production refuses to start with it
 
 
 class Settings(BaseSettings):
@@ -42,6 +43,14 @@ class Settings(BaseSettings):
     wa_display_number: str = ""
     public_base_url: str = "http://localhost:8000"
 
+    # Web app: key for login-code hashes and token encryption (32+ random chars; production refuses the default).
+    web_secret: str = DEV_WEB_SECRET
+    # Founder admin web: PIN hash "pbkdf2$<iterations>$<salt hex>$<hash hex>" (python -m app.scripts.pin_hash)
+    founder_pin_hash: str = ""
+    # Facebook/Instagram posting (Meta app; needs Meta app review). Empty = "connect" button hidden.
+    meta_app_id: str = ""
+    meta_app_secret: str = ""
+
     # Shared secret Cloud Scheduler sends to POST /internal/tick (empty = tick endpoint disabled)
     tick_token: str = ""
 
@@ -55,6 +64,8 @@ def get_settings() -> Settings:
     s = Settings()
     if s.env == "production" and (not s.wa_app_secret or s.wa_verify_token == DEV_VERIFY_TOKEN):
         raise RuntimeError("Production requires WA_APP_SECRET and a real WA_VERIFY_TOKEN")
+    if s.env == "production" and (s.web_secret == DEV_WEB_SECRET or len(s.web_secret) < 32):
+        raise RuntimeError("Production requires WEB_SECRET (32+ random characters)")
     if s.razorpay_key_id and not s.razorpay_webhook_secret:
         raise RuntimeError("RAZORPAY_KEY_ID needs RAZORPAY_WEBHOOK_SECRET")
     return s

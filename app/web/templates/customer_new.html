@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card"><h2>{{ t('add_customer') }}</h2>
+<form method="post" action="/app/customers/new">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label for="name">{{ t('name') }}</label><input id="name" name="name" value="{{ name or '' }}" required maxlength="120">
+  <label for="phone">{{ t('phone') }}</label><input id="phone" name="phone" inputmode="numeric" placeholder="98XXXXXXXX">
+  <label class="check"><input type="checkbox" name="agreed" value="1"><span>{{ t('consent_box') }}</span></label>
+  <button class="block">{{ t('save') }}</button>
+</form></div>
+{% endblock %}

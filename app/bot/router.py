@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.ai.claude import AI, get_ai
 from app.ai.stt import STT, STTError, get_stt
 from app.billing import plans
-from app.bot import customer, onboarding, owner, pricelist
+from app.bot import customer, offers, onboarding, owner, pricelist
 from app.bot.outbox import Outbox, Sender
 from app.founder import console
 from app.i18n import SUPPORTED, detect_script, normalize_digits, tr
@@ -154,6 +154,8 @@ def _dispatch(session: Session, ob: Outbox, inbound: Inbound, now: datetime, ai:
     hint = detect_script(inbound.text) if inbound.kind == "text" else None
     if inbound.kind == "text" and console.is_founder(inbound.wa_id) and console.handle(
             session, ob, inbound.wa_id, inbound.text, now):
+        return
+    if offers.wants(inbound) and offers.handle(session, ob, inbound, hint):
         return
     if pricelist.wants_list(inbound) and pricelist.handle_request(session, ob, inbound, hint):
         return

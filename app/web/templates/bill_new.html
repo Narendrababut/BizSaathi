@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<form method="post" action="/app/bills/new" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>{{ t('new_bill') }}</h2>
+  <label for="contact_id">{{ t('customer') }}</label>
+  <select id="contact_id" name="contact_id"><option value="">—</option>
+  {% for c in contacts %}<option value="{{ c.id }}" {{ 'selected' if selected == c.id }}>{{ c.name }}</option>{% endfor %}</select>
+  <input name="new_name" placeholder="{{ t('new_customer_name') }}" maxlength="120">
+  <table class="items"><tr><th>{{ t('item') }}</th><th>{{ t('qty') }}</th><th>{{ t('rate') }}</th></tr>
+  {% for i in range(6) %}<tr><td><input name="item{{ i }}" maxlength="80"></td><td><input name="qty{{ i }}" inputmode="decimal" placeholder="1"></td><td><input name="rate{{ i }}" inputmode="decimal"></td></tr>{% endfor %}
+  </table>
+  <label class="check"><input type="checkbox" name="paid" value="1"><span>{{ t('paid_now') }}</span></label>
+  <label class="check"><input type="checkbox" name="send" value="1" checked><span>WhatsApp ✔</span></label>
+  <button class="block">{{ t('make_bill') }}</button>
+</form>
+{% endblock %}

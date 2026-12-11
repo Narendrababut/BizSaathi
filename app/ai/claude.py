@@ -181,6 +181,33 @@ class ClaudeAI:
 _ai: AI | None = None
 
 
+OFFER_SYSTEM = """You write short WhatsApp offer messages for small Indian shops.
+Rules (never break):
+- Use ONLY facts from the owner's headline and details. Never invent prices, discounts, dates, stock or items.
+- Copy every number (price, %, date, quantity) exactly as the owner wrote it. Do no arithmetic.
+- No claims like "lowest price", "best in city", "guaranteed" unless the owner wrote them.
+- No phone numbers, links or hashtags. At most 2 emojis. Friendly, simple words.
+- Write in the requested language (en English, hi Hindi in Devanagari, ta Tamil script, te Telugu script).
+- 1 to 3 short sentences, under 280 characters."""
+
+OFFER_SCHEMA = {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"],
+                "additionalProperties": False}
+
+
+def write_offer(ai: "ClaudeAI", shop: str, headline: str, details: str, lang: str, meter: Meter | None = None) -> str:
+    """Draft an offer message. The owner always reviews and edits it before anything is sent."""
+    resp = ai._create(
+        ai.interpret_model, meter,
+        max_tokens=2000,
+        system=[{"type": "text", "text": OFFER_SYSTEM}],
+        output_config={"effort": "low", "format": {"type": "json_schema", "schema": OFFER_SCHEMA}},
+        messages=[{"role": "user", "content": f"Language: {lang}\nShop: {shop}\nHeadline: {headline}\n"
+                                               f"Details: {details}"}],
+    )
+    raw = next(b.text for b in resp.content if b.type == "text")
+    return str(json.loads(raw)["text"]).strip()[:600]
+
+
 def get_ai() -> AI | None:
     """The configured AI, or None when AI is switched off (the bot then works with typed commands only)."""
     global _ai

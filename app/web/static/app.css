@@ -1,0 +1,59 @@
+/* BizSaathi web app: mobile-first, no frameworks, works on cheap Android phones. */
+:root{--g:#0b7a4b;--g2:#e7f5ee;--ink:#1d2421;--mut:#5f6b66;--line:#e3e8e5;--bg:#f6f8f7;--red:#b3261e;--amb:#9a6700;--r:12px}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Devanagari","Noto Sans Tamil","Noto Sans Telugu",sans-serif;color:var(--ink);background:var(--bg);padding-bottom:72px}
+a{color:var(--g)}
+header.top{position:sticky;top:0;z-index:5;background:var(--g);color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between}
+header.top h1{font-size:18px;margin:0;font-weight:600}
+header.top a{color:#fff;text-decoration:none;font-size:14px}
+main{max-width:720px;margin:0 auto;padding:12px}
+nav.tabs{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;z-index:5}
+nav.tabs a{flex:1;text-align:center;padding:8px 2px 10px;font-size:12px;color:var(--mut);text-decoration:none}
+nav.tabs a .i{display:block;font-size:20px;line-height:1.2}
+nav.tabs a.on{color:var(--g);font-weight:600}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:0 0 12px}
+.card h2{font-size:16px;margin:0 0 8px}
+.big{font-size:28px;font-weight:700;margin:2px 0}
+.mut{color:var(--mut);font-size:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:10px}
+.stat b{display:block;font-size:18px}
+.stat.warn b{color:var(--amb)}.stat.bad b{color:var(--red)}
+ul.list{list-style:none;margin:0;padding:0}
+ul.list li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+ul.list li:last-child{border-bottom:0}
+ul.list a.row{display:flex;justify-content:space-between;width:100%;color:inherit;text-decoration:none}
+.amt{font-weight:600;white-space:nowrap}
+.cr{color:var(--red)}.pd{color:var(--g)}
+form{margin:0}
+label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px}
+input,select,textarea{width:100%;font:inherit;padding:11px 12px;border:1px solid #c9d2cd;border-radius:10px;background:#fff}
+textarea{min-height:110px}
+input[type=checkbox]{width:auto;margin-right:8px;transform:scale(1.3)}
+.check{display:flex;align-items:flex-start;gap:6px;margin:12px 0;color:var(--ink)}
+button,.btn{display:inline-block;font:inherit;font-weight:600;padding:11px 16px;border-radius:10px;border:0;background:var(--g);color:#fff;text-decoration:none;text-align:center;cursor:pointer}
+.btn.alt,button.alt{background:var(--g2);color:var(--g)}
+.btn.bad,button.bad{background:#fbe9e7;color:var(--red)}
+.btn.block,button.block{display:block;width:100%;margin-top:12px}
+.row2{display:flex;gap:8px}.row2>*{flex:1}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.actions .btn{flex:1 1 auto}
+.flash{background:var(--g2);border:1px solid #bfe3cf;color:#08502f;padding:10px 12px;border-radius:10px;margin:0 0 12px}
+.error{background:#fbe9e7;border:1px solid #f3c2bd;color:var(--red);padding:10px 12px;border-radius:10px;margin:0 0 12px}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--g2);color:var(--g)}
+.tag.due{background:#fff4d6;color:var(--amb)}
+.items td{padding:4px 2px}.items input{padding:8px}
+table{width:100%;border-collapse:collapse}
+td,th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line);font-size:14px}
+.bar{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin:6px 0 2px}
+.bar i{display:block;height:100%;background:var(--g)}
+.w0{width:0}.w10{width:10%}.w20{width:20%}.w30{width:30%}.w40{width:40%}.w50{width:50%}.w60{width:60%}.w70{width:70%}.w80{width:80%}.w90{width:90%}.w100{width:100%}
+.preview img,.preview video{max-width:100%;border-radius:10px;border:1px solid var(--line)}
+.center{text-align:center}
+.login{max-width:420px;margin:40px auto}
+.small{font-size:13px}
+.inline{display:inline}
+code{background:#eef2f0;padding:1px 6px;border-radius:6px;word-break:break-all}
+.pre{white-space:pre-line}

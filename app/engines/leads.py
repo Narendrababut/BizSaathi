@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.engines import credit
 from app.engines.schedule import cancel_jobs, schedule
-from app.models import Business, Contact, Lead
+from app.models import Business, Contact, Lead, utcnow
 
 KIND = "lead_followup"
 
@@ -45,10 +45,11 @@ def set_follow_up(session: Session, business: Business, lead: Lead, when: dateti
     lead.next_follow_up = when
 
 
-def close(session: Session, business: Business, lead: Lead, status: str) -> Contact | None:
+def close(session: Session, business: Business, lead: Lead, status: str, now: datetime | None = None
+          ) -> Contact | None:
     """status 'won' turns the lead into a customer (reusing a customer with the same number); 'lost' just closes."""
     cancel_jobs(session, business, KIND, lead_id=lead.id)
-    lead.status, lead.next_follow_up = status, None
+    lead.status, lead.next_follow_up, lead.closed_at = status, None, now or utcnow()
     if status != "won":
         return None
     contact = session.scalar(select(Contact).where(Contact.business_id == business.id, Contact.wa_id == lead.wa_id))

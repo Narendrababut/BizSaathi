@@ -28,6 +28,11 @@ only the files the task needs.
 - Simulator extras: `/voice <words>` simulates a voice note; set AI_ENABLED=true in .env for AI fallback/support
 
 ## File map
+- `app/web/` — owner web app (PWA): `auth.py` WhatsApp-code login (+ founder PIN), `deps.py` Viewer/CSRF/render/flash,
+  `pages.py` dashboard/customers/bills/pricelist/leads/plan/settings/staff/export, `promote.py`, `admin.py` (founder),
+  `public.py` manifest/sw/privacy/security headers, `strings.py` web text (4 languages), `templates/`, `static/`
+- `app/promote/` — `media.py` posters (Pillow + Noto fonts) and MP4 (imageio-ffmpeg), `social.py` Facebook/Instagram
+- `app/bot/sending.py` — broadcast + bill-sending rules shared by bot and web; `app/bot/offers.py` — `OFFER <code>`
 - `AGENT.md` — charter for the daily product agent (ethics rules, approval gates, PR template)
 - `SECURITY.md` — release checklist + open security/DPDP items
 - `app/main.py` — FastAPI app, `/health`; routers: webhook, `/pay/{token}`, `/internal/tick`
@@ -129,6 +134,13 @@ only the files the task needs.
   founder approves by merging (staging) and Actions -> Deploy -> Run workflow (production). Never merges/deploys itself.
 - 2026-12-11: Agent PR: `overdue` command (Cmd Overdue, owner._overdue): top 5 customers owing longest (> 30 days, FIFO
   oldest unpaid), words in commands.OVERDUE_WORDS, strings overdue_*, help line in 4 languages. Not in the AI interpreter.
+- 2026-12-11: PRIMARY GOAL set by founder: more business + more leads for shop owners (bot and app).
+  Built web app items 1–6 and Promote 1–3 in one session (daily agent paused meanwhile). Web: plain HTML forms, no
+  JS framework (only app.js for confirm + service worker), CSP without inline scripts, signed flash messages, CSRF on
+  every POST, sessions as keyed hashes, login codes via AUTHENTICATION template `login_code`. Promote: offer code
+  `OFFER <6 digits>` -> reply + Lead(source=promo, promotion_id) + owner alert + opt-in buttons; MARKETING template
+  `promo_offer` with poster image header, 1 broadcast unit per recipient. Media stored in DB (MediaAsset; move to
+  Cloud Storage when volume grows). Video silent (add licence-free music later). 199 tests pass.
 - Open before launch: deploy (GCP + Meta + Razorpay accounts), run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, Cloud SQL backups).
@@ -187,23 +199,23 @@ the SAME engines (`app/engines/`, `app/billing/`, `money.py`): no business logic
 Tech: server-rendered Jinja2 templates + HTMX (vendored file in `app/web/static/`, no CDN, no JS build step), one
 small mobile-first CSS file, pages < 100 KB. Package `app/web/`. Web text in 4 languages (`app/web/strings.py` or
 strings.py), language picked from Business.language with a switcher.
-1. [ ] Foundation + login — `app/web/` router, base layout, PWA manifest + service worker (offline shell only, never
+1. [x] Foundation + login — `app/web/` router, base layout, PWA manifest + service worker (offline shell only, never
    cache customer data). Login: phone -> 6-digit code sent by WhatsApp AUTHENTICATION template `login_code`
    (code hashed, 5 min expiry, 5 tries, rate limit per phone and IP) -> `WebSession` (random token, HttpOnly + Secure
    + SameSite=Lax cookie, 30-day expiry, logout, logout-all). CSRF token on every POST. Security headers (CSP without
    inline script, X-Frame-Options DENY). Tests for tenant isolation: a session only ever sees its own business_id.
-2. [ ] Dashboard + customers — home: total due, overdue by age (0–30/31–60/60+), collected today/this month, promises
+2. [x] Dashboard + customers — home: total due, overdue by age (0–30/31–60/60+), collected today/this month, promises
    due; customer list with search + sort by due; customer page: ledger, balance, add credit/payment (confirm dialog),
    undo last (reversal row), send reminder (same `actions.send_payment_reminder`, same limits/quiet hours), edit
    phone/consent shown read-only with source.
-3. [ ] Bills, price list, leads — create bill (items, totals in code), view/download PDF, send on WhatsApp; price
+3. [x] Bills, price list, leads — create bill (items, totals in code), view/download PDF, send on WhatsApp; price
    list edit + shop QR/link + "send to opted-in customers" (confirm, count, cost shown); leads list/add/follow/won/lost.
-4. [ ] Plan, billing, settings — usage meters, upgrade/annual/top-ups via `billing.service`, payment history,
+4. [x] Plan, billing, settings — usage meters, upgrade/annual/top-ups via `billing.service`, payment history,
    shop details, language, reminder tone, quiet-hours notice; privacy notice page + data export (CSV) for the owner.
-5. [ ] Staff — `StaffUser(business_id, phone, name, role)`: owner invites by phone (counts against plan.staff);
+5. [x] Staff — `StaffUser(business_id, phone, name, role)`: owner invites by phone (counts against plan.staff);
    staff can add entries/bills and send reminders; only owner sees reports, billing, settings, undo, staff list.
    Every web action logged with who did it.
-6. [ ] Founder admin web — `/admin`: businesses, MRR, cost vs revenue, approvals, tickets, pause/resume. Founder
+6. [x] Founder admin web — `/admin`: businesses, MRR, cost vs revenue, approvals, tickets, pause/resume. Founder
    login = FOUNDER_WA_ID + code + separate PIN (`FOUNDER_PIN_HASH` secret).
 7. [ ] Hardening — /security-review, bandit, pip-audit, CSP check, slow-phone test (throttled), accessibility basics,
    simulator + web end-to-end tests, SECURITY.md endpoint table updated, help articles for the web app.
@@ -215,15 +227,15 @@ NOT build a competing customer chatbot. Promote = one tap from today's offer to 
 customers came and paid. Rules: owner previews and approves every post and every rupee; offers only to opted-in
 customers; no false or unverifiable claims (ASCI code: "lowest price", "best in city" only if the owner confirms it is
 true); AI writes text only (no prices/discount maths: amounts come from the owner's input via money.py).
-1. [ ] Posters + short videos — web page "Promote": pick products/offer, AI drafts text in the owner's language
+1. [x] Posters + short videos — web page "Promote": pick products/offer, AI drafts text in the owner's language
    (en/hi/ta/te, editable), poster from built-in templates (Pillow; Indic TTF font bundled) and a 15–30 s template
    video (ffmpeg slideshow: photos + text + licence-free music bundled in repo), 9:16 and 1:1. Owner photos stored per
    business (Cloud Storage, private, signed URLs). Cost metered (AI text into ai_cost).
-2. [ ] Share — send to opted-in customers (existing marketing template + broadcast limit, confirm with count and
+2. [x] Share — send to opted-in customers (existing marketing template + broadcast limit, confirm with count and
    cost), download for WhatsApp Status/Channels (no API: manual), post to Facebook Page + Instagram via the owner's
    connected account (Meta Graph API, OAuth, tokens encrypted in Secret Manager/DB with KMS; needs Meta app review),
    YouTube Shorts later.
-3. [ ] Results — each promotion gets a code/link (`PRICE <code>`-style or tracked wa.me text); count enquiries, new
+3. [x] Results — each promotion gets a code/link (`PRICE <code>`-style or tracked wa.me text); count enquiries, new
    customers, and payments in the next 14 days; show on dashboard; "what worked" tip in the weekly summary.
 4. [ ] Boost (later, needs founder decision + ⚖️ legal check) — Click-to-WhatsApp ad from the OWNER's own Meta ad
    account; owner sets and approves budget; BizSaathi never pays or holds ad money.

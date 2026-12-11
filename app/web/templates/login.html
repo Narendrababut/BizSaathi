@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="login">
+  <div class="card">
+    <h2>{{ t('login_title') }}</h2>
+    {% if info %}<p class="mut">{{ info }}</p>{% endif %}
+    {% if step == 'phone' %}
+    <form method="post" action="/login">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="lang" value="{{ lang }}">
+      <label for="phone">{{ t('phone') }}</label>
+      <input id="phone" name="phone" inputmode="numeric" autocomplete="tel" placeholder="98XXXXXXXX" value="{{ phone or '' }}" required>
+      <p class="mut small">{{ t('login_phone_help') }}</p>
+      <button class="block">{{ t('send_code') }}</button>
+    </form>
+    {% else %}
+    <form method="post" action="/login/code">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="lang" value="{{ lang }}">
+      <input type="hidden" name="phone" value="{{ phone }}">
+      <label for="code">{{ t('code') }}</label>
+      <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required autofocus>
+      {% if founder %}
+      <label for="pin">{{ t('pin') }}</label>
+      <input id="pin" name="pin" type="password" inputmode="numeric" required>
+      {% endif %}
+      <button class="block">{{ t('login') }}</button>
+    </form>
+    <p class="small"><a href="/login?lang={{ lang }}">{{ t('send_code') }}</a></p>
+    {% endif %}
+  </div>
+  <p class="mut small center">{{ t('new_here') }}{% if wa_number %} <a href="https://wa.me/{{ wa_number }}?text=Hi">wa.me/{{ wa_number }}</a>{% endif %}</p>
+  <p class="small center">{% for code, name in LANGS %}<a href="/login?lang={{ code }}">{{ name }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>
+  <p class="small center"><a href="/privacy">{{ t('privacy') }}</a></p>
+</div>
+{% endblock %}

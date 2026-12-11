@@ -88,3 +88,44 @@ Sample values: `Balaji Agencies`, `Rice 25kg ₹1,150 · Sugar 50kg ₹2,100`
 
 **తెలుగు** (`te`)
 > ఈరోజు ధరల లిస్ట్, {{1}} నుండి: {{2}}. ఈ మెసేజ్‌లు ఆపడానికి STOP పంపండి.
+
+
+## login_code (Authentication)
+Sample values: `482913`
+
+**English** (`en`)
+> Your BizSaathi login code is {{1}}. Do not share this code with anyone.
+
+- Button: Copy code (OTP button)
+
+**हिंदी** (`hi`)
+> आपका BizSaathi लॉगिन कोड {{1}} है। यह कोड किसी को न बताएँ।
+
+- Button: Copy code (OTP button)
+
+**தமிழ்** (`ta`)
+> உங்கள் BizSaathi உள்நுழைவுக் குறியீடு {{1}}. இதை யாருடனும் பகிர வேண்டாம்.
+
+- Button: Copy code (OTP button)
+
+**తెలుగు** (`te`)
+> మీ BizSaathi లాగిన్ కోడ్ {{1}}. ఈ కోడ్‌ను ఎవరితోనూ పంచుకోవద్దు.
+
+- Button: Copy code (OTP button)
+
+
+## promo_offer (Marketing)
+Header: Image (The Offer Poster)
+Sample values: `Sri Lakshmi Stores`, `Diwali sweets 10% off till Sunday.`, `123456`
+
+**English** (`en`)
+> Hello! {{1}} has a new offer for you: {{2}} To ask about it, reply OFFER {{3}}. Reply STOP to stop offers.
+
+**हिंदी** (`hi`)
+> नमस्ते! {{1}} की ओर से आपके लिए नया ऑफ़र: {{2}} पूछने के लिए OFFER {{3}} भेजें। ऑफ़र बंद करने के लिए STOP भेजें।
+
+**தமிழ்** (`ta`)
+> வணக்கம்! {{1}} உங்களுக்கான புதிய சலுகை: {{2}} விசாரிக்க OFFER {{3}} அனுப்பவும். சலுகைகளை நிறுத்த STOP அனுப்பவும்.
+
+**తెలుగు** (`te`)
+> నమస్తే! {{1}} నుండి మీ కోసం కొత్త ఆఫర్: {{2}} అడగడానికి OFFER {{3}} పంపండి. ఆఫర్లు ఆపడానికి STOP పంపండి.

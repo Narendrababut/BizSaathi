@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="mut">{{ t('promote_intro') }}</p>
+<form method="post" action="/app/promote" enctype="multipart/form-data" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>📣 {{ t('new_offer') }}</h2>
+  <label for="ptitle">{{ t('offer_title') }}</label><input id="ptitle" name="title" required maxlength="80">
+  <label for="pdetails">{{ t('offer_details') }}</label><textarea id="pdetails" name="details" maxlength="500"></textarea>
+  <label for="pphoto">{{ t('photo') }}</label><input id="pphoto" type="file" name="photo" accept="image/jpeg,image/png,image/webp">
+  <label for="plang">{{ t('language') }}</label>
+  <select id="plang" name="language">{% for code, name in LANGS %}<option value="{{ code }}" {{ 'selected' if v.business.language == code }}>{{ name }}</option>{% endfor %}</select>
+  <button class="block">✍ {{ t('draft_text') }}</button>
+</form>
+<div class="card">
+{% if rows %}<ul class="list">
+{% for p, r in rows %}<li><a class="row" href="/app/promote/{{ p.id }}"><span>{{ p.title }}<br><span class="mut small">OFFER {{ p.code }}</span></span>
+<span class="small">🎯 {{ r.enquiries }} · ✅ {{ r.won }}</span></a></li>{% endfor %}
+</ul>{% else %}<p class="mut">{{ t('no_promos') }}</p>{% endif %}
+</div>
+{% endblock %}

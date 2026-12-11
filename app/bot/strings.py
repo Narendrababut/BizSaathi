@@ -877,4 +877,24 @@ S: dict[str, dict[str, str]] = {
     },
     "pl_lead_note": {"en": "asked for price list", "hi": "रेट लिस्ट माँगी", "ta": "விலைப் பட்டியல் கேட்டார்",
                      "te": "ధరల లిస్ట్ అడిగారు"},
+    # ---- offers (Promote): customer sends OFFER <code> ----
+    "offer_reply": {
+        "en": "🎉 *{shop}*\n{text}\n\nThe shop will contact you soon.",
+        "hi": "🎉 *{shop}*\n{text}\n\nदुकान जल्द आपसे संपर्क करेगी।",
+        "ta": "🎉 *{shop}*\n{text}\n\nகடை விரைவில் உங்களைத் தொடர்புகொள்ளும்.",
+        "te": "🎉 *{shop}*\n{text}\n\nషాప్ త్వరలో మిమ్మల్ని సంప్రదిస్తుంది.",
+    },
+    "offer_unavailable": {
+        "en": "This offer from {shop} isn't available right now. Please contact the shop directly.",
+        "hi": "{shop} का यह ऑफ़र अभी उपलब्ध नहीं है। कृपया दुकान से सीधे संपर्क करें।",
+        "ta": "{shop} இந்தச் சலுகை இப்போது கிடைக்கவில்லை. கடையை நேரடியாகத் தொடர்புகொள்ளவும்.",
+        "te": "{shop} ఈ ఆఫర్ ఇప్పుడు అందుబాటులో లేదు. దయచేసి షాప్‌ను నేరుగా సంప్రదించండి.",
+    },
+    "offer_new_lead": {
+        "en": "🎯 New enquiry! {name} (+{phone}) asked about your offer \"{title}\". Call or message them today.",
+        "hi": "🎯 नई पूछताछ! {name} (+{phone}) ने आपके ऑफ़र \"{title}\" के बारे में पूछा। आज ही संपर्क करें।",
+        "ta": "🎯 புதிய விசாரணை! {name} (+{phone}) உங்கள் சலுகை \"{title}\" பற்றிக் கேட்டார். இன்றே தொடர்புகொள்ளுங்கள்.",
+        "te": "🎯 కొత్త విచారణ! {name} (+{phone}) మీ ఆఫర్ \"{title}\" గురించి అడిగారు. ఈరోజే సంప్రదించండి.",
+    },
+
 }

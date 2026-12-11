@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<form method="post" action="/app/pricelist" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>{{ t('pricelist') }}</h2>
+  <p class="mut small">{{ t('pricelist_help', code=code) }}</p>
+  <textarea name="text" rows="10">{{ v.business.price_list or '' }}</textarea>
+  <button class="block">{{ t('save') }}</button>
+</form>
+<div class="card">
+  <p class="small">{{ t('share_link') }}</p>
+  {% if link %}<p><code>{{ link }}</code></p>{% endif %}
+  <p><a class="btn alt" href="{{ page }}">🖨 {{ t('qr_poster') }}</a></p>
+  {% if v.is_owner and v.business.price_list %}<a class="btn block" href="/app/pricelist/send">📣 {{ t('send_to_customers') }}</a>{% endif %}
+</div>
+{% endblock %}

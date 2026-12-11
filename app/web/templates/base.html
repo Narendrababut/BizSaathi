@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b7a4b">
+<title>{% block title %}{{ t('app_name') }}{% endblock %}</title>
+<link rel="stylesheet" href="/static/web/app.css">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/static/web/icon-192.png">
+<script src="/static/web/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <h1>{% block heading %}{{ v.business.name if v and v.business else t('app_name') }}{% endblock %}</h1>
+  {% block topright %}{% endblock %}
+</header>
+<main>
+  {% if flash %}<div class="flash">{{ flash }}</div>{% endif %}
+  {% if error %}<div class="error">{{ error }}</div>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+{% if v and v.role in ('owner', 'staff') %}
+<nav class="tabs">
+  <a href="/app" class="{{ 'on' if tab == 'home' }}"><span class="i">🏠</span>{{ t('home') }}</a>
+  <a href="/app/customers" class="{{ 'on' if tab == 'customers' }}"><span class="i">📒</span>{{ t('customers') }}</a>
+  <a href="/app/leads" class="{{ 'on' if tab == 'leads' }}"><span class="i">🎯</span>{{ t('leads') }}</a>
+  {% if v.is_owner %}<a href="/app/promote" class="{{ 'on' if tab == 'promote' }}"><span class="i">📣</span>{{ t('promote') }}</a>{% endif %}
+  <a href="/app/more" class="{{ 'on' if tab == 'more' }}"><span class="i">☰</span>{{ t('more') }}</a>
+</nav>
+{% endif %}
+</body>
+</html>

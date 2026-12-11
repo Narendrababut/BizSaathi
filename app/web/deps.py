@@ -1,0 +1,117 @@
+"""Shared web plumbing: templates, the logged-in viewer, CSRF check, clock, flash messages, audit log."""
+
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from urllib.parse import quote
+
+from fastapi import Depends, HTTPException, Request
+from fastapi.templating import Jinja2Templates
+from sqlalchemy.orm import Session
+
+from app.db import get_session
+from app.i18n import NAMES, SUPPORTED
+from app.models import AuditLog, Business, StaffUser, WebSession, utcnow
+from app.money import format_inr
+from app.web import security
+from app.web.strings import t as wt
+
+templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
+templates.env.globals.update(inr=format_inr, LANGS=[(code, NAMES[code]) for code in SUPPORTED])
+
+
+def get_now() -> datetime:
+    """Overridden in tests."""
+    return utcnow()
+
+
+@dataclass
+class Viewer:
+    row: WebSession
+    role: str  # owner | staff | founder
+    business: Business | None
+    staff: StaffUser | None
+
+    @property
+    def lang(self) -> str:
+        return (self.business.language if self.business else None) or "en"
+
+    @property
+    def is_owner(self) -> bool:
+        return self.role == "owner"
+
+    @property
+    def actor(self) -> str:
+        return f"staff:{self.staff.id}" if self.staff else self.role
+
+    def t(self, key: str, **kw) -> str:
+        return wt(key, self.lang, **kw)
+
+
+def _redirect(to: str) -> HTTPException:
+    return HTTPException(303, headers={"Location": to})
+
+
+def viewer(request: Request, db: Session = Depends(get_session), now: datetime = Depends(get_now)) -> Viewer:
+    row = security.find_session(db, request.cookies.get(security.COOKIE), now)
+    if row is None:
+        raise _redirect("/login")
+    business = db.get(Business, row.business_id) if row.business_id else None
+    staff = db.get(StaffUser, row.staff_id) if row.staff_id else None
+    if row.role == "staff" and (staff is None or not staff.active or staff.business_id != row.business_id):
+        row.revoked = True
+        db.commit()
+        raise _redirect("/login")
+    return Viewer(row, row.role, business, staff)
+
+
+def shop_viewer(v: Viewer = Depends(viewer)) -> Viewer:
+    if v.role not in ("owner", "staff") or v.business is None:
+        raise _redirect("/admin" if v.role == "founder" else "/login")
+    return v
+
+
+def owner_viewer(v: Viewer = Depends(shop_viewer)) -> Viewer:
+    if not v.is_owner:
+        raise HTTPException(403, v.t("owner_only"))
+    return v
+
+
+def founder_viewer(v: Viewer = Depends(viewer)) -> Viewer:
+    if v.role != "founder":
+        raise HTTPException(403, "Founder only")
+    return v
+
+
+async def csrf_ok(request: Request, v: Viewer = Depends(viewer)) -> Viewer:
+    form = await request.form()
+    if not security.same(str(form.get("csrf") or ""), v.row.csrf):
+        raise HTTPException(403, "Form expired. Go back, reload the page and try again.")
+    return v
+
+
+def audit(db: Session, v: Viewer, action: str, detail: str = "", now: datetime | None = None) -> None:
+    db.add(AuditLog(business_id=v.business.id if v.business else None, actor=v.actor, action=action,
+                    detail=detail[:300] or None, created_at=now or utcnow()))
+
+
+def render(request: Request, name: str, v: Viewer | None, lang: str = "en", **ctx):
+    lang = v.lang if v else lang
+    ctx.update(request=request, v=v, lang=lang, t=lambda key, **kw: wt(key, lang, **kw),
+               csrf=v.row.csrf if v else ctx.get("csrf", ""), flash=_flash(request))
+    resp = templates.TemplateResponse(request, name, ctx)
+    return resp
+
+
+def _flash(request: Request) -> str | None:
+    """Only messages we made ourselves are shown (signed), so a crafted link can't put text on our pages."""
+    msg, sig = request.query_params.get("msg"), request.query_params.get("s")
+    return msg if msg and security.same(sig, security.keyed_hash("flash:" + msg)[:20]) else None
+
+
+def back(to: str, msg: str | None = None) -> HTTPException:
+    """Redirect after a POST (post-redirect-get), with an optional one-line message shown on the next page."""
+    sep = "&" if "?" in to else "?"
+    if not msg:
+        return _redirect(to)
+    return _redirect(f"{to}{sep}msg={quote(msg)}&s={security.keyed_hash('flash:' + msg)[:20]}")

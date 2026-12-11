@@ -6,7 +6,7 @@ interpreter run; anything the AI or a voice note produces that changes data is s
 import logging
 from datetime import datetime, time, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.ai.claude import AI, AIError
@@ -15,15 +15,15 @@ from app.billing import plans
 from app.billing import service as billing
 from app.billing.provider import BillingError, get_provider
 from app.bot import commands as C
-from app.bot import pricelist
-from app.bot.actions import in_quiet_hours, reason_text, send_payment_reminder, usage_notice
-from app.bot.outbox import Outbox, SendFailed
+from app.bot import pricelist, sending
+from app.bot.actions import reason_text, send_payment_reminder, usage_notice
+from app.bot.outbox import Outbox
 from app.bot.packs import help_text
 from app.dates import IST, fmt_date, fmt_when, ist_today, parse_when
 from app.engines import bills, credit, leads
 from app.engines.schedule import cancel_jobs, schedule
 from app.i18n import tr
-from app.models import Business, Contact, LedgerEntry, PayLink, PaymentPromise, utcnow
+from app.models import Business, Contact, PayLink, PaymentPromise, utcnow
 from app.money import format_inr, line_total
 from app.support import agent as support
 
@@ -459,15 +459,12 @@ def _bill(x: Ctx, cmd: C.Bill, contact):
         x, credit.balance(x.session, contact)))
     x.ob.document(x.b.owner_wa_id, pdf, filename, x.t("bill_caption", number=bill.number, name=contact.name,
                                                        amount=format_inr(bill.total_paise), status=status), x.b.id)
-    allowed, notice = plans.consume(x.session, x.b, "reminder", x.now) if contact.can_message else (False, None)
-    if contact.can_message and not allowed:
-        x.say(x.t(notice or "limit_reached") + hint)
-    elif contact.can_message:
-        x.ob.template(contact.wa_id, "bill_document",
-                      [contact.name, str(bill.number), x.b.name or "your shop", format_inr(bill.total_paise)],
-                      x.b.id, contact.language, document=(pdf, filename))
+    status, notice = sending.send_bill(x.session, x.ob, x.b, contact, bill, pdf, filename, x.now)
+    if status == "sent":
         x.say(x.t("bill_sent", name=contact.name) + hint)
         usage_notice(x.session, x.ob, x.b, notice, x.now)
+    elif status != "no_consent":
+        x.say(x.t(status) + hint)
     elif hint:
         x.say(hint.strip())
 
@@ -496,56 +493,23 @@ def _price_list(x: Ctx, cmd: C.PriceList, contact):
         x.say(x.t("pricelist_none"))
 
 
-def _broadcast_recipients(x: Ctx) -> list[Contact]:
-    """Customers who agreed to messages, most recently active first."""
-    contacts = [c for c in x.session.scalars(select(Contact).where(
-        Contact.business_id == x.b.id, Contact.wa_id.is_not(None), Contact.opted_in_at.is_not(None),
-        Contact.opted_out_at.is_(None))).all() if c.can_message]
-    last = dict(x.session.execute(select(LedgerEntry.contact_id, func.max(LedgerEntry.id)).where(
-        LedgerEntry.business_id == x.b.id).group_by(LedgerEntry.contact_id)).all())
-    return sorted(contacts, key=lambda c: (last.get(c.id, 0), c.id), reverse=True)
-
-
 def _send_price_list(x: Ctx, cmd: C.SendPriceList, contact):
     if not x.b.price_list:
         x.say(x.t("pricelist_none"))
         return
-    if in_quiet_hours(x.now):
-        x.say(x.t("broadcast_quiet"))
+    a = sending.broadcast_allowance(x.session, x.b, x.now)
+    if a.reason:
+        x.say(x.t(a.reason, limit=a.limit))
         return
-    if x.b.paused or plans.access(x.b, x.now) == "read_only":
-        x.say(x.t("account_paused" if x.b.paused else "plan_expired"))
-        return
-    used, limit = plans.usage(x.session, x.b, "broadcast", x.now)
-    if limit == 0:
-        x.say(x.t("broadcast_not_in_plan"))
-        return
-    if used >= limit:
-        x.say(x.t("broadcast_limit", limit=limit))
-        return
-    recipients = _broadcast_recipients(x)
-    if not recipients:
-        x.say(x.t("broadcast_no_customers"))
-        return
-    count = min(len(recipients), limit - used)
     if not cmd.confirmed:
         x.b.pending = {"kind": "confirm", "cmd": C.SendPriceList(confirmed=True).to_dict()}
-        body = x.t("broadcast_confirm", count=count, left=limit - used)
-        if len(recipients) > count:
-            body += x.t("broadcast_partial", total=len(recipients), count=count)
+        body = x.t("broadcast_confirm", count=a.count, left=a.left)
+        if len(a.recipients) > a.count:
+            body += x.t("broadcast_partial", total=len(a.recipients), count=a.count)
         x.buttons(body, [("ok:cmd", x.t("yes")), ("no:cmd", x.t("no"))])
         return
     flat = " · ".join(line.strip() for line in x.b.price_list.splitlines() if line.strip())[:900]
-    sent = 0
-    for c in recipients[:count]:
-        allowed, _ = plans.consume(x.session, x.b, "broadcast", x.now)
-        if not allowed:
-            break
-        try:
-            x.ob.template(c.wa_id, "price_list", [x.b.name or "", flat], x.b.id, c.language)
-            sent += 1
-        except SendFailed:
-            continue
+    sent = sending.broadcast(x.session, x.ob, x.b, x.now, "price_list", lambda c: [x.b.name or "", flat])
     x.say(x.t("broadcast_sent", count=sent))
 
 

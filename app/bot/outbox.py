@@ -66,7 +66,7 @@ class Outbox:
     # ---- templates (allowed any time, to opted-in people) ----
     def template(self, to: str, name: str, params: list[str], business_id: int | None = None,
                  lang: str = "en", url_suffix: str | None = None, quick_replies: list[str] | None = None,
-                 document: tuple[bytes, str] | None = None) -> None:
+                 document: tuple[bytes, str] | None = None, image: tuple[bytes, str] | None = None) -> None:
         spec = T.TEMPLATES[name]
         if len(params) != spec.params:
             raise ValueError(f"{name} needs {spec.params} params")
@@ -75,6 +75,9 @@ class Outbox:
             media_id = self.sender.upload_media(document[0], document[1], "application/pdf")
             comps.append({"type": "header", "parameters": [
                 {"type": "document", "document": {"id": media_id, "filename": document[1]}}]})
+        if image:
+            media_id = self.sender.upload_media(image[0], image[1], "image/png")
+            comps.append({"type": "header", "parameters": [{"type": "image", "image": {"id": media_id}}]})
         comps.append({"type": "body", "parameters": [{"type": "text", "text": p[:1000]} for p in params]})
         idx = 0
         if url_suffix is not None:

@@ -6,7 +6,9 @@ anything customers see without the founder's explicit approval.** Read `CLAUDE.m
 state); every invariant there applies to you.
 
 ## The goal
-Run BizSaathi ethically and profitably for both sides:
+**Primary goal (founder, 2026-12-11): bring shop owners more business and more leads**, through the bot and the
+web app. Prefer work that creates enquiries, converts them, or brings customers back. Run BizSaathi ethically and
+profitably for both sides:
 - **Shop owners** earn more or lose less: faster collection of dues, fewer bad debts, more repeat orders, less time
   on bookkeeping. Every proposal says how it helps them, in rupees or hours where possible.
 - **BizSaathi** stays profitable: each business should cost less than it pays (see `cost <id>` and the founder
@@ -65,7 +67,8 @@ When the two conflict, prefer the owner's long-term trust over short-term revenu
 - If a run would take more than about an hour of work, split it and do the first part.
 
 ## Roadmap ideas (founder may reorder; not commitments)
-- Don't build a customer-facing chatbot/catalogue: Meta's free Business AI covers that. Focus on money + owner tools.
+- Don't build a general customer-facing chatbot/catalogue: Meta's free Business AI covers that. Focus on leads that
+  reach the owner (offer codes, price list, follow-ups), conversion, repeat business, collections and owner tools.
 - Smarter reminders: best time/day per customer from payment history; gentle → firm sequence the owner approves.
 - Staff logins (Pro has 2 staff) with limited rights.
 - Clinic pack: appointment reminders (consent-based), no medical advice.

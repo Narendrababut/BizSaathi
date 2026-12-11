@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="mut small">{{ t('staff_help', n=allowed) }}</p>
+<div class="card"><ul class="list">
+{% for s in rows %}<li><span>{{ s.name }}<br><span class="mut small">+{{ s.wa_id }}</span></span>
+<form method="post" action="/app/staff/{{ s.id }}/remove"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="bad small" data-confirm="{{ t('remove') }}?">{{ t('remove') }}</button></form></li>{% endfor %}
+</ul></div>
+{% if rows|length < allowed %}
+<form method="post" action="/app/staff" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>{{ t('add_staff') }}</h2>
+  <label for="stname">{{ t('name') }}</label><input id="stname" name="name" required maxlength="80">
+  <label for="stphone">{{ t('phone') }}</label><input id="stphone" name="phone" inputmode="numeric" required>
+  <button class="block">{{ t('save') }}</button>
+</form>
+{% else %}<p class="mut">{{ t('staff_full') }}</p>{% endif %}
+{% endblock %}

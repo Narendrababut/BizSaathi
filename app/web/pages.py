@@ -1,0 +1,527 @@
+"""Owner/staff web pages. Business logic lives in the engines; this file only reads forms, calls them and renders.
+Every query is scoped to v.business.id (invariant 2)."""
+
+import csv
+import io
+import re
+from datetime import date, datetime, time, timedelta
+from decimal import Decimal, InvalidOperation
+
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.responses import RedirectResponse, Response
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.billing import plans
+from app.billing import service as billing
+from app.billing.costs import WA_PAISE
+from app.billing.provider import get_provider
+from app.bot import pricelist, sending
+from app.bot.actions import reason_text, send_payment_reminder, usage_notice
+from app.bot.outbox import Outbox
+from app.dates import IST, ist_today, to_ist
+from app.db import get_session
+from app.engines import bills, credit, leads
+from app.i18n import SUPPORTED
+from app.models import Bill, Contact, Lead, LedgerEntry, PaymentPromise, StaffUser, WebSession
+from app.money import format_inr, parse_amount
+from app.web.deps import Viewer, audit, back, csrf_ok, get_now, owner_viewer, render, shop_viewer
+from app.whatsapp.webhook import get_wa_client
+
+router = APIRouter(prefix="/app", tags=["web"])
+UPI_RX = re.compile(r"^[\w.\-]{2,256}@[a-zA-Z]{2,64}$")
+
+
+async def shop_post(v: Viewer = Depends(csrf_ok)) -> Viewer:
+    return shop_viewer(v)
+
+
+async def owner_post(v: Viewer = Depends(csrf_ok)) -> Viewer:
+    return owner_viewer(shop_viewer(v))
+
+
+def _contact(db: Session, v: Viewer, contact_id: int) -> Contact:
+    c = db.get(Contact, contact_id)
+    if c is None or c.business_id != v.business.id:
+        raise HTTPException(404, v.t("not_found"))
+    return c
+
+
+def _lead(db: Session, v: Viewer, lead_id: int) -> Lead:
+    lead = db.get(Lead, lead_id)
+    if lead is None or lead.business_id != v.business.id:
+        raise HTTPException(404, v.t("not_found"))
+    return lead
+
+
+def _ten_am(day: date) -> datetime:
+    return datetime.combine(day, time(10, 0), IST)
+
+
+def _effective(db: Session, b_id: int) -> list[LedgerEntry]:
+    rows = db.scalars(select(LedgerEntry).where(LedgerEntry.business_id == b_id)).all()
+    reversed_ids = {r.reverses_id for r in rows if r.reverses_id}
+    return [r for r in rows if r.kind != "reversal" and r.id not in reversed_ids]
+
+
+# ---------------- dashboard ----------------
+
+@router.get("")
+def dashboard(request: Request, v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session),
+              now: datetime = Depends(get_now)):
+    b, today = v.business, ist_today(now)
+    month_start = today.replace(day=1)
+    end_of_today = _ten_am(today + timedelta(days=1)) - timedelta(hours=10)
+    open_leads = leads.open_leads(db, b)
+    follow = [lead for lead in open_leads if lead.next_follow_up and lead.next_follow_up <= end_of_today][:5]
+    new_week = db.scalar(select(func.count(Lead.id)).where(
+        Lead.business_id == b.id, Lead.created_at >= now - timedelta(days=7))) or 0
+    won_month = db.scalar(select(func.count(Lead.id)).where(
+        Lead.business_id == b.id, Lead.status == "won",
+        Lead.closed_at >= datetime.combine(month_start, time(0), IST))) or 0
+    ctx = {"follow": follow, "new_week": new_week, "won_month": won_month, "open_count": len(open_leads)}
+    if v.is_owner:
+        all_dues = credit.dues(db, b, now)
+        buckets = {"0_30": 0, "31_60": 0, "60": 0}
+        for d in all_dues:
+            a = credit.ageing(credit.effective_entries(db, d.contact), today).buckets
+            buckets["0_30"] += a.get("0-30", 0)
+            buckets["31_60"] += a.get("31-60", 0)
+            buckets["60"] += a.get("61-90", 0) + a.get("90+", 0)
+        eff = _effective(db, b.id)
+        collected_today = -sum(e.amount_paise for e in eff
+                               if e.amount_paise < 0 and to_ist(e.created_at).date() == today)
+        collected_month = -sum(e.amount_paise for e in eff
+                               if e.amount_paise < 0 and to_ist(e.created_at).date() >= month_start)
+        promises = [p for p in db.scalars(select(PaymentPromise).where(
+            PaymentPromise.business_id == b.id, PaymentPromise.status == "open")).all()
+            if to_ist(p.due_at).date() <= today]
+        oldest = sorted([d for d in all_dues if d.oldest_unpaid], key=lambda d: d.oldest_unpaid)[:5]
+        ctx.update(total=sum(d.balance for d in all_dues), owing=len(all_dues), buckets=buckets,
+                   collected_today=collected_today, collected_month=collected_month,
+                   promises=[(p, db.get(Contact, p.contact_id)) for p in promises[:5]],
+                   oldest=[(d, (today - d.oldest_unpaid).days) for d in oldest])
+    return render(request, "dashboard.html", v, tab="home", **ctx)
+
+
+# ---------------- customers ----------------
+
+def _balances(db: Session, b_id: int) -> dict[int, int]:
+    return dict(db.execute(select(LedgerEntry.contact_id, func.sum(LedgerEntry.amount_paise))
+                           .where(LedgerEntry.business_id == b_id).group_by(LedgerEntry.contact_id)).all())
+
+
+@router.get("/customers")
+def customers(request: Request, q: str = "", v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session)):
+    stmt = select(Contact).where(Contact.business_id == v.business.id)
+    if q.strip():
+        stmt = stmt.where(Contact.name.ilike(f"%{q.strip()[:60]}%"))
+    rows = db.scalars(stmt.limit(500)).all()
+    bal = _balances(db, v.business.id)
+    rows = sorted(rows, key=lambda c: (-(bal.get(c.id) or 0), c.name.lower()))
+    return render(request, "customers.html", v, tab="customers", rows=[(c, bal.get(c.id) or 0) for c in rows], q=q)
+
+
+@router.get("/customers/new")
+def customer_new(request: Request, v: Viewer = Depends(shop_viewer)):
+    return render(request, "customer_new.html", v, tab="customers")
+
+
+@router.post("/customers/new")
+def customer_create(request: Request, name: str = Form(...), phone: str = Form(""), agreed: str = Form(""),
+                    v: Viewer = Depends(shop_post), db: Session = Depends(get_session),
+                    now: datetime = Depends(get_now)):
+    name = name.strip()
+    if not name or any(ch.isdigit() for ch in name):
+        return render(request, "customer_new.html", v, tab="customers", error=v.t("name"))
+    wa_id = None
+    if phone.strip():
+        wa_id = credit.normalize_phone(phone)
+        if not wa_id:
+            return render(request, "customer_new.html", v, tab="customers", error=v.t("bad_phone"), name=name)
+    c = credit.create_contact(db, v.business, name, wa_id, "owner_attested" if (wa_id and agreed) else None)
+    if c.opted_in_at:
+        c.opted_in_at = now
+    audit(db, v, "customer_add", c.name, now)
+    db.commit()
+    raise back(f"/app/customers/{c.id}", v.t("saved"))
+
+
+@router.get("/customers/{contact_id}")
+def customer(request: Request, contact_id: int, v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session)):
+    c = _contact(db, v, contact_id)
+    entries = db.scalars(select(LedgerEntry).where(LedgerEntry.business_id == v.business.id,
+                                                   LedgerEntry.contact_id == c.id)
+                         .order_by(LedgerEntry.id.desc()).limit(60)).all()
+    return render(request, "customer.html", v, tab="customers", c=c, balance=credit.balance(db, c), entries=entries,
+                  to_ist=to_ist)
+
+
+@router.post("/customers/{contact_id}/entry")
+def customer_entry(contact_id: int, kind: str = Form(...), amount: str = Form(...), note: str = Form(""),
+                   v: Viewer = Depends(shop_post), db: Session = Depends(get_session),
+                   now: datetime = Depends(get_now)):
+    c = _contact(db, v, contact_id)
+    paise = parse_amount(amount)
+    if kind not in ("credit", "payment") or not paise:
+        raise back(f"/app/customers/{c.id}", v.t("bad_amount"))
+    credit.add_entry(db, v.business, c, kind, paise, note.strip()[:200] or None, at=now)
+    audit(db, v, f"ledger_{kind}", f"{c.name} {format_inr(paise)}", now)
+    db.commit()
+    raise back(f"/app/customers/{c.id}", v.t("entry_added", bal=format_inr(credit.balance(db, c))))
+
+
+@router.post("/customers/{contact_id}/remind")
+def customer_remind(contact_id: int, v: Viewer = Depends(shop_post), db: Session = Depends(get_session),
+                    now: datetime = Depends(get_now), wa=Depends(get_wa_client)):
+    c = _contact(db, v, contact_id)
+    res = send_payment_reminder(db, Outbox(db, wa, now), v.business, c, now)
+    audit(db, v, "remind", f"{c.name}: {res}", now)
+    db.commit()
+    msg = {"sent": v.t("reminder_sent"), "scheduled": v.t("reminder_scheduled")}.get(res) or reason_text(res, c, v.lang)
+    raise back(f"/app/customers/{c.id}", msg)
+
+
+@router.post("/customers/{contact_id}/phone")
+def customer_phone(contact_id: int, phone: str = Form(...), agreed: str = Form(""), v: Viewer = Depends(shop_post),
+                   db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    c = _contact(db, v, contact_id)
+    wa_id = credit.normalize_phone(phone)
+    if not wa_id:
+        raise back(f"/app/customers/{c.id}", v.t("bad_phone"))
+    other = db.scalar(select(Contact).where(Contact.business_id == v.business.id, Contact.wa_id == wa_id,
+                                            Contact.id != c.id))
+    if other:
+        raise back(f"/app/customers/{other.id}", v.t("saved"))
+    c.wa_id = wa_id
+    if agreed and not c.opted_out_at:
+        c.opted_in_at, c.opt_in_source = now, "owner_attested"
+    audit(db, v, "customer_phone", c.name, now)
+    db.commit()
+    raise back(f"/app/customers/{c.id}", v.t("saved"))
+
+
+@router.post("/undo")
+def undo(v: Viewer = Depends(owner_post), db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    entry = credit.undo_last(db, v.business, now)
+    if entry is not None:
+        audit(db, v, "undo", str(entry.id), now)
+    db.commit()
+    raise back("/app/customers", v.t("undone") if entry else v.t("nothing_to_undo"))
+
+
+# ---------------- bills ----------------
+
+@router.get("/bills")
+def bill_list(request: Request, v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session)):
+    rows = db.scalars(select(Bill).where(Bill.business_id == v.business.id).order_by(Bill.id.desc()).limit(50)).all()
+    names = {c.id: c.name for c in db.scalars(select(Contact).where(Contact.business_id == v.business.id))}
+    return render(request, "bills.html", v, tab="more", rows=rows, names=names, to_ist=to_ist)
+
+
+def _bill_form(request, v, db, **kw):
+    contacts = db.scalars(select(Contact).where(Contact.business_id == v.business.id).order_by(Contact.name)).all()
+    return render(request, "bill_new.html", v, tab="more", contacts=contacts, **kw)
+
+
+@router.get("/bills/new")
+def bill_new(request: Request, contact: int | None = None, v: Viewer = Depends(shop_viewer),
+             db: Session = Depends(get_session)):
+    return _bill_form(request, v, db, selected=contact)
+
+
+@router.post("/bills/new")
+async def bill_create(request: Request, v: Viewer = Depends(shop_post), db: Session = Depends(get_session),
+                      now: datetime = Depends(get_now), wa=Depends(get_wa_client)):
+    form = await request.form()
+    items = []
+    for i in range(10):
+        name = str(form.get(f"item{i}", "")).strip()[:80]
+        rate = parse_amount(str(form.get(f"rate{i}", "")))
+        qty_raw = str(form.get(f"qty{i}", "") or "1").strip()
+        if not name or not rate:
+            continue
+        try:
+            qty = Decimal(qty_raw)
+        except InvalidOperation:
+            qty = Decimal(0)
+        if qty <= 0 or qty > 100000:
+            return _bill_form(request, v, db, error=v.t("no_items"))
+        items.append({"name": name, "qty": str(qty.normalize()), "price": rate})
+    if not items:
+        return _bill_form(request, v, db, error=v.t("no_items"))
+    contact_id, new_name = str(form.get("contact_id", "")), str(form.get("new_name", "")).strip()
+    if contact_id.isdigit():
+        c = _contact(db, v, int(contact_id))
+    elif new_name and not any(ch.isdigit() for ch in new_name):
+        c = credit.create_contact(db, v.business, new_name)
+    else:
+        return _bill_form(request, v, db, error=v.t("customer"))
+    paid = bool(form.get("paid"))
+    bill = bills.create_bill(db, v.business, c, items, paid, at=now)
+    msg = v.t("bill_made", n=bill.number, total=format_inr(bill.total_paise))
+    if form.get("send"):
+        pdf = bills.render_pdf(v.business, c, bill, now)
+        ob = Outbox(db, wa, now)
+        status, notice = sending.send_bill(db, ob, v.business, c, bill, pdf, f"Bill-{bill.number}.pdf", now)
+        if status == "sent":
+            msg += v.t("bill_sent_web")
+            usage_notice(db, ob, v.business, notice, now)
+        else:
+            msg += " " + reason_text(status, c, v.lang)
+    audit(db, v, "bill", f"#{bill.number} {c.name} {format_inr(bill.total_paise)}", now)
+    db.commit()
+    raise back(f"/app/customers/{c.id}", msg)
+
+
+@router.get("/bills/{bill_id}.pdf")
+def bill_pdf(bill_id: int, v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session)):
+    bill = db.get(Bill, bill_id)
+    if bill is None or bill.business_id != v.business.id:
+        raise HTTPException(404, v.t("not_found"))
+    pdf = bills.render_pdf(v.business, db.get(Contact, bill.contact_id), bill, bill.created_at)
+    return Response(pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": f'inline; filename="Bill-{bill.number}.pdf"'})
+
+
+# ---------------- price list ----------------
+
+@router.get("/pricelist")
+def price_list(request: Request, v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session)):
+    from app.config import get_settings
+
+    code = pricelist.ensure_code(db, v.business)
+    db.commit()
+    return render(request, "pricelist.html", v, tab="more", code=code, link=pricelist.wa_link(code),
+                  page=f"{get_settings().public_base_url}/shop/{code}")
+
+
+@router.post("/pricelist")
+def price_list_save(text: str = Form(""), v: Viewer = Depends(shop_post), db: Session = Depends(get_session),
+                    now: datetime = Depends(get_now)):
+    v.business.price_list = text.strip()[:3000] or None
+    v.business.price_list_at = now
+    audit(db, v, "pricelist_save", "", now)
+    db.commit()
+    raise back("/app/pricelist", v.t("saved"))
+
+
+def confirm_page(request, v, db, now, title: str, action: str, back_to: str):
+    a = sending.broadcast_allowance(db, v.business, now)
+    if a.reason:
+        from app.i18n import tr
+
+        raise back(back_to, tr(a.reason, v.lang, limit=a.limit))
+    cost = a.count * WA_PAISE["marketing"]
+    return render(request, "confirm.html", v, tab="more", title=title, action=action, back_to=back_to,
+                  question=v.t("confirm_send", count=a.count, left=a.left, cost=format_inr(cost).lstrip("₹")))
+
+
+@router.get("/pricelist/send")
+def price_list_send_confirm(request: Request, v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session),
+                            now: datetime = Depends(get_now)):
+    if not v.business.price_list:
+        raise back("/app/pricelist", v.t("pricelist_help", code=v.business.code or ""))
+    return confirm_page(request, v, db, now, v.t("pricelist"), "/app/pricelist/send", "/app/pricelist")
+
+
+@router.post("/pricelist/send")
+def price_list_send(v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
+                    now: datetime = Depends(get_now), wa=Depends(get_wa_client)):
+    b = v.business
+    if not b.price_list:
+        raise back("/app/pricelist")
+    flat = " · ".join(line.strip() for line in b.price_list.splitlines() if line.strip())[:900]
+    sent = sending.broadcast(db, Outbox(db, wa, now), b, now, "price_list", lambda c: [b.name or "", flat])
+    audit(db, v, "pricelist_send", str(sent), now)
+    db.commit()
+    raise back("/app/pricelist", v.t("sent_count", count=sent))
+
+
+# ---------------- leads ----------------
+
+@router.get("/leads")
+def lead_list(request: Request, v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session),
+              now: datetime = Depends(get_now)):
+    rows = leads.open_leads(db, v.business)
+    return render(request, "leads.html", v, tab="leads", rows=rows, now=now, to_ist=to_ist,
+                  tomorrow=(ist_today(now) + timedelta(days=1)).isoformat())
+
+
+def _day(value: str, now: datetime) -> date:
+    try:
+        d = date.fromisoformat(value)
+    except ValueError:
+        d = ist_today(now) + timedelta(days=1)
+    return max(d, ist_today(now))
+
+
+@router.post("/leads")
+def lead_add(name: str = Form(...), phone: str = Form(...), note: str = Form(""), follow: str = Form(""),
+             v: Viewer = Depends(shop_post), db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    wa_id = credit.normalize_phone(phone)
+    if not wa_id or not name.strip():
+        raise back("/app/leads", v.t("bad_phone"))
+    lead = leads.by_phone(db, v.business, wa_id) or leads.add(db, v.business, name, wa_id, note,
+                                                              _ten_am(_day(follow, now)))
+    audit(db, v, "lead_add", lead.name, now)
+    db.commit()
+    raise back("/app/leads", v.t("saved"))
+
+
+@router.post("/leads/{lead_id}/follow")
+def lead_follow(lead_id: int, follow: str = Form(""), v: Viewer = Depends(shop_post),
+                db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    lead = _lead(db, v, lead_id)
+    leads.set_follow_up(db, v.business, lead, _ten_am(_day(follow, now)))
+    db.commit()
+    raise back("/app/leads", v.t("saved"))
+
+
+@router.post("/leads/{lead_id}/close")
+def lead_close(lead_id: int, status: str = Form(...), v: Viewer = Depends(shop_post),
+               db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    lead = _lead(db, v, lead_id)
+    if status not in ("won", "lost") or lead.status != "open":
+        raise back("/app/leads")
+    contact = leads.close(db, v.business, lead, status, now)
+    audit(db, v, f"lead_{status}", lead.name, now)
+    db.commit()
+    raise back(f"/app/customers/{contact.id}" if contact else "/app/leads", v.t("saved"))
+
+
+# ---------------- more / plan / settings / staff / export ----------------
+
+@router.get("/more")
+def more(request: Request, v: Viewer = Depends(shop_viewer)):
+    return render(request, "more.html", v, tab="more")
+
+
+@router.get("/plan")
+def plan_page(request: Request, v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session),
+              now: datetime = Depends(get_now)):
+    b = v.business
+    usage = []
+    for kind, key in (("reminder", "usage_reminders"), ("broadcast", "usage_broadcasts"), ("ai", "usage_ai")):
+        used, limit = plans.usage(db, b, kind, now)
+        pct = min(100, round(used * 100 / limit, -1)) if limit else 0
+        usage.append((v.t(key), used, limit, int(pct)))
+    offers = [(p, billing.price_label(p, "monthly"), billing.price_label(p, "yearly")) for p in plans.PAID]
+    packs = [(counter, units, format_inr(price)) for counter, (units, price) in plans.TOPUPS.items()]
+    return render(request, "plan.html", v, tab="more", usage=usage, offers=offers, packs=packs,
+                  until=plans.paid_through(b), access=plans.access(b, now), to_ist=to_ist)
+
+
+@router.post("/plan/upgrade")
+def plan_upgrade(plan: str = Form(...), period: str = Form(...), v: Viewer = Depends(owner_post),
+                 db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    if plan not in plans.PAID or period not in billing.PERIODS:
+        raise back("/app/plan")
+    sub = billing.start_plan(db, v.business, plan, period, get_provider())
+    audit(db, v, "upgrade", f"{plan} {period}", now)
+    db.commit()
+    return RedirectResponse(sub.url, status_code=303)
+
+
+@router.post("/plan/topup")
+def plan_topup(counter: str = Form(...), v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
+               now: datetime = Depends(get_now)):
+    if counter not in plans.TOPUPS:
+        raise back("/app/plan")
+    sub = billing.start_topup(db, v.business, get_provider(), counter)
+    audit(db, v, "topup", counter, now)
+    db.commit()
+    return RedirectResponse(sub.url, status_code=303)
+
+
+@router.get("/settings")
+def settings_page(request: Request, v: Viewer = Depends(owner_viewer)):
+    return render(request, "settings.html", v, tab="more")
+
+
+@router.post("/settings")
+def settings_save(request: Request, name: str = Form(""), city: str = Form(""), upi: str = Form(""),
+                  language: str = Form("en"), v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
+                  now: datetime = Depends(get_now)):
+    b = v.business
+    upi = upi.strip()
+    if upi and not UPI_RX.match(upi):
+        return render(request, "settings.html", v, tab="more", error=v.t("upi_id"))
+    b.name = name.strip()[:120] or b.name
+    b.city = city.strip()[:80] or b.city
+    b.upi_vpa = upi or b.upi_vpa
+    if language in SUPPORTED:
+        b.language = language
+    audit(db, v, "settings", "", now)
+    db.commit()
+    raise back("/app/settings", v.t("saved"))
+
+
+@router.get("/staff")
+def staff_page(request: Request, v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session)):
+    rows = db.scalars(select(StaffUser).where(StaffUser.business_id == v.business.id, StaffUser.active.is_(True))).all()
+    return render(request, "staff.html", v, tab="more", rows=rows, allowed=plans.plan_of(v.business).staff)
+
+
+@router.post("/staff")
+def staff_add(name: str = Form(...), phone: str = Form(...), v: Viewer = Depends(owner_post),
+              db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    wa_id = credit.normalize_phone(phone)
+    if not wa_id or wa_id == v.business.owner_wa_id or not name.strip():
+        raise back("/app/staff", v.t("bad_phone"))
+    active = db.scalars(select(StaffUser).where(StaffUser.business_id == v.business.id,
+                                                StaffUser.active.is_(True))).all()
+    if len(active) >= plans.plan_of(v.business).staff:
+        raise back("/app/staff", v.t("staff_full"))
+    row = db.scalar(select(StaffUser).where(StaffUser.business_id == v.business.id, StaffUser.wa_id == wa_id))
+    if row:
+        row.active, row.name = True, name.strip()[:80]
+    else:
+        db.add(StaffUser(business_id=v.business.id, wa_id=wa_id, name=name.strip()[:80], created_at=now))
+    audit(db, v, "staff_add", name.strip()[:80], now)
+    db.commit()
+    raise back("/app/staff", v.t("saved"))
+
+
+@router.post("/staff/{staff_id}/remove")
+def staff_remove(staff_id: int, v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
+                 now: datetime = Depends(get_now)):
+    row = db.get(StaffUser, staff_id)
+    if row is None or row.business_id != v.business.id:
+        raise HTTPException(404, v.t("not_found"))
+    row.active = False
+    for s in db.scalars(select(WebSession).where(WebSession.staff_id == row.id)):
+        s.revoked = True
+    audit(db, v, "staff_remove", row.name, now)
+    db.commit()
+    raise back("/app/staff", v.t("saved"))
+
+
+@router.get("/export.csv")
+def export(v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    """The owner's own data (DPDP): customers and every ledger row."""
+    out = io.StringIO()
+    w = csv.writer(out)
+    names = {}
+    w.writerow(["customers"])
+    w.writerow(["id", "name", "whatsapp", "agreed_to_messages", "stopped_messages", "balance_rupees"])
+    bal = _balances(db, v.business.id)
+    for c in db.scalars(select(Contact).where(Contact.business_id == v.business.id)):
+        names[c.id] = c.name
+        w.writerow([c.id, _safe(c.name), c.wa_id or "", bool(c.opted_in_at), bool(c.opted_out_at),
+                    f"{(bal.get(c.id) or 0) / 100:.2f}"])
+    w.writerow([])
+    w.writerow(["ledger"])
+    w.writerow(["id", "date_ist", "customer", "kind", "amount_rupees", "note", "reverses_id"])
+    for e in db.scalars(select(LedgerEntry).where(LedgerEntry.business_id == v.business.id).order_by(LedgerEntry.id)):
+        w.writerow([e.id, to_ist(e.created_at).strftime("%Y-%m-%d %H:%M"), _safe(names.get(e.contact_id, "")),
+                    e.kind, f"{e.amount_paise / 100:.2f}", _safe(e.note or ""), e.reverses_id or ""])
+    audit(db, v, "export", "", now)
+    db.commit()
+    return Response(out.getvalue(), media_type="text/csv",
+                    headers={"Content-Disposition": 'attachment; filename="bizsaathi-export.csv"'})
+
+
+def _safe(value: str) -> str:
+    """Stop spreadsheet formula injection when the CSV is opened in Excel."""
+    return "'" + value if value[:1] in ("=", "+", "-", "@") else value

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block heading %}{{ p.title }}{% endblock %}
+{% block content %}
+<div class="card"><h2>{{ t('results') }}</h2>
+<div class="grid2">
+  <div class="stat"><span class="mut small">{{ t('res_sent') }}</span><b>{{ res.sent }}</b></div>
+  <div class="stat"><span class="mut small">{{ t('res_enquiries') }}</span><b>{{ res.enquiries }}</b></div>
+  <div class="stat"><span class="mut small">{{ t('res_won') }}</span><b>{{ res.won }}</b></div>
+  <div class="stat"><span class="mut small">{{ t('res_sales') }}</span><b class="pd">{{ inr(res.sales) }}</b></div>
+</div></div>
+{% if tokens.poster %}
+<div class="card preview">
+  <img src="/app/media/{{ tokens.poster }}" alt="{{ p.title }}">
+  <p class="small">{{ p.text }}</p>
+  <div class="actions">
+    <a class="btn alt" href="/app/media/{{ tokens.poster }}?download=1">⬇ {{ t('download_square') }}</a>
+    {% if tokens.story %}<a class="btn alt" href="/app/media/{{ tokens.story }}?download=1">⬇ {{ t('download_story') }}</a>{% endif %}
+    {% if tokens.video %}<a class="btn alt" href="/app/media/{{ tokens.video }}?download=1">⬇ {{ t('download_video') }}</a>{% endif %}
+  </div>
+  <p class="mut small">{{ t('status_help') }}</p>
+</div>
+<div class="card">
+  <a class="btn block" href="/app/promote/{{ p.id }}/send">📩 {{ t('send_to_customers') }}</a>
+  {% if link %}<p class="small">{{ t('offer_link') }}<br><code>{{ link }}</code></p>{% endif %}
+  {% if social_on %}
+    {% for net, label in (('facebook', t('post_facebook')), ('instagram', t('post_instagram'))) %}
+      {% if accounts.get(net) %}
+      <form method="post" action="/app/promote/{{ p.id }}/post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="network" value="{{ net }}">
+      <button class="alt block" data-confirm="{{ label }}?">{{ label }}{% if net in (p.posted or []) %} ✔{% endif %}</button></form>
+      {% endif %}
+    {% endfor %}
+    {% if not accounts %}<a class="btn alt block" href="/app/social/connect">🔗 {{ t('connect_social') }}</a>{% endif %}
+  {% else %}<p class="mut small">{{ t('social_soon') }}</p>{% endif %}
+</div>
+{% endif %}
+<a class="btn alt block" href="/app/promote/{{ p.id }}/edit">✏ {{ t('edit_text') }}</a>
+{% endblock %}

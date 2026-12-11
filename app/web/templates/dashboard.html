@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="actions">
+  <a class="btn" href="/app/customers">{{ t('quick_credit') }}</a>
+  <a class="btn alt" href="/app/leads#add">{{ t('quick_lead') }}</a>
+  {% if v.is_owner %}<a class="btn alt" href="/app/promote">{{ t('quick_offer') }}</a>{% endif %}
+</div>
+<div class="grid3">
+  <div class="stat"><span class="mut small">{{ t('new_enquiries') }}</span><b>{{ new_week }}</b></div>
+  <div class="stat warn"><span class="mut small">{{ t('follow_today') }}</span><b>{{ follow|length }}</b></div>
+  <div class="stat"><span class="mut small">{{ t('won_month') }}</span><b>{{ won_month }}</b></div>
+</div>
+{% if follow %}
+<div class="card"><h2>🎯 {{ t('follow_today') }}</h2>
+<ul class="list">{% for l in follow %}
+  <li><span>{{ l.name }}<br><span class="mut small">{{ l.note or '' }}</span></span>
+  <a class="btn alt" href="https://wa.me/{{ l.wa_id }}">{{ t('chat') }}</a></li>
+{% endfor %}</ul></div>
+{% endif %}
+{% if v.is_owner %}
+<div class="card">
+  <span class="mut">{{ t('total_due') }}</span>
+  <div class="big cr">{{ inr(total) }}</div>
+  <span class="mut small">{{ t('from_customers', n=owing) }}</span>
+  <div class="grid3">
+    <div class="stat"><span class="mut small">{{ t('age_0_30') }}</span><b>{{ inr(buckets['0_30']) }}</b></div>
+    <div class="stat warn"><span class="mut small">{{ t('age_31_60') }}</span><b>{{ inr(buckets['31_60']) }}</b></div>
+    <div class="stat bad"><span class="mut small">{{ t('age_60') }}</span><b>{{ inr(buckets['60']) }}</b></div>
+  </div>
+</div>
+<div class="grid2">
+  <div class="stat"><span class="mut small">{{ t('collected_today') }}</span><b class="pd">{{ inr(collected_today) }}</b></div>
+  <div class="stat"><span class="mut small">{{ t('collected_month') }}</span><b class="pd">{{ inr(collected_month) }}</b></div>
+</div>
+<br>
+{% if promises %}
+<div class="card"><h2>🤝 {{ t('promises_today') }}</h2><ul class="list">
+{% for p, c in promises %}<li><a class="row" href="/app/customers/{{ c.id }}"><span>{{ c.name }}</span><span class="amt">{{ inr(p.balance_at_promise_paise) }}</span></a></li>{% endfor %}
+</ul></div>
+{% endif %}
+<div class="card"><h2>⏳ {{ t('oldest_dues') }}</h2>
+{% if oldest %}<ul class="list">
+{% for d, days in oldest %}<li><a class="row" href="/app/customers/{{ d.contact.id }}"><span>{{ d.contact.name }} <span class="tag due">{{ t('days_ago', n=days) }}</span></span><span class="amt cr">{{ inr(d.balance) }}</span></a></li>{% endfor %}
+</ul>{% else %}<p class="mut">{{ t('nothing_due') }}</p>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

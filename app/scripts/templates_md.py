@@ -6,6 +6,8 @@ from app.bot.templates import TEMPLATES
 from app.i18n import NAMES
 
 SAMPLES = {
+    "login_code": ["482913"],
+    "promo_offer": ["Sri Lakshmi Stores", "Diwali sweets 10% off till Sunday.", "123456"],
     "payment_reminder": ["Ramesh", "Sri Lakshmi Stores", "₹1,250"],
     "bill_document": ["Ramesh", "12", "Sri Lakshmi Stores", "₹300"],
     "owner_alert": ["Ramesh promised to pay ₹500 by 13 Dec."],

@@ -1,7 +1,9 @@
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from app.billing.webhook import router as billing_router
 from app.config import get_settings
@@ -9,6 +11,12 @@ from app.db import init_db
 from app.internal import router as internal_router
 from app.payments.upi import router as pay_router
 from app.shop_page import router as shop_router
+from app.web.admin import router as admin_router
+from app.web.auth import router as web_auth_router
+from app.web.pages import router as web_router
+from app.web.promote import router as promote_router
+from app.web.public import SecurityHeaders
+from app.web.public import router as web_public_router
 from app.whatsapp.webhook import router as whatsapp_router
 
 logging.basicConfig(level=logging.INFO)
@@ -26,6 +34,20 @@ app.include_router(pay_router)
 app.include_router(internal_router)
 app.include_router(billing_router)
 app.include_router(shop_router)
+app.include_router(web_auth_router)
+app.include_router(web_router)
+app.include_router(promote_router)
+app.include_router(admin_router)
+app.include_router(web_public_router)
+app.add_middleware(SecurityHeaders)
+app.mount("/static/web", StaticFiles(directory=Path(__file__).parent / "web" / "static"), name="web-static")
+
+
+@app.get("/")
+def root():
+    from fastapi.responses import RedirectResponse
+
+    return RedirectResponse("/app")
 
 
 @app.get("/health")

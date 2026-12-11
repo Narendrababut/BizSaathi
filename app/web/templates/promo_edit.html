@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<form method="post" action="/app/promote/{{ p.id }}/make" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <p class="mut small">{{ t('edit_text') }}</p>
+  <label for="etitle">{{ t('offer_title') }}</label><input id="etitle" name="title" value="{{ p.title }}" maxlength="80" required>
+  <label for="etext">{{ t('draft_text') }}</label><textarea id="etext" name="text" maxlength="600" required>{{ p.text }}</textarea>
+  <button class="block">🎨 {{ t('make_media') }}</button>
+</form>
+{% endblock %}

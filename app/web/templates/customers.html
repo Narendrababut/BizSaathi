@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<form method="get" action="/app/customers" class="row2"><input name="q" value="{{ q }}" placeholder="{{ t('search') }}"><button class="alt">🔍</button></form>
+<p><a class="btn block" href="/app/customers/new">+ {{ t('add_customer') }}</a></p>
+<div class="card">
+{% if rows %}<ul class="list">
+{% for c, bal in rows %}<li><a class="row" href="/app/customers/{{ c.id }}"><span>{{ c.name }}</span><span class="amt {{ 'cr' if bal > 0 else 'mut' }}">{{ inr(bal) }}</span></a></li>{% endfor %}
+</ul>{% else %}<p class="mut">{{ t('no_customers') }}</p>{% endif %}
+</div>
+{% endblock %}

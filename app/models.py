@@ -6,6 +6,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Integer,
+    LargeBinary,
     String,
     Text,
     TypeDecorator,
@@ -208,6 +209,8 @@ class Lead(Base):
     status: Mapped[str] = mapped_column(String(10), default="open", index=True)  # open | won | lost
     next_follow_up: Mapped[datetime | None] = mapped_column(UTCDateTime)
     contact_id: Mapped[int | None] = mapped_column(ForeignKey("contacts.id"))
+    promotion_id: Mapped[int | None] = mapped_column(ForeignKey("promotions.id"), index=True)
+    closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
@@ -299,3 +302,108 @@ class SupportInteraction(Base):
     rating: Mapped[str | None] = mapped_column(String(4))  # up | down
     ticket_id: Mapped[int | None] = mapped_column(ForeignKey("support_tickets.id"))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
+
+
+# ---------------- web app ----------------
+
+class LoginCode(Base):
+    """One-time 6-digit login code sent on WhatsApp. Only a keyed hash is stored."""
+
+    __tablename__ = "login_codes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    wa_id: Mapped[str] = mapped_column(String(20), index=True)
+    code_hash: Mapped[str] = mapped_column(String(64))
+    ip: Mapped[str | None] = mapped_column(String(45), index=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    used: Mapped[bool] = mapped_column(default=False)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
+
+
+class StaffUser(Base):
+    """Someone the owner invited to the web app with limited rights."""
+
+    __tablename__ = "staff_users"
+    __table_args__ = (UniqueConstraint("business_id", "wa_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    wa_id: Mapped[str] = mapped_column(String(20), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    active: Mapped[bool] = mapped_column(default=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class WebSession(Base):
+    """Logged-in browser. role: owner | staff | founder. The cookie holds the token; we store its hash."""
+
+    __tablename__ = "web_sessions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    csrf: Mapped[str] = mapped_column(String(64))
+    role: Mapped[str] = mapped_column(String(8))
+    wa_id: Mapped[str] = mapped_column(String(20))
+    business_id: Mapped[int | None] = mapped_column(ForeignKey("businesses.id"), index=True)
+    staff_id: Mapped[int | None] = mapped_column(ForeignKey("staff_users.id"))
+    revoked: Mapped[bool] = mapped_column(default=False)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class AuditLog(Base):
+    """Who did what in the web app (owner, staff, founder)."""
+
+    __tablename__ = "audit_log"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int | None] = mapped_column(ForeignKey("businesses.id"), index=True)
+    actor: Mapped[str] = mapped_column(String(40))  # owner | staff:<id> | founder
+    action: Mapped[str] = mapped_column(String(40))
+    detail: Mapped[str | None] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
+
+
+class MediaAsset(Base):
+    """Images/videos the owner uploads or we generate (posters, promo videos). token = unguessable public name,
+    needed so Instagram/Facebook can fetch a poster; everything else is only served to the logged-in owner."""
+
+    __tablename__ = "media_assets"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    token: Mapped[str] = mapped_column(String(40), unique=True, index=True)
+    kind: Mapped[str] = mapped_column(String(12))  # photo | poster | video
+    mime: Mapped[str] = mapped_column(String(40))
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    public: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class Promotion(Base):
+    """An offer the owner promotes. code: customers send "OFFER <code>" -> lead tagged with this promotion."""
+
+    __tablename__ = "promotions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    code: Mapped[str] = mapped_column(String(8), unique=True, index=True)
+    title: Mapped[str] = mapped_column(String(80))
+    text: Mapped[str] = mapped_column(String(600))  # final text the owner approved
+    language: Mapped[str] = mapped_column(String(8), default="en")
+    photo_id: Mapped[int | None] = mapped_column(ForeignKey("media_assets.id"))
+    poster_id: Mapped[int | None] = mapped_column(ForeignKey("media_assets.id"))
+    story_id: Mapped[int | None] = mapped_column(ForeignKey("media_assets.id"))  # 9:16 poster
+    video_id: Mapped[int | None] = mapped_column(ForeignKey("media_assets.id"))
+    sent_count: Mapped[int] = mapped_column(Integer, default=0)
+    posted: Mapped[list] = mapped_column(JSON, default=list)  # ["facebook", "instagram"]
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
+
+
+class SocialAccount(Base):
+    """Owner's connected Facebook Page / Instagram account. Token encrypted (app.web.crypto)."""
+
+    __tablename__ = "social_accounts"
+    __table_args__ = (UniqueConstraint("business_id", "network"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    network: Mapped[str] = mapped_column(String(12))  # facebook | instagram
+    account_id: Mapped[str] = mapped_column(String(40))
+    name: Mapped[str | None] = mapped_column(String(120))
+    token_enc: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

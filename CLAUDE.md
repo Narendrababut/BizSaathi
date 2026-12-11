@@ -28,6 +28,7 @@ only the files the task needs.
 - Simulator extras: `/voice <words>` simulates a voice note; set AI_ENABLED=true in .env for AI fallback/support
 
 ## File map
+- `AGENT.md` — charter for the daily product agent (ethics rules, approval gates, PR template)
 - `SECURITY.md` — release checklist + open security/DPDP items
 - `app/main.py` — FastAPI app, `/health`; routers: webhook, `/pay/{token}`, `/internal/tick`
 - `app/config.py` — settings from env (see `.env.example`)

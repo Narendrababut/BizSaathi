@@ -124,6 +124,9 @@ only the files the task needs.
 - 2026-12-11: AI interpreter knows order/add_lead/leads/follow/won/lost/pricelist/plan (voice orders are confirmed,
   then the credit-limit hold still applies). Ledger parse refuses text containing order/bill/lead/limit words.
   177 tests pass.
+- 2026-12-11: Repo on GitHub (Narendrababut/BizSaathi, private, branch main). AGENT.md charter added. Daily cloud
+  agent "BizSaathi product agent" (trig_01XKjiGKAf1Tq21YbbhBNvSk, 6 am IST, Sonnet 5.5) opens one agent/* PR a day;
+  founder approves by merging (staging) and Actions -> Deploy -> Run workflow (production). Never merges/deploys itself.
 - Open before launch: deploy (GCP + Meta + Razorpay accounts), run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, Cloud SQL backups).

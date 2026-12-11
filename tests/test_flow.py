@@ -226,3 +226,15 @@ def test_tenant_isolation(shop, fake_wa):
     assert "don't have a customer" in shop.say("remind Ramesh", frm=other)
     assert "Nobody owes" in shop.say("dues", frm=other)
     assert shop.db.scalars(select(LedgerEntry)).all().__len__() == 1
+
+
+def test_overdue_lists_oldest_first(shop):
+    assert "Nobody has owed" in shop.say("overdue")
+    shop.say("Ramesh 500")
+    shop.tick(timedelta(days=45))
+    shop.say("Suresh 2000")
+    shop.tick(timedelta(days=30))  # Ramesh 75 days, Suresh 30 days (not yet overdue)
+    r = shop.say("overdue")
+    assert "Ramesh" in r and "75d" in r and "Suresh" not in r and "₹500" in r
+    shop.say("Ramesh paid 500")
+    assert "Nobody has owed" in shop.say("overdue")

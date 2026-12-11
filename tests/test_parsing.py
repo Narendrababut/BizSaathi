@@ -66,6 +66,7 @@ def test_parse_amount_rejects(text):
     ("limit Ramesh 5000", C.Limit("Ramesh", 500000)),
     ("upi shop@okaxis", C.SetUpi("shop@okaxis")),
     ("dues", C.Dues()),
+    ("overdue", C.Overdue()),
     ("undo", C.Undo()),
     ("help", C.Help()),
     ("remind Ramesh", C.Remind("Ramesh", None)),

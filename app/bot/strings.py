@@ -149,6 +149,24 @@ S: dict[str, dict[str, str]] = {
         "ta": "\nகணக்கைப் பார்க்க பெயரை அனுப்பவும், அல்லது *remind <பெயர்>*.",
         "te": "\nఖాతా చూడటానికి పేరు పంపండి, లేదా *remind <పేరు>*.",
     },
+    "overdue_none": {
+        "en": "Nobody has owed you for more than {days} days. 👍",
+        "hi": "किसी का भी बकाया {days} दिन से ज़्यादा पुराना नहीं है। 👍",
+        "ta": "யாருடைய நிலுவையும் {days} நாட்களுக்கு மேல் பழையது இல்லை. 👍",
+        "te": "ఎవరి బాకీ {days} రోజుల కంటే పాతది కాదు. 👍",
+    },
+    "overdue_header": {
+        "en": "*Oldest dues* (over {days} days): {total} from {count} customers\n",
+        "hi": "*सबसे पुराना बकाया* ({days} दिन से ज़्यादा): {total} — {count} ग्राहक\n",
+        "ta": "*மிகப் பழைய நிலுவை* ({days} நாட்களுக்கு மேல்): {total} — {count} வாடிக்கையாளர்கள்\n",
+        "te": "*అత్యంత పాత బాకీలు* ({days} రోజులకు పైగా): {total} — {count} కస్టమర్లు\n",
+    },
+    "overdue_footer": {
+        "en": "\nSend *remind <name>* to ask for the money.",
+        "hi": "\nपैसे माँगने के लिए *remind <नाम>* भेजें।",
+        "ta": "\nபணம் கேட்க *remind <பெயர்>* அனுப்பவும்.",
+        "te": "\nడబ్బు అడగడానికి *remind <పేరు>* పంపండి.",
+    },
     "summary": {
         "en": "📊 *{shop} — {date}*\nGiven on credit today: {given}\nCollected today: {collected}\n"
               "Total dues: {dues} from {count} customers",

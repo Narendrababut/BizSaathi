@@ -281,6 +281,29 @@ def _dues(x: Ctx, cmd, contact):
     x.say("\n".join(lines))
 
 
+OVERDUE_AFTER_DAYS = 30
+OVERDUE_TOP = 5
+
+
+def _overdue(x: Ctx, cmd, contact):
+    today = ist_today(x.now)
+    rows = []
+    for d in credit.dues(x.session, x.b, x.now):
+        days = (today - d.oldest_unpaid).days if d.oldest_unpaid else 0
+        if days > OVERDUE_AFTER_DAYS:
+            rows.append((days, d))
+    if not rows:
+        x.say(x.t("overdue_none", days=OVERDUE_AFTER_DAYS))
+        return
+    rows.sort(key=lambda r: (-r[0], -r[1].balance))
+    lines = [x.t("overdue_header", count=len(rows), total=format_inr(sum(d.balance for _, d in rows)),
+                 days=OVERDUE_AFTER_DAYS)]
+    for i, (days, d) in enumerate(rows[:OVERDUE_TOP], 1):
+        lines.append(f"{i}. {d.contact.name} — {format_inr(d.balance)} · {days}d")
+    lines.append(x.t("overdue_footer"))
+    x.say("\n".join(lines))
+
+
 def _summary(x: Ctx, cmd, contact):
     x.say(summary_text(x.session, x.b, ist_today(x.now)))
 
@@ -588,7 +611,7 @@ def _undo(x: Ctx, cmd, contact):
 
 HANDLERS = {
     C.Help: _help, C.Unknown: _unknown, C.Ledger: _ledger, C.AddContact: _add_contact, C.Statement: _statement,
-    C.Dues: _dues, C.Summary: _summary, C.SetUpi: _set_upi, C.Limit: _limit, C.Remind: _remind,
+    C.Dues: _dues, C.Overdue: _overdue, C.Summary: _summary, C.SetUpi: _set_upi, C.Limit: _limit, C.Remind: _remind,
     C.Promise: _promise, C.OwnerTask: _owner_task, C.Bill: _bill, C.Undo: _undo, C.SetLanguage: _set_language,
     C.PlanInfo: _plan_info,
     C.Upgrade: _upgrade,

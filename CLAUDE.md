@@ -154,6 +154,7 @@ only the files the task needs.
   escalating auto reminders (payment_reminder_firm; Settings switch, off by default), Today's top actions on the
   dashboard, Sunday weekly summary. Migration 4aa5c8ee1e7b. 3 new templates need Meta approval. Help article 13.
 - 2026-12-11: SCOPE FREEZE by founder: stay a WhatsApp business assistant; next is the pilot plan above.
+- 2026-12-11: Daily agent turned back ON (6 am IST), under the scope freeze: fixes, polish, pilot report only.
 - Open before launch: deploy (GCP + Meta + Razorpay accounts), run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, Cloud SQL backups).

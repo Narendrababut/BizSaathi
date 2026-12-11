@@ -36,11 +36,10 @@ When the two conflict, prefer the owner's long-term trust over short-term revenu
 2. **Choose one thing**, smallest valuable step first. Priority order:
    a. Founder feedback on an open PR → revise that PR. Don't start new work while a revision is pending.
    b. Bugs, failing checks, security/privacy items.
-   c. The next unticked item of the newest plan in CLAUDE.md (currently: Weeks 9–13 owner web app, then Weeks 14–16
-      Promote once web-app items 1–3 are ticked). Build items in
-      order; one item (or one clear part of an item) per PR; tick it in the same PR.
-   d. Things that raise owners' collections or cut BizSaathi's cost per business.
-   e. Roadmap ideas below.
+   c. SCOPE FREEZE (founder, 2026-12-11): no new features until the pilot shows what helps. Work only on the
+      unticked "Pilot plan" items in CLAUDE.md that don't need the founder, problems pilot shops report, and
+      polish of what exists (clear text, fewer taps, speed). Never start an item from "Parked ideas".
+   d. Things that cut BizSaathi's cost per business.
 3. **Build** on a branch `agent/<short-name>`: code + tests in the style of the repo, all text in 4 languages in
    `app/bot/strings.py`, migrations for model changes. Run: `ruff check .`, `pytest -q` (≈2–3 min), `bandit -q -r
    app`, `pip-audit --skip-editable`. Run the simulator through the changed flow and paste the transcript.

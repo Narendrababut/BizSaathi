@@ -153,6 +153,7 @@ only the files the task needs.
   referral share links (keyed-hash ref code, Lead.referred_by), 2-hour enquiry reply nudge + "going cold",
   escalating auto reminders (payment_reminder_firm; Settings switch, off by default), Today's top actions on the
   dashboard, Sunday weekly summary. Migration 4aa5c8ee1e7b. 3 new templates need Meta approval. Help article 13.
+- 2026-12-11: SCOPE FREEZE by founder: stay a WhatsApp business assistant; next is the pilot plan above.
 - Open before launch: deploy (GCP + Meta + Razorpay accounts), run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, Cloud SQL backups).
@@ -162,6 +163,27 @@ only the files the task needs.
   in built-in fonts; add a TTF font with Indic scripts in week 4); contact cards from the owner are treated as consent.
 - Billing gaps: plan change/cancel is manual by the founder (support ticket); no GST invoice yet; Razorpay plans must
   be created in the dashboard and listed in RAZORPAY_PLANS; live Razorpay not tried (test mode first).
+
+## Scope decision + pilot plan (founder, 2026-12-11) — READ BEFORE BUILDING ANYTHING
+BizSaathi stays a **WhatsApp business assistant** at today's scope (credit book + reminders + bills, enquiries,
+price list, offers/Promote, growth automations, owner web app). **No new features** until real shops have used it
+and the numbers say what helps. Grocery owners are not the main target: shops that want NEW customers (dealers of
+tools/hardware/electrical, showrooms, services) are, but we first learn from pilots.
+Pilot plan (tick off in order; founder items marked):
+1. [ ] Go live (founder): GCP project + Terraform, Meta Business verification + WhatsApp number, submit all
+   templates in TEMPLATES.md, WEB_SECRET + FOUNDER_PIN_HASH secrets, Razorpay test mode, Cloud SQL backups.
+2. [ ] Pre-pilot checks: `ai_smoke` + `ai_eval` live, native-speaker pass on hi/ta/te text, privacy notice reviewed.
+3. [ ] Pilot 5–10 shops for 4 weeks, mixed types (at least 2 dealers who want leads, e.g. power tools/hardware,
+   plus retail/wholesale). Founder onboards them in person; collect feedback every week.
+4. [ ] Measure usefulness per shop (from data we already store): days active per week (web + WhatsApp), enquiries
+   captured and won, offers sent → enquiries, money collected after reminders, features never touched, and at
+   trial end: did they pay? Build only a founder report for these if needed.
+5. [ ] Decide with the numbers: keep, fix, cut or add. Only then write the next build plan.
+Parked ideas (not approved; revisit after the pilot): lead inbox for IndiaMART/JustDial/Google/ads with instant
+WhatsApp reply; quotations with automatic follow-up; tradesman (carpenter/electrician) referral club; Google
+Business Profile posts/review replies; nearby-prospect finder + visit plan (no cold WhatsApp: Meta policy);
+after-sale/warranty reminders; demo-day events; "Dealer/showroom" business type; Boost ads; cash book/closing;
+supplier book; order inbox + delivery.
 
 ## Weeks 5–6 plan (tick items off; resume from the first unticked one)
 Order matters: each step has tests before the next starts. Keep new text in strings.py (4 languages).

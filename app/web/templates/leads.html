@@ -7,7 +7,7 @@
 <a class="btn alt small" href="https://wa.me/{{ l.wa_id }}">{{ t('chat') }}</a>
 <form method="post" action="/app/leads/{{ l.id }}/close" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="status" value="won"><button class="small">✅ {{ t('won') }}</button></form>
 <form method="post" action="/app/leads/{{ l.id }}/close" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="status" value="lost"><button class="bad small">✖ {{ t('lost') }}</button></form>
-<form method="post" action="/app/leads/{{ l.id }}/follow" class="row2"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="date" name="follow" value="{{ tomorrow }}"><button class="alt small">⏰ {{ t('follow_on') }}</button></form>
+<form method="post" action="/app/leads/{{ l.id }}/follow" class="row2"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="date" name="follow" value="{{ tomorrow }}" aria-label="{{ t('follow_on') }}"><button class="alt small">⏰ {{ t('follow_on') }}</button></form>
 </span></li>{% endfor %}
 </ul>{% else %}<p class="mut">{{ t('no_leads') }}</p>{% endif %}
 </div>

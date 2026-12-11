@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-<form method="get" action="/app/customers" class="row2"><input name="q" value="{{ q }}" placeholder="{{ t('search') }}"><button class="alt">🔍</button></form>
+<form method="get" action="/app/customers" class="row2"><input name="q" value="{{ q }}" placeholder="{{ t('search') }}" aria-label="{{ t('search') }}"><button class="alt" aria-label="{{ t('search') }}">🔍</button></form>
 <p><a class="btn block" href="/app/customers/new">+ {{ t('add_customer') }}</a></p>
 <div class="card">
 {% if rows %}<ul class="list">

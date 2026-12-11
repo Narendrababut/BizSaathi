@@ -25,6 +25,15 @@ model or outside service. `[x]` = in place and tested, `[ ]` = open (owner and p
 | `POST /webhooks/razorpay` | `X-Razorpay-Signature` HMAC of raw body | 503 if `RAZORPAY_WEBHOOK_SECRET` unset; each event id handled once |
 | `POST /internal/tick` | `X-Tick-Token`, constant-time compare | disabled if `TICK_TOKEN` unset |
 | `GET /pay/{token}` | 96-bit random token | 404 after 30 days; shows shop name, UPI ID, amount only |
+| `GET /shop/{code}` | none (public by design) | shop name + QR to `PRICE <code>`; no customer data |
+| `GET/POST /login`, `POST /login/code` | 6-digit WhatsApp code (keyed hash, 5 min, 5 tries); founder also PIN (PBKDF2) | 3 codes/15 min per number, 10 per IP; same answer for unknown numbers; pre-login CSRF double-submit cookie |
+| `POST /logout`, `/logout-all` | session + CSRF | revokes the session row(s) |
+| `/app/*` | session cookie (HttpOnly, Secure outside dev, SameSite=Lax, 30 days; stored as keyed hash) + CSRF token on every POST | owner/staff; every query filters on the session's business_id; owner-only pages 403 for staff; `Cache-Control: no-store` |
+| `/admin/*` | founder session (code + PIN) + CSRF | 403 for owners/staff |
+| `GET /app/media/{token}` | session, same business | posters/videos/photos |
+| `GET /m/{token}` | 192-bit random token, only `public=True` assets | posters the owner chose to post on Facebook/Instagram |
+| `GET /app/social/callback` | session + OAuth `state` bound to the session | Meta page tokens stored encrypted (Fernet key from `WEB_SECRET`) |
+| `GET /privacy`, `/manifest.webmanifest`, `/sw.js`, `/static/web/*` | none | static; service worker caches only CSS/JS/icons, never pages |
 
 ## Tenant isolation
 - [x] Every customer-data row carries `business_id`; handlers filter on it
@@ -37,6 +46,14 @@ model or outside service. `[x]` = in place and tested, `[ ]` = open (owner and p
 - [x] The bot never moves money or issues refunds; approvals only notify, and the founder acts in Razorpay by hand
 - [x] Amounts are integer paise computed in code; AI and voice output is re-parsed and confirmed by the owner
 - [x] Top-ups are credited only when the paid amount is at least the price; plan state comes only from signed webhooks
+
+## Web app
+- Content-Security-Policy without inline scripts/styles, X-Frame-Options DENY, nosniff, Referrer-Policy same-origin.
+- Flash messages are signed, so crafted links can't put text on our pages. Jinja autoescape on.
+- `WEB_SECRET` (32+ chars) required in production: it keys code/session hashes, flash signatures and token encryption.
+  Rotating it logs everyone out and makes stored social tokens unreadable (owners reconnect).
+- Staff: removing a staff member revokes their sessions at once; all web actions go to `audit_log` with the actor.
+- [x] Every web login (owner or staff) is announced to the owner on WhatsApp, with how to log out everywhere.
 
 ## Abuse and cost limits
 - [x] Per-sender inbound limit: more than 30 messages a minute are dropped (`router.MAX_PER_MINUTE`)
@@ -65,8 +82,11 @@ model or outside service. `[x]` = in place and tested, `[ ]` = open (owner and p
 - [x] Message text (`MessageLog.body`) is blanked after 180 days by the daily tick; metadata stays for costs/audit.
       State this retention in the privacy notice *(before launch)*
 - [x] Customers who ask for a price list (`PRICE <code>`) and tap Yes give their own consent (`customer_request`)
-- [ ] No self-service export/delete. Requests go to the founder as tickets; write the manual steps *(before launch)*
-- [ ] Privacy notice + terms linked from onboarding *(before launch)*
+- [x] Self-service export: web app More → Download my data (CSV, formula-injection safe). [ ] Delete is still manual
+  (ticket to founder); write the steps *(before launch)*
+- [ ] Privacy notice: DRAFT at `/privacy` (English) — lawyer review, then hi/ta/te, then link from onboarding *(before launch)*
+- [ ] Uploaded photos are re-encoded (EXIF/location stripped) and stored in the DB; move to private Cloud Storage
+  when volume grows
 - [ ] Dry-run mode logs full outgoing payloads (dev only: production always has a WhatsApp token)
 
 ## AI

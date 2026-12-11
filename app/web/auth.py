@@ -22,8 +22,10 @@ router = APIRouter(tags=["web-auth"])
 
 
 def _ip(request: Request) -> str | None:
-    fwd = request.headers.get("x-forwarded-for")  # Cloud Run puts the client first
-    return (fwd.split(",")[0].strip() if fwd else (request.client.host if request.client else None)) or None
+    """Client IP for rate limits. The LAST X-Forwarded-For entry is the one Google's front end added; earlier
+    entries come from the client and can be faked."""
+    fwd = request.headers.get("x-forwarded-for")
+    return (fwd.split(",")[-1].strip() if fwd else (request.client.host if request.client else None)) or None
 
 
 def _who(db: Session, wa_id: str) -> tuple[str, Business | None, StaffUser | None] | None:
@@ -90,7 +92,7 @@ def send_code(request: Request, phone: str = Form(""), csrf: str = Form(""), lan
 @router.post("/login/code")
 def check_code(request: Request, phone: str = Form(""), code: str = Form(""), pin: str = Form(""),
                csrf: str = Form(""), lang: str = Form("en"), db: Session = Depends(get_session),
-               now: datetime = Depends(get_now)):
+               now: datetime = Depends(get_now), wa=Depends(get_wa_client)):
     wa_id = normalize_phone(phone)
     who = _who(db, wa_id) if wa_id else None
     ok = bool(wa_id) and _pre_ok(request, csrf) and security.check_code(db, wa_id, code, now)
@@ -103,6 +105,14 @@ def check_code(request: Request, phone: str = Form(""), code: str = Form(""), pi
                      error=wt("code_wrong", lang))
     role, b, staff = who
     token = security.start_session(db, role, wa_id, b.id if b else None, staff.id if staff else None, now)
+    if b is not None:  # tell the owner about every login, so a stolen code is noticed
+        from app.i18n import tr
+
+        who = staff.name if staff else "owner"
+        try:
+            Outbox(db, wa, now).notify_owner(b, tr("web_login_alert", b.language, who=who))
+        except SendFailed:
+            pass
     db.commit()
     resp = RedirectResponse("/admin" if role == "founder" else "/app", status_code=303)
     resp.set_cookie(security.COOKIE, token, httponly=True, samesite="lax", secure=_secure(),

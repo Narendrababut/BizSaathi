@@ -140,7 +140,9 @@ only the files the task needs.
   every POST, sessions as keyed hashes, login codes via AUTHENTICATION template `login_code`. Promote: offer code
   `OFFER <6 digits>` -> reply + Lead(source=promo, promotion_id) + owner alert + opt-in buttons; MARKETING template
   `promo_offer` with poster image header, 1 broadcast unit per recipient. Media stored in DB (MediaAsset; move to
-  Cloud Storage when volume grows). Video silent (add licence-free music later). 199 tests pass.
+  Cloud Storage when volume grows). Video silent (add licence-free music later). Hardening: SECURITY.md web section +
+  endpoint table, rate-limit IP = last X-Forwarded-For hop, aria-labels, pages < 100 KB, login alerts to the owner.
+  200 tests pass. Left: Promote item 4 (Boost: needs founder decision + legal check). Daily agent PAUSED.
 - Open before launch: deploy (GCP + Meta + Razorpay accounts), run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, Cloud SQL backups).
@@ -217,7 +219,7 @@ strings.py), language picked from Business.language with a switcher.
    Every web action logged with who did it.
 6. [x] Founder admin web — `/admin`: businesses, MRR, cost vs revenue, approvals, tickets, pause/resume. Founder
    login = FOUNDER_WA_ID + code + separate PIN (`FOUNDER_PIN_HASH` secret).
-7. [ ] Hardening — /security-review, bandit, pip-audit, CSP check, slow-phone test (throttled), accessibility basics,
+7. [x] Hardening — /security-review, bandit, pip-audit, CSP check, slow-phone test (throttled), accessibility basics,
    simulator + web end-to-end tests, SECURITY.md endpoint table updated, help articles for the web app.
 
 ## Weeks 14–16 plan: Promote (approved 2026-12-11; starts after web-app items 1–3; tick off in order)

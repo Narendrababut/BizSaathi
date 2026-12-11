@@ -75,6 +75,7 @@ def test_login_with_whatsapp_code(web, fake_wa):
     home = web.get("/app")
     assert home.status_code == 200 and "Sri Lakshmi Stores" in home.text and "Total due to you" in home.text
     assert "Content-Security-Policy" in home.headers and home.headers["Cache-Control"] == "no-store"
+    assert "New login" in fake_wa.texts(OWNER)[-1]
 
 
 def test_wrong_code_and_tries_limit(web, fake_wa, db):
@@ -370,3 +371,16 @@ def test_public_pages(web):
     assert "Service Worker" not in web.get("/sw.js").text and web.get("/sw.js").status_code == 200
     assert "DRAFT" in web.get("/privacy").text
     assert web.get("/static/web/app.css").status_code == 200
+
+
+def test_pages_are_light_and_ip_from_last_proxy_hop(web, fake_wa):
+    from starlette.requests import Request
+
+    from app.web.auth import _ip
+
+    login(web, fake_wa, OWNER)
+    for path in ("/app", "/app/customers", "/app/leads", "/app/promote", "/app/more"):
+        r = web.get(path)
+        assert r.status_code == 200 and len(r.content) < 100_000, path
+    req = Request({"type": "http", "headers": [(b"x-forwarded-for", b"6.6.6.6, 1.2.3.4")], "client": ("9.9.9.9", 1)})
+    assert _ip(req) == "1.2.3.4"

@@ -897,4 +897,11 @@ S: dict[str, dict[str, str]] = {
         "te": "🎯 కొత్త విచారణ! {name} (+{phone}) మీ ఆఫర్ \"{title}\" గురించి అడిగారు. ఈరోజే సంప్రదించండి.",
     },
 
+    "web_login_alert": {
+        "en": "🔐 New login to your BizSaathi web app ({who}). Not you? Open the app → More → Log out on all phones.",
+        "hi": "🔐 आपके BizSaathi वेब ऐप में नया लॉगिन ({who})। आप नहीं थे? ऐप → और → सभी फ़ोन से लॉग आउट।",
+        "ta": "🔐 உங்கள் BizSaathi வெப் ஆப்பில் புதிய உள்நுழைவு ({who}). நீங்கள் இல்லையா? ஆப் → மேலும் → எல்லா போன்களிலும் வெளியேறு.",
+        "te": "🔐 మీ BizSaathi వెబ్ యాప్‌లో కొత్త లాగిన్ ({who}). మీరు కాదా? యాప్ → మరిన్ని → అన్ని ఫోన్లలో లాగ్ అవుట్.",
+    },
+
 }

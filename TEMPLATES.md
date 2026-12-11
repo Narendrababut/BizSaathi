@@ -129,3 +129,67 @@ Sample values: `Sri Lakshmi Stores`, `Diwali sweets 10% off till Sunday.`, `1234
 
 **తెలుగు** (`te`)
 > నమస్తే! {{1}} నుండి మీ కోసం కొత్త ఆఫర్: {{2}} అడగడానికి OFFER {{3}} పంపండి. ఆఫర్లు ఆపడానికి STOP పంపండి.
+
+
+## payment_reminder_firm (Utility)
+Sample values: `Ramesh`, `Sri Lakshmi Stores`, `₹1,250`
+
+**English** (`en`)
+> Namaste {{1}}, your balance of {{3}} with {{2}} is still pending. Please pay today using Pay now, or reply to tell us when you will pay. Reply STOP to stop these reminders.
+
+- Button: URL 'Pay now' -> https://<domain>/pay/{{1}}
+- Button: Quick reply 'I have paid'
+- Button: Quick reply 'Will pay later'
+
+**हिंदी** (`hi`)
+> नमस्ते {{1}}, {{2}} का आपका बकाया {{3}} अभी बाकी है। कृपया आज Pay now से भुगतान करें, या जवाब देकर बताएँ कि कब देंगे। ये रिमाइंडर बंद करने के लिए STOP भेजें।
+
+- Button: URL 'Pay now' -> https://<domain>/pay/{{1}}
+- Button: Quick reply 'मैंने भुगतान कर दिया'
+- Button: Quick reply 'बाद में दूँगा'
+
+**தமிழ்** (`ta`)
+> வணக்கம் {{1}}, {{2}}-இல் உங்கள் நிலுவைத் தொகை {{3}} இன்னும் செலுத்தப்படவில்லை. இன்றே Pay now மூலம் செலுத்தவும், அல்லது எப்போது செலுத்துவீர்கள் என்று பதில் அனுப்பவும். நிறுத்த STOP அனுப்பவும்.
+
+- Button: URL 'Pay now' -> https://<domain>/pay/{{1}}
+- Button: Quick reply 'செலுத்திவிட்டேன்'
+- Button: Quick reply 'பிறகு செலுத்துவேன்'
+
+**తెలుగు** (`te`)
+> నమస్తే {{1}}, {{2}}లో మీ బాకీ {{3}} ఇంకా పెండింగ్‌లో ఉంది. దయచేసి ఈరోజే Pay now ద్వారా చెల్లించండి, లేదా ఎప్పుడు చెల్లిస్తారో రిప్లై ఇవ్వండి. ఈ రిమైండర్లు ఆపడానికి STOP పంపండి.
+
+- Button: URL 'Pay now' -> https://<domain>/pay/{{1}}
+- Button: Quick reply 'చెల్లించాను'
+- Button: Quick reply 'తర్వాత చెల్లిస్తాను'
+
+
+## reorder_nudge (Marketing)
+Sample values: `Ramesh`, `Sri Lakshmi Stores`
+
+**English** (`en`)
+> Namaste {{1}}! It is about time for your usual order from {{2}}. Reply here and we will keep it ready for you. Reply STOP to stop these messages.
+
+**हिंदी** (`hi`)
+> नमस्ते {{1}}! {{2}} से आपके रेगुलर सामान का समय हो गया है। यहाँ जवाब दें, हम आपके लिए तैयार रखेंगे। ये मैसेज बंद करने के लिए STOP भेजें।
+
+**தமிழ்** (`ta`)
+> வணக்கம் {{1}}! {{2}}-இல் உங்கள் வழக்கமான ஆர்டருக்கான நேரம் வந்துவிட்டது. இங்கே பதில் அனுப்புங்கள், உங்களுக்காகத் தயாராக வைப்போம். இந்தச் செய்திகளை நிறுத்த STOP அனுப்பவும்.
+
+**తెలుగు** (`te`)
+> నమస్తే {{1}}! {{2}} నుండి మీ రెగ్యులర్ ఆర్డర్ సమయం వచ్చింది. ఇక్కడ రిప్లై ఇవ్వండి, మీ కోసం సిద్ధంగా ఉంచుతాం. ఈ మెసేజ్‌లు ఆపడానికి STOP పంపండి.
+
+
+## thanks_review (Marketing)
+Sample values: `Ramesh`, `Sri Lakshmi Stores`, `https://g.page/r/sri-lakshmi/review`
+
+**English** (`en`)
+> Thank you {{1}} for your payment to {{2}}! If you like our service, please leave us a review: {{3}} Reply STOP to stop these messages.
+
+**हिंदी** (`hi`)
+> धन्यवाद {{1}}, {{2}} को भुगतान करने के लिए! हमारी सेवा पसंद आई हो तो कृपया रिव्यू दें: {{3}} ये मैसेज बंद करने के लिए STOP भेजें।
+
+**தமிழ்** (`ta`)
+> நன்றி {{1}}, {{2}}-க்கு பணம் செலுத்தியதற்கு! எங்கள் சேவை பிடித்திருந்தால் ஒரு மதிப்பாய்வு தாருங்கள்: {{3}} இந்தச் செய்திகளை நிறுத்த STOP அனுப்பவும்.
+
+**తెలుగు** (`te`)
+> ధన్యవాదాలు {{1}}, {{2}}కి చెల్లించినందుకు! మా సేవ నచ్చితే దయచేసి రివ్యూ ఇవ్వండి: {{3}} ఈ మెసేజ్‌లు ఆపడానికి STOP పంపండి.

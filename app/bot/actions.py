@@ -21,8 +21,9 @@ def in_quiet_hours(now: datetime) -> bool:
 
 
 def send_payment_reminder(session: Session, ob: Outbox, business: Business, contact: Contact,
-                          now: datetime, promise_id: int | None = None) -> str:
-    """Returns 'sent', 'scheduled' (quiet hours) or a reason key for reason_text()."""
+                          now: datetime, promise_id: int | None = None, firm: bool = False) -> str:
+    """Returns 'sent', 'scheduled' (quiet hours) or a reason key for reason_text().
+    firm=True uses the firmer second-reminder template (automatic reminders, broken promises)."""
     if not contact.wa_id:
         return "no_number"
     if contact.opted_out_at:
@@ -35,7 +36,8 @@ def send_payment_reminder(session: Session, ob: Outbox, business: Business, cont
     if bal <= 0:
         return "no_dues"
     if in_quiet_hours(now):
-        payload = {"contact_id": contact.id, **({"promise_id": promise_id} if promise_id else {})}
+        payload = {"contact_id": contact.id, **({"promise_id": promise_id} if promise_id else {}),
+                   **({"firm": True} if firm else {})}
         schedule(session, business, "customer_reminder", quiet_adjust(now), payload)
         return "scheduled"
     allowed, notice = plans.consume(session, business, "reminder", now)
@@ -43,10 +45,12 @@ def send_payment_reminder(session: Session, ob: Outbox, business: Business, cont
         return notice or "limit_reached"
     link = create_paylink(session, business, contact, bal)
     ob.template(
-        contact.wa_id, "payment_reminder", [contact.name, business.name or "your shop", format_inr(bal)],
+        contact.wa_id, "payment_reminder_firm" if firm else "payment_reminder",
+        [contact.name, business.name or "your shop", format_inr(bal)],
         business.id, contact.language, url_suffix=link.token,
         quick_replies=[f"paid:{link.token}", f"later:{link.token}"],
     )
+    contact.last_reminded_at = now
     usage_notice(session, ob, business, notice, now)
     return "sent"
 

@@ -11,6 +11,7 @@ from sqlalchemy import (
     Text,
     TypeDecorator,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -64,6 +65,12 @@ class Business(Base):
     price_list_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     pending: Mapped[dict | None] = mapped_column(JSON)  # command waiting for the owner to pick a customer
     last_summary_on: Mapped[date | None] = mapped_column(Date)
+    # growth automations (owner switches them on in Settings)
+    review_url: Mapped[str | None] = mapped_column(String(300))  # Google review link sent in thank-you messages
+    auto_remind: Mapped[bool] = mapped_column(default=False, server_default=false())  # gentle -> firm -> call
+    thanks_on: Mapped[bool] = mapped_column(default=False, server_default=false())  # thank-you + review request
+    last_growth_on: Mapped[date | None] = mapped_column(Date)  # daily growth run (festivals, reminders, ...)
+    last_weekly_on: Mapped[date | None] = mapped_column(Date)  # weekly "what worked" summary
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
@@ -82,6 +89,10 @@ class Contact(Base):
     opted_in_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     opt_in_source: Mapped[str | None] = mapped_column(String(20))  # owner_attested | contact_card | self
     opted_out_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    last_reminded_at: Mapped[datetime | None] = mapped_column(UTCDateTime)  # last payment reminder sent
+    remind_level: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # auto: 0 gentle 1 firm 2 call
+    last_thanked_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    last_reorder_at: Mapped[datetime | None] = mapped_column(UTCDateTime)  # last "your usual order?" message
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
     @property
@@ -205,12 +216,13 @@ class Lead(Base):
     name: Mapped[str] = mapped_column(String(80))
     wa_id: Mapped[str] = mapped_column(String(20))
     note: Mapped[str | None] = mapped_column(String(300))
-    source: Mapped[str] = mapped_column(String(20), default="manual")  # manual (ads / Instagram later)
+    source: Mapped[str] = mapped_column(String(20), default="manual")  # manual | pricelist | promo | referral
     status: Mapped[str] = mapped_column(String(10), default="open", index=True)  # open | won | lost
     next_follow_up: Mapped[datetime | None] = mapped_column(UTCDateTime)
     contact_id: Mapped[int | None] = mapped_column(ForeignKey("contacts.id"))
     promotion_id: Mapped[int | None] = mapped_column(ForeignKey("promotions.id"), index=True)
     closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    referred_by: Mapped[str | None] = mapped_column(String(20))  # wa_id of the customer who shared the offer
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
@@ -392,6 +404,7 @@ class Promotion(Base):
     video_id: Mapped[int | None] = mapped_column(ForeignKey("media_assets.id"))
     sent_count: Mapped[int] = mapped_column(Integer, default=0)
     posted: Mapped[list] = mapped_column(JSON, default=list)  # ["facebook", "instagram"]
+    festival: Mapped[str | None] = mapped_column(String(24))  # drafted automatically for this festival (key:year)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
 
 

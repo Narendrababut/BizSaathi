@@ -16,12 +16,13 @@ from app.billing import plans
 from app.billing import service as billing
 from app.billing.costs import WA_PAISE
 from app.billing.provider import get_provider
+from app.bot import growth as growth_bot
 from app.bot import pricelist, sending
 from app.bot.actions import reason_text, send_payment_reminder, usage_notice
 from app.bot.outbox import Outbox
 from app.dates import IST, ist_today, to_ist
 from app.db import get_session
-from app.engines import bills, credit, leads
+from app.engines import bills, credit, growth, leads
 from app.i18n import SUPPORTED
 from app.models import Bill, Contact, Lead, LedgerEntry, PaymentPromise, StaffUser, WebSession
 from app.money import format_inr, parse_amount
@@ -30,6 +31,7 @@ from app.whatsapp.webhook import get_wa_client
 
 router = APIRouter(prefix="/app", tags=["web"])
 UPI_RX = re.compile(r"^[\w.\-]{2,256}@[a-zA-Z]{2,64}$")
+REVIEW_RX = re.compile(r"^https://[\w.\-]+\.[a-z]{2,}(/[\w\-./?=&%#+~]*)?$", re.IGNORECASE)  # no spaces/quotes
 
 
 async def shop_post(v: Viewer = Depends(csrf_ok)) -> Viewer:
@@ -79,7 +81,8 @@ def dashboard(request: Request, v: Viewer = Depends(shop_viewer), db: Session = 
     won_month = db.scalar(select(func.count(Lead.id)).where(
         Lead.business_id == b.id, Lead.status == "won",
         Lead.closed_at >= datetime.combine(month_start, time(0), IST))) or 0
-    ctx = {"follow": follow, "new_week": new_week, "won_month": won_month, "open_count": len(open_leads)}
+    ctx = {"follow": follow, "new_week": new_week, "won_month": won_month, "open_count": len(open_leads),
+           "actions": growth.today_actions(db, b, now, v.is_owner)}
     if v.is_owner:
         all_dues = credit.dues(db, b, now)
         buckets = {"0_30": 0, "31_60": 0, "60": 0}
@@ -100,7 +103,8 @@ def dashboard(request: Request, v: Viewer = Depends(shop_viewer), db: Session = 
         ctx.update(total=sum(d.balance for d in all_dues), owing=len(all_dues), buckets=buckets,
                    collected_today=collected_today, collected_month=collected_month,
                    promises=[(p, db.get(Contact, p.contact_id)) for p in promises[:5]],
-                   oldest=[(d, (today - d.oldest_unpaid).days) for d in oldest])
+                   oldest=[(d, (today - d.oldest_unpaid).days) for d in oldest],
+                   reorders=growth.reorder_due(db, b, now)[:5])
     return render(request, "dashboard.html", v, tab="home", **ctx)
 
 
@@ -180,6 +184,22 @@ def customer_remind(contact_id: int, v: Viewer = Depends(shop_post), db: Session
     db.commit()
     msg = {"sent": v.t("reminder_sent"), "scheduled": v.t("reminder_scheduled")}.get(res) or reason_text(res, c, v.lang)
     raise back(f"/app/customers/{c.id}", msg)
+
+
+@router.post("/customers/{contact_id}/reorder")
+def customer_reorder(contact_id: int, v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
+                     now: datetime = Depends(get_now), wa=Depends(get_wa_client)):
+    """'Your usual order?' to a regular customer (marketing message: 1 promotional message from the plan)."""
+    c = _contact(db, v, contact_id)
+    res = growth_bot.send_reorder(db, Outbox(db, wa, now), v.business, c, now)
+    audit(db, v, "reorder", f"{c.name}: {res}", now)
+    db.commit()
+    if res == "sent":
+        raise back("/app", v.t("reorder_sent", name=c.name))
+    from app.i18n import tr
+
+    _, limit = plans.usage(db, v.business, "broadcast", now)
+    raise back("/app", tr(res, v.lang, name=c.name.split()[0], limit=limit))
 
 
 @router.post("/customers/{contact_id}/phone")
@@ -306,8 +326,8 @@ def price_list_save(text: str = Form(""), v: Viewer = Depends(shop_post), db: Se
     raise back("/app/pricelist", v.t("saved"))
 
 
-def confirm_page(request, v, db, now, title: str, action: str, back_to: str):
-    a = sending.broadcast_allowance(db, v.business, now)
+def confirm_page(request, v, db, now, title: str, action: str, back_to: str, only: set[int] | None = None):
+    a = sending.broadcast_allowance(db, v.business, now, only)
     if a.reason:
         from app.i18n import tr
 
@@ -344,7 +364,7 @@ def price_list_send(v: Viewer = Depends(owner_post), db: Session = Depends(get_s
 def lead_list(request: Request, v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session),
               now: datetime = Depends(get_now)):
     rows = leads.open_leads(db, v.business)
-    return render(request, "leads.html", v, tab="leads", rows=rows, now=now, to_ist=to_ist,
+    return render(request, "leads.html", v, tab="leads", rows=rows, now=now, to_ist=to_ist, cold=growth.is_cold,
                   tomorrow=(ist_today(now) + timedelta(days=1)).isoformat())
 
 
@@ -441,12 +461,17 @@ def settings_page(request: Request, v: Viewer = Depends(owner_viewer)):
 
 @router.post("/settings")
 def settings_save(request: Request, name: str = Form(""), city: str = Form(""), upi: str = Form(""),
-                  language: str = Form("en"), v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
+                  language: str = Form("en"), review_url: str = Form(""), auto_remind: str = Form(""),
+                  thanks_on: str = Form(""), v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
                   now: datetime = Depends(get_now)):
     b = v.business
-    upi = upi.strip()
+    upi, review_url = upi.strip(), review_url.strip()
     if upi and not UPI_RX.match(upi):
         return render(request, "settings.html", v, tab="more", error=v.t("upi_id"))
+    if review_url and not REVIEW_RX.match(review_url):
+        return render(request, "settings.html", v, tab="more", error=v.t("review_link"))
+    b.review_url = review_url or None
+    b.auto_remind, b.thanks_on = bool(auto_remind), bool(thanks_on and review_url)
     b.name = name.strip()[:120] or b.name
     b.city = city.strip()[:80] or b.city
     b.upi_vpa = upi or b.upi_vpa

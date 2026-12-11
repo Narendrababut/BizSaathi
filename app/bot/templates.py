@@ -111,5 +111,57 @@ TEMPLATES: dict[str, Template] = {
         },
         header="IMAGE (the offer poster)",
     ),
+    # Second automatic reminder (auto_remind), sent 7 days after the gentle one if nothing was paid.
+    "payment_reminder_firm": Template(
+        "UTILITY",
+        {
+            "en": "Namaste {{1}}, your balance of {{3}} with {{2}} is still pending. Please pay today using Pay now, "
+                  "or reply to tell us when you will pay. Reply STOP to stop these reminders.",
+            "hi": "नमस्ते {{1}}, {{2}} का आपका बकाया {{3}} अभी बाकी है। कृपया आज Pay now से भुगतान करें, "
+                  "या जवाब देकर बताएँ कि कब देंगे। ये रिमाइंडर बंद करने के लिए STOP भेजें।",
+            "ta": "வணக்கம் {{1}}, {{2}}-இல் உங்கள் நிலுவைத் தொகை {{3}} இன்னும் செலுத்தப்படவில்லை. இன்றே Pay now மூலம் "
+                  "செலுத்தவும், அல்லது எப்போது செலுத்துவீர்கள் என்று பதில் அனுப்பவும். நிறுத்த STOP அனுப்பவும்.",
+            "te": "నమస్తే {{1}}, {{2}}లో మీ బాకీ {{3}} ఇంకా పెండింగ్‌లో ఉంది. దయచేసి ఈరోజే Pay now ద్వారా చెల్లించండి, "
+                  "లేదా ఎప్పుడు చెల్లిస్తారో రిప్లై ఇవ్వండి. ఈ రిమైండర్లు ఆపడానికి STOP పంపండి.",
+        },
+        buttons={
+            "en": ["URL 'Pay now' -> https://<domain>/pay/{{1}}", "Quick reply 'I have paid'",
+                   "Quick reply 'Will pay later'"],
+            "hi": ["URL 'Pay now' -> https://<domain>/pay/{{1}}", "Quick reply 'मैंने भुगतान कर दिया'",
+                   "Quick reply 'बाद में दूँगा'"],
+            "ta": ["URL 'Pay now' -> https://<domain>/pay/{{1}}", "Quick reply 'செலுத்திவிட்டேன்'",
+                   "Quick reply 'பிறகு செலுத்துவேன்'"],
+            "te": ["URL 'Pay now' -> https://<domain>/pay/{{1}}", "Quick reply 'చెల్లించాను'",
+                   "Quick reply 'తర్వాత చెల్లిస్తాను'"],
+        },
+    ),
+    # Regular customer due for their usual purchase (owner taps Send in the web app).
+    "reorder_nudge": Template(
+        "MARKETING",
+        {
+            "en": "Namaste {{1}}! It is about time for your usual order from {{2}}. Reply here and we will keep it "
+                  "ready for you. Reply STOP to stop these messages.",
+            "hi": "नमस्ते {{1}}! {{2}} से आपके रेगुलर सामान का समय हो गया है। यहाँ जवाब दें, हम आपके लिए तैयार रखेंगे। "
+                  "ये मैसेज बंद करने के लिए STOP भेजें।",
+            "ta": "வணக்கம் {{1}}! {{2}}-இல் உங்கள் வழக்கமான ஆர்டருக்கான நேரம் வந்துவிட்டது. இங்கே பதில் அனுப்புங்கள், "
+                  "உங்களுக்காகத் தயாராக வைப்போம். இந்தச் செய்திகளை நிறுத்த STOP அனுப்பவும்.",
+            "te": "నమస్తే {{1}}! {{2}} నుండి మీ రెగ్యులర్ ఆర్డర్ సమయం వచ్చింది. ఇక్కడ రిప్లై ఇవ్వండి, మీ కోసం సిద్ధంగా "
+                  "ఉంచుతాం. ఈ మెసేజ్‌లు ఆపడానికి STOP పంపండి.",
+        },
+    ),
+    # After a payment, at most once in 30 days per customer, only if the owner switched it on and set a review link.
+    "thanks_review": Template(
+        "MARKETING",
+        {
+            "en": "Thank you {{1}} for your payment to {{2}}! If you like our service, please leave us a review: {{3}} "
+                  "Reply STOP to stop these messages.",
+            "hi": "धन्यवाद {{1}}, {{2}} को भुगतान करने के लिए! हमारी सेवा पसंद आई हो तो कृपया रिव्यू दें: {{3}} "
+                  "ये मैसेज बंद करने के लिए STOP भेजें।",
+            "ta": "நன்றி {{1}}, {{2}}-க்கு பணம் செலுத்தியதற்கு! எங்கள் சேவை பிடித்திருந்தால் ஒரு மதிப்பாய்வு "
+                  "தாருங்கள்: {{3}} இந்தச் செய்திகளை நிறுத்த STOP அனுப்பவும்.",
+            "te": "ధన్యవాదాలు {{1}}, {{2}}కి చెల్లించినందుకు! మా సేవ నచ్చితే దయచేసి రివ్యూ ఇవ్వండి: {{3}} "
+                  "ఈ మెసేజ్‌లు ఆపడానికి STOP పంపండి.",
+        },
+    ),
 
 }

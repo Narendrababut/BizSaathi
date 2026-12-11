@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.billing import plans
 from app.billing.service import price_label
+from app.bot import growth
 from app.bot.actions import send_payment_reminder
 from app.bot.outbox import Outbox, Sender
 from app.bot.owner import promise_due_lines, summary_text
@@ -42,6 +43,7 @@ class TickResult:
     nudges: int = 0
     brief: bool = False
     purged: int = 0
+    growth: int = 0
 
 
 def run_tick(session: Session, sender: Sender, now: datetime) -> TickResult:
@@ -62,6 +64,7 @@ def run_tick(session: Session, sender: Sender, now: datetime) -> TickResult:
     out.nudges = _billing_nudges(session, ob, now)
     out.brief = send_daily_brief(session, ob, now)
     out.purged = purge_old_bodies(session, now)
+    out.growth = growth.run_daily(session, ob, now)
     if to_ist(now).hour >= SUMMARY_HOUR:
         out.summaries = _daily_summaries(session, ob, now)
     return out
@@ -78,7 +81,8 @@ def _run_job(session: Session, ob: Outbox, job: ScheduledJob, now: datetime) -> 
             promise = session.get(PaymentPromise, promise_id)
             if promise is None or promise.status != "open":
                 return
-        result = send_payment_reminder(session, ob, business, contact, now, promise_id)
+        result = send_payment_reminder(session, ob, business, contact, now, promise_id,
+                                       firm=bool(job.payload.get("firm")))
         if result in ("limit_reached", "plan_expired", "account_paused"):
             ob.notify_owner(business, tr(result, business.language))
         elif result not in ("sent", "scheduled", "no_dues"):
@@ -89,6 +93,8 @@ def _run_job(session: Session, ob: Outbox, job: ScheduledJob, now: datetime) -> 
             note = f": {lead.note}" if lead.note else ""
             ob.notify_owner(business, tr("lead_due", business.language, name=lead.name, phone=lead.wa_id, note=note))
             lead.next_follow_up = None
+    elif job.kind == "lead_nudge":
+        growth.run_reply_nudge(session, ob, business, job.payload)
     else:
         raise ValueError(f"unknown job kind {job.kind}")
 

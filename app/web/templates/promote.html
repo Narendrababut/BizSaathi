@@ -4,7 +4,8 @@
 <form method="post" action="/app/promote" enctype="multipart/form-data" class="card">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <h2>📣 {{ t('new_offer') }}</h2>
-  <label for="ptitle">{{ t('offer_title') }}</label><input id="ptitle" name="title" required maxlength="80">
+  {% if prefill %}<p class="mut small">{{ t('winback_help') }}</p>{% endif %}
+  <label for="ptitle">{{ t('offer_title') }}</label><input id="ptitle" name="title" required maxlength="80" value="{{ prefill }}">
   <label for="pdetails">{{ t('offer_details') }}</label><textarea id="pdetails" name="details" maxlength="500"></textarea>
   <label for="pphoto">{{ t('photo') }}</label><input id="pphoto" type="file" name="photo" accept="image/jpeg,image/png,image/webp">
   <label for="plang">{{ t('language') }}</label>

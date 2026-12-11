@@ -7,7 +7,9 @@
   <div class="stat"><span class="mut small">{{ t('res_enquiries') }}</span><b>{{ res.enquiries }}</b></div>
   <div class="stat"><span class="mut small">{{ t('res_won') }}</span><b>{{ res.won }}</b></div>
   <div class="stat"><span class="mut small">{{ t('res_sales') }}</span><b class="pd">{{ inr(res.sales) }}</b></div>
-</div></div>
+</div>
+{% if res.referrals %}<p class="small">👫 {{ t('res_referrals', n=res.referrals) }}</p>{% endif %}
+</div>
 {% if tokens.poster %}
 <div class="card preview">
   <img src="/app/media/{{ tokens.poster }}" alt="{{ p.title }}">
@@ -21,6 +23,7 @@
 </div>
 <div class="card">
   <a class="btn block" href="/app/promote/{{ p.id }}/send">📩 {{ t('send_to_customers') }}</a>
+  {% if lapsed %}<a class="btn alt block" href="/app/promote/{{ p.id }}/send?aud=lapsed30">💤 {{ t('send_winback', n=lapsed) }}</a>{% endif %}
   {% if link %}<p class="small">{{ t('offer_link') }}<br><code>{{ link }}</code></p>{% endif %}
   {% if social_on %}
     {% for net, label in (('facebook', t('post_facebook')), ('instagram', t('post_instagram'))) %}

@@ -1,16 +1,18 @@
 """Lead engine: enquiries -> follow-up reminders to the owner -> won (becomes a Contact) or lost.
 Leads never get messages from us: only the owner contacts them. Tenant-scoped by business_id."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.dates import quiet_adjust
 from app.engines import credit
 from app.engines.schedule import cancel_jobs, schedule
 from app.models import Business, Contact, Lead, utcnow
 
 KIND = "lead_followup"
+REPLY_NUDGE = timedelta(hours=2)  # owner reminded to answer a new WhatsApp enquiry (bot/growth.run_reply_nudge)
 
 
 def open_leads(session: Session, business: Business) -> list[Lead]:
@@ -57,3 +59,10 @@ def close(session: Session, business: Business, lead: Lead, status: str, now: da
         contact = credit.create_contact(session, business, lead.name, lead.wa_id, "owner_attested")
     lead.contact_id = contact.id
     return contact
+
+
+def schedule_reply_nudge(session: Session, business: Business, lead: Lead, now: datetime) -> None:
+    """Fast replies win enquiries: 2 hours after one arrives on WhatsApp, remind the owner unless they have
+    planned a follow-up or closed it by then."""
+    schedule(session, business, "lead_nudge", quiet_adjust(now + REPLY_NUDGE),
+             {"lead_id": lead.id, "follow": lead.next_follow_up.timestamp() if lead.next_follow_up else None})

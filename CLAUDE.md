@@ -32,7 +32,12 @@ only the files the task needs.
   `pages.py` dashboard/customers/bills/pricelist/leads/plan/settings/staff/export, `promote.py`, `admin.py` (founder),
   `public.py` manifest/sw/privacy/security headers, `strings.py` web text (4 languages), `templates/`, `static/`
 - `app/promote/` — `media.py` posters (Pillow + Noto fonts) and MP4 (imageio-ffmpeg), `social.py` Facebook/Instagram
-- `app/bot/sending.py` — broadcast + bill-sending rules shared by bot and web; `app/bot/offers.py` — `OFFER <code>`
+- `app/bot/sending.py` — broadcast + bill-sending rules shared by bot and web (`only=` audience filter);
+  `app/bot/offers.py` — `OFFER <code> [ref]` (+ referral share link, promo code generator)
+- `app/engines/growth.py` — read-only: lapsed (win-back), reorder_due (buying rhythm), is_cold, week numbers,
+  today_actions; `app/engines/festivals.py` — festival dates (RECHECK EVERY DECEMBER);
+  `app/bot/growth.py` — daily run 10-20 h IST from tick (festival drafts, auto reminders gentle->firm->call,
+  thank-you+review, reorder alert, Sunday weekly summary), send_reorder, lead reply nudge (job `lead_nudge`)
 - `AGENT.md` — charter for the daily product agent (ethics rules, approval gates, PR template)
 - `SECURITY.md` — release checklist + open security/DPDP items
 - `app/main.py` — FastAPI app, `/health`; routers: webhook, `/pay/{token}`, `/internal/tick`
@@ -143,6 +148,11 @@ only the files the task needs.
   Cloud Storage when volume grows). Video silent (add licence-free music later). Hardening: SECURITY.md web section +
   endpoint table, rate-limit IP = last X-Forwarded-For hop, aria-labels, pages < 100 KB, login alerts to the owner.
   200 tests pass. Left: Promote item 4 (Boost: needs founder decision + legal check). Daily agent PAUSED.
+- 2026-12-11: Growth automations (founder asked for all nine): win-back audience on offers, usual-order nudges
+  (template reorder_nudge), thank-you + review (thanks_review, opt-in setting + review link), festival drafts,
+  referral share links (keyed-hash ref code, Lead.referred_by), 2-hour enquiry reply nudge + "going cold",
+  escalating auto reminders (payment_reminder_firm; Settings switch, off by default), Today's top actions on the
+  dashboard, Sunday weekly summary. Migration 4aa5c8ee1e7b. 3 new templates need Meta approval. Help article 13.
 - Open before launch: deploy (GCP + Meta + Razorpay accounts), run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, Cloud SQL backups).

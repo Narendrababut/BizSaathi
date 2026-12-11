@@ -54,6 +54,11 @@ model or outside service. `[x]` = in place and tested, `[ ]` = open (owner and p
   Rotating it logs everyone out and makes stored social tokens unreadable (owners reconnect).
 - Staff: removing a staff member revokes their sessions at once; all web actions go to `audit_log` with the actor.
 - [x] Every web login (owner or staff) is announced to the owner on WhatsApp, with how to log out everywhere.
+- Referral codes (`OFFER <code> <ref>`) are 6 hex chars of a keyed hash (`WEB_SECRET`) of the sharer's number: they
+  reveal nothing about the sharer, and a guessed or wrong code only leaves the enquiry untagged.
+- Growth sends (auto reminders, thank-you, usual order, win-back offers) use the same consent, plan limits, pause and
+  quiet-hours checks as manual sends; auto reminders and thank-yous are off until the owner switches them on. The
+  review link is limited to https URLs without spaces or quotes.
 
 ## Abuse and cost limits
 - [x] Per-sender inbound limit: more than 30 messages a minute are dropped (`router.MAX_PER_MINUTE`)

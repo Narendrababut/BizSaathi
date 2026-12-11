@@ -33,7 +33,8 @@ class Allowance:
     limit: int
 
 
-def broadcast_allowance(session: Session, b: Business, now: datetime) -> Allowance:
+def broadcast_allowance(session: Session, b: Business, now: datetime, only: set[int] | None = None) -> Allowance:
+    """only: limit to these contact ids (e.g. win-back: customers who stopped coming)."""
     used, limit = plans.usage(session, b, "broadcast", now)
     left = max(limit - used, 0)
     if in_quiet_hours(now):
@@ -47,16 +48,18 @@ def broadcast_allowance(session: Session, b: Business, now: datetime) -> Allowan
     if left == 0:
         return Allowance("broadcast_limit", [], 0, left, limit)
     recipients = broadcast_recipients(session, b)
+    if only is not None:
+        recipients = [c for c in recipients if c.id in only]
     if not recipients:
         return Allowance("broadcast_no_customers", [], 0, left, limit)
     return Allowance(None, recipients, min(len(recipients), left), left, limit)
 
 
 def broadcast(session: Session, ob: Outbox, b: Business, now: datetime, template: str,
-              params_for, image: tuple[bytes, str] | None = None) -> int:
+              params_for, image: tuple[bytes, str] | None = None, only: set[int] | None = None) -> int:
     """Send a marketing template to opted-in customers, one broadcast unit each. params_for(contact) -> params.
     Returns how many were sent. Caller has already shown the count and cost and got the owner's yes."""
-    a = broadcast_allowance(session, b, now)
+    a = broadcast_allowance(session, b, now, only)
     if a.reason:
         return 0
     sent = 0

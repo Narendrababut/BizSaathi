@@ -12,10 +12,11 @@ from sqlalchemy.orm import Session
 from app.ai.claude import AIError, write_offer
 from app.ai.claude import get_ai as _get_ai
 from app.billing import plans
-from app.bot import sending
+from app.bot import offers, sending
 from app.bot.outbox import Outbox
 from app.config import get_settings
 from app.db import get_session
+from app.engines import growth
 from app.i18n import SUPPORTED
 from app.models import Bill, Lead, LedgerEntry, MediaAsset, Promotion, SocialAccount
 from app.promote import media, social
@@ -26,6 +27,12 @@ from app.whatsapp.webhook import get_wa_client
 
 router = APIRouter(prefix="/app", tags=["promote"])
 RESULT_DAYS = 14
+AUDIENCES = {"all": None, "lapsed30": 30, "lapsed60": 60}  # win-back: customers who stopped coming
+
+
+def _only(db: Session, v: Viewer, now: datetime, aud: str) -> set[int] | None:
+    days = AUDIENCES.get(aud)
+    return None if days is None else {c.id for c in growth.lapsed(db, v.business, now, days)}
 
 
 def get_ai():
@@ -38,13 +45,6 @@ def _promo(db: Session, v: Viewer, promo_id: int) -> Promotion:
     if p is None or p.business_id != v.business.id:
         raise HTTPException(404, v.t("not_found"))
     return p
-
-
-def _new_code(db: Session) -> str:
-    while True:
-        code = f"{secrets.randbelow(900_000) + 100_000}"
-        if not db.scalar(select(Promotion.id).where(Promotion.code == code)):
-            return code
 
 
 def _asset(db: Session, business_id: int, kind: str, mime: str, data: bytes, now: datetime) -> MediaAsset:
@@ -74,14 +74,17 @@ def results(db: Session, p: Promotion) -> dict:
                 LedgerEntry.kind == "credit", LedgerEntry.bill_id.is_(None),
                 LedgerEntry.created_at >= start, LedgerEntry.created_at < end)) or 0)
     return {"sent": p.sent_count, "enquiries": len(lead_rows),
+            "referrals": sum(1 for lead in lead_rows if lead.referred_by),
             "won": sum(1 for lead in lead_rows if lead.status == "won"), "sales": sales}
 
 
 @router.get("/promote")
-def promote_home(request: Request, v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session)):
+def promote_home(request: Request, winback: int = 0, v: Viewer = Depends(owner_viewer),
+                 db: Session = Depends(get_session)):
     rows = db.scalars(select(Promotion).where(Promotion.business_id == v.business.id)
                       .order_by(Promotion.id.desc()).limit(30)).all()
-    return render(request, "promote.html", v, tab="promote", rows=[(p, results(db, p)) for p in rows])
+    return render(request, "promote.html", v, tab="promote", rows=[(p, results(db, p)) for p in rows],
+                  prefill=v.t("winback_title") if winback else "")
 
 
 @router.post("/promote")
@@ -104,7 +107,7 @@ async def promote_create(request: Request, title: str = Form(...), details: str 
             text = write_offer(ai, b.name or "", title, details, lang, plans.meter_for(db, b, now))
         except AIError:
             pass  # the plain text above is fine; the owner edits it anyway
-    p = Promotion(business_id=b.id, code=_new_code(db), title=title, text=text[:600], language=lang,
+    p = Promotion(business_id=b.id, code=offers.new_code(db), title=title, text=text[:600], language=lang,
                   photo_id=photo_id, created_at=now)
     db.add(p)
     db.flush()
@@ -142,14 +145,15 @@ def promote_make(promo_id: int, title: str = Form(...), text: str = Form(...), v
 
 @router.get("/promote/{promo_id}")
 def promote_detail(request: Request, promo_id: int, v: Viewer = Depends(owner_viewer),
-                   db: Session = Depends(get_session)):
+                   db: Session = Depends(get_session), now: datetime = Depends(get_now)):
     p = _promo(db, v, promo_id)
     tokens = {k: (db.get(MediaAsset, getattr(p, f"{k}_id")).token if getattr(p, f"{k}_id") else None)
               for k in ("poster", "story", "video")}
     accounts = {a.network: a for a in db.scalars(select(SocialAccount).where(
         SocialAccount.business_id == v.business.id))}
     return render(request, "promo.html", v, tab="promote", p=p, tokens=tokens, link=enquiry_link(p.code),
-                  res=results(db, p), accounts=accounts, social_on=social.enabled())
+                  res=results(db, p), accounts=accounts, social_on=social.enabled(),
+                  lapsed=len(growth.lapsed(db, v.business, now)))
 
 
 @router.get("/media/{token}")
@@ -163,24 +167,27 @@ def owner_media(token: str, download: int = 0, v: Viewer = Depends(owner_viewer)
 
 
 @router.get("/promote/{promo_id}/send")
-def promote_send_confirm(request: Request, promo_id: int, v: Viewer = Depends(owner_viewer),
+def promote_send_confirm(request: Request, promo_id: int, aud: str = "all", v: Viewer = Depends(owner_viewer),
                          db: Session = Depends(get_session), now: datetime = Depends(get_now)):
     p = _promo(db, v, promo_id)
-    return confirm_page(request, v, db, now, p.title, f"/app/promote/{p.id}/send", f"/app/promote/{p.id}")
+    aud = aud if aud in AUDIENCES else "all"
+    return confirm_page(request, v, db, now, p.title, f"/app/promote/{p.id}/send?aud={aud}", f"/app/promote/{p.id}",
+                        only=_only(db, v, now, aud))
 
 
 @router.post("/promote/{promo_id}/send")
-def promote_send(promo_id: int, v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
-                 now: datetime = Depends(get_now), wa=Depends(get_wa_client)):
+def promote_send(promo_id: int, aud: str = "all", v: Viewer = Depends(owner_post),
+                 db: Session = Depends(get_session), now: datetime = Depends(get_now), wa=Depends(get_wa_client)):
     p = _promo(db, v, promo_id)
     if not p.poster_id:
         raise back(f"/app/promote/{p.id}/edit")
     poster = db.get(MediaAsset, p.poster_id).data
     flat = " ".join(p.text.split())[:700]
     sent = sending.broadcast(db, Outbox(db, wa, now), v.business, now, "promo_offer",
-                             lambda c: [v.business.name or "", flat, p.code], image=(poster, "offer.png"))
+                             lambda c: [v.business.name or "", flat, p.code], image=(poster, "offer.png"),
+                             only=_only(db, v, now, aud))
     p.sent_count += sent
-    audit(db, v, "promo_send", f"{p.title}: {sent}", now)
+    audit(db, v, "promo_send", f"{p.title} ({aud}): {sent}", now)
     db.commit()
     raise back(f"/app/promote/{p.id}", v.t("sent_count", count=sent))
 

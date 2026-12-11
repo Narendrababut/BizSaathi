@@ -70,6 +70,7 @@ def handle_request(session: Session, ob: Outbox, inbound, hint: str | None) -> b
                          parse_when("tomorrow", ob.now))
         lead.source = "pricelist"
         ob.notify_owner(b, tr("pl_new_lead", b.language, name=lead.name, phone=inbound.wa_id))
+        leads.schedule_reply_nudge(session, b, lead, ob.now)
     ob.buttons(inbound.wa_id, tr("pl_subscribe_q", lang, shop=shop),
                [(f"plsub:{code}", tr("pl_yes_btn", lang)), (f"plno:{code}", tr("pl_no_btn", lang))], b.id)
     return True

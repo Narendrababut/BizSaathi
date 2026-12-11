@@ -217,8 +217,9 @@ def test_trial_nudges_once_a_day(ready):
         before = len(ready.wa.to(OWNER))
         run_tick(ready.db, ready.wa, NOW + timedelta(days=days, hours=hours))
         new = ready.wa.to(OWNER)[before:]
-        return [m["text"]["body"] if m["type"] == "text" else m["template"]["components"][0]["parameters"][0]["text"]
-                for m in new]
+        texts = [m["text"]["body"] if m["type"] == "text" else m["template"]["components"][0]["parameters"][0]["text"]
+                 for m in new]
+        return [t for t in texts if not t.startswith("🪔")]  # festival offer drafts (test_growth) also start 20 Dec
 
     assert tick(10) == []
     day11 = tick(11)

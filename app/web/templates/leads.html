@@ -2,8 +2,8 @@
 {% block content %}
 <div class="card">
 {% if rows %}<ul class="list">
-{% for l in rows %}<li><span><b>{{ l.name }}</b>{% if l.next_follow_up and l.next_follow_up <= now %} <span class="tag due">{{ t('lead_due') }}</span>{% endif %}<br>
-<span class="mut small">{{ l.note or '' }} · {{ t('source') }}: {{ t('src_' + (l.source if l.source in ('manual','pricelist','promo') else 'manual')) }}{% if l.next_follow_up %} · {{ to_ist(l.next_follow_up).strftime('%d %b') }}{% endif %}</span><br>
+{% for l in rows %}<li><span><b>{{ l.name }}</b>{% if cold(l, now) %} <span class="tag due">🥶 {{ t('going_cold') }}</span>{% elif l.next_follow_up and l.next_follow_up <= now %} <span class="tag due">{{ t('lead_due') }}</span>{% endif %}<br>
+<span class="mut small">{{ l.note or '' }} · {{ t('source') }}: {{ t('src_' + (l.source if l.source in ('manual','pricelist','promo','referral') else 'manual')) }}{% if l.next_follow_up %} · {{ to_ist(l.next_follow_up).strftime('%d %b') }}{% endif %}</span><br>
 <a class="btn alt small" href="https://wa.me/{{ l.wa_id }}">{{ t('chat') }}</a>
 <form method="post" action="/app/leads/{{ l.id }}/close" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="status" value="won"><button class="small">✅ {{ t('won') }}</button></form>
 <form method="post" action="/app/leads/{{ l.id }}/close" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="status" value="lost"><button class="bad small">✖ {{ t('lost') }}</button></form>

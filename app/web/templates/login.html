@@ -84,5 +84,6 @@
   {% endif %}
   <p class="small center">{% for code, name in LANGS %}<a href="/{{ 'signup' if step == 'signup' else 'login' }}?lang={{ code }}">{{ name }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>
   <p class="small center"><a href="/privacy">{{ t('privacy') }}</a></p>
+  {% include "_contact.html" %}
 </div>
 {% endblock %}

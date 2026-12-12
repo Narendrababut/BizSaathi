@@ -20,6 +20,22 @@ templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 templates.env.globals.update(inr=format_inr, LANGS=[(code, NAMES[code]) for code in SUPPORTED])
 
 
+def support_contact() -> dict | None:
+    """BizSaathi's own help email/phone from settings (SUPPORT_EMAIL, SUPPORT_PHONE), or None when unset."""
+    from app.config import get_settings
+
+    s = get_settings()
+    email = s.support_email.strip() if "@" in s.support_email else ""
+    digits = "".join(ch for ch in s.support_phone if ch.isdigit())
+    phone = ("91" + digits) if len(digits) == 10 else (digits if len(digits) == 12 and digits.startswith("91") else "")
+    if not (email or phone):
+        return None
+    return {"email": email, "phone": phone, "display": f"+91 {phone[2:7]} {phone[7:]}" if phone else ""}
+
+
+templates.env.globals["support_contact"] = support_contact
+
+
 def get_now() -> datetime:
     """Overridden in tests."""
     return utcnow()

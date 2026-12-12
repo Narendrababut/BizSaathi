@@ -19,9 +19,10 @@ sending. Customers' messages are never sent to AI.</p>
 <p>Message text is deleted after 180 days. Accounts stay while the shop uses BizSaathi. An owner can download all
 their data (More → Download my data) and ask us to delete their account by sending "delete my account" on WhatsApp.</p>
 <h2>Where</h2>
-<p>Data is stored in India (Google Cloud, Mumbai). Payments for plans are handled by Razorpay. Messages go through
+<p>Data is stored in India (DigitalOcean, Bangalore). Payments for plans are handled by Razorpay. Messages go through
 Meta's WhatsApp Business Platform.</p>
 <h2>Contact</h2>
-<p>Questions or complaints: message BizSaathi on WhatsApp and write "privacy".</p>
+<p>Questions or complaints: message BizSaathi on WhatsApp and write "privacy"{% if support_contact() and support_contact().email %}, or email {{ support_contact().email }}{% endif %}.</p>
 </div>
+{% include "_contact.html" %}
 {% endblock %}

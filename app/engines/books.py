@@ -62,6 +62,7 @@ SYSTEM_ACCOUNTS: dict[str, tuple[str, str]] = {
     "igst_in": ("Input IGST", "duties_taxes"),
     "round_off": ("Round Off", "indirect_expenses"),
     "discount": ("Discount Allowed", "indirect_expenses"),
+    "stock": ("Stock-in-Hand", "stock"),  # opening stock only; closing stock comes from engines/stock.py valuation
 }
 
 # type -> (number prefix, label). opening = opening balances when books start.
@@ -348,6 +349,39 @@ def enable(session: Session, business: Business, actor: str = "owner", at: datet
     return post(session, business, "opening", lines, at, "Credit book balances when accounting started", actor)
 
 
+def start_for_new_shop(session: Session, business: Business, at: datetime) -> None:
+    """New shops get accounting on from day one (founder decision 2026-12-12); existing shops switch on themselves."""
+    if not is_on(business):
+        enable(session, business, actor="system", at=at)
+
+
+def has_opening(session: Session, business: Business, account: Account) -> bool:
+    return bool(session.scalar(select(VoucherLine.id).join(Voucher, Voucher.id == VoucherLine.voucher_id).where(
+        Voucher.business_id == business.id, Voucher.vtype == "opening", Voucher.reverses_id.is_(None),
+        VoucherLine.account_id == account.id).limit(1)))
+
+
+def post_opening(session: Session, business: Business, cash: int = 0, bank: int = 0, stock_value: int = 0,
+                 actor: str = "owner", at: datetime | None = None) -> Voucher | None:
+    """Opening cash, bank and stock (Dr each, Cr Opening Balance Adjustment). Each account at most once; amounts
+    may be negative for an overdrawn bank. Returns None when there is nothing to post."""
+    if not is_on(business):
+        raise BooksError("books_off")
+    lines: list[tuple[Account | int, int]] = []
+    for key, amount in (("cash", cash), ("bank", bank), ("stock", stock_value)):
+        if not amount:
+            continue
+        acc = system(session, business, key)
+        if has_opening(session, business, acc):
+            raise BooksError("opening_done", key)
+        lines.append((acc, amount))
+    if not lines:
+        return None
+    lines.append((system(session, business, "opening"), -sum(a for _, a in lines)))
+    return post(session, business, "opening", lines, at, "Opening cash / bank / stock", actor,
+                on=business.books_from)
+
+
 def _bill_voucher(session: Session, bill_id: int) -> Voucher | None:
     return session.scalar(select(Voucher).where(Voucher.bill_id == bill_id, Voucher.reverses_id.is_(None),
                                                 Voucher.vtype == "sales"))
@@ -358,7 +392,8 @@ def on_bill(session: Session, business: Business, contact: Contact, bill: Bill, 
     """Sales voucher for a bill: Dr customer (unpaid) or Cash (paid); Cr Sales (taxable), output GST, round off."""
     if not is_on(business) or bill.total_paise <= 0:
         return None
-    debit = system(session, business, "cash") if bill.paid else party(session, business, contact)
+    money = "bank" if bill.paid_via in ("upi", "bank") else "cash"
+    debit = system(session, business, money) if bill.paid else party(session, business, contact)
     taxable = bill.taxable_paise if bill.taxable_paise is not None else bill.total_paise
     lines: list[tuple[Account | int, int]] = [(debit, bill.total_paise), (system(session, business, "sales"),
                                                                           -taxable)]

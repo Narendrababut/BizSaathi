@@ -13,6 +13,7 @@ from sqlalchemy import (
     TypeDecorator,
     UniqueConstraint,
     false,
+    true,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -73,7 +74,11 @@ class Business(Base):
     thanks_on: Mapped[bool] = mapped_column(default=False, server_default=false())  # thank-you + review request
     last_growth_on: Mapped[date | None] = mapped_column(Date)  # daily growth run (festivals, reminders, ...)
     last_weekly_on: Mapped[date | None] = mapped_column(Date)  # weekly "what worked" summary
-    # GST (Settings): with a GSTIN, bills are tax invoices
+    # GST (Settings). gst_scheme: unregistered | regular | composition (None = from the GSTIN: regular if set).
+    # regular = tax invoices + input credit; composition = bills of supply, no GST charged or claimed;
+    # unregistered = plain bills, GST paid on purchases is part of the cost (engines/gst.scheme_of)
+    gst_scheme: Mapped[str | None] = mapped_column(String(12))
+    prices_incl_gst: Mapped[bool] = mapped_column(default=False, server_default=false())  # MRP-style rates
     legal_name: Mapped[str | None] = mapped_column(String(120))
     gstin: Mapped[str | None] = mapped_column(String(15))
     state_code: Mapped[str | None] = mapped_column(String(2))  # 33 = Tamil Nadu (from the GSTIN when set)
@@ -128,7 +133,7 @@ class LedgerEntry(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
     contact_id: Mapped[int] = mapped_column(ForeignKey("contacts.id"), index=True)
-    kind: Mapped[str] = mapped_column(String(10))  # credit | payment | reversal
+    kind: Mapped[str] = mapped_column(String(10))  # credit | payment | return (credit note) | reversal
     amount_paise: Mapped[int] = mapped_column(Integer)
     note: Mapped[str | None] = mapped_column(String(200))
     reverses_id: Mapped[int | None] = mapped_column(ForeignKey("ledger_entries.id"), unique=True)
@@ -158,6 +163,40 @@ class Bill(Base):
     sgst_paise: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     igst_paise: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     round_off_paise: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # numbered GST document type: tax_invoice | bill_of_supply (composition); None = plain bill / older invoice
+    doc_kind: Mapped[str | None] = mapped_column(String(16))
+    paid_via: Mapped[str | None] = mapped_column(String(8))  # cash | upi | bank: how the money came at billing
+    paid_now_paise: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # part-paid at billing
+    cancelled_at: Mapped[datetime | None] = mapped_column(UTCDateTime)  # engines/returns.cancel_bill (or undo)
+    cancel_reason: Mapped[str | None] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class CreditNote(Base):
+    """Goods returned against a sales bill (GST section 34 credit note; on a plain bill a return note). Lines and
+    totals are our own maths (engines/returns.py). Append-only: a credit note is never edited or deleted."""
+
+    __tablename__ = "credit_notes"
+    __table_args__ = (UniqueConstraint("business_id", "fy", "seq"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    bill_id: Mapped[int] = mapped_column(ForeignKey("bills.id"), index=True)
+    contact_id: Mapped[int] = mapped_column(ForeignKey("contacts.id"))
+    fy: Mapped[str] = mapped_column(String(7))
+    seq: Mapped[int] = mapped_column(Integer)
+    number: Mapped[str] = mapped_column(String(16))  # CN/26-27/0001
+    lines: Mapped[list] = mapped_column(JSON)  # same shape as Bill.items, plus "line" = index in the bill
+    taxable_paise: Mapped[int] = mapped_column(Integer)
+    cgst_paise: Mapped[int] = mapped_column(Integer, default=0)
+    sgst_paise: Mapped[int] = mapped_column(Integer, default=0)
+    igst_paise: Mapped[int] = mapped_column(Integer, default=0)
+    round_off_paise: Mapped[int] = mapped_column(Integer, default=0)
+    total_paise: Mapped[int] = mapped_column(Integer)
+    refund: Mapped[bool] = mapped_column(default=False)  # True: money given back; False: less to pay (credit book)
+    reason: Mapped[str | None] = mapped_column(String(200))
+    voucher_id: Mapped[int | None] = mapped_column(ForeignKey("vouchers.id"))
+    actor: Mapped[str] = mapped_column(String(40), default="owner")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
@@ -177,6 +216,27 @@ class Item(Base):
     opening_stock: Mapped[str | None] = mapped_column(String(20))  # qty as text (decimal), until stock books exist
     reorder_level: Mapped[str | None] = mapped_column(String(20))  # qty as text (decimal); low-stock alert below it
     active: Mapped[bool] = mapped_column(default=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class StockMove(Base):
+    """Stock in (+) / out (-) of an Item, only from documents: sale bills, credit notes, purchase bills and supplier
+    credit notes (engines/stock.py). Opening stock is Item.opening_stock. Append-only: a cancelled document gets
+    moves the other way (cancels_id). value_paise = cost of stock bought (purchases only), for weighted average."""
+
+    __tablename__ = "stock_moves"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    item_id: Mapped[int] = mapped_column(ForeignKey("items.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(16))  # sale | sale_return | purchase | purchase_return
+    qty: Mapped[str] = mapped_column(String(20))  # signed decimal as text, like bill lines
+    value_paise: Mapped[int] = mapped_column(BigInteger, default=0)
+    bill_id: Mapped[int | None] = mapped_column(ForeignKey("bills.id"))
+    credit_note_id: Mapped[int | None] = mapped_column(ForeignKey("credit_notes.id"))
+    purchase_id: Mapped[int | None] = mapped_column(ForeignKey("purchase_bills.id"))
+    cancels_id: Mapped[int | None] = mapped_column(ForeignKey("stock_moves.id"), unique=True)
+    on: Mapped[date] = mapped_column(Date)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
@@ -301,6 +361,9 @@ class PurchaseBill(Base):
     total_paise: Mapped[int] = mapped_column(BigInteger)
     written_paise: Mapped[int | None] = mapped_column(BigInteger)
     voucher_id: Mapped[int] = mapped_column(ForeignKey("vouchers.id"))
+    # input GST taken as credit (Input CGST/SGST/IGST ledgers). False = the tax is part of the purchase cost:
+    # the shop isn't a regular GST dealer, or the supplier has no GSTIN
+    itc: Mapped[bool] = mapped_column(default=True, server_default=true())
     actor: Mapped[str] = mapped_column(String(40), default="owner")
     cancelled_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

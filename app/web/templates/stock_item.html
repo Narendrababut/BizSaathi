@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <p class="small"><a href="/app/stock">← {{ t('stock_title') }}</a></p>
+  <h2>{{ item.name }}</h2>
+  <p>{{ t('opening_stock') }}: {{ item.opening_stock or 0 }} {{ item.unit or '' }}</p>
+  <div class="scroll"><table>
+    <tr><th>{{ t('date') }}</th><th>{{ t('stock_move') }}</th><th>{{ t('stock_qty') }}</th><th>{{ t('stock_on_hand') }}</th></tr>
+    {% for m, run in moves %}<tr><td>{{ m.on.strftime('%d %b %Y') }}</td><td>{{ t('stock_kind_' + m.kind) }}{% if m.cancels_id %} ({{ t('cancelled_tag') }}){% endif %}</td><td>{{ m.qty }}</td><td>{{ qty(run) }}</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endblock %}

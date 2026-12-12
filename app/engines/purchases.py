@@ -7,6 +7,9 @@ kept as written_paise: within ₹1 of our exact amount it becomes the round-off;
 Vouchers (append-only, books.post):
 - purchase:   Dr Purchase (taxable), Dr Input CGST/SGST/IGST, Dr/Cr Round Off, Cr Supplier (total)
 - return:     debit_note, every line the other way round (Dr Supplier, Cr Purchase + Input GST)
+- Input GST is credit only for a regular GST dealer buying from a supplier with a GSTIN (gst.claims_itc). Otherwise
+  (unregistered or composition shop, or no supplier GSTIN) the GST is part of the cost: Dr Purchase = taxable + GST,
+  PurchaseBill.itc = False.
 - payment:    Dr Supplier, Cr Cash/Bank
 Stock moves come later with inventory (plan item 4).
 """
@@ -21,7 +24,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.dates import to_ist
-from app.engines import books, doc_layout, gst
+from app.engines import books, doc_layout, gst, stock
 from app.models import Account, Business, PurchaseBill, ReadDoc, Supplier, SupplierItem, Voucher, utcnow
 
 ROUND_LIMIT = 100  # paise: a printed total this close to our exact amount is the supplier's round-off
@@ -185,9 +188,12 @@ def record(session: Session, business: Business, p: PurchaseIn, actor: str = "ow
         raise PurchaseError("duplicate", doc_no)
     t = w.totals
     sign = 1 if p.kind == "purchase" else -1  # purchase: debits to purchase/GST; return: the other way round
-    lines: list[tuple[Account | int, int]] = [(books.system(session, business, "purchase"), sign * t.taxable)]
+    itc = gst.claims_itc(business, s.gstin)
+    tax = t.cgst + t.sgst + t.igst
+    lines: list[tuple[Account | int, int]] = [(books.system(session, business, "purchase"),
+                                               sign * (t.taxable if itc else t.taxable + tax))]
     for key, amount in (("cgst_in", t.cgst), ("sgst_in", t.sgst), ("igst_in", t.igst)):
-        if amount:
+        if amount and itc:
             lines.append((books.system(session, business, key), sign * amount))
     if t.round_off:
         lines.append((books.system(session, business, "round_off"), sign * t.round_off))
@@ -200,10 +206,12 @@ def record(session: Session, business: Business, p: PurchaseIn, actor: str = "ow
     pb = PurchaseBill(business_id=business.id, supplier_id=s.id, kind=p.kind, doc_no=doc_no, doc_date=p.doc_date,
                       ref_no=clean_doc_no(p.ref_no) or None, lines=t.lines, taxable_paise=t.taxable,
                       cgst_paise=t.cgst, sgst_paise=t.sgst, igst_paise=t.igst, round_off_paise=t.round_off,
-                      total_paise=t.total, written_paise=p.written_paise, voucher_id=voucher.id, actor=actor[:40],
+                      total_paise=t.total, written_paise=p.written_paise, voucher_id=voucher.id, itc=itc,
+                      actor=actor[:40],
                       created_at=at)
     session.add(pb)
     session.flush()
+    stock.on_purchase(session, business, pb)
     return pb
 
 
@@ -232,6 +240,7 @@ def cancel(session: Session, business: Business, pb: PurchaseBill, actor: str = 
     at = at or utcnow()
     v = books.cancel(session, business, books.get_voucher(session, business, pb.voucher_id), actor, at)
     pb.cancelled_at = at
+    stock.reverse(session, business, at, purchase_id=pb.id)
     pb.doc_no = f"{pb.doc_no[:30]}~x{pb.id}"  # frees the number for a corrected entry
     session.flush()
     return v
@@ -252,6 +261,22 @@ def pay(session: Session, business: Business, supplier: Supplier, amount_paise: 
     return books.post(session, business, "payment", [(supplier.account_id, amount_paise),
                                                       (books.system(session, business, via), -amount_paise)],
                       at, text[:200], actor)
+
+
+def opening_due(session: Session, business: Business, name: str, gstin: str, amount_paise: int,
+                actor: str = "owner", at: datetime | None = None) -> Voucher:
+    """What we already owed a supplier when the books started: Dr Opening Balance Adjustment, Cr Supplier."""
+    if not books.is_on(business):
+        raise PurchaseError("books_off")
+    if not isinstance(amount_paise, int) or amount_paise <= 0:
+        raise PurchaseError("bad_amount")
+    s = supplier_for(session, business, name, gstin)
+    acc = session.get(Account, s.account_id)
+    if books.has_opening(session, business, acc):
+        raise PurchaseError("opening_done", s.name)
+    return books.post(session, business, "opening", [(books.system(session, business, "opening"), amount_paise),
+                                                      (acc, -amount_paise)], at,
+                      f"Opening balance owed to {s.name}", actor, on=business.books_from)
 
 
 # ---------------- learning each supplier's way of printing ----------------

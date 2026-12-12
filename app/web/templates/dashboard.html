@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="actions">
-  <a class="btn" href="/app/customers">{{ t('quick_credit') }}</a>
+  <a class="btn" href="/app/bills/new">🧾 {{ t('new_bill') }}</a>
+  <a class="btn alt" href="/app/customers">{{ t('quick_credit') }}</a>
   <a class="btn alt" href="/app/leads#add">{{ t('quick_lead') }}</a>
   {% if v.is_owner %}<a class="btn alt" href="/app/promote">{{ t('quick_offer') }}</a>{% endif %}
 </div>
@@ -34,6 +35,11 @@
     <div class="stat warn"><span class="mut small">{{ t('age_31_60') }}</span><b>{{ inr(buckets['31_60']) }}</b></div>
     <div class="stat bad"><span class="mut small">{{ t('age_60') }}</span><b>{{ inr(buckets['60']) }}</b></div>
   </div>
+</div>
+{% if low_stock %}<p><a class="row warn" href="/app/stock">⚠ {{ t('low_stock_n', n=low_stock) }} ›</a></p>{% endif %}
+<div class="grid2">
+  <div class="stat"><span class="mut small">{{ t('sales_today') }}</span><b>{{ inr(sales_today) }}</b><span class="mut small">{{ t('bills_n', n=bills_today) }}</span></div>
+  <div class="stat"><span class="mut small">{{ t('sales_month') }}</span><b>{{ inr(sales_month) }}</b></div>
 </div>
 <div class="grid2">
   <div class="stat"><span class="mut small">{{ t('collected_today') }}</span><b class="pd">{{ inr(collected_today) }}</b></div>

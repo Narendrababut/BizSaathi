@@ -25,7 +25,7 @@ from app.dates import IST, ist_today, to_ist
 from app.db import get_session
 from app.engines import bills, credit, growth, leads, ocr, purchases
 from app.i18n import SUPPORTED
-from app.models import Bill, Contact, Lead, LedgerEntry, PaymentPromise, StaffUser, WebSession
+from app.models import Bill, Contact, Lead, LedgerEntry, PaymentPromise, StaffUser, WebSession, utcnow
 from app.money import format_inr, parse_amount
 from app.web.deps import Viewer, audit, back, csrf_ok, get_now, owner_viewer, render, shop_viewer
 from app.whatsapp.webhook import get_wa_client
@@ -93,10 +93,28 @@ def dashboard(request: Request, v: Viewer = Depends(shop_viewer), db: Session = 
             buckets["31_60"] += a.get("31-60", 0)
             buckets["60"] += a.get("61-90", 0) + a.get("90+", 0)
         eff = _effective(db, b.id)
-        collected_today = -sum(e.amount_paise for e in eff
-                               if e.amount_paise < 0 and to_ist(e.created_at).date() == today)
-        collected_month = -sum(e.amount_paise for e in eff
-                               if e.amount_paise < 0 and to_ist(e.created_at).date() >= month_start)
+        since = datetime.combine(month_start, time(0), IST)
+        month_bills = db.scalars(select(Bill).where(Bill.business_id == b.id, Bill.created_at >= since,
+                                                    Bill.cancelled_at.is_(None))).all()
+        from app.models import CreditNote
+        month_notes = db.scalars(select(CreditNote).where(CreditNote.business_id == b.id,
+                                                          CreditNote.created_at >= since)).all()
+
+        def _is_today(x) -> bool:
+            return to_ist(x.created_at).date() == today
+
+        # money in = payments in the credit book + bills paid in full at the counter (not cancelled)
+        collected_today = (-sum(e.amount_paise for e in eff if e.kind == "payment" and _is_today(e))
+                           + sum(x.total_paise for x in month_bills if x.paid and _is_today(x)))
+        collected_month = (-sum(e.amount_paise for e in eff if e.kind == "payment"
+                                and to_ist(e.created_at).date() >= month_start)
+                           + sum(x.total_paise for x in month_bills if x.paid))
+        from app.engines import stock as stock_engine
+        ctx["low_stock"] = sum(1 for r in stock_engine.summary(db, b) if r.low)
+        ctx.update(sales_today=sum(x.total_paise for x in month_bills if _is_today(x))
+                   - sum(n.total_paise for n in month_notes if _is_today(n)),
+                   sales_month=sum(x.total_paise for x in month_bills) - sum(n.total_paise for n in month_notes),
+                   bills_today=sum(1 for x in month_bills if _is_today(x)))
         promises = [p for p in db.scalars(select(PaymentPromise).where(
             PaymentPromise.business_id == b.id, PaymentPromise.status == "open")).all()
             if to_ist(p.due_at).date() <= today]
@@ -168,27 +186,31 @@ def customer_create(request: Request, name: str = Form(...), phone: str = Form("
 
 
 @router.get("/customers/{contact_id:int}")
-def customer(request: Request, contact_id: int, v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session)):
+def customer(request: Request, contact_id: int, v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session),
+             now: datetime = Depends(get_now)):
     c = _contact(db, v, contact_id)
+    last = credit.undoable(db, v.business, now, contact=c) if v.is_owner else None
     entries = db.scalars(select(LedgerEntry).where(LedgerEntry.business_id == v.business.id,
                                                    LedgerEntry.contact_id == c.id)
                          .order_by(LedgerEntry.id.desc()).limit(60)).all()
     from app.engines.gst import STATES
 
     return render(request, "customer.html", v, tab="customers", c=c, states=STATES, balance=credit.balance(db, c),
-                  entries=entries,
-                  to_ist=to_ist)
+                  entries=entries, undo_entry=last, to_ist=to_ist)
 
 
 @router.post("/customers/{contact_id}/entry")
 def customer_entry(contact_id: int, kind: str = Form(...), amount: str = Form(...), note: str = Form(""),
-                   v: Viewer = Depends(shop_post), db: Session = Depends(get_session),
+                   via: str = Form("cash"), v: Viewer = Depends(shop_post), db: Session = Depends(get_session),
                    now: datetime = Depends(get_now)):
     c = _contact(db, v, contact_id)
     paise = parse_amount(amount)
     if kind not in ("credit", "payment") or not paise:
         raise back(f"/app/customers/{c.id}", v.t("bad_amount"))
-    credit.add_entry(db, v.business, c, kind, paise, note.strip()[:200] or None, at=now, actor=v.actor)
+    via = via if via in bills.PAY_MODES else "cash"
+    text = note.strip()[:200] or (via.upper() if kind == "payment" and via != "cash" else None)
+    credit.add_entry(db, v.business, c, kind, paise, text, at=now, actor=v.actor,
+                     via=bills.books_via(via) if kind == "payment" else "cash")
     audit(db, v, f"ledger_{kind}", f"{c.name} {format_inr(paise)}", now)
     db.commit()
     raise back(f"/app/customers/{c.id}", v.t("entry_added", bal=format_inr(credit.balance(db, c))))
@@ -240,6 +262,17 @@ def customer_phone(contact_id: int, phone: str = Form(...), agreed: str = Form("
     raise back(f"/app/customers/{c.id}", v.t("saved"))
 
 
+@router.post("/customers/{contact_id}/undo")
+def customer_undo(contact_id: int, v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
+                  now: datetime = Depends(get_now)):
+    c = _contact(db, v, contact_id)
+    entry = credit.undo_last(db, v.business, now, contact=c)
+    if entry is not None:
+        audit(db, v, "undo", f"{c.name} #{entry.id}", now)
+    db.commit()
+    raise back(f"/app/customers/{c.id}", v.t("undone") if entry else v.t("nothing_to_undo"))
+
+
 @router.post("/undo")
 def undo(v: Viewer = Depends(owner_post), db: Session = Depends(get_session), now: datetime = Depends(get_now)):
     entry = credit.undo_last(db, v.business, now)
@@ -259,6 +292,7 @@ def bill_list(request: Request, v: Viewer = Depends(shop_viewer), db: Session = 
 
 
 def _bill_form(request, v, db, **kw):
+    from app.engines import gst as gst_engine
     from app.engines.gst import STATES
     from app.models import Item
 
@@ -266,13 +300,14 @@ def _bill_form(request, v, db, **kw):
     items = db.scalars(select(Item).where(Item.business_id == v.business.id, Item.active.is_(True))
                        .order_by(Item.name)).all()
     return render(request, "bill_new.html", v, tab="more", contacts=contacts, items=items, states=STATES,
-                  taxed=bool(v.business.gstin), **kw)
+                  today=to_ist(kw.pop("now", None) or utcnow()).date().isoformat(),
+                  taxed=gst_engine.charges_gst(v.business), **kw)
 
 
 @router.get("/bills/new")
 def bill_new(request: Request, contact: int | None = None, v: Viewer = Depends(shop_viewer),
-             db: Session = Depends(get_session)):
-    return _bill_form(request, v, db, selected=contact)
+             db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    return _bill_form(request, v, db, selected=contact, now=now)
 
 
 @router.post("/bills/new")
@@ -283,20 +318,57 @@ async def bill_create(request: Request, v: Viewer = Depends(shop_post), db: Sess
     form = await request.form()
     p = billform.parse(form, db, v.business)
     if p.error:
-        return _bill_form(request, v, db, error=v.t(p.error), **_refill(form))
+        return _bill_form(request, v, db, now=now, error=v.t(p.error), **_refill(form))
     contact_id, new_name = str(form.get("contact_id", "")), str(form.get("new_name", "")).strip()
-    if contact_id.isdigit():
+    walkin = contact_id == "walkin"
+    if walkin:
+        if (str(form.get("pay", "")) or ("cash" if form.get("paid") else "credit")) not in bills.PAY_MODES:
+            return _bill_form(request, v, db, now=now, error=v.t("walkin_pays"), **_refill(form))
+        c = credit.cash_sale_contact(db, v.business)
+    elif contact_id.isdigit():
         c = _contact(db, v, int(contact_id))
     elif new_name and not any(ch.isdigit() for ch in new_name):
         c = credit.create_contact(db, v.business, new_name)
     else:
-        return _bill_form(request, v, db, error=v.t("customer"), **_refill(form))
-    for key in ("company", "gstin", "address", "state_code", "email"):  # remember the customer's details
-        if p.buyer.get(key):
-            setattr(c, key, p.buyer[key])
-    buyer = {k: getattr(c, k) for k in ("company", "gstin", "address", "state_code", "email")}
-    paid = bool(form.get("paid"))
-    bill = bills.create_invoice(db, v.business, c, p.lines, paid, at=now, bill_discount=p.bill_discount, buyer=buyer)
+        return _bill_form(request, v, db, now=now, error=v.t("customer"), **_refill(form))
+    if walkin:  # details typed for one walk-in buyer stay on that bill, not on the shared contact
+        buyer = {k: p.buyer.get(k) for k in ("company", "gstin", "address", "state_code", "email")}
+    else:
+        for key in ("company", "gstin", "address", "state_code", "email"):  # remember the customer's details
+            if p.buyer.get(key):
+                setattr(c, key, p.buyer[key])
+        buyer = {k: getattr(c, k) for k in ("company", "gstin", "address", "state_code", "email")}
+    from app.engines import gst
+
+    total = gst.compute(p.lines, p.bill_discount, taxed=gst.charges_gst(v.business),
+                        round_rupee=True if gst.numbered_doc(v.business) else None).total
+    problem = gst.invoice_problem(v.business, p.lines, buyer, total)
+    day, at = to_ist(now).date(), now
+    raw_day = str(form.get("bill_date", "")).strip()
+    if raw_day:
+        try:
+            day = date.fromisoformat(raw_day)
+        except ValueError:
+            problem = problem or "bad_bill_date"
+        else:
+            problem = problem or bills.date_problem(day, now)
+            at = bills.bill_time(day, now)
+    mode = str(form.get("pay", "")) or ("cash" if form.get("paid") else "credit")
+    paid, paid_now = False, 0
+    if mode in bills.PAY_MODES:
+        raw_amt = str(form.get("paid_amount", "")).strip()
+        amt = parse_amount(raw_amt) if raw_amt else total
+        if amt is None:
+            problem = problem or "bad_amount"
+        elif amt >= total:
+            paid = True
+        else:
+            paid_now = amt
+    if problem:
+        db.rollback()
+        return _bill_form(request, v, db, now=now, error=v.t(problem), **_refill(form))
+    bill = bills.create_invoice(db, v.business, c, p.lines, paid, at=at, bill_discount=p.bill_discount, buyer=buyer,
+                                via=mode if mode in bills.PAY_MODES else "cash", paid_now=paid_now)
     label = bill.invoice_no or f"#{bill.number}"
     msg = v.t("bill_made", n=label, total=format_inr(bill.total_paise))
     if form.get("send"):
@@ -311,7 +383,7 @@ async def bill_create(request: Request, v: Viewer = Depends(shop_post), db: Sess
             msg += " " + reason_text(status, c, v.lang)
     audit(db, v, "bill", f"{label} {c.name} {format_inr(bill.total_paise)}", now)
     db.commit()
-    raise back(f"/app/customers/{c.id}", msg)
+    raise back(f"/app/bills/{bill.id}" if walkin else f"/app/customers/{c.id}", msg)
 
 
 def _refill(form) -> dict:
@@ -322,8 +394,12 @@ def _refill(form) -> dict:
             for i in range(MAX_LINES)]
     rows = [{"name": r["item"], **r} for r in rows if r["item"]]
     buyer = {k: str(form.get(f"b_{k}", "")) for k in ("company", "gstin", "address", "state", "email")}
+    sel = str(form.get("contact_id", ""))
     return {"rows": rows, "buyer": buyer, "new_name": str(form.get("new_name", "")),
-            "bill_disc": str(form.get("bill_disc", "")), "paid": bool(form.get("paid"))}
+            "selected": int(sel) if sel.isdigit() else (sel or None),
+            "bill_disc": str(form.get("bill_disc", "")), "paid": bool(form.get("paid")),
+            "pay": str(form.get("pay", "")), "paid_amount": str(form.get("paid_amount", "")),
+            "bill_date": str(form.get("bill_date", "")), "incl": bool(form.get("incl"))}
 
 
 def get_bill_ai():
@@ -457,6 +533,160 @@ def bill_pdf(bill_id: int, v: Viewer = Depends(shop_viewer), db: Session = Depen
     pdf = bills.render_pdf(v.business, db.get(Contact, bill.contact_id), bill, bill.created_at)
     return Response(pdf, media_type="application/pdf",
                     headers={"Content-Disposition": f'inline; filename="Bill-{bill.number}.pdf"'})
+
+
+@router.get("/bills/{bill_id:int}")
+def bill_view(request: Request, bill_id: int, v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session)):
+    return _bill_page(request, v, db, bill_id)
+
+
+def _bill_page(request, v, db, bill_id, **kw):
+    from app.engines import returns
+
+    bill = db.get(Bill, bill_id)
+    if bill is None or bill.business_id != v.business.id:
+        raise HTTPException(404, v.t("not_found"))
+    done = returns.returned_qty(db, bill)
+    return render(request, "bill.html", v, tab="more", bill=bill, contact=db.get(Contact, bill.contact_id),
+                  notes=returns.notes_of(db, bill), done=[gst_qty(q) for q in done], to_ist=to_ist,
+                  label=returns.label(bill), **kw)
+
+
+def _ret_err(v, code: str) -> str:
+    from app.web.strings import W
+
+    key = f"ret_err_{code}"
+    return v.t(key if key in W else "ret_err_no_lines")
+
+
+def gst_qty(q) -> str:
+    from app.engines.gst import qty_text
+
+    return qty_text(q)
+
+
+@router.post("/bills/{bill_id}/cancel")
+def bill_cancel(request: Request, bill_id: int, reason: str = Form(""), v: Viewer = Depends(owner_post),
+                db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    from app.engines import returns
+
+    bill = db.get(Bill, bill_id)
+    if bill is None or bill.business_id != v.business.id:
+        raise HTTPException(404, v.t("not_found"))
+    try:
+        returns.cancel_bill(db, v.business, bill, v.actor, now, reason)
+    except returns.ReturnError as e:
+        db.rollback()
+        return _bill_page(request, v, db, bill_id, error=_ret_err(v, e.code))
+    audit(db, v, "bill_cancelled", returns.label(bill), now)
+    db.commit()
+    raise back(f"/app/bills/{bill_id}", v.t("bill_cancelled", no=returns.label(bill)))
+
+
+@router.post("/bills/{bill_id}/return")
+async def bill_return(request: Request, bill_id: int, v: Viewer = Depends(owner_post),
+                      db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    from app.engines import returns
+
+    bill = db.get(Bill, bill_id)
+    if bill is None or bill.business_id != v.business.id:
+        raise HTTPException(404, v.t("not_found"))
+    form = await request.form()
+    qtys = [returns.parse_qty(str(form.get(f"q{i}", ""))) for i in range(len(bill.items))]
+    if any(q is None for q in qtys):
+        return _bill_page(request, v, db, bill_id, error=v.t("ret_err_no_lines"))
+    try:
+        cn = returns.credit_note(db, v.business, bill, qtys, refund=bool(form.get("refund")), actor=v.actor,
+                                 at=now, reason=str(form.get("reason", "")))
+    except returns.ReturnError as e:
+        db.rollback()
+        return _bill_page(request, v, db, bill_id, error=_ret_err(v, e.code))
+    audit(db, v, "credit_note", f"{cn.number} {format_inr(cn.total_paise)}", now)
+    db.commit()
+    raise back(f"/app/bills/{bill_id}", v.t("cn_made", no=cn.number, amount=format_inr(cn.total_paise)))
+
+
+@router.get("/credit-notes/{cn_id}.pdf")
+def credit_note_pdf(cn_id: int, v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session)):
+    from app.models import CreditNote
+
+    cn = db.get(CreditNote, cn_id)
+    if cn is None or cn.business_id != v.business.id:
+        raise HTTPException(404, v.t("not_found"))
+    bill = db.get(Bill, cn.bill_id)
+    pdf = bills.render_credit_note(v.business, db.get(Contact, cn.contact_id), bill, cn)
+    return Response(pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": f'inline; filename="{cn.number.replace("/", "-")}.pdf"'})
+
+
+# ---------------- GST returns data ----------------
+
+def _month(month: str, now: datetime) -> str:
+    from app.engines import gst_reports
+
+    if month:
+        try:
+            gst_reports.month_range(month)
+            return month
+        except (ValueError, TypeError):
+            pass
+    return to_ist(now).strftime("%Y-%m")
+
+
+@router.get("/gst")
+def gst_page(request: Request, month: str = "", v: Viewer = Depends(owner_viewer),
+             db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    from app.engines import gst_reports
+
+    month = _month(month, now)
+    rep = gst_reports.report(db, v.business, month)
+    return render(request, "gst.html", v, tab="more", rep=rep, month=month)
+
+
+@router.get("/gst/{month}.{ext}")
+def gst_download(month: str, ext: str, v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session),
+                 now: datetime = Depends(get_now)):
+    from app.engines import gst_reports
+
+    if ext not in ("xlsx", "json"):
+        raise HTTPException(404, v.t("not_found"))
+    month = _month(month, now)
+    rep = gst_reports.report(db, v.business, month)
+    audit(db, v, "gst_download", f"{month}.{ext}", now)
+    db.commit()
+    name = f"bizsaathi-gst-{month}.{ext}"
+    if ext == "json":
+        return Response(gst_reports.to_json(rep), media_type="application/json",
+                        headers={"Content-Disposition": f'attachment; filename="{name}"'})
+    return Response(gst_reports.to_xlsx(rep),
+                    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+# ---------------- stock ----------------
+
+@router.get("/stock")
+def stock_page(request: Request, v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session)):
+    from app.engines import stock
+
+    rows = stock.summary(db, v.business)
+    return render(request, "stock.html", v, tab="more", rows=rows, total=sum(r.value_paise for r in rows),
+                  low=sum(1 for r in rows if r.low), qty=gst_qty)
+
+
+@router.get("/stock/{item_id:int}")
+def stock_item(request: Request, item_id: int, v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session)):
+    from app.engines import stock
+    from app.models import Item
+
+    item = db.get(Item, item_id)
+    if item is None or item.business_id != v.business.id:
+        raise HTTPException(404, v.t("not_found"))
+    run, moves = stock.dec(item.opening_stock), []
+    for m in stock.item_ledger(db, v.business, item):
+        run += stock.dec(m.qty)
+        moves.append((m, run))
+    return render(request, "stock_item.html", v, tab="more", item=item, moves=moves, qty=gst_qty)
 
 
 # ---------------- price list ----------------
@@ -615,9 +845,9 @@ def plan_topup(counter: str = Form(...), v: Viewer = Depends(owner_post), db: Se
 
 
 def _settings(request, v, **kw):
-    from app.engines.gst import STATES
+    from app.engines.gst import STATES, scheme_of
 
-    return render(request, "settings.html", v, tab="more", states=STATES, **kw)
+    return render(request, "settings.html", v, tab="more", states=STATES, scheme=scheme_of(v.business), **kw)
 
 
 @router.get("/settings")
@@ -630,8 +860,9 @@ def settings_save(request: Request, name: str = Form(""), city: str = Form(""), 
                   language: str = Form("en"), review_url: str = Form(""), auto_remind: str = Form(""),
                   thanks_on: str = Form(""), legal_name: str = Form(""), gstin: str = Form(""),
                   address: str = Form(""), state: str = Form(""), invoice_prefix: str = Form(""),
-                  bank_details: str = Form(""), v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
-                  now: datetime = Depends(get_now)):
+                  bank_details: str = Form(""), gst_scheme: str = Form(""), prices_incl_gst: str = Form(""),
+                  v: Viewer = Depends(owner_post),
+                  db: Session = Depends(get_session), now: datetime = Depends(get_now)):
     from app.engines import gst
 
     b = v.business
@@ -640,10 +871,14 @@ def settings_save(request: Request, name: str = Form(""), city: str = Form(""), 
         return _settings(request, v, error=v.t("upi_id"))
     if review_url and not REVIEW_RX.match(review_url):
         return _settings(request, v, error=v.t("review_link"))
-    g = gst.clean_gstin(gstin) if gstin.strip() else None
-    if gstin.strip() and g is None:
+    scheme = gst_scheme if gst_scheme in gst.SCHEMES else ("regular" if gstin.strip() else "unregistered")
+    g = gst.clean_gstin(gstin) if gstin.strip() and scheme != "unregistered" else None
+    if scheme != "unregistered" and gstin.strip() and g is None:
         return _settings(request, v, error=v.t("bad_gstin"))
-    b.gstin, b.legal_name = g, legal_name.strip()[:120] or None
+    if scheme != "unregistered" and g is None:
+        return _settings(request, v, error=v.t("gstin_needed"))
+    b.gst_scheme, b.gstin, b.legal_name = scheme, g, legal_name.strip()[:120] or None
+    b.prices_incl_gst = bool(prices_incl_gst)
     b.state_code = g[:2] if g else (state if state in gst.STATES else None)
     b.address = " ".join(address.split())[:300] or None
     b.invoice_prefix = re.sub(r"[^A-Z0-9]", "", invoice_prefix.upper())[:5] or None
@@ -719,10 +954,47 @@ def export(v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session)
     for e in db.scalars(select(LedgerEntry).where(LedgerEntry.business_id == v.business.id).order_by(LedgerEntry.id)):
         w.writerow([e.id, to_ist(e.created_at).strftime("%Y-%m-%d %H:%M"), _safe(names.get(e.contact_id, "")),
                     e.kind, f"{e.amount_paise / 100:.2f}", _safe(e.note or ""), e.reverses_id or ""])
+    w.writerow([])
+    w.writerow(["bills"])
+    w.writerow(["id", "date_ist", "number", "kind", "customer", "buyer_gstin", "taxable_rupees", "igst", "cgst",
+                "sgst", "total_rupees", "paid", "paid_via", "cancelled"])
+    for bl in db.scalars(select(Bill).where(Bill.business_id == v.business.id).order_by(Bill.id)):
+        w.writerow([bl.id, to_ist(bl.created_at).strftime("%Y-%m-%d"), bl.invoice_no or f"#{bl.number}",
+                    bl.doc_kind or ("tax_invoice" if bl.invoice_no else "bill"), _safe(names.get(bl.contact_id, "")),
+                    (bl.buyer or {}).get("gstin") or "", _csv_rs(bl.taxable_paise if bl.taxable_paise is not None
+                                                                  else bl.total_paise),
+                    _csv_rs(bl.igst_paise), _csv_rs(bl.cgst_paise), _csv_rs(bl.sgst_paise), _csv_rs(bl.total_paise),
+                    bl.paid, bl.paid_via or "", bool(bl.cancelled_at)])
+    from app.models import CreditNote, PurchaseBill, Supplier
+    w.writerow([])
+    w.writerow(["credit_notes"])
+    w.writerow(["id", "date_ist", "number", "bill_id", "customer", "taxable_rupees", "igst", "cgst", "sgst",
+                "total_rupees", "refund", "reason"])
+    for cn in db.scalars(select(CreditNote).where(CreditNote.business_id == v.business.id).order_by(CreditNote.id)):
+        w.writerow([cn.id, to_ist(cn.created_at).strftime("%Y-%m-%d"), cn.number, cn.bill_id,
+                    _safe(names.get(cn.contact_id, "")), _csv_rs(cn.taxable_paise), _csv_rs(cn.igst_paise),
+                    _csv_rs(cn.cgst_paise), _csv_rs(cn.sgst_paise), _csv_rs(cn.total_paise), cn.refund,
+                    _safe(cn.reason or "")])
+    suppliers = {s.id: s for s in db.scalars(select(Supplier).where(Supplier.business_id == v.business.id))}
+    w.writerow([])
+    w.writerow(["purchases"])
+    w.writerow(["id", "doc_date", "doc_no", "kind", "supplier", "supplier_gstin", "taxable_rupees", "igst", "cgst",
+                "sgst", "total_rupees", "input_credit", "cancelled"])
+    for pb in db.scalars(select(PurchaseBill).where(PurchaseBill.business_id == v.business.id)
+                         .order_by(PurchaseBill.id)):
+        sup = suppliers.get(pb.supplier_id)
+        w.writerow([pb.id, pb.doc_date.isoformat(), _safe(pb.doc_no), pb.kind, _safe(sup.name if sup else ""),
+                    (sup.gstin if sup else "") or "", _csv_rs(pb.taxable_paise), _csv_rs(pb.igst_paise),
+                    _csv_rs(pb.cgst_paise), _csv_rs(pb.sgst_paise), _csv_rs(pb.total_paise), pb.itc,
+                    bool(pb.cancelled_at)])
     audit(db, v, "export", "", now)
     db.commit()
     return Response(out.getvalue(), media_type="text/csv",
                     headers={"Content-Disposition": 'attachment; filename="bizsaathi-export.csv"'})
+
+
+def _csv_rs(paise: int | None) -> str:
+    return f"{(paise or 0) / 100:.2f}"
 
 
 def _safe(value: str) -> str:

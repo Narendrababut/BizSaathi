@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>📦 {{ t('stock_title') }}</h2>
+  <p class="mut small">{{ t('stock_help') }}</p>
+  <p>{{ t('stock_value') }}: <b>{{ inr(total) }}</b>{% if low %} · <span class="warn">{{ t('low_stock_n', n=low) }}</span>{% endif %}</p>
+  <div class="scroll"><table>
+    <tr><th>{{ t('item') }}</th><th>{{ t('stock_qty') }}</th><th>{{ t('stock_avg') }}</th><th>{{ t('stock_value') }}</th></tr>
+    {% for r in rows %}<tr class="{{ 'warn' if r.low }}"><td><a href="/app/stock/{{ r.item.id }}">{{ r.item.name }}</a>{% if r.low %} ⚠{% endif %}</td><td>{{ qty(r.qty) }} {{ r.item.unit or '' }}</td><td>{{ inr(r.avg_paise) }}</td><td>{{ inr(r.value_paise) }}</td></tr>
+    {% else %}<tr><td colspan="4" class="mut">{{ t('no_items_yet') }}</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endblock %}

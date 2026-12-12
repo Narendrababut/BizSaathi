@@ -1,4 +1,4 @@
-"""Owner web app: login by WhatsApp code, permissions, tenant isolation, money flows, leads, promote, admin."""
+"""Owner web app: password login, permissions, tenant isolation, money flows, leads, promote, admin."""
 
 import re
 from datetime import timedelta
@@ -39,20 +39,29 @@ def csrf_of(html: str) -> str:
     return re.search(r'name="csrf" value="([^"]+)"', html).group(1)
 
 
-def last_code(fake_wa, wa_id):
-    m = [m for m in fake_wa.to(wa_id) if m["type"] == "template" and m["template"]["name"] == "login_code"][-1]
-    return m["template"]["components"][0]["parameters"][0]["text"]
+PASSWORD = "Shop@2026pw"
+
+
+def ensure_user(wa_id, password=PASSWORD):
+    """A web account with this verified mobile (as after sign-up or 'forgot password')."""
+    from app.accounts.passwords import hash_password
+    from app.db import SessionLocal
+    from app.models import User
+
+    with SessionLocal() as s:
+        if s.scalar(select(User).where(User.mobile == wa_id)) is None:
+            s.add(User(mobile=wa_id, mobile_verified_at=NOW, password_hash=hash_password(password)))
+            s.commit()
 
 
 def login(client, fake_wa, wa_id, pin=None):
+    ensure_user(wa_id)
     client.cookies.clear()
     page = client.get("/login")
-    r = client.post("/login", data={"phone": wa_id[2:], "csrf": csrf_of(page.text)})
-    assert "code is on its way" in r.text
-    data = {"phone": wa_id[2:], "code": last_code(fake_wa, wa_id), "csrf": csrf_of(r.text)}
+    data = {"ident": wa_id[2:], "password": PASSWORD, "csrf": csrf_of(page.text)}
     if pin:
         data["pin"] = pin
-    r = client.post("/login/code", data=data, follow_redirects=False)
+    r = client.post("/login", data=data, follow_redirects=False)
     assert r.status_code == 303, r.text
     return r
 
@@ -68,7 +77,7 @@ def biz(db, wa_id=OWNER):
 
 # ---------------- login ----------------
 
-def test_login_with_whatsapp_code(web, fake_wa):
+def test_login_with_password(web, fake_wa):
     assert web.get("/app", follow_redirects=False).headers["location"] == "/login"
     r = login(web, fake_wa, OWNER)
     assert r.headers["location"] == "/app"
@@ -76,45 +85,6 @@ def test_login_with_whatsapp_code(web, fake_wa):
     assert home.status_code == 200 and "Sri Lakshmi Stores" in home.text and "Total due to you" in home.text
     assert "Content-Security-Policy" in home.headers and home.headers["Cache-Control"] == "no-store"
     assert "New login" in fake_wa.texts(OWNER)[-1]
-
-
-def test_wrong_code_and_tries_limit(web, fake_wa, db):
-    page = web.get("/login")
-    r = web.post("/login", data={"phone": OWNER[2:], "csrf": csrf_of(page.text)})
-    good = last_code(fake_wa, OWNER)
-    bad = "000000" if good != "000000" else "111111"
-    for _ in range(5):
-        r = web.post("/login/code", data={"phone": OWNER[2:], "code": bad, "csrf": csrf_of(r.text)})
-        assert "wrong or has expired" in r.text
-    r = web.post("/login/code", data={"phone": OWNER[2:], "code": good, "csrf": csrf_of(r.text)},
-                 follow_redirects=False)
-    assert r.status_code == 200  # 5 wrong tries burn the code
-
-
-def test_unknown_number_gets_same_answer_and_no_message(web, fake_wa):
-    page = web.get("/login")
-    before = len(fake_wa.sent)
-    r = web.post("/login", data={"phone": "9822222222", "csrf": csrf_of(page.text)})
-    assert "code is on its way" in r.text and len(fake_wa.sent) == before
-
-
-def test_code_rate_limit(web, fake_wa):
-    page = web.get("/login")
-    csrf = csrf_of(page.text)
-    for _ in range(3):
-        r = web.post("/login", data={"phone": OWNER[2:], "csrf": csrf})
-        csrf = csrf_of(r.text)
-    r = web.post("/login", data={"phone": OWNER[2:], "csrf": csrf})
-    assert "Too many tries" in r.text
-
-
-def test_expired_code(web, fake_wa):
-    page = web.get("/login")
-    r = web.post("/login", data={"phone": OWNER[2:], "csrf": csrf_of(page.text)})
-    app.dependency_overrides[get_now] = lambda: NOW + timedelta(minutes=6)
-    r = web.post("/login/code", data={"phone": OWNER[2:], "code": last_code(fake_wa, OWNER),
-                                      "csrf": csrf_of(r.text)})
-    assert "wrong or has expired" in r.text
 
 
 def test_logout_revokes_session(web, fake_wa):
@@ -349,12 +319,13 @@ def test_founder_admin_needs_pin(web, fake_wa, db, monkeypatch):
     founder = "919899999999"
     monkeypatch.setattr(get_settings(), "founder_wa_id", founder)
     monkeypatch.setattr(get_settings(), "founder_pin_hash", security.pin_hash("4321", iterations=1000))
+    ensure_user(founder)
     page = web.get("/login")
-    r = web.post("/login", data={"phone": founder[2:], "csrf": csrf_of(page.text)})
-    assert "Admin PIN" in r.text
-    r = web.post("/login/code", data={"phone": founder[2:], "code": last_code(fake_wa, founder), "pin": "1111",
-                                      "csrf": csrf_of(r.text)})
-    assert "wrong or has expired" in r.text
+    r = web.post("/login", data={"ident": founder[2:], "password": PASSWORD, "csrf": csrf_of(page.text)})
+    assert "Admin PIN" in r.text and web.cookies.get(security.COOKIE) is None
+    r = web.post("/login", data={"ident": founder[2:], "password": PASSWORD, "pin": "1111",
+                                 "csrf": csrf_of(r.text)})
+    assert "password is wrong" in r.text
     login(web, fake_wa, founder, pin="4321")
     home = web.get("/admin")
     assert "MRR" in home.text and "Sri Lakshmi Stores" in home.text

@@ -48,6 +48,7 @@ class Business(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     owner_wa_id: Mapped[str] = mapped_column(String(20), unique=True, index=True)
+    owner_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)  # web login account
     name: Mapped[str | None] = mapped_column(String(120))
     city: Mapped[str | None] = mapped_column(String(80))
     segment: Mapped[str | None] = mapped_column(String(20))  # retail | wholesale | real_estate | clinic
@@ -332,6 +333,50 @@ class LoginCode(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
 
 
+class User(Base):
+    """A person who logs in to the web app: by mobile or email + password, or Google. A business owner always has a
+    verified mobile (it is the shop's WhatsApp identity, Business.owner_wa_id). Staff may be email-only."""
+
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str | None] = mapped_column(String(80))
+    mobile: Mapped[str | None] = mapped_column(String(20), unique=True)  # 91XXXXXXXXXX
+    mobile_verified_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    email: Mapped[str | None] = mapped_column(String(254), unique=True)  # lower case
+    email_verified_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    password_hash: Mapped[str | None] = mapped_column(String(200))  # scrypt$n$r$p$salt$hash
+    google_sub: Mapped[str | None] = mapped_column(String(64), unique=True)
+    language: Mapped[str] = mapped_column(String(8), default="en")
+    failed_logins: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    locked_until: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class OtpCode(Base):
+    """One-time 6-digit code sent by SMS or email. purpose: verify (sign-up / add mobile) | reset (password).
+    Only a keyed hash is stored. target = 91XXXXXXXXXX or an email address."""
+
+    __tablename__ = "otp_codes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    target: Mapped[str] = mapped_column(String(254), index=True)
+    purpose: Mapped[str] = mapped_column(String(10))
+    code_hash: Mapped[str] = mapped_column(String(64))
+    ip: Mapped[str | None] = mapped_column(String(45), index=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    used: Mapped[bool] = mapped_column(default=False)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
+
+
+class LoginFailure(Base):
+    """Wrong password, for the per-IP limit (the per-account limit is User.failed_logins)."""
+
+    __tablename__ = "login_failures"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ip: Mapped[str | None] = mapped_column(String(45), index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
+
+
 class StaffUser(Base):
     """Someone the owner invited to the web app with limited rights."""
 
@@ -342,6 +387,7 @@ class StaffUser(Base):
     wa_id: Mapped[str] = mapped_column(String(20), index=True)
     name: Mapped[str] = mapped_column(String(80))
     active: Mapped[bool] = mapped_column(default=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)  # linked on verified mobile
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
@@ -356,6 +402,7 @@ class WebSession(Base):
     wa_id: Mapped[str] = mapped_column(String(20))
     business_id: Mapped[int | None] = mapped_column(ForeignKey("businesses.id"), index=True)
     staff_id: Mapped[int | None] = mapped_column(ForeignKey("staff_users.id"))
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
     revoked: Mapped[bool] = mapped_column(default=False)
     expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

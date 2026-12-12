@@ -74,10 +74,11 @@ def check_code(session: Session, wa_id: str, code: str, now: datetime) -> bool:
 # ---- sessions ----
 
 def start_session(session: Session, role: str, wa_id: str, business_id: int | None, staff_id: int | None,
-                  now: datetime) -> str:
+                  now: datetime, user_id: int | None = None) -> str:
     token = new_token()
-    session.add(WebSession(token_hash=keyed_hash(token), csrf=new_token(), role=role, wa_id=wa_id,
-                           business_id=business_id, staff_id=staff_id, expires_at=now + SESSION_TTL, created_at=now))
+    session.add(WebSession(token_hash=keyed_hash(token), csrf=new_token(), role=role, wa_id=wa_id or "",
+                           business_id=business_id, staff_id=staff_id, user_id=user_id,
+                           expires_at=now + SESSION_TTL, created_at=now))
     session.flush()
     return token
 

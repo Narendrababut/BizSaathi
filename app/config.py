@@ -52,6 +52,19 @@ class Settings(BaseSettings):
     meta_app_id: str = ""
     meta_app_secret: str = ""
 
+    # Login one-time codes. SMS: MSG91 (needs DLT-registered sender + OTP template). Empty key = dry-run (code logged).
+    msg91_authkey: str = ""
+    msg91_otp_template_id: str = ""
+    # Email: SMTP (any provider: Zoho, Brevo, SES SMTP...). Empty host = dry-run (code logged).
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    mail_from: str = "BizSaathi <no-reply@bizsaathi.in>"
+    # Google sign-in (OAuth client "Web application"; redirect URI <PUBLIC_BASE_URL>/login/google/callback).
+    google_client_id: str = ""
+    google_client_secret: str = ""
+
     # Shared secret Cloud Scheduler sends to POST /internal/tick (empty = tick endpoint disabled)
     tick_token: str = ""
     # Seconds between built-in scheduler runs (hosts without a 5-minute cron, e.g. DigitalOcean App Platform).

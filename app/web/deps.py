@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_session
 from app.i18n import NAMES, SUPPORTED
-from app.models import AuditLog, Business, StaffUser, WebSession, utcnow
+from app.models import AuditLog, Business, StaffUser, User, WebSession, utcnow
 from app.money import format_inr
 from app.web import security
 from app.web.strings import t as wt
@@ -28,13 +28,15 @@ def get_now() -> datetime:
 @dataclass
 class Viewer:
     row: WebSession
-    role: str  # owner | staff | founder
+    role: str  # owner | staff | founder | user (logged in, no business yet)
     business: Business | None
     staff: StaffUser | None
+    user: User | None = None
 
     @property
     def lang(self) -> str:
-        return (self.business.language if self.business else None) or "en"
+        return ((self.business.language if self.business else None)
+                or (self.user.language if self.user else None) or "en")
 
     @property
     def is_owner(self) -> bool:
@@ -62,12 +64,13 @@ def viewer(request: Request, db: Session = Depends(get_session), now: datetime =
         row.revoked = True
         db.commit()
         raise _redirect("/login")
-    return Viewer(row, row.role, business, staff)
+    user = db.get(User, row.user_id) if row.user_id else None
+    return Viewer(row, row.role, business, staff, user)
 
 
 def shop_viewer(v: Viewer = Depends(viewer)) -> Viewer:
     if v.role not in ("owner", "staff") or v.business is None:
-        raise _redirect("/admin" if v.role == "founder" else "/login")
+        raise _redirect({"founder": "/admin", "user": "/setup"}.get(v.role, "/login"))
     return v
 
 

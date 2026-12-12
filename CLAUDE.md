@@ -30,7 +30,10 @@ only the files the task needs.
 - Simulator extras: `/voice <words>` simulates a voice note; set AI_ENABLED=true in .env for AI fallback/support
 
 ## File map
-- `app/web/` — owner web app (PWA): `auth.py` WhatsApp-code login (+ founder PIN), `deps.py` Viewer/CSRF/render/flash,
+- `app/accounts/` — web login accounts: `service.py` (sign-up, codes, lockout, reset, link a verified mobile to its
+  WhatsApp shop/staff invite, create business), `passwords.py` (scrypt), `senders.py` (MSG91 SMS / SMTP, dry-run),
+  `google.py` (OIDC). Owner of a business ALWAYS has a verified mobile (= Business.owner_wa_id)
+- `app/web/` — owner web app (PWA): `auth.py` login/sign-up/forgot/Google/setup (+ founder PIN), `deps.py` Viewer/CSRF/render/flash,
   `pages.py` dashboard/customers/bills/pricelist/leads/plan/settings/staff/export, `promote.py`, `admin.py` (founder),
   `public.py` manifest/sw/privacy/security headers, `strings.py` web text (4 languages), `templates/`, `static/`
 - `app/promote/` — `media.py` posters (Pillow + Noto fonts) and MP4 (imageio-ffmpeg), `social.py` Facebook/Instagram
@@ -163,6 +166,10 @@ only the files the task needs.
   WEB_SECRET/FOUNDER_WA_ID/FOUNDER_PIN_HASH set as encrypted env vars. No WhatsApp keys yet (dry-run: login codes in
   Runtime Logs). Next for founder: restrict DB trusted sources, Meta verification + number, production app.
 - 2026-12-12: NEW DIRECTION by founder: Business OS plan (below) replaces the scope freeze. Daily agent PAUSED.
+- 2026-12-12: Business OS item 1 done: web accounts (User, OtpCode, LoginFailure; Business.owner_user_id,
+  StaffUser.user_id, WebSession.user_id; migration 2f7ce97b6cb8). Login = mobile/email + password, SMS/email codes,
+  Google; WhatsApp code login removed (template login_code no longer used). WhatsApp-started shops get their web
+  account via "Forgot password?" with the same mobile. Not tried live: MSG91, SMTP, Google. 237 tests pass.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).
@@ -198,11 +205,10 @@ Design rules (on top of the invariants):
   switch on accounting.
 
 Phase 1 — foundation (tick off in order; tests with each item)
-1. [ ] Accounts + login: `User` (mobile, email, password hash = hashlib.scrypt, Google sub), `Membership`
-   (user ↔ business, role owner|staff|accountant). Login: mobile/email + password; OTP by SMS (provider
-   interface, MSG91 impl, dry-run; needs DLT templates = founder) or email (SMTP/provider, dry-run); Google OIDC
-   (server-side code exchange). Sign-up, verify, reset password, lockout + rate limits, logout-all. Existing
-   owners/staff are migrated to Users; WhatsApp code login removed from the page (founder keeps PIN step).
+1. [x] Accounts + login: `User` (mobile, email, scrypt password, Google sub) linked as Business.owner_user_id and
+   StaffUser.user_id (no Membership table; an `accountant` staff role comes with item 3). Mobile/email + password,
+   SMS (MSG91) / email (SMTP) codes, Google OIDC, sign-up, verify, reset, lockout, logout-all. Existing WhatsApp
+   owners/staff link automatically when they verify the same mobile. Founder = verified FOUNDER_WA_ID + PIN.
 2. [ ] Company + masters: business legal name, GSTIN (checksum), state, address, FY start; chart of accounts
    (Indian groups: Capital, Loans, Current Liabilities/Sundry Creditors/Duties & Taxes, Fixed Assets, Current
    Assets/Sundry Debtors/Cash/Bank/Stock, Sales, Purchase, Direct/Indirect Income/Expenses); parties

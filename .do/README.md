@@ -32,7 +32,10 @@ Layout:
    - `FOUNDER_WA_ID`: your WhatsApp number, `91XXXXXXXXXX`
    - `FOUNDER_PIN_HASH`: output of `.venv\Scripts\python -m app.scripts.pin_hash`
 4. Open `https://<app>.ondigitalocean.app/health` → shows `"status":"ok"`, then `/login`. Without WhatsApp keys staging
-   runs in dry-run: login codes appear in the app's **Runtime Logs** (search `login_code`).
+   runs in dry-run, and without SMS/email keys the sign-up and reset codes appear in the app's **Runtime Logs** (search `login code`).
+   Optional encrypted vars for login: `MSG91_AUTHKEY`, `MSG91_OTP_TEMPLATE_ID` (SMS codes; needs DLT), `SMTP_HOST`,
+   `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` (email codes), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
+   (Google sign-in; redirect URI `https://<app>/login/google/callback`).
 
 ## 3. GitHub (once)
 Repo Settings → Environments → `production` → Required reviewers: you. (Used by "Promote to production".)

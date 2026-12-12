@@ -1,10 +1,12 @@
 # Web app (dashboard on your phone or computer)
-- Open the BizSaathi link, type your WhatsApp number and enter the 6-digit code we send you on WhatsApp. No password.
+- First time: open the BizSaathi link → *Create an account* with your mobile number or email and a password (or *Continue with Google*). We send a 6-digit code by SMS or email to check it's yours. Then add your shop name, city and type; your shop is linked to your mobile number.
+- Already using BizSaathi on WhatsApp? Tap *Forgot password?*, enter the same mobile number, and set a password with the SMS code: your shop and all its records are there.
+- Next times: mobile number or email + password. Forgot it? *Forgot password?* sends a new code. After 5 wrong passwords the account waits 15 minutes.
 - To keep it like an app: in Chrome tap ⋮ → *Add to Home screen* / *Install app*.
 - *Home* shows new enquiries, who to follow up today, total dues (0–30, 31–60, 60+ days), money collected today and this month, promises due, and the oldest dues to ask for first.
 - *Customers*: search, open a customer, add *Gave on credit* or *Received payment*, send a payment reminder with a UPI link, make a bill, save their number.
 - *Enquiries*: add people who asked about your products, set a follow-up date, tap *Chat on WhatsApp*, then mark *Became customer* or *Not interested*.
 - *More*: bills, price list (with your share link and QR poster), plan & usage, shop settings (name, UPI ID, language), staff, and *Download my data* (CSV).
-- *Staff* (Pro plan: 2): staff log in with their own WhatsApp number. They can add sales, payments, bills and enquiries and send reminders. Only the owner sees money reports, plan, settings, offers and can undo.
+- *Staff* (Pro plan: 2): staff create their own account with the mobile number you invited (SMS code), then log in with their password. They can add sales, payments, bills and enquiries and send reminders. Only the owner sees money reports, plan, settings, offers and can undo.
 - *Log out on all phones* signs out everywhere if a phone is lost.
 - Everything you do on WhatsApp shows in the web app and the other way round.

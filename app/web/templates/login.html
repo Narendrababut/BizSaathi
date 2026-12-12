@@ -2,35 +2,87 @@
 {% block content %}
 <div class="login">
   <div class="card">
-    <h2>{{ t('login_title') }}</h2>
     {% if info %}<p class="mut">{{ info }}</p>{% endif %}
-    {% if step == 'phone' %}
+    {% if step == 'login' %}
+    <h2>{{ t('login_title') }}</h2>
     <form method="post" action="/login">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="lang" value="{{ lang }}">
-      <label for="phone">{{ t('phone') }}</label>
-      <input id="phone" name="phone" inputmode="numeric" autocomplete="tel" placeholder="98XXXXXXXX" value="{{ phone or '' }}" required>
-      <p class="mut small">{{ t('login_phone_help') }}</p>
-      <button class="block">{{ t('send_code') }}</button>
-    </form>
-    {% else %}
-    <form method="post" action="/login/code">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <input type="hidden" name="lang" value="{{ lang }}">
-      <input type="hidden" name="phone" value="{{ phone }}">
-      <label for="code">{{ t('code') }}</label>
-      <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required autofocus>
+      <label for="ident">{{ t('identifier') }}</label>
+      <input id="ident" name="ident" autocomplete="username" value="{{ ident or '' }}" required>
+      <label for="password">{{ t('password') }}</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
       {% if founder %}
       <label for="pin">{{ t('pin') }}</label>
-      <input id="pin" name="pin" type="password" inputmode="numeric" required>
+      <input id="pin" name="pin" type="password" inputmode="numeric" required autofocus>
       {% endif %}
       <button class="block">{{ t('login') }}</button>
     </form>
-    <p class="small"><a href="/login?lang={{ lang }}">{{ t('send_code') }}</a></p>
+    <p class="small"><a href="/forgot?lang={{ lang }}">{{ t('forgot') }}</a></p>
+    {% elif step == 'signup' %}
+    <h2>{{ t('signup_title') }}</h2>
+    <form method="post" action="/signup">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="lang" value="{{ lang }}">
+      <label for="name">{{ t('your_name') }}</label>
+      <input id="name" name="name" autocomplete="name" value="{{ nm or '' }}" maxlength="80" required>
+      <label for="ident">{{ t('identifier') }}</label>
+      <input id="ident" name="ident" autocomplete="username" value="{{ ident or '' }}" required>
+      <label for="password">{{ t('password') }}</label>
+      <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+      <p class="mut small">{{ t('pw_help') }}</p>
+      <button class="block">{{ t('signup_btn') }}</button>
+    </form>
+    {% elif step == 'verify' %}
+    <h2>{{ t('verify_title') }}</h2>
+    <form method="post" action="/verify">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="lang" value="{{ lang }}">
+      <input type="hidden" name="ident" value="{{ ident }}">
+      <label for="code">{{ t('code') }}</label>
+      <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required autofocus>
+      <button class="block">{{ t('verify_btn') }}</button>
+    </form>
+    <form method="post" action="/verify/resend">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="lang" value="{{ lang }}">
+      <input type="hidden" name="ident" value="{{ ident }}">
+      <button class="alt small">{{ t('resend') }}</button>
+    </form>
+    {% elif step == 'forgot' %}
+    <h2>{{ t('forgot_title') }}</h2>
+    <form method="post" action="/forgot">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="lang" value="{{ lang }}">
+      <label for="ident">{{ t('identifier') }}</label>
+      <input id="ident" name="ident" autocomplete="username" value="{{ ident or '' }}" required>
+      <button class="block">{{ t('send_code') }}</button>
+    </form>
+    {% elif step == 'reset' %}
+    <h2>{{ t('forgot_title') }}</h2>
+    <form method="post" action="/reset">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="lang" value="{{ lang }}">
+      <input type="hidden" name="ident" value="{{ ident }}">
+      <label for="code">{{ t('code') }}</label>
+      <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required autofocus>
+      <label for="password">{{ t('new_password') }}</label>
+      <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+      <p class="mut small">{{ t('pw_help') }}</p>
+      <button class="block">{{ t('reset_btn') }}</button>
+    </form>
+    {% endif %}
+    {% if google and step in ('login', 'signup') %}
+    <p class="mut small center">{{ t('or') }}</p>
+    <a class="btn alt block" href="/login/google">{{ t('google_btn') }}</a>
     {% endif %}
   </div>
-  <p class="mut small center">{{ t('new_here') }}{% if wa_number %} <a href="https://wa.me/{{ wa_number }}?text=Hi">wa.me/{{ wa_number }}</a>{% endif %}</p>
-  <p class="small center">{% for code, name in LANGS %}<a href="/login?lang={{ code }}">{{ name }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>
+  {% if step == 'signup' %}
+  <p class="small center"><a href="/login?lang={{ lang }}">{{ t('have_account') }}</a></p>
+  {% else %}
+  <p class="small center"><a href="/signup?lang={{ lang }}">{{ t('signup_link') }}</a></p>
+  {% endif %}
+  <p class="small center">{% for code, name in LANGS %}<a href="/{{ 'signup' if step == 'signup' else 'login' }}?lang={{ code }}">{{ name }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>
   <p class="small center"><a href="/privacy">{{ t('privacy') }}</a></p>
 </div>
 {% endblock %}

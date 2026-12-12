@@ -26,7 +26,11 @@ model or outside service. `[x]` = in place and tested, `[ ]` = open (owner and p
 | `POST /internal/tick` | `X-Tick-Token`, constant-time compare | disabled if `TICK_TOKEN` unset |
 | `GET /pay/{token}` | 96-bit random token | 404 after 30 days; shows shop name, UPI ID, amount only |
 | `GET /shop/{code}` | none (public by design) | shop name + QR to `PRICE <code>`; no customer data |
-| `GET/POST /login`, `POST /login/code` | 6-digit WhatsApp code (keyed hash, 5 min, 5 tries); founder also PIN (PBKDF2) | 3 codes/15 min per number, 10 per IP; same answer for unknown numbers; pre-login CSRF double-submit cookie |
+| `GET/POST /login` | mobile or email + password (scrypt); founder also PIN (PBKDF2) and only via verified FOUNDER_WA_ID mobile | 5 wrong passwords → account locked 15 min; 30 failures/15 min per IP; unknown accounts get the same answer and the same hashing work; pre-login CSRF double-submit cookie |
+| `GET/POST /signup`, `POST /verify`, `POST /verify/resend` | 6-digit code by SMS/email (keyed hash, 10 min, 5 tries); account usable only after verification; a retry before verification replaces the password | 3 codes/15 min per target, 10 per IP; says when a verified account exists (accepted trade-off) |
+| `GET/POST /forgot`, `POST /reset` | code to the mobile/email; reset revokes every session of the user; a mobile that owns a WhatsApp shop may create its web account this way | same answer for unknown targets, nothing sent |
+| `GET /login/google`, `/login/google/callback` | OIDC code flow; state cookie + nonce; iss/aud/exp/nonce/email_verified checked; never founder rights | — |
+| `GET/POST /setup`, `/setup/mobile`, `/setup/mobile/verify` | logged-in user without a business; shop needs a verified mobile (its WhatsApp identity, links an existing WhatsApp shop) | code limits as above |
 | `POST /logout`, `/logout-all` | session + CSRF | revokes the session row(s) |
 | `/app/*` | session cookie (HttpOnly, Secure outside dev, SameSite=Lax, 30 days; stored as keyed hash) + CSRF token on every POST | owner/staff; every query filters on the session's business_id; owner-only pages 403 for staff; `Cache-Control: no-store` |
 | `/admin/*` | founder session (code + PIN) + CSRF | 403 for owners/staff |

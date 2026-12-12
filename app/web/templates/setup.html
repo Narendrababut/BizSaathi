@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="login">
+  <div class="card">
+    <h2>{{ t('setup_title') }}</h2>
+    {% if info %}<p class="mut">{{ info }}</p>{% endif %}
+    {% if step == 'mobile' %}
+    <p class="mut small">{{ t('mobile_help') }}</p>
+    <form method="post" action="/setup/mobile">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label for="mobile">{{ t('phone') }}</label>
+      <input id="mobile" name="mobile" inputmode="numeric" autocomplete="tel" placeholder="98XXXXXXXX" value="{{ mobile or '' }}" required>
+      <button class="block">{{ t('send_code') }}</button>
+    </form>
+    {% elif step == 'mobile_code' %}
+    <form method="post" action="/setup/mobile/verify">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="mobile" value="{{ mobile }}">
+      <label for="code">{{ t('code') }}</label>
+      <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required autofocus>
+      <button class="block">{{ t('verify_btn') }}</button>
+    </form>
+    {% else %}
+    <form method="post" action="/setup">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label for="name">{{ t('shop_name') }}</label>
+      <input id="name" name="name" value="{{ nm or '' }}" maxlength="80" required>
+      <label for="city">{{ t('city') }}</label>
+      <input id="city" name="city" value="{{ city or '' }}" maxlength="60" required>
+      <label for="segment">{{ t('biz_type') }}</label>
+      <select id="segment" name="segment">{% for key, label in segments %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
+      <button class="block">{{ t('setup_btn') }}</button>
+    </form>
+    {% endif %}
+  </div>
+  <form method="post" action="/logout" class="center"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="alt small">{{ t('logout') }}</button></form>
+</div>
+{% endblock %}

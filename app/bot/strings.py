@@ -161,6 +161,12 @@ S: dict[str, dict[str, str]] = {
         "ta": "*மிகப் பழைய நிலுவை* ({days} நாட்களுக்கு மேல்): {total} — {count} வாடிக்கையாளர்கள்\n",
         "te": "*అత్యంత పాత బాకీలు* ({days} రోజులకు పైగా): {total} — {count} కస్టమర్లు\n",
     },
+    "overdue_line": {
+        "en": "{n}. {name} — {amount} · {days} days",
+        "hi": "{n}. {name} — {amount} · {days} दिन",
+        "ta": "{n}. {name} — {amount} · {days} நாட்கள்",
+        "te": "{n}. {name} — {amount} · {days} రోజులు",
+    },
     "overdue_footer": {
         "en": "\nSend *remind <name>* to ask for the money.",
         "hi": "\nपैसे माँगने के लिए *remind <नाम>* भेजें।",

@@ -229,6 +229,28 @@ def to_draft(raw: dict) -> Draft:
 
 
 
+def _problems(raw: dict) -> int:
+    """How wrong an AI answer looks (0 = fine). Used to decide on a second read by the stronger model."""
+    try:
+        d = to_draft(raw)
+    except Exception:  # noqa: BLE001 - malformed answer
+        return 100
+    if d.kind == "card":
+        return 0 if (d.details.get("name") or d.details.get("company") or d.details.get("phone")) else 50
+    if not d.items:
+        return 50
+    return d.skipped + (10 if d.total_differs else 0)
+
+
+def doubtful(raw: dict) -> bool:
+    return _problems(raw) > 0
+
+
+def better(first: dict, second: dict) -> dict:
+    """The stronger model's answer unless it is clearly worse than the first one."""
+    return first if _problems(first) < _problems(second) else second
+
+
 
 # ---------------- free reading first, AI only when needed ----------------
 

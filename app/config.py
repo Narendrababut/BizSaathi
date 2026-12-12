@@ -26,6 +26,10 @@ class Settings(BaseSettings):
     # Interpreting free text into a command: high volume, simple task, our code re-checks the result.
     # ~40x cheaper than Opus. Run `python -m app.scripts.ai_eval` before launch; set to claude-opus-5-5 if it fails.
     ai_interpret_model: str = "claude-haiku-5-5"
+    # Reading bill photos/scans: the cheap model first; if its answer looks wrong (no lines, lines it couldn't read,
+    # or lines that don't add up to the written total) the retry model reads it again. Empty retry = no second try.
+    ai_doc_model: str = "claude-haiku-5-5"
+    ai_doc_retry_model: str = "claude-sonnet-5-5"
     usd_inr: float = 86.0  # for cost tracking only
     # Voice notes: Sarvam speech-to-text (Indian languages). Empty = voice notes politely refused.
     sarvam_api_key: str = ""

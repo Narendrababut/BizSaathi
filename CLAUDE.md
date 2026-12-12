@@ -106,6 +106,8 @@ only the files the task needs.
   header columns or qty x rate = amount lines -> same dict shape as the AI. `bill_photo.read()` tries it first
   (free, unlimited); photos/scanned PDFs go to AI only if allowed, each one = 1 `doc_ai` use (plan allowance per month:
   trial 50, basic 10, pro 50, clinic 25). Results: free | ai | needs_ai | ai_limit | failed
+  AI reading: ClaudeAI.read_bill uses AI_DOC_MODEL (Haiku 5.5) and re-reads with AI_DOC_RETRY_MODEL (Sonnet 5.5) when
+  bill_photo.doubtful() (no lines, skipped lines, total differs, card without name/phone); bill_photo.better() picks.
 - `app/support/agent.py` — support agent: help library in system prompt, tools scoped to the business, tickets,
   ratings; `app/support/help/*.md` — help library (add articles here)
 - `app/whatsapp/` — client (dry-run without token), signature check, webhook
@@ -224,6 +226,8 @@ only the files the task needs.
   shown on web; WhatsApp PDFs/Excel work with AI_ENABLED=false; photos need AI with a monthly `doc_ai` allowance per
   plan. pypdf added. 327 tests pass. Also fixed qty "1E+1" on invoices (gst.qty_text) and support contact card
   (SUPPORT_EMAIL/SUPPORT_PHONE env). Known: Devanagari name doesn't match a Latin-script customer (duplicate made).
+- 2026-12-12: Bill photos cost ~40x less: Haiku 5.5 first (~₹0.15/photo), Sonnet 5.5 re-read only when the answer looks
+  wrong (~₹2-3); one doc_ai unit either way, both reads metered. NOT TRIED LIVE: compare Haiku vs Sonnet on real bills.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

@@ -109,6 +109,8 @@ def dashboard(request: Request, v: Viewer = Depends(shop_viewer), db: Session = 
         collected_month = (-sum(e.amount_paise for e in eff if e.kind == "payment"
                                 and to_ist(e.created_at).date() >= month_start)
                            + sum(x.total_paise for x in month_bills if x.paid))
+        from app.engines import stock as stock_engine
+        ctx["low_stock"] = sum(1 for r in stock_engine.summary(db, b) if r.low)
         ctx.update(sales_today=sum(x.total_paise for x in month_bills if _is_today(x))
                    - sum(n.total_paise for n in month_notes if _is_today(n)),
                    sales_month=sum(x.total_paise for x in month_bills) - sum(n.total_paise for n in month_notes),
@@ -659,6 +661,32 @@ def gst_download(month: str, ext: str, v: Viewer = Depends(owner_viewer), db: Se
     return Response(gst_reports.to_xlsx(rep),
                     media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+# ---------------- stock ----------------
+
+@router.get("/stock")
+def stock_page(request: Request, v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session)):
+    from app.engines import stock
+
+    rows = stock.summary(db, v.business)
+    return render(request, "stock.html", v, tab="more", rows=rows, total=sum(r.value_paise for r in rows),
+                  low=sum(1 for r in rows if r.low), qty=gst_qty)
+
+
+@router.get("/stock/{item_id:int}")
+def stock_item(request: Request, item_id: int, v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session)):
+    from app.engines import stock
+    from app.models import Item
+
+    item = db.get(Item, item_id)
+    if item is None or item.business_id != v.business.id:
+        raise HTTPException(404, v.t("not_found"))
+    run, moves = stock.dec(item.opening_stock), []
+    for m in stock.item_ledger(db, v.business, item):
+        run += stock.dec(m.qty)
+        moves.append((m, run))
+    return render(request, "stock_item.html", v, tab="more", item=item, moves=moves, qty=gst_qty)
 
 
 # ---------------- price list ----------------

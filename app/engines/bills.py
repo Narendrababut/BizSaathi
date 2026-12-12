@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.dates import to_ist
-from app.engines import books, credit, gst
+from app.engines import books, credit, gst, stock
 from app.models import Bill, Business, Contact, utcnow
 from app.money import format_inr, line_total
 
@@ -29,6 +29,7 @@ def create_bill(session: Session, business: Business, contact: Contact, items: l
     session.add(bill)
     session.flush()
     books.on_bill(session, business, contact, bill, at or bill.created_at)
+    stock.on_bill(session, business, bill)
     if not paid:
         credit.add_entry(session, business, contact, "credit", bill.total_paise, f"Bill #{number}", bill_id=bill.id,
                          at=at)
@@ -100,6 +101,7 @@ def create_invoice(session: Session, business: Business, contact: Contact, lines
     session.add(bill)
     session.flush()
     books.on_bill(session, business, contact, bill, at)
+    stock.on_bill(session, business, bill)
     if not paid and bill.total_paise > 0:
         note = f"Invoice {bill.invoice_no}" if bill.invoice_no else f"Bill #{bill.number}"
         credit.add_entry(session, business, contact, "credit", bill.total_paise, note, bill_id=bill.id, at=at)

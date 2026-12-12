@@ -174,3 +174,58 @@ def voucher_cancel(voucher_id: int, v: Viewer = Depends(owner_post), db: Session
     audit(db, v, "voucher_cancel", vch.number, now)
     db.commit()
     raise back("/app/books/daybook", v.t("voucher_cancelled", no=vch.number, rev=r.number))
+
+
+# ---------------- opening balances ----------------
+
+@router.get("/opening")
+def opening_form(request: Request, v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session)):
+    return _opening(request, v, db)
+
+
+def _opening(request, v, db, **kw):
+    from app.engines import stock
+
+    if not books.is_on(v.business):
+        return render(request, "books_off.html", v, tab="more")
+    done = {k: books.has_opening(db, v.business, books.system(db, v.business, k)) for k in ("cash", "bank", "stock")}
+    return render(request, "books_opening.html", v, tab="more", done=done,
+                  stock_value=stock.opening_value(db, v.business), **kw)
+
+
+@router.post("/opening")
+async def opening_save(request: Request, v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
+                       now: datetime = Depends(get_now)):
+    from app.engines import purchases, stock
+
+    form = await request.form()
+
+    def amount(key: str) -> int | None:
+        raw = str(form.get(key, "")).strip()
+        if not raw:
+            return 0
+        neg = raw.startswith("-")
+        paise = parse_amount(raw.lstrip("-"))
+        return None if paise is None else (-paise if neg else paise)
+
+    cash, bank = amount("cash"), amount("bank")
+    if cash is None or bank is None:
+        return _opening(request, v, db, error=v.t("bad_amount"))
+    sv = stock.opening_value(db, v.business) if form.get("stock") else 0
+    try:
+        books.post_opening(db, v.business, cash, bank, sv, v.actor, now)
+        for i in range(5):
+            name = str(form.get(f"s_name{i}", "")).strip()
+            if not name:
+                continue
+            due = amount(f"s_amt{i}")
+            if not due or due < 0:
+                raise purchases.PurchaseError("bad_amount")
+            purchases.opening_due(db, v.business, name, str(form.get(f"s_gstin{i}", "")), due, v.actor, now)
+    except (BooksError, purchases.PurchaseError) as e:
+        db.rollback()
+        key = {"opening_done": "opening_done", "bad_gstin": "bad_gstin"}.get(e.code, "bad_amount")
+        return _opening(request, v, db, error=v.t(key))
+    audit(db, v, "opening_balances", "", now)
+    db.commit()
+    raise back("/app/books/opening", v.t("saved"))

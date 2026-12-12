@@ -293,6 +293,12 @@ only the files the task needs.
   notes), money in = payment rows + bills paid in full; walk-in bills (contact_id=walkin -> shared contact
   credit.CASH_SALE, must be paid, buyer details stay on the bill); Undo on a customer page = credit.undo_last(contact=)
   with credit.undoable() preview ("Undo: cement ₹500"). Global /app/undo kept.
+- 2026-12-12: Workflow fixes item G: stock (engines/stock.py, StockMove table, migration ecbef8135409): moves only from
+  bills, credit notes, purchases, supplier credit notes and their cancels/undo, for lines whose name matches an active
+  Item (case ignored); opening = Item.opening_stock at purchase rate; weighted average cost (purchase cost incl. GST
+  when no ITC); reorder level in the item form -> low-stock count on Home and /app/stock (+ item ledger
+  /app/stock/{id}). Opening balances page /app/books/opening: cash, bank (negative = overdrawn), opening stock value
+  (system ledger "stock"), up to 5 supplier dues (purchases.opening_due); each account at most once (has_opening).
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).
@@ -344,7 +350,7 @@ Phase 1 — foundation (tick off in order; tests with each item)
    invoice by email): sales, purchase, receipt, payment, contra, journal, credit/debit note;
    quotation and sales order (non-accounting); invoice PDF (GST format, HSN summary, amount in words, bank/UPI
    QR); send by WhatsApp/email.
-4. [ ] Inventory: stock moves from vouchers, stock summary, item ledger, low-stock alerts, godowns (optional).
+4. [~] Inventory (stock moves from documents, summary, item ledger, low-stock done; godowns not): stock moves from vouchers, stock summary, item ledger, low-stock alerts, godowns (optional).
 5. [ ] Reports: day book, ledger, trial balance, P&L, balance sheet, cash/bank book, receivables/payables ageing,
    stock valuation, GSTR-1 data (B2B/B2CL/B2CS/HSN/docs) + GSTR-3B summary, CSV/Excel/JSON export.
 6. [~] Move-in (customers + opening dues + items from Tally XML / Excel / CSV done; outstanding bills, credit-book

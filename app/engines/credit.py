@@ -145,6 +145,9 @@ def undo_last(session: Session, business: Business, now: datetime | None = None,
         bill = session.get(Bill, last.bill_id)
         if bill is not None and bill.cancelled_at is None:
             bill.cancelled_at, bill.cancel_reason = now, "undo"
+            from app.engines import stock
+
+            stock.reverse(session, business, now, bill_id=bill.id)
     return last
 
 

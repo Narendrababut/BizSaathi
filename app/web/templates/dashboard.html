@@ -36,6 +36,7 @@
     <div class="stat bad"><span class="mut small">{{ t('age_60') }}</span><b>{{ inr(buckets['60']) }}</b></div>
   </div>
 </div>
+{% if low_stock %}<p><a class="row warn" href="/app/stock">⚠ {{ t('low_stock_n', n=low_stock) }} ›</a></p>{% endif %}
 <div class="grid2">
   <div class="stat"><span class="mut small">{{ t('sales_today') }}</span><b>{{ inr(sales_today) }}</b><span class="mut small">{{ t('bills_n', n=bills_today) }}</span></div>
   <div class="stat"><span class="mut small">{{ t('sales_month') }}</span><b>{{ inr(sales_month) }}</b></div>

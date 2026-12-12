@@ -6,6 +6,7 @@
     <a class="btn" href="/app/books/voucher/new">➕ {{ t('new_voucher') }}</a>
     <a class="btn alt" href="/app/books/daybook">{{ t('daybook') }}</a>
     <a class="btn alt" href="/app/books/trial">{{ t('trial_balance') }}</a>
+    <a class="btn alt" href="/app/books/opening">{{ t('opening_title') }}</a>
   </p>
   <p class="small {{ '' if tb.balanced else 'bad' }}">{{ t('tb_ok') if tb.balanced else t('tb_bad') }}
     {{ t('debit') }} {{ inr(tb.debit) }} · {{ t('credit_side') }} {{ inr(tb.credit) }}</p>

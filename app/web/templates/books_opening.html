@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<form method="post" action="/app/books/opening" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <p class="small"><a href="/app/books">← {{ t('books_title') }}</a></p>
+  <h2>{{ t('opening_title') }}</h2>
+  <p class="mut small">{{ t('opening_help') }}</p>
+  {% if not done.cash %}<label for="ocash">{{ t('opening_cash') }}</label><input id="ocash" name="cash" inputmode="decimal">{% endif %}
+  {% if not done.bank %}<label for="obank">{{ t('opening_bank') }}</label><input id="obank" name="bank" inputmode="decimal" placeholder="-5000 = overdrawn">{% endif %}
+  {% if not done.stock and stock_value %}<label class="check"><input type="checkbox" name="stock" value="1" checked> {{ t('opening_stock_post', amount=inr(stock_value)) }}</label>{% endif %}
+  <h3>{{ t('opening_suppliers') }}</h3>
+  <div class="scroll"><table>
+    <tr><th>{{ t('pur_supplier') }}</th><th>GSTIN</th><th>{{ t('amount') }}</th></tr>
+    {% for i in range(5) %}<tr><td><input name="s_name{{ i }}" maxlength="120" aria-label="{{ t('pur_supplier') }} {{ i + 1 }}"></td><td><input name="s_gstin{{ i }}" maxlength="15" size="15" aria-label="GSTIN {{ i + 1 }}"></td><td><input name="s_amt{{ i }}" inputmode="decimal" size="8" aria-label="{{ t('amount') }} {{ i + 1 }}"></td></tr>{% endfor %}
+  </table></div>
+  <button class="block" data-confirm="{{ t('opening_confirm') }}">{{ t('save') }}</button>
+</form>
+{% endblock %}

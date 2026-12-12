@@ -19,7 +19,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.dates import to_ist
-from app.engines import books, credit, gst
+from app.engines import books, credit, gst, stock
 from app.models import Account, Bill, Business, Contact, CreditNote, LedgerEntry, Voucher, utcnow
 
 
@@ -75,6 +75,7 @@ def cancel_bill(session: Session, business: Business, bill: Bill, actor: str = "
                                 amount_paise=-entry.amount_paise, note=f"{label(bill)} cancelled",
                                 reverses_id=entry.id, created_at=at))
     bill.cancelled_at, bill.cancel_reason = at, (reason or "").strip()[:200] or None
+    stock.reverse(session, business, at, bill_id=bill.id)
     session.flush()
     return bill
 
@@ -149,6 +150,7 @@ def credit_note(session: Session, business: Business, bill: Bill, qtys: list[Dec
         v = books.post(session, business, "credit_note", [(a, x) for a, x in vl if x], at,
                        f"Credit note {cn.number} against {label(bill)}", actor, contact=contact, bill=bill)
         cn.voucher_id = v.id
+    stock.on_credit_note(session, business, cn)
     if not refund and t.total > 0:
         credit.add_entry(session, business, contact, "return", t.total, f"Credit note {cn.number} ({label(bill)})",
                          bill_id=bill.id, at=at, actor=actor)

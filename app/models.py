@@ -219,6 +219,27 @@ class Item(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
+class StockMove(Base):
+    """Stock in (+) / out (-) of an Item, only from documents: sale bills, credit notes, purchase bills and supplier
+    credit notes (engines/stock.py). Opening stock is Item.opening_stock. Append-only: a cancelled document gets
+    moves the other way (cancels_id). value_paise = cost of stock bought (purchases only), for weighted average."""
+
+    __tablename__ = "stock_moves"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    item_id: Mapped[int] = mapped_column(ForeignKey("items.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(16))  # sale | sale_return | purchase | purchase_return
+    qty: Mapped[str] = mapped_column(String(20))  # signed decimal as text, like bill lines
+    value_paise: Mapped[int] = mapped_column(BigInteger, default=0)
+    bill_id: Mapped[int | None] = mapped_column(ForeignKey("bills.id"))
+    credit_note_id: Mapped[int | None] = mapped_column(ForeignKey("credit_notes.id"))
+    purchase_id: Mapped[int | None] = mapped_column(ForeignKey("purchase_bills.id"))
+    cancels_id: Mapped[int | None] = mapped_column(ForeignKey("stock_moves.id"), unique=True)
+    on: Mapped[date] = mapped_column(Date)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
 class Account(Base):
     """A ledger in the chart of accounts (engines/books.py GROUPS). key = system ledger (cash, sales, cgst_out, ...);
     contact_id = the party ledger of a customer/supplier."""

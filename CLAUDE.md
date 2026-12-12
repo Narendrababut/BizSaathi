@@ -162,6 +162,7 @@ only the files the task needs.
 - 2026-12-11: STAGING LIVE on DigitalOcean (https://whale-app-3nqe2.ondigitalocean.app): /health, /login, Postgres OK;
   WEB_SECRET/FOUNDER_WA_ID/FOUNDER_PIN_HASH set as encrypted env vars. No WhatsApp keys yet (dry-run: login codes in
   Runtime Logs). Next for founder: restrict DB trusted sources, Meta verification + number, production app.
+- 2026-12-12: NEW DIRECTION by founder: Business OS plan (below) replaces the scope freeze. Daily agent PAUSED.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).
@@ -172,26 +173,77 @@ only the files the task needs.
 - Billing gaps: plan change/cancel is manual by the founder (support ticket); no GST invoice yet; Razorpay plans must
   be created in the dashboard and listed in RAZORPAY_PLANS; live Razorpay not tried (test mode first).
 
-## Scope decision + pilot plan (founder, 2026-12-11) — READ BEFORE BUILDING ANYTHING
-BizSaathi stays a **WhatsApp business assistant** at today's scope (credit book + reminders + bills, enquiries,
-price list, offers/Promote, growth automations, owner web app). **No new features** until real shops have used it
-and the numbers say what helps. Grocery owners are not the main target: shops that want NEW customers (dealers of
-tools/hardware/electrical, showrooms, services) are, but we first learn from pilots.
-Pilot plan (tick off in order; founder items marked):
-1. [ ] Go live (founder): DigitalOcean staging per `.do/README.md`, Meta Business verification + WhatsApp number,
-   submit all templates in TEMPLATES.md, production app, Razorpay test mode, a database restore rehearsed.
-2. [ ] Pre-pilot checks: `ai_smoke` + `ai_eval` live, native-speaker pass on hi/ta/te text, privacy notice reviewed.
-3. [ ] Pilot 5–10 shops for 4 weeks, mixed types (at least 2 dealers who want leads, e.g. power tools/hardware,
-   plus retail/wholesale). Founder onboards them in person; collect feedback every week.
-4. [ ] Measure usefulness per shop (from data we already store): days active per week (web + WhatsApp), enquiries
-   captured and won, offers sent → enquiries, money collected after reminders, features never touched, and at
-   trial end: did they pay? Build only a founder report for these if needed.
-5. [ ] Decide with the numbers: keep, fix, cut or add. Only then write the next build plan.
-Parked ideas (not approved; revisit after the pilot): lead inbox for IndiaMART/JustDial/Google/ads with instant
-WhatsApp reply; quotations with automatic follow-up; tradesman (carpenter/electrician) referral club; Google
-Business Profile posts/review replies; nearby-prospect finder + visit plan (no cold WhatsApp: Meta policy);
-after-sale/warranty reminders; demo-day events; "Dealer/showroom" business type; Boost ads; cash book/closing;
-supplier book; order inbox + delivery.
+## BUSINESS OS PLAN (founder, 2026-12-12) — READ BEFORE BUILDING ANYTHING
+Replaces the 2026-12-11 scope freeze + pilot plan. BizSaathi becomes **an AI-run back office for Indian dealers,
+distributors and traders** (tools, hardware, electrical, industrial supply, showrooms): full accounting that
+REPLACES Tally, inventory, GST billing, RFQ, documents, customers, new business and social channels, with agents
+doing the work. WhatsApp stays as a channel (customer messages, owner chat/voice), no longer the login.
+Founder decisions: replace Tally completely; login = mobile+password+SMS OTP, email+password+email OTP, Google
+sign-in; agent autonomy is a per-business setting; daily cloud agent PAUSED during the rebuild.
+Pricing changes (founder to set, roughly ₹999–2,999/month); plans.py prices stay untouched until then.
+
+Design rules (on top of the invariants):
+- Accounting is double-entry: every voucher's debits == credits (integer paise), checked in code before saving.
+  Vouchers are append-only; cancel/amend = reversal voucher. Financial year Apr–Mar, number series per type per FY
+  (GST invoice numbers ≤ 16 chars, unique per FY). Books close per FY with opening balances carried forward.
+- GST rates are data on the item (no hardcoded slabs; India changed slabs in 2025). Intra-state = CGST+SGST,
+  inter-state = IGST, decided from the business state vs place of supply. Round-off line to the rupee.
+- Stock moves only come from vouchers (sales, purchase, stock journal, notes). Valuation: weighted average.
+- AI never computes amounts or tax: it extracts/drafts, code recomputes, mismatches are flagged to the owner.
+- Agents act only through the same engine functions as the web app, each action logged (who = agent name).
+  Autonomy per agent per business: off | draft (owner approves) | auto (act, then tell). ALWAYS need approval
+  whatever the setting: moving money, new/changed prices or discounts, cancelling vouchers, deleting anything,
+  messages to people without consent, anything filed with the government.
+- Existing credit book (LedgerEntry) keeps working; phase 1 posts it into the new books for businesses that
+  switch on accounting.
+
+Phase 1 — foundation (tick off in order; tests with each item)
+1. [ ] Accounts + login: `User` (mobile, email, password hash = hashlib.scrypt, Google sub), `Membership`
+   (user ↔ business, role owner|staff|accountant). Login: mobile/email + password; OTP by SMS (provider
+   interface, MSG91 impl, dry-run; needs DLT templates = founder) or email (SMTP/provider, dry-run); Google OIDC
+   (server-side code exchange). Sign-up, verify, reset password, lockout + rate limits, logout-all. Existing
+   owners/staff are migrated to Users; WhatsApp code login removed from the page (founder keeps PIN step).
+2. [ ] Company + masters: business legal name, GSTIN (checksum), state, address, FY start; chart of accounts
+   (Indian groups: Capital, Loans, Current Liabilities/Sundry Creditors/Duties & Taxes, Fixed Assets, Current
+   Assets/Sundry Debtors/Cash/Bank/Stock, Sales, Purchase, Direct/Indirect Income/Expenses); parties
+   (customer/supplier with GSTIN, state, credit limit/days); items (SKU, name, HSN/SAC, unit, GST rate,
+   sale/purchase price, reorder level, opening stock).
+3. [ ] Vouchers + GST invoicing: sales, purchase, receipt, payment, contra, journal, credit/debit note;
+   quotation and sales order (non-accounting); invoice PDF (GST format, HSN summary, amount in words, bank/UPI
+   QR); send by WhatsApp/email.
+4. [ ] Inventory: stock moves from vouchers, stock summary, item ledger, low-stock alerts, godowns (optional).
+5. [ ] Reports: day book, ledger, trial balance, P&L, balance sheet, cash/bank book, receivables/payables ageing,
+   stock valuation, GSTR-1 data (B2B/B2CL/B2CS/HSN/docs) + GSTR-3B summary, CSV/Excel/JSON export.
+6. [ ] Move-in: import masters, opening balances and outstanding bills from Tally (XML export) or Excel;
+   post the old credit book into the books.
+
+Phase 2 — RFQ, purchases, documents
+7. [ ] RFQ in (customer asks → agent drafts quotation from items/prices → owner sends → follow-up) and RFQ out
+   (to several suppliers → compare replies → purchase order → purchase voucher on receipt).
+8. [ ] Documents: upload/photo, stored in DigitalOcean Spaces (private, signed URLs), linked to party/voucher,
+   search, expiry reminders; AI reads supplier bills into a DRAFT purchase voucher (code recomputes totals).
+
+Phase 3 — customers, new business, channels
+9. [ ] Customer 360 (contacts, quotes, invoices, payments, chats, documents, segments); reuse growth engines.
+10. [ ] Lead inbox: WhatsApp, Facebook/Instagram messages + comments, Google Business Profile, IndiaMART
+    (CRM API), JustDial (email), website form; instant reply, assign, follow-ups, quote, won/lost; notifications.
+11. [ ] Social: scheduled posts (FB/IG/Google), Promote reuse, campaign results.
+
+Phase 4 — agents
+12. [ ] Agent framework: per-business autonomy settings page, action queue (draft → approved → done), activity
+    log, daily brief. Agents: Sales (replies, quotes, follow-ups), Stock (reorder suggestions, supplier RFQs),
+    Accounts (invoices, reminders, bank entries, month-end checks), Documents (read + file), Marketing (posts,
+    campaigns). Tests prove the "always approval" list can't be bypassed.
+
+Phase 5 — compliance + polish
+13. [ ] E-invoice (IRN) + e-way bill via a GST Suvidha Provider (founder picks GSP + contract), bank statement
+    import + reconciliation, TDS/TCS basics, audit trail report (Companies Act edit log).
+14. [ ] Security review, load test, backups/restore rehearsal, help articles, native-speaker review.
+
+Founder items for this plan: SMS provider + DLT registration (sender ID + OTP template), email sending domain,
+Google OAuth client (console.cloud.google.com, redirect https://<app>/login/google/callback), DO Spaces bucket,
+GSP choice (phase 5), CA review of reports/GST outputs before launch, new prices.
+Parked (not in plan): tradesman referral club, nearby-prospect finder, demo days, Boost ads, delivery tracking.
 
 ## Weeks 5–6 plan (tick items off; resume from the first unticked one)
 Order matters: each step has tests before the next starts. Keep new text in strings.py (4 languages).

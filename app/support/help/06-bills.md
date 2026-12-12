@@ -10,5 +10,8 @@
 - *Bill from a photo or document*: send a photo, PDF, Excel, Word or CSV file (an order, quotation or handwritten list) on WhatsApp (type the customer's name as the caption if it isn't written on the bill), or in the web app go to *More → Bills → Bill from photo*. BizSaathi reads the lines and shows them to you first: on WhatsApp tap *Yes* to save, on the web check the form and tap *Make bill*. Nothing is saved before that.
 - BizSaathi adds up the lines itself. If the total written on the photo is different, it warns you: check the lines. Lines it can't read are left out and you're told how many.
 - The buyer's name, company, GSTIN and address on the document fill the buyer details. A *visiting card* photo saves the person as a customer (on the web: *Customers → New → Scan a visiting card*). A number from a card is NOT permission to send them WhatsApp messages: ask them first.
-- Photo tips: the whole bill, flat, good light, not blurred. Each photo counts as one AI use in your plan.
+- *Free, no AI needed*: Excel, CSV, Word and PDF files made on a computer (with real text in them) are read by BizSaathi itself. These are free and unlimited on every plan.
+- *Clear photos of printed bills* are often read free too: BizSaathi reads the text itself and uses it only if the lines add up to the total written on the bill. Otherwise (handwriting, blur, no total) the photo goes to AI.
+- *Other photos and scanned PDFs* need AI. Your plan includes some AI bill reads each month (Basic 10, Clinic 25, Pro 50). If AI is off or this month's reads are used up, you're told so: send an Excel or PDF file instead, or type the bill.
+- Photo tips: the whole bill, flat, good light, not blurred.
 - Supplier bills (bills you received) are recognised but not saved yet: purchases and stock are coming.

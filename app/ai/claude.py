@@ -112,6 +112,7 @@ class ClaudeAI:
         s = get_settings()
         self.model = model or s.ai_model
         self.interpret_model = interpret_model or s.ai_interpret_model
+        self.doc_model, self.doc_retry_model = s.ai_doc_model, s.ai_doc_retry_model
         self.usd_inr = s.usd_inr
         self.client = client or anthropic.Anthropic(timeout=30.0, max_retries=2)
 
@@ -151,9 +152,27 @@ class ClaudeAI:
         """Copy a document (bill_photo.Content: image, PDF or text) into structured fields. Our code does the maths."""
         from app.ai import bill_photo
 
-        resp = self._create(self.model, meter, **bill_photo.request(content, shop))
-        raw = next(b.text for b in resp.content if b.type == "text")
-        return json.loads(raw)
+        def once(model: str) -> dict[str, Any]:
+            resp = self._create(model, meter, **bill_photo.request(content, shop))
+            try:
+                return json.loads(next(b.text for b in resp.content if b.type == "text"))
+            except (StopIteration, ValueError) as e:
+                raise AIError("unreadable answer") from e
+
+        retry = self.doc_retry_model if self.doc_retry_model != self.doc_model else ""
+        try:
+            first = once(self.doc_model)
+        except AIError:
+            if not retry:
+                raise
+            return once(retry)
+        if not retry or not bill_photo.doubtful(first):
+            return first
+        try:
+            second = once(retry)
+        except AIError:
+            return first
+        return bill_photo.better(first, second)
 
     def support(self, system: str, messages: list[dict], tools: list[dict],
                 run_tool: Callable[[str, dict], str], meter: Meter | None = None) -> tuple[str, list[str]]:

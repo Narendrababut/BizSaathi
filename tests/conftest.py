@@ -8,6 +8,7 @@ os.environ["WA_ACCESS_TOKEN"] = ""
 os.environ["TICK_TOKEN"] = "test-tick"
 os.environ["RAZORPAY_WEBHOOK_SECRET"] = "rzp-test-secret"
 os.environ["RAZORPAY_KEY_ID"] = ""
+os.environ["OCR_ENABLED"] = "false"  # slow; tests/test_ocr.py switches it on
 
 from datetime import UTC, datetime  # noqa: E402
 

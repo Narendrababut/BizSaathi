@@ -2,17 +2,17 @@
 {% block content %}
 <div class="card">
   <h2>{{ t(title_key or 'photo_bill_title') }}</h2>
-  {% if ai_on %}
   <p class="mut small">{{ t(help_key or 'photo_bill_help') }}</p>
   <form method="post" action="{{ action }}" enctype="multipart/form-data">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label for="photo">{{ t('photo_pick') }}</label>
-    <input id="photo" name="photo" type="file" accept="{{ accept }}" required data-camera="{{ t('take_photo') }}" data-shrink>
+    <input id="photo" name="photo" type="file" accept="{{ accept }}" required data-shrink{% if ai_on or ocr_on %} data-camera="{{ t('take_photo') }}"{% endif %}>
     <p class="mut small">{{ t('doc_types') }}</p>
     <button class="block">{{ t('photo_read_btn') }}</button>
   </form>
-  {% else %}
-  <p class="mut">{{ t('photo_off') }}</p>
-  {% endif %}
+  <p class="small">✅ {{ t('doc_free_help') }}</p>
+  {% if ocr_on %}<p class="small">🧾 {{ t('doc_photo_free') }}</p>{% endif %}
+  {% if ai_on %}<p class="small">📷 {{ t('doc_ai_left', left=ai_left, limit=ai_limit) }}</p>
+  {% else %}<p class="small mut">📷 {{ t('doc_ai_off') }}</p>{% endif %}
 </div>
 {% endblock %}

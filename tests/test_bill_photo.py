@@ -247,14 +247,25 @@ def test_web_visiting_card_fills_new_customer_form(web_ai, fake_wa, db):
     assert c.company == "Anil Electricals" and c.opted_in_at is None
 
 
-def test_web_excel_order_fills_bill_with_buyer(web_ai, fake_wa, db):
+def test_web_excel_bill_is_read_free_without_ai(web_ai, fake_wa, db):
+    """A spreadsheet with an Item/Qty/Rate header is read by our own code: the AI is never called."""
+    login(web_ai, fake_wa, OWNER)
+    r = web_ai.post("/app/bills/photo", data={"csrf": page_csrf(web_ai, "/app/bills/photo")},
+                    files={"photo": ("order.xlsx", xlsx(), "application/octet-stream")})
+    assert not getattr(web_ai.ai, "contents", None)
+    assert 'value="Angle grinder"' in r.text and 'value="1800"' in r.text
+
+
+def test_web_free_text_order_goes_to_ai_with_buyer(web_ai, fake_wa, db):
+    """Free text the plain reader can't turn into lines (no qty x rate) still goes to the AI."""
     login(web_ai, fake_wa, OWNER)
     web_ai.ai.answer = {"kind": "order", "paid": False, "total": "3,600",
                         "party": {"name": "Kumar", "company": "Kumar Tools", "phone": "", "email": "", "gstin": "",
                                   "address": "Coimbatore"},
                         "items": [{"name": "Angle grinder", "hsn": "", "qty": "2", "unit": "pcs", "rate": "1800",
                                    "discount": "", "gst_rate": ""}]}
+    note = b"Please send two angle grinders at 1800 each to Kumar Tools, Coimbatore."
     r = web_ai.post("/app/bills/photo", data={"csrf": page_csrf(web_ai, "/app/bills/photo")},
-                    files={"photo": ("order.xlsx", xlsx(), "application/octet-stream")})
+                    files={"photo": ("order.txt", note, "text/plain")})
     assert web_ai.ai.contents[0].kind == "text" and 'value="Angle grinder"' in r.text
     assert 'value="Kumar Tools"' in r.text and 'value="Coimbatore"' in r.text and "Total written" not in r.text

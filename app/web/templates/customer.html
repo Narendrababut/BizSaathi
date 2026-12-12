@@ -31,6 +31,17 @@
 <table>{% for e in entries %}<tr><td class="small mut">{{ to_ist(e.created_at).strftime('%d %b %H:%M') }}</td><td>{{ e.note or e.kind }}</td><td class="amt {{ 'cr' if e.amount_paise > 0 else 'pd' }}">{{ inr(e.amount_paise if e.amount_paise > 0 else -e.amount_paise) }}{% if e.kind == 'reversal' %} ↩{% endif %}</td></tr>{% endfor %}</table>
 {% if v.is_owner %}<form method="post" action="/app/undo"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="alt block" data-confirm="{{ t('undo') }}?">↩ {{ t('undo') }}</button></form>{% endif %}
 </div>
+<form method="post" action="/app/customers/{{ c.id }}/details" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>{{ t('buyer_details') }}</h2>
+  <label for="ccomp">{{ t('company') }}</label><input id="ccomp" name="company" maxlength="120" value="{{ c.company or '' }}">
+  <label for="cgst">GSTIN</label><input id="cgst" name="gstin" maxlength="15" value="{{ c.gstin or '' }}">
+  <label for="caddr">{{ t('address') }}</label><input id="caddr" name="address" maxlength="300" value="{{ c.address or '' }}">
+  <label for="cstate">{{ t('state') }}</label>
+  <select id="cstate" name="state"><option value="">—</option>{% for code, name in states.items() %}<option value="{{ code }}" {{ 'selected' if c.state_code == code }}>{{ name }}</option>{% endfor %}</select>
+  <label for="cmail">{{ t('email') }}</label><input id="cmail" name="email" type="email" maxlength="254" value="{{ c.email or '' }}">
+  <button class="alt block">{{ t('save') }}</button>
+</form>
 <div class="card"><h2>{{ t('phone') }}</h2>
 <form method="post" action="/app/customers/{{ c.id }}/phone">
   <input type="hidden" name="csrf" value="{{ csrf }}">

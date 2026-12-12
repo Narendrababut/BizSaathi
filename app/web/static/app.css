@@ -58,3 +58,4 @@ td,th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line);font-s
 code{background:#eef2f0;padding:1px 6px;border-radius:6px;word-break:break-all}
 .pre{white-space:pre-line}
 p.warn{color:var(--amb);font-weight:600}
+.scroll{overflow-x:auto}

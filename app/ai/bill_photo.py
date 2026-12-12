@@ -1,92 +1,227 @@
-"""Bill photo -> draft bill. The AI only COPIES what is written (names, quantities, rates, the written total);
-our code parses the numbers (money.py) and computes every total. The owner checks the draft and saves it.
-kind: sales (the shop's own bill to a customer) | purchase (a supplier's bill to the shop) | unclear."""
+"""Document -> draft. Photos (JPG/PNG/WEBP), PDFs, Excel (.xlsx), Word (.docx), CSV and text files: bills, a
+customer's purchase order or enquiry, a supplier's bill, a visiting card. The AI only COPIES what is written; our
+code parses every number (money.py / engines/gst.py) and computes every total. The owner checks and saves.
+kind: sales (the shop's own bill) | order (a customer's PO/enquiry/quotation request: becomes our invoice) |
+purchase (a supplier's bill to the shop) | card (visiting card / letterhead: customer details only) |
+unclear | not_a_bill."""
 
 import base64
+import csv
+import io
+import re
+import zipfile
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 
-from app.money import line_total, parse_amount
+from app.engines import gst
+from app.engines.credit import normalize_phone
+from app.money import parse_amount
 
 MAX_LINES = 30
+MAX_BYTES = 12 * 1024 * 1024
+MAX_TEXT = 30_000  # characters of spreadsheet/document text sent to the AI
+ACCEPT = "image/jpeg,image/png,image/webp,application/pdf,.pdf,.xlsx,.docx,.csv,.txt"
 
+_TEXT = {"type": "string"}
 SCHEMA = {
     "type": "object",
     "properties": {
-        "kind": {"type": "string", "enum": ["sales", "purchase", "unclear", "not_a_bill"]},
-        "party": {"type": "string"},
+        "kind": {"type": "string", "enum": ["sales", "order", "purchase", "card", "unclear", "not_a_bill"]},
+        "party": {"type": "object", "properties": {k: _TEXT for k in (
+            "name", "company", "phone", "email", "gstin", "address")},
+            "required": ["name", "company", "phone", "email", "gstin", "address"], "additionalProperties": False},
         "items": {"type": "array", "items": {
             "type": "object",
-            "properties": {"name": {"type": "string"}, "qty": {"type": "string"}, "rate": {"type": "string"}},
-            "required": ["name", "qty", "rate"], "additionalProperties": False}},
-        "total": {"type": "string"},
+            "properties": {k: _TEXT for k in ("name", "hsn", "qty", "unit", "rate", "discount", "gst_rate")},
+            "required": ["name", "hsn", "qty", "unit", "rate", "discount", "gst_rate"],
+            "additionalProperties": False}},
+        "total": _TEXT,
         "paid": {"type": "boolean"},
     },
     "required": ["kind", "party", "items", "total", "paid"],
     "additionalProperties": False,
 }
 
-SYSTEM = """You read photos of bills for small Indian shops. You COPY, you never calculate.
-- kind: "sales" if it is the shop's own bill to a customer (the shop's name "{shop}" is at the top, or it is a
-  handwritten bill book page), "purchase" if it is another business's invoice to this shop, "unclear" if you can't
-  tell, "not_a_bill" if the photo is not a bill.
-- party: for sales the customer's name; for purchase the supplier's name. Empty if not written.
-- items: one per line in the order written. name as written (English letters or the script used), qty and rate
-  copied exactly as written (digits only, keep decimals; qty "1" if no quantity is written). rate is the price of ONE
-  unit; if only a line amount is written and no rate, put the line amount in rate and qty "1". Skip tax, discount,
-  total and round-off lines.
+SYSTEM = """You read business documents for a small Indian shop called "{shop}". You COPY, you never calculate.
+- kind: "sales" = the shop's own bill/invoice to a customer (the shop's name is the seller, or a handwritten bill
+  book page); "order" = a customer's purchase order, enquiry or list of items they want (the customer is the
+  buyer, the shop will bill it); "purchase" = another business's bill/invoice TO this shop; "card" = a visiting
+  card, letterhead or anything that only gives a person's/firm's details; "unclear" if you can't tell;
+  "not_a_bill" if it is none of these.
+- party: the OTHER side: the customer for sales/order/card, the supplier for purchase. name = person's name,
+  company = firm name, phone = mobile digits as written, email, gstin = the 15-character GSTIN if printed,
+  address = one line. Empty strings when not written.
+- items: one per line in the order written (none for a card). name as written; hsn (HSN/SAC code) if printed;
+  qty and unit (pcs, kg, box...) as written, qty "1" if none; rate = price of ONE unit BEFORE tax as written
+  (if only a line amount is written, put it in rate with qty "1"); discount as written ("10%" or an amount),
+  empty if none; gst_rate = the GST % for the line if printed (e.g. "18"), else empty. Copy digits exactly;
+  never compute. Skip tax, total, sub-total and round-off lines.
 - total: the grand total exactly as written, digits only; empty if none.
-- paid: true only if the bill clearly says paid / cash received; otherwise false.
+- paid: true only if it clearly says paid / cash received.
 - Never invent anything. If a number is unreadable, leave that line out."""
+
+
+@dataclass
+class Content:
+    """What we send to the AI: an image, a PDF, or text pulled out of a spreadsheet/document."""
+    kind: str  # image | pdf | text
+    data: bytes = b""
+    text: str = ""
 
 
 @dataclass
 class Draft:
     kind: str
-    party: str
-    items: list[dict] = field(default_factory=list)  # {"name", "qty" (str), "price" (paise)}
-    total_paise: int = 0  # computed by us
-    written_paise: int | None = None  # as written on the photo
+    party: str = ""  # display name (person, else company)
+    details: dict = field(default_factory=dict)  # name, company, phone (91...), email, gstin, address, state_code
+    items: list[dict] = field(default_factory=list)  # name, qty, price (paise), hsn, unit, gst_bp, disc (text)
+    total_paise: int = 0  # computed by us (before tax; GST is added on the invoice)
+    written_paise: int | None = None
     paid: bool = False
-    skipped: int = 0  # lines we couldn't read safely
+    skipped: int = 0
 
     @property
     def total_differs(self) -> bool:
-        return self.written_paise is not None and self.written_paise != self.total_paise
+        """Only for documents without tax details (tax is added by our invoice maths, not compared here)."""
+        if self.written_paise is None or any(i["gst_bp"] for i in self.items):
+            return False
+        return self.written_paise != self.total_paise
 
+
+# ---------------- files -> content ----------------
+
+MAX_UNZIPPED = 60 * 1024 * 1024
+
+
+def check_zip(data: bytes) -> set[str]:
+    """Member names of an office file, refusing zip bombs (total unpacked size or too many members)."""
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        infos = z.infolist()
+        if len(infos) > 2000 or sum(i.file_size for i in infos) > MAX_UNZIPPED:
+            raise ValueError("office file too large when unpacked")
+        return {i.filename for i in infos}
+
+
+def _xlsx_text(data: bytes) -> str:
+    from openpyxl import load_workbook
+
+    check_zip(data)
+
+    wb = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+    out = io.StringIO()
+    w = csv.writer(out)
+    for ws in wb.worksheets[:3]:
+        for n, row in enumerate(ws.iter_rows(values_only=True)):
+            if n >= 400:
+                break
+            if any(v is not None for v in row):
+                w.writerow(["" if v is None else v for v in row])
+    return out.getvalue()
+
+
+def _docx_text(data: bytes) -> str:
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        info = z.getinfo("word/document.xml")
+        if info.file_size > 20 * 1024 * 1024:  # zip bomb guard
+            raise ValueError("document too large")
+        xml = z.read(info).decode("utf-8", "replace")
+    xml = re.sub(r"</w:p>|</w:tr>", "\n", xml)
+    xml = re.sub(r"</w:tc>", "\t", xml)
+    return re.sub(r"<[^>]+>", "", xml)
+
+
+def prepare(data: bytes, filename: str = "") -> Content | None:
+    """Detect the file type from its bytes (not the name) and make AI input. None if unusable."""
+    from app.promote.media import clean_photo
+
+    if not data or len(data) > MAX_BYTES:
+        return None
+    name = (filename or "").lower()
+    if data[:5] == b"%PDF-":
+        return Content("pdf", data=data)
+    if data[:2] == b"PK":  # zip: xlsx or docx
+        try:
+            names = check_zip(data)
+            text = _xlsx_text(data) if "xl/workbook.xml" in names else (
+                _docx_text(data) if "word/document.xml" in names else "")
+        except Exception:  # noqa: BLE001 - broken or unsupported office file
+            return None
+        return Content("text", text=text[:MAX_TEXT]) if text.strip() else None
+    image = clean_photo(data, max_bytes=MAX_BYTES, side=2000)
+    if image is not None:
+        return Content("image", data=image)
+    if name.endswith((".csv", ".txt")) or b"\x00" not in data[:4096]:
+        try:
+            text = data.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            text = data.decode("latin-1")
+        return Content("text", text=text[:MAX_TEXT]) if text.strip() else None
+    return None
+
+
+def request(content: Content | bytes, shop: str) -> dict:
+    """Keyword arguments for ClaudeAI._create (kept here so the prompt and schema live together)."""
+    if isinstance(content, bytes):
+        content = Content("image", data=content)
+    if content.kind == "image":
+        block = {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                             "data": base64.b64encode(content.data).decode()}}
+    elif content.kind == "pdf":
+        block = {"type": "document", "source": {"type": "base64", "media_type": "application/pdf",
+                                                "data": base64.b64encode(content.data).decode()}}
+    else:
+        block = {"type": "text", "text": "<document>\n" + content.text + "\n</document>"}
+    return {
+        "max_tokens": 8000,
+        "system": [{"type": "text", "text": SYSTEM.replace("{shop}", shop or "?")}],
+        "output_config": {"effort": "medium", "format": {"type": "json_schema", "schema": SCHEMA}},
+        "messages": [{"role": "user", "content": [block, {"type": "text", "text": "Read this document."}]}],
+    }
+
+
+# ---------------- AI answer -> draft (our code does the numbers) ----------------
 
 def _qty(raw: str) -> str | None:
     try:
-        q = Decimal((raw or "1").strip().replace(",", ""))
+        q = Decimal((raw or "1").strip().replace(",", "") or "1")
     except InvalidOperation:
         return None
     return str(q.normalize()) if 0 < q <= 100000 else None
 
 
+def _clean(s) -> str:
+    return " ".join(str(s or "").split())
+
+
 def to_draft(raw: dict) -> Draft:
-    d = Draft(kind=str(raw.get("kind") or "unclear"), party=" ".join(str(raw.get("party") or "").split())[:80],
+    party = raw.get("party") or {}
+    if isinstance(party, str):  # older answers: party was just a name
+        party = {"name": party}
+    name, company = _clean(party.get("name"))[:80], _clean(party.get("company"))[:120]
+    g = gst.clean_gstin(party.get("gstin"))
+    details = {"name": name, "company": company, "phone": normalize_phone(_clean(party.get("phone"))) or "",
+               "email": _clean(party.get("email")).lower()[:254] if "@" in str(party.get("email") or "") else "",
+               "gstin": g or "", "address": _clean(party.get("address"))[:300], "state_code": g[:2] if g else ""}
+    d = Draft(kind=str(raw.get("kind") or "unclear"), party=name or company, details=details,
               paid=raw.get("paid") is True)
     for it in (raw.get("items") or [])[:MAX_LINES]:
-        name = " ".join(str(it.get("name") or "").split())[:80]
+        iname = _clean(it.get("name"))[:80]
         qty, price = _qty(str(it.get("qty") or "1")), parse_amount(str(it.get("rate") or ""))
-        if not name or qty is None or not price:
+        bp = gst.parse_rate(str(it.get("gst_rate") or ""))
+        disc = _clean(it.get("discount"))
+        hsn = re.sub(r"\D", "", str(it.get("hsn") or ""))
+        if not iname or qty is None or not price:
             d.skipped += 1
             continue
-        d.items.append({"name": name, "qty": qty, "price": price})
-    d.total_paise = sum(line_total(i["qty"], i["price"]) for i in d.items)
+        if gst.parse_discount(disc) is None:
+            disc = ""
+        d.items.append({"name": iname, "qty": qty, "price": price, "hsn": hsn if gst.HSN_RX.match(hsn) else "",
+                        "unit": _clean(it.get("unit"))[:10], "gst_bp": bp or 0, "disc": disc})
+    lines = [gst.LineIn(i["name"], i["qty"], i["price"], discount=gst.parse_discount(i["disc"]) or ("amt", 0))
+             for i in d.items]
+    d.total_paise = gst.compute(lines, taxed=False).total if lines else 0
     written = str(raw.get("total") or "").strip()
     d.written_paise = parse_amount(written) if written else None
     return d
 
 
-def request(image_jpeg: bytes, shop: str) -> dict:
-    """Keyword arguments for ClaudeAI._create (kept here so the prompt and schema live together)."""
-    return {
-        "max_tokens": 6000,
-        "system": [{"type": "text", "text": SYSTEM.replace("{shop}", shop or "?")}],
-        "output_config": {"effort": "medium", "format": {"type": "json_schema", "schema": SCHEMA}},
-        "messages": [{"role": "user", "content": [
-            {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
-                                         "data": base64.b64encode(image_jpeg).decode()}},
-            {"type": "text", "text": "Read this bill."}]}],
-    }

@@ -1,0 +1,77 @@
+"""Import customers and items from other billing software (Tally XML, Excel/CSV). Upload -> preview -> apply."""
+
+import csv
+import io
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi.responses import Response
+from sqlalchemy.orm import Session
+
+from app.db import get_session
+from app.engines import importer
+from app.models import ImportBatch
+from app.money import format_inr
+from app.web.deps import Viewer, audit, back, get_now, owner_viewer, render
+from app.web.pages import owner_post
+
+router = APIRouter(prefix="/app", tags=["web-import"])
+MAX_BYTES = 12 * 1024 * 1024
+TEMPLATES = {
+    "customers": ["Party Name", "Mobile", "Company", "GSTIN", "Address", "State", "Email", "Opening Balance"],
+    "items": ["Item Name", "HSN", "Unit", "GST Rate", "Sale Price", "Purchase Price", "Opening Stock"],
+}
+
+
+@router.get("/import")
+def import_form(request: Request, v: Viewer = Depends(owner_viewer)):
+    return render(request, "import.html", v, tab="more", step="upload")
+
+
+@router.get("/import/template-{kind}.csv")
+def import_template(kind: str, v: Viewer = Depends(owner_viewer)):
+    if kind not in TEMPLATES:
+        raise HTTPException(404)
+    out = io.StringIO()
+    csv.writer(out).writerow(TEMPLATES[kind])
+    return Response(out.getvalue(), media_type="text/csv",
+                    headers={"Content-Disposition": f'attachment; filename="bizsaathi-{kind}.csv"'})
+
+
+@router.post("/import")
+async def import_upload(request: Request, file: UploadFile | None = File(None), v: Viewer = Depends(owner_post),
+                        db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    data = await file.read(MAX_BYTES + 1) if file is not None and file.filename else b""
+    if not data or len(data) > MAX_BYTES:
+        raise back("/app/import", v.t("import_bad_file"))
+    try:
+        parsed = importer.parse(data, file.filename)
+    except Exception:  # noqa: BLE001 - any broken file: same friendly answer
+        raise back("/app/import", v.t("import_bad_file")) from None
+    if not parsed.customers and not parsed.items:
+        raise back("/app/import", v.t("import_nothing"))
+    batch = ImportBatch(business_id=v.business.id, source=parsed.source, filename=(file.filename or "")[:120],
+                        data=parsed.to_json(), created_at=now)
+    db.add(batch)
+    db.commit()
+    dues = sum(p.balance for p in parsed.customers if p.balance > 0)
+    return render(request, "import.html", v, tab="more", step="preview", batch=batch, data=parsed,
+                  dues=format_inr(dues))
+
+
+@router.post("/import/{batch_id}/apply")
+def import_apply(batch_id: int, v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
+                 now: datetime = Depends(get_now)):
+    batch = db.get(ImportBatch, batch_id)
+    if batch is None or batch.business_id != v.business.id:
+        raise HTTPException(404, v.t("not_found"))
+    if batch.applied_at is not None:
+        raise back("/app/import", v.t("import_done_before"))
+    res = importer.apply(db, v.business, importer.ImportData.from_json(batch.data), now)
+    batch.applied_at = now
+    audit(db, v, "import", f"{batch.source}: {res.customers_new}+{res.customers_updated} customers, "
+                           f"{res.items_new}+{res.items_updated} items", now)
+    db.commit()
+    raise back("/app/items" if res.items_new + res.items_updated and not res.customers_new else "/app/customers",
+               v.t("import_result", new=res.customers_new, upd=res.customers_updated, items=res.items_new +
+                   res.items_updated, dues=format_inr(max(res.dues_paise, 0))))

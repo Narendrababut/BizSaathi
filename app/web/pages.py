@@ -5,7 +5,6 @@ import csv
 import io
 import re
 from datetime import date, datetime, time, timedelta
-from decimal import Decimal, InvalidOperation
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import RedirectResponse, Response
@@ -131,22 +130,37 @@ def customers(request: Request, q: str = "", v: Viewer = Depends(shop_viewer), d
 
 @router.get("/customers/new")
 def customer_new(request: Request, v: Viewer = Depends(shop_viewer)):
-    return render(request, "customer_new.html", v, tab="customers")
+    from app.engines.gst import STATES
+
+    return render(request, "customer_new.html", v, tab="customers", states=STATES)
 
 
 @router.post("/customers/new")
 def customer_create(request: Request, name: str = Form(...), phone: str = Form(""), agreed: str = Form(""),
-                    v: Viewer = Depends(shop_post), db: Session = Depends(get_session),
+                    company: str = Form(""), gstin: str = Form(""), address: str = Form(""), state: str = Form(""),
+                    email: str = Form(""), v: Viewer = Depends(shop_post), db: Session = Depends(get_session),
                     now: datetime = Depends(get_now)):
+    from app.engines import gst
+
     name = name.strip()
+    again = {"nm": name, "phone": phone, "company": company, "gstin": gstin, "address": address, "state": state,
+             "email": email, "states": gst.STATES}
     if not name or any(ch.isdigit() for ch in name):
-        return render(request, "customer_new.html", v, tab="customers", error=v.t("name"))
+        return render(request, "customer_new.html", v, tab="customers", error=v.t("name"), **again)
+    g = gst.clean_gstin(gstin) if gstin.strip() else None
+    if gstin.strip() and g is None:
+        return render(request, "customer_new.html", v, tab="customers", error=v.t("bad_gstin"), **again)
     wa_id = None
     if phone.strip():
         wa_id = credit.normalize_phone(phone)
         if not wa_id:
-            return render(request, "customer_new.html", v, tab="customers", error=v.t("bad_phone"), name=name)
+            return render(request, "customer_new.html", v, tab="customers", error=v.t("bad_phone"), **again)
+        if db.scalar(select(Contact.id).where(Contact.business_id == v.business.id, Contact.wa_id == wa_id)):
+            return render(request, "customer_new.html", v, tab="customers", error=v.t("phone_taken_web"), **again)
     c = credit.create_contact(db, v.business, name, wa_id, "owner_attested" if (wa_id and agreed) else None)
+    c.company, c.gstin, c.email = company.strip()[:120] or None, g, email.strip()[:254] or None
+    c.address = " ".join(address.split())[:300] or None
+    c.state_code = g[:2] if g else (state if state in gst.STATES else None)
     if c.opted_in_at:
         c.opted_in_at = now
     audit(db, v, "customer_add", c.name, now)
@@ -154,13 +168,16 @@ def customer_create(request: Request, name: str = Form(...), phone: str = Form("
     raise back(f"/app/customers/{c.id}", v.t("saved"))
 
 
-@router.get("/customers/{contact_id}")
+@router.get("/customers/{contact_id:int}")
 def customer(request: Request, contact_id: int, v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session)):
     c = _contact(db, v, contact_id)
     entries = db.scalars(select(LedgerEntry).where(LedgerEntry.business_id == v.business.id,
                                                    LedgerEntry.contact_id == c.id)
                          .order_by(LedgerEntry.id.desc()).limit(60)).all()
-    return render(request, "customer.html", v, tab="customers", c=c, balance=credit.balance(db, c), entries=entries,
+    from app.engines.gst import STATES
+
+    return render(request, "customer.html", v, tab="customers", c=c, states=STATES, balance=credit.balance(db, c),
+                  entries=entries,
                   to_ist=to_ist)
 
 
@@ -243,8 +260,14 @@ def bill_list(request: Request, v: Viewer = Depends(shop_viewer), db: Session = 
 
 
 def _bill_form(request, v, db, **kw):
+    from app.engines.gst import STATES
+    from app.models import Item
+
     contacts = db.scalars(select(Contact).where(Contact.business_id == v.business.id).order_by(Contact.name)).all()
-    return render(request, "bill_new.html", v, tab="more", contacts=contacts, **kw)
+    items = db.scalars(select(Item).where(Item.business_id == v.business.id, Item.active.is_(True))
+                       .order_by(Item.name)).all()
+    return render(request, "bill_new.html", v, tab="more", contacts=contacts, items=items, states=STATES,
+                  taxed=bool(v.business.gstin), **kw)
 
 
 @router.get("/bills/new")
@@ -256,45 +279,52 @@ def bill_new(request: Request, contact: int | None = None, v: Viewer = Depends(s
 @router.post("/bills/new")
 async def bill_create(request: Request, v: Viewer = Depends(shop_post), db: Session = Depends(get_session),
                       now: datetime = Depends(get_now), wa=Depends(get_wa_client)):
+    from app.web import billform
+
     form = await request.form()
-    items = []
-    for i in range(bill_photo.MAX_LINES):
-        name = str(form.get(f"item{i}", "")).strip()[:80]
-        rate = parse_amount(str(form.get(f"rate{i}", "")))
-        qty_raw = str(form.get(f"qty{i}", "") or "1").strip()
-        if not name or not rate:
-            continue
-        try:
-            qty = Decimal(qty_raw)
-        except InvalidOperation:
-            qty = Decimal(0)
-        if qty <= 0 or qty > 100000:
-            return _bill_form(request, v, db, error=v.t("no_items"))
-        items.append({"name": name, "qty": str(qty.normalize()), "price": rate})
-    if not items:
-        return _bill_form(request, v, db, error=v.t("no_items"))
+    p = billform.parse(form, db, v.business)
+    if p.error:
+        return _bill_form(request, v, db, error=v.t(p.error), **_refill(form))
     contact_id, new_name = str(form.get("contact_id", "")), str(form.get("new_name", "")).strip()
     if contact_id.isdigit():
         c = _contact(db, v, int(contact_id))
     elif new_name and not any(ch.isdigit() for ch in new_name):
         c = credit.create_contact(db, v.business, new_name)
     else:
-        return _bill_form(request, v, db, error=v.t("customer"))
+        return _bill_form(request, v, db, error=v.t("customer"), **_refill(form))
+    for key in ("company", "gstin", "address", "state_code", "email"):  # remember the customer's details
+        if p.buyer.get(key):
+            setattr(c, key, p.buyer[key])
+    buyer = {k: getattr(c, k) for k in ("company", "gstin", "address", "state_code", "email")}
     paid = bool(form.get("paid"))
-    bill = bills.create_bill(db, v.business, c, items, paid, at=now)
-    msg = v.t("bill_made", n=bill.number, total=format_inr(bill.total_paise))
+    bill = bills.create_invoice(db, v.business, c, p.lines, paid, at=now, bill_discount=p.bill_discount, buyer=buyer)
+    label = bill.invoice_no or f"#{bill.number}"
+    msg = v.t("bill_made", n=label, total=format_inr(bill.total_paise))
     if form.get("send"):
         pdf = bills.render_pdf(v.business, c, bill, now)
         ob = Outbox(db, wa, now)
-        status, notice = sending.send_bill(db, ob, v.business, c, bill, pdf, f"Bill-{bill.number}.pdf", now)
+        fname = f"{(bill.invoice_no or f'Bill-{bill.number}').replace('/', '-')}.pdf"
+        status, notice = sending.send_bill(db, ob, v.business, c, bill, pdf, fname, now)
         if status == "sent":
             msg += v.t("bill_sent_web")
             usage_notice(db, ob, v.business, notice, now)
         else:
             msg += " " + reason_text(status, c, v.lang)
-    audit(db, v, "bill", f"#{bill.number} {c.name} {format_inr(bill.total_paise)}", now)
+    audit(db, v, "bill", f"{label} {c.name} {format_inr(bill.total_paise)}", now)
     db.commit()
     raise back(f"/app/customers/{c.id}", msg)
+
+
+def _refill(form) -> dict:
+    """Give the owner back what they typed after an error."""
+    from app.ai.bill_photo import MAX_LINES
+
+    rows = [{k: str(form.get(f"{k}{i}", "")) for k in ("item", "hsn", "qty", "unit", "rate", "disc", "gst")}
+            for i in range(MAX_LINES)]
+    rows = [{"name": r["item"], **r} for r in rows if r["item"]]
+    buyer = {k: str(form.get(f"b_{k}", "")) for k in ("company", "gstin", "address", "state", "email")}
+    return {"rows": rows, "buyer": buyer, "new_name": str(form.get("new_name", "")),
+            "bill_disc": str(form.get("bill_disc", "")), "paid": bool(form.get("paid"))}
 
 
 def get_bill_ai():
@@ -308,49 +338,97 @@ def _rupees(paise: int) -> str:
 
 @router.get("/bills/photo")
 def bill_photo_form(request: Request, v: Viewer = Depends(shop_viewer), ai=Depends(get_bill_ai)):
-    return render(request, "bill_photo.html", v, tab="more", ai_on=ai is not None)
+    return render(request, "bill_photo.html", v, tab="more", ai_on=ai is not None, accept=bill_photo.ACCEPT,
+                  action="/app/bills/photo")
+
+
+async def read_document(upload: UploadFile | None, v: Viewer, db: Session, now: datetime, ai, back_to: str):
+    """Upload -> Draft, or raise back(...) with the reason. Counts one AI use."""
+    if ai is None:
+        raise back(back_to, v.t("photo_off"))
+    content = None
+    if upload is not None and upload.filename:
+        content = bill_photo.prepare(await upload.read(bill_photo.MAX_BYTES + 1), upload.filename)
+    if content is None:
+        raise back(back_to, v.t("bad_bill_photo"))
+    if not plans.consume(db, v.business, "ai", now)[0]:
+        db.commit()
+        raise back(back_to, v.t("photo_limit"))
+    try:
+        raw = ai.read_bill(content, v.business.name or "", meter=plans.meter_for(db, v.business, now))
+    except AIError:
+        raw = None
+    db.commit()  # keep the usage count and cost
+    d = bill_photo.to_draft(raw) if raw else None
+    if d is None or d.kind == "not_a_bill" or (d.kind != "card" and not d.items and not d.party):
+        raise back(back_to, v.t("photo_unreadable"))
+    return d
+
+
+def _buyer_form(d) -> dict:
+    det = d.details
+    return {"company": det["company"], "gstin": det["gstin"], "address": det["address"],
+            "state": det["state_code"], "email": det["email"]}
 
 
 @router.post("/bills/photo")
 async def bill_photo_read(request: Request, photo: UploadFile | None = File(None), v: Viewer = Depends(shop_post),
                           db: Session = Depends(get_session), now: datetime = Depends(get_now),
                           ai=Depends(get_bill_ai)):
-    """Read a bill photo into the normal New bill form. Nothing is saved until the owner taps Make bill."""
-    from app.promote.media import clean_photo
-
-    if ai is None:
-        raise back("/app/bills/photo", v.t("photo_off"))
-    image = None
-    if photo is not None and photo.filename:
-        image = clean_photo(await photo.read(BILL_PHOTO_BYTES + 1), max_bytes=BILL_PHOTO_BYTES, side=2000)
-    if image is None:
-        raise back("/app/bills/photo", v.t("bad_bill_photo"))
-    if not plans.consume(db, v.business, "ai", now)[0]:
-        db.commit()
-        raise back("/app/bills/photo", v.t("photo_limit"))
-    try:
-        raw = ai.read_bill(image, v.business.name or "", meter=plans.meter_for(db, v.business, now))
-    except AIError:
-        raw = None
-    db.commit()  # keep the usage count and cost
-    d = bill_photo.to_draft(raw) if raw else None
-    if d is None or d.kind == "not_a_bill" or not d.items:
-        raise back("/app/bills/photo", v.t("photo_unreadable"))
+    """Read a photo/PDF/spreadsheet into the normal New bill form. Nothing is saved until the owner taps Make bill."""
+    d = await read_document(photo, v, db, now, ai, "/app/bills/photo")
     if d.kind == "purchase":
         raise back("/app/bills/photo", v.t("photo_purchase_soon", name=d.party or "?"))
-    notes = [v.t("photo_read")]
+    notes = [v.t("photo_read") if d.items else v.t("doc_details_only")]
     if d.total_differs:
         notes.append(v.t("photo_total_diff", written=format_inr(d.written_paise), ours=format_inr(d.total_paise)))
     if d.skipped:
         notes.append(v.t("photo_skipped", n=d.skipped))
-    selected, new_name = None, ""
-    if d.party:
-        res = credit.resolve_contact(db, v.business, d.party)
-        selected, new_name = (res.contact.id, "") if res.status == "found" else (None, d.party)
-    rows = [{"name": i["name"], "qty": i["qty"], "rate": _rupees(i["price"])} for i in d.items]
-    audit(db, v, "bill_photo", f"{len(rows)} lines read", now)
+    selected, new_name = _match_customer(db, v, d)
+    rows = [{"name": i["name"], "qty": i["qty"], "rate": _rupees(i["price"]), "hsn": i["hsn"], "unit": i["unit"],
+             "disc": i["disc"], "gst": f"{i['gst_bp'] / 100:g}" if i["gst_bp"] else ""} for i in d.items]
+    audit(db, v, "bill_photo", f"{d.kind}: {len(rows)} lines read", now)
     db.commit()
-    return _bill_form(request, v, db, selected=selected, new_name=new_name, rows=rows, paid=d.paid, notes=notes)
+    return _bill_form(request, v, db, selected=selected, new_name=new_name, rows=rows, paid=d.paid, notes=notes,
+                      buyer=_buyer_form(d))
+
+
+def _match_customer(db: Session, v: Viewer, d) -> tuple[int | None, str]:
+    """Existing customer by GSTIN, phone or name; else the name for a new one."""
+    det = d.details
+    for col, value in ((Contact.gstin, det["gstin"]), (Contact.wa_id, det["phone"])):
+        if value:
+            c = db.scalar(select(Contact).where(Contact.business_id == v.business.id, col == value))
+            if c is not None:
+                return c.id, ""
+    name = d.party
+    if name:
+        res = credit.resolve_contact(db, v.business, name)
+        if res.status == "found":
+            return res.contact.id, ""
+    return None, name
+
+
+@router.get("/customers/scan")
+def customer_scan_form(request: Request, v: Viewer = Depends(shop_viewer), ai=Depends(get_bill_ai)):
+    return render(request, "bill_photo.html", v, tab="customers", ai_on=ai is not None, accept=bill_photo.ACCEPT,
+                  action="/app/customers/scan", title_key="scan_card_title", help_key="scan_card_help")
+
+
+@router.post("/customers/scan")
+async def customer_scan(request: Request, photo: UploadFile | None = File(None), v: Viewer = Depends(shop_post),
+                        db: Session = Depends(get_session), now: datetime = Depends(get_now),
+                        ai=Depends(get_bill_ai)):
+    """Visiting card / letterhead / any document -> the New customer form, filled in. Saved only on Save."""
+    from app.engines.gst import STATES
+
+    d = await read_document(photo, v, db, now, ai, "/app/customers/scan")
+    det = d.details
+    audit(db, v, "card_scan", d.kind, now)
+    db.commit()
+    return render(request, "customer_new.html", v, tab="customers", nm=det["name"] or det["company"],
+                  phone=(det["phone"] or "")[2:], company=det["company"], gstin=det["gstin"], address=det["address"],
+                  state=det["state_code"], email=det["email"], states=STATES, notes=[v.t("card_read")])
 
 
 BILL_PHOTO_BYTES = 12 * 1024 * 1024
@@ -516,22 +594,40 @@ def plan_topup(counter: str = Form(...), v: Viewer = Depends(owner_post), db: Se
     return RedirectResponse(sub.url, status_code=303)
 
 
+def _settings(request, v, **kw):
+    from app.engines.gst import STATES
+
+    return render(request, "settings.html", v, tab="more", states=STATES, **kw)
+
+
 @router.get("/settings")
 def settings_page(request: Request, v: Viewer = Depends(owner_viewer)):
-    return render(request, "settings.html", v, tab="more")
+    return _settings(request, v)
 
 
 @router.post("/settings")
 def settings_save(request: Request, name: str = Form(""), city: str = Form(""), upi: str = Form(""),
                   language: str = Form("en"), review_url: str = Form(""), auto_remind: str = Form(""),
-                  thanks_on: str = Form(""), v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
+                  thanks_on: str = Form(""), legal_name: str = Form(""), gstin: str = Form(""),
+                  address: str = Form(""), state: str = Form(""), invoice_prefix: str = Form(""),
+                  bank_details: str = Form(""), v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
                   now: datetime = Depends(get_now)):
+    from app.engines import gst
+
     b = v.business
     upi, review_url = upi.strip(), review_url.strip()
     if upi and not UPI_RX.match(upi):
-        return render(request, "settings.html", v, tab="more", error=v.t("upi_id"))
+        return _settings(request, v, error=v.t("upi_id"))
     if review_url and not REVIEW_RX.match(review_url):
-        return render(request, "settings.html", v, tab="more", error=v.t("review_link"))
+        return _settings(request, v, error=v.t("review_link"))
+    g = gst.clean_gstin(gstin) if gstin.strip() else None
+    if gstin.strip() and g is None:
+        return _settings(request, v, error=v.t("bad_gstin"))
+    b.gstin, b.legal_name = g, legal_name.strip()[:120] or None
+    b.state_code = g[:2] if g else (state if state in gst.STATES else None)
+    b.address = " ".join(address.split())[:300] or None
+    b.invoice_prefix = re.sub(r"[^A-Z0-9]", "", invoice_prefix.upper())[:5] or None
+    b.bank_details = " ".join(bank_details.split())[:200] or None
     b.review_url = review_url or None
     b.auto_remind, b.thanks_on = bool(auto_remind), bool(thanks_on and review_url)
     b.name = name.strip()[:120] or b.name

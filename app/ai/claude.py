@@ -28,7 +28,7 @@ class AIError(Exception):
 class AI(Protocol):
     def interpret(self, text: str, lang: str, customers: list[str], meter: Meter | None = None) -> dict[str, Any]: ...
 
-    def read_bill(self, image_jpeg: bytes, shop: str, meter: Meter | None = None) -> dict[str, Any]: ...
+    def read_bill(self, content: Any, shop: str, meter: Meter | None = None) -> dict[str, Any]: ...
 
     def support(self, system: str, messages: list[dict], tools: list[dict],
                 run_tool: Callable[[str, dict], str], meter: Meter | None = None) -> tuple[str, list[str]]: ...
@@ -147,11 +147,11 @@ class ClaudeAI:
         raw = next(b.text for b in resp.content if b.type == "text")
         return json.loads(raw)
 
-    def read_bill(self, image_jpeg: bytes, shop: str, meter: Meter | None = None) -> dict[str, Any]:
-        """Copy a bill photo into structured fields (app/ai/bill_photo.py). Our code does all the maths."""
+    def read_bill(self, content: Any, shop: str, meter: Meter | None = None) -> dict[str, Any]:
+        """Copy a document (bill_photo.Content: image, PDF or text) into structured fields. Our code does the maths."""
         from app.ai import bill_photo
 
-        resp = self._create(self.model, meter, **bill_photo.request(image_jpeg, shop))
+        resp = self._create(self.model, meter, **bill_photo.request(content, shop))
         raw = next(b.text for b in resp.content if b.type == "text")
         return json.loads(raw)
 

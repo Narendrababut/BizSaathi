@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>📦 {{ t('items_title') }}</h2>
+  <form method="get" action="/app/items"><input name="q" value="{{ q }}" aria-label="{{ t('search') }}" placeholder="{{ t('search') }}"></form>
+  {% if v.is_owner %}<p class="small"><a href="/app/import">⬆ {{ t('import_title') }}</a></p>{% endif %}
+  <ul class="list">
+  {% for it in rows %}<li class="row"><span><b>{{ it.name }}</b><br><span class="mut small">HSN {{ it.hsn or '—' }} · GST {{ '%g' % (it.gst_bp / 100) }}% · {{ it.unit or '' }}</span></span><span>{{ inr(it.price_paise) if it.price_paise else '' }}</span></li>
+  {% else %}<li class="mut">{{ t('no_items_yet') }}</li>{% endfor %}
+  </ul>
+</div>
+{% if v.is_owner %}
+<form method="post" action="/app/items" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>➕ {{ t('add_item') }}</h2>
+  <label for="iname">{{ t('item') }}</label><input id="iname" name="name" maxlength="80" required>
+  <label for="ihsn">HSN/SAC</label><input id="ihsn" name="hsn" inputmode="numeric" maxlength="8">
+  <label for="iunit">{{ t('unit') }}</label><input id="iunit" name="unit" maxlength="10" placeholder="pcs / kg / box">
+  <label for="igst">GST %</label><input id="igst" name="gst_rate" inputmode="decimal" placeholder="18">
+  <label for="iprice">{{ t('sale_rate') }}</label><input id="iprice" name="price" inputmode="decimal">
+  <label for="ipur">{{ t('purchase_rate') }}</label><input id="ipur" name="purchase" inputmode="decimal">
+  <label for="iopen">{{ t('opening_stock') }}</label><input id="iopen" name="opening" inputmode="decimal">
+  <p class="mut small">{{ t('item_help') }}</p>
+  <button class="block">{{ t('save') }}</button>
+</form>
+{% endif %}
+{% endblock %}

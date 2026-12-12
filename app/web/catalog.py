@@ -1,0 +1,87 @@
+"""Items (product master with HSN/GST) and customer billing details. Owner edits prices; staff can view."""
+
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, Form, Request
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.db import get_session
+from app.engines import gst
+from app.models import Item
+from app.money import parse_amount
+from app.web.deps import Viewer, audit, back, get_now, render, shop_viewer
+from app.web.pages import _contact, owner_post, shop_post
+
+router = APIRouter(prefix="/app", tags=["web-catalog"])
+
+
+def _rupees(paise: int | None) -> str:
+    if paise is None:
+        return ""
+    return f"{paise // 100}" if paise % 100 == 0 else f"{paise // 100}.{paise % 100:02d}"
+
+
+@router.get("/items")
+def item_list(request: Request, q: str = "", v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session)):
+    query = select(Item).where(Item.business_id == v.business.id, Item.active.is_(True))
+    if q.strip():
+        query = query.where(Item.name.ilike(f"%{q.strip()[:40]}%"))
+    rows = db.scalars(query.order_by(Item.name).limit(300)).all()
+    return render(request, "items.html", v, tab="more", rows=rows, q=q, rupees=_rupees)
+
+
+@router.post("/items")
+def item_save(request: Request, item_id: str = Form(""), name: str = Form(""), hsn: str = Form(""),
+              unit: str = Form(""), gst_rate: str = Form(""), price: str = Form(""), purchase: str = Form(""),
+              opening: str = Form(""), v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
+              now: datetime = Depends(get_now)):
+    name, hsn = " ".join(name.split())[:80], hsn.strip()
+    bp = gst.parse_rate(gst_rate)
+    if not name or bp is None or (hsn and not gst.HSN_RX.match(hsn)):
+        raise back("/app/items", v.t("bad_line"))
+    item = db.get(Item, int(item_id)) if item_id.isdigit() else None
+    if item is not None and item.business_id != v.business.id:
+        raise back("/app/items", v.t("not_found"))
+    same = db.scalar(select(Item).where(Item.business_id == v.business.id, Item.name == name))
+    if item is None:
+        item = same or Item(business_id=v.business.id, name=name, created_at=now)
+        db.add(item)
+    elif same is not None and same.id != item.id:
+        raise back("/app/items", v.t("item_exists"))
+    item.name, item.hsn, item.unit, item.gst_bp, item.active = name, hsn or None, unit.strip()[:10] or None, bp, True
+    item.price_paise = parse_amount(price) if price.strip() else None
+    item.purchase_paise = parse_amount(purchase) if purchase.strip() else None
+    item.opening_stock = opening.strip()[:20] or item.opening_stock
+    audit(db, v, "item", name, now)
+    db.commit()
+    raise back("/app/items", v.t("saved"))
+
+
+@router.post("/items/{item_id}/remove")
+def item_remove(item_id: int, v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
+                now: datetime = Depends(get_now)):
+    item = db.get(Item, item_id)
+    if item is None or item.business_id != v.business.id:
+        raise back("/app/items", v.t("not_found"))
+    item.active = False  # old invoices keep their copy of the line
+    audit(db, v, "item_remove", item.name, now)
+    db.commit()
+    raise back("/app/items", v.t("saved"))
+
+
+@router.post("/customers/{contact_id}/details")
+def customer_details(contact_id: int, company: str = Form(""), gstin: str = Form(""), address: str = Form(""),
+                     state: str = Form(""), email: str = Form(""), v: Viewer = Depends(shop_post),
+                     db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    c = _contact(db, v, contact_id)
+    g = gst.clean_gstin(gstin) if gstin.strip() else None
+    if gstin.strip() and g is None:
+        raise back(f"/app/customers/{c.id}", v.t("bad_gstin"))
+    c.company, c.gstin = company.strip()[:120] or None, g
+    c.address = " ".join(address.split())[:300] or None
+    c.state_code = g[:2] if g else (state if state in gst.STATES else None)
+    c.email = email.strip()[:254] or None
+    audit(db, v, "customer_details", c.name, now)
+    db.commit()
+    raise back(f"/app/customers/{c.id}", v.t("saved"))

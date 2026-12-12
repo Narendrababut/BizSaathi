@@ -351,6 +351,20 @@ S: dict[str, dict[str, str]] = {
         "ta": "பில் புகைப்படம் படிப்பது இன்னும் இயக்கப்படவில்லை. இப்போது தட்டச்சு செய்யவும் அல்லது குரல் பதிவு அனுப்பவும் — எ.கா. *ரமேஷ் 500*.",
         "te": "బిల్ ఫోటోలు చదవడం ఇంకా ఆన్ కాలేదు. ఇప్పుడు టైప్ చేయండి లేదా వాయిస్ నోట్ పంపండి — ఉదా. *రమేష్ 500*.",
     },
+    "desc_card": {
+        "en": "Save customer *{name}*: {details}", "hi": "ग्राहक *{name}* सेव करें: {details}",
+        "ta": "வாடிக்கையாளர் *{name}* சேமிக்கவா: {details}", "te": "కస్టమర్ *{name}* సేవ్ చేయాలా: {details}",
+    },
+    "card_saved": {
+        "en": "✅ Saved *{name}*. Before sending them WhatsApp messages, ask them and tick consent on their customer page.",
+        "hi": "✅ *{name}* सेव हो गया। उन्हें WhatsApp संदेश भेजने से पहले पूछें और ग्राहक पेज पर सहमति टिक करें।",
+        "ta": "✅ *{name}* சேமிக்கப்பட்டது. WhatsApp செய்தி அனுப்பும் முன் அவர்களிடம் கேட்டு, வாடிக்கையாளர் பக்கத்தில் சம்மதத்தைக் குறிக்கவும்.",
+        "te": "✅ *{name}* సేవ్ అయింది. వారికి WhatsApp సందేశాలు పంపే ముందు అడిగి, కస్టమర్ పేజీలో సమ్మతి టిక్ చేయండి.",
+    },
+    "card_updated": {
+        "en": "✅ Updated *{name}*'s details.", "hi": "✅ *{name}* के विवरण अपडेट हो गए।",
+        "ta": "✅ *{name}* விவரங்கள் புதுப்பிக்கப்பட்டன.", "te": "✅ *{name}* వివరాలు అప్‌డేట్ అయ్యాయి.",
+    },
     "bill_photo_unreadable": {
         "en": "I couldn't read a bill in that photo. Please send it again with the whole bill flat, in good light, and not blurred.",
         "hi": "उस फ़ोटो में बिल पढ़ नहीं पाया। पूरा बिल सीधा, अच्छी रोशनी में और साफ़ रखकर फिर से भेजें।",

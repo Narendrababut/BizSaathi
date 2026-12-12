@@ -1,18 +1,18 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="card">
-  <h2>{{ t('photo_bill_title') }}</h2>
+  <h2>{{ t(title_key or 'photo_bill_title') }}</h2>
   {% if ai_on %}
-  <p class="mut small">{{ t('photo_bill_help') }}</p>
-  <form method="post" action="/app/bills/photo" enctype="multipart/form-data">
+  <p class="mut small">{{ t(help_key or 'photo_bill_help') }}</p>
+  <form method="post" action="{{ action }}" enctype="multipart/form-data">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label for="photo">{{ t('photo_pick') }}</label>
-    <input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required>
+    <input id="photo" name="photo" type="file" accept="{{ accept }}" required>
+    <p class="mut small">{{ t('doc_types') }}</p>
     <button class="block">{{ t('photo_read_btn') }}</button>
   </form>
   {% else %}
   <p class="mut">{{ t('photo_off') }}</p>
   {% endif %}
-  <p class="small"><a href="/app/bills/new">{{ t('new_bill') }}</a></p>
 </div>
 {% endblock %}

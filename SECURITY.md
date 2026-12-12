@@ -33,6 +33,7 @@ model or outside service. `[x]` = in place and tested, `[ ]` = open (owner and p
 | `GET/POST /setup`, `/setup/mobile`, `/setup/mobile/verify` | logged-in user without a business; shop needs a verified mobile (its WhatsApp identity, links an existing WhatsApp shop) | code limits as above |
 | `POST /logout`, `/logout-all` | session + CSRF | revokes the session row(s) |
 | `/app/*` | session cookie (HttpOnly, Secure outside dev, SameSite=Lax, 30 days; stored as keyed hash) + CSRF token on every POST | owner/staff; every query filters on the session's business_id; owner-only pages 403 for staff; `Cache-Control: no-store` |
+| `POST /app/bills/photo`, `/app/customers/scan`, `/app/import` | session + CSRF (import: owner only) | 12 MB upload cap; type from bytes; zip-bomb + defusedxml guards; document not stored; import preview saved as ImportBatch, applied once, 404 for other businesses |
 | `/admin/*` | founder session (code + PIN) + CSRF | 403 for owners/staff |
 | `GET /app/media/{token}` | session, same business | posters/videos/photos |
 | `GET /m/{token}` | 192-bit random token, only `public=True` assets | posters the owner chose to post on Facebook/Instagram |
@@ -94,6 +95,10 @@ model or outside service. `[x]` = in place and tested, `[ ]` = open (owner and p
 - [x] Self-service export: web app More → Download my data (CSV, formula-injection safe). [ ] Delete is still manual
   (ticket to founder); write the steps *(before launch)*
 - [ ] Privacy notice: DRAFT at `/privacy` (English) — lawyer review, then hi/ta/te, then link from onboarding *(before launch)*
+- [x] Document uploads (bill reader, visiting cards, import): 12 MB cap read before parsing; type from magic bytes,
+  not the filename; images re-encoded; xlsx/docx zip members size-checked (zip-bomb guard); XML parsed with
+  defusedxml (no entities/DTD); text capped before it goes to the AI; import is owner-only, preview first, batch
+  applied once, tenant-checked. Uploaded documents themselves are NOT stored (only the parsed result).
 - [ ] Uploaded photos are re-encoded (EXIF/location stripped) and stored in the DB; move to private Cloud Storage
   when volume grows
 - [ ] Dry-run mode logs full outgoing payloads (dev only: production always has a WhatsApp token)

@@ -1,17 +1,39 @@
 {% extends "base.html" %}
 {% block content %}
+{% set rows = rows or [] %}{% set buyer = buyer or {} %}
 <form method="post" action="/app/bills/new" class="card">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <h2>{{ t('new_bill') }}</h2>
+  <h2>{{ t('tax_invoice') if taxed else t('new_bill') }}</h2>
   {% for n in notes or [] %}<p class="{{ 'mut small' if loop.first else 'warn small' }}">{{ n }}</p>{% endfor %}
+  <p class="small"><a href="/app/bills/photo">📄 {{ t('fill_from_doc') }}</a>{% if not taxed and v.is_owner %} · <a href="/app/settings">{{ t('add_gstin_hint') }}</a>{% endif %}</p>
   <label for="contact_id">{{ t('customer') }}</label>
   <select id="contact_id" name="contact_id"><option value="">—</option>
-  {% for c in contacts %}<option value="{{ c.id }}" {{ 'selected' if selected == c.id }}>{{ c.name }}</option>{% endfor %}</select>
+  {% for c in contacts %}<option value="{{ c.id }}" {{ 'selected' if selected == c.id }}>{{ c.name }}{% if c.company %} ({{ c.company }}){% endif %}</option>{% endfor %}</select>
   <input name="new_name" aria-label="{{ t('new_customer_name') }}" placeholder="{{ t('new_customer_name') }}" maxlength="120" value="{{ new_name or '' }}">
-  <table class="items"><tr><th>{{ t('item') }}</th><th>{{ t('qty') }}</th><th>{{ t('rate') }}</th></tr>
-  {% set rows = rows or [] %}
-  {% for i in range([[6, rows|length + 2]|max, 30]|min) %}{% set r = rows[i] if i < rows|length else {} %}<tr><td><input name="item{{ i }}" maxlength="80" aria-label="{{ t('item') }} {{ i + 1 }}" value="{{ r.name or '' }}"></td><td><input name="qty{{ i }}" inputmode="decimal" placeholder="1" aria-label="{{ t('qty') }} {{ i + 1 }}" value="{{ r.qty or '' }}"></td><td><input name="rate{{ i }}" inputmode="decimal" aria-label="{{ t('rate') }} {{ i + 1 }}" value="{{ r.rate or '' }}"></td></tr>{% endfor %}
-  </table>
+  <details {{ 'open' if buyer.gstin or buyer.company or buyer.address }}>
+    <summary>{{ t('buyer_details') }}</summary>
+    <label for="b_company">{{ t('company') }}</label><input id="b_company" name="b_company" maxlength="120" value="{{ buyer.company or '' }}">
+    <label for="b_gstin">GSTIN</label><input id="b_gstin" name="b_gstin" maxlength="15" value="{{ buyer.gstin or '' }}" placeholder="33ABCDE1234F1Z5">
+    <label for="b_address">{{ t('address') }}</label><input id="b_address" name="b_address" maxlength="300" value="{{ buyer.address or '' }}">
+    <label for="b_state">{{ t('state') }}</label>
+    <select id="b_state" name="b_state"><option value="">—</option>{% for code, name in states.items() %}<option value="{{ code }}" {{ 'selected' if buyer.state == code }}>{{ name }}</option>{% endfor %}</select>
+    <label for="b_email">{{ t('email') }}</label><input id="b_email" name="b_email" type="email" maxlength="254" value="{{ buyer.email or '' }}">
+    <p class="mut small">{{ t('buyer_help') }}</p>
+  </details>
+  <datalist id="itemlist">{% for it in items %}<option value="{{ it.name }}">{% endfor %}</datalist>
+  <div class="scroll"><table class="items"><tr><th>{{ t('item') }}</th>{% if taxed %}<th>HSN</th>{% endif %}<th>{{ t('qty') }}</th><th>{{ t('unit') }}</th><th>{{ t('rate') }}</th><th>{{ t('discount') }}</th>{% if taxed %}<th>GST %</th>{% endif %}</tr>
+  {% for i in range([[6, rows|length + 2]|max, 30]|min) %}{% set r = rows[i] if i < rows|length else {} %}<tr>
+    <td><input name="item{{ i }}" maxlength="80" list="itemlist" aria-label="{{ t('item') }} {{ i + 1 }}" value="{{ r.name or '' }}"></td>
+    {% if taxed %}<td><input name="hsn{{ i }}" inputmode="numeric" maxlength="8" size="6" aria-label="HSN {{ i + 1 }}" value="{{ r.hsn or '' }}"></td>{% endif %}
+    <td><input name="qty{{ i }}" inputmode="decimal" placeholder="1" size="4" aria-label="{{ t('qty') }} {{ i + 1 }}" value="{{ r.qty or '' }}"></td>
+    <td><input name="unit{{ i }}" maxlength="10" size="4" aria-label="{{ t('unit') }} {{ i + 1 }}" value="{{ r.unit or '' }}"></td>
+    <td><input name="rate{{ i }}" inputmode="decimal" size="7" aria-label="{{ t('rate') }} {{ i + 1 }}" value="{{ r.rate or '' }}"></td>
+    <td><input name="disc{{ i }}" size="5" placeholder="10% / 50" aria-label="{{ t('discount') }} {{ i + 1 }}" value="{{ r.disc or '' }}"></td>
+    {% if taxed %}<td><input name="gst{{ i }}" inputmode="decimal" size="3" placeholder="18" aria-label="GST {{ i + 1 }}" value="{{ r.gst or '' }}"></td>{% endif %}
+  </tr>{% endfor %}
+  </table></div>
+  <p class="mut small">{{ t('items_help_gst') if taxed else t('items_help') }}</p>
+  <label for="bill_disc">{{ t('bill_discount') }}</label><input id="bill_disc" name="bill_disc" inputmode="decimal" value="{{ bill_disc or '' }}" placeholder="0">
   <label class="check"><input type="checkbox" name="paid" value="1" {{ 'checked' if paid }}><span>{{ t('paid_now') }}</span></label>
   <label class="check"><input type="checkbox" name="send" value="1" checked><span>WhatsApp ✔</span></label>
   <button class="block">{{ t('make_bill') }}</button>

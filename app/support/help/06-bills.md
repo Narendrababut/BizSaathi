@@ -3,8 +3,12 @@
 - Unpaid bills are added to the customer's credit. End with *paid* if they already paid: *bill Ramesh: soap 40 paid*.
 - Quantities can be decimals: *sugar 1.5 x 45*.
 - Bill numbers go up automatically: 1, 2, 3…
-- GST invoices are not supported yet.
-- *Bill from a photo*: send a photo of your bill on WhatsApp (type the customer's name as the caption if it isn't written on the bill), or in the web app go to *More → Bills → Bill from photo*. BizSaathi reads the lines and shows them to you first: on WhatsApp tap *Yes* to save, on the web check the form and tap *Make bill*. Nothing is saved before that.
+- *GST tax invoices*: add your GSTIN, legal name and state in *Settings → GST details* (web app). From then on every bill is a tax invoice with a number like *SLS/26-27/0001* (new series each April), HSN codes, CGST+SGST for buyers in your state or IGST for other states, round-off and amount in words. Without a GSTIN you get a simple bill as before.
+- *Items*: in *More → Items* save each product with HSN, unit, GST rate and sale price. When you type that item on a bill the rest is filled in.
+- *Buyer details*: on the New bill form open *Buyer details* to add the buyer's company, GSTIN, address and state (saved on the customer for next time). A buyer GSTIN makes it a B2B invoice.
+- *Discounts*: each line takes a discount as a percent (*10%*) or rupees (*50*), and there is a bill discount (₹) shared over the lines before GST. BizSaathi does all the maths; check the totals before you send.
+- *Bill from a photo or document*: send a photo, PDF, Excel, Word or CSV file (an order, quotation or handwritten list) on WhatsApp (type the customer's name as the caption if it isn't written on the bill), or in the web app go to *More → Bills → Bill from photo*. BizSaathi reads the lines and shows them to you first: on WhatsApp tap *Yes* to save, on the web check the form and tap *Make bill*. Nothing is saved before that.
 - BizSaathi adds up the lines itself. If the total written on the photo is different, it warns you: check the lines. Lines it can't read are left out and you're told how many.
+- The buyer's name, company, GSTIN and address on the document fill the buyer details. A *visiting card* photo saves the person as a customer (on the web: *Customers → New → Scan a visiting card*). A number from a card is NOT permission to send them WhatsApp messages: ask them first.
 - Photo tips: the whole bill, flat, good light, not blurred. Each photo counts as one AI use in your plan.
 - Supplier bills (bills you received) are recognised but not saved yet: purchases and stock are coming.

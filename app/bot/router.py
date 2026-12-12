@@ -32,6 +32,7 @@ class Inbound:
     contacts: list[tuple[str, str]] = field(default_factory=list)  # (name, wa_id or phone)
     media_id: str | None = None
     source: str = "typed"  # typed | voice
+    filename: str | None = None  # documents
     profile_name: str | None = None  # sender's WhatsApp profile name (webhook "contacts"), if Meta sent it
 
     @classmethod
@@ -52,6 +53,10 @@ class Inbound:
         if kind == "button":  # quick reply on a template
             b = msg.get("button", {})
             return cls(wa_id, kind, b.get("text", ""), b.get("payload"))
+        if kind == "document":  # PDF / Excel / Word file
+            doc = msg.get("document") or {}
+            return cls(wa_id, "document", (doc.get("caption") or "").strip()[:80], media_id=doc.get("id"),
+                       filename=(doc.get("filename") or "")[:120])
         if kind == "image":  # caption = the customer's name, if the owner typed one
             img = msg.get("image") or {}
             return cls(wa_id, "image", (img.get("caption") or "").strip()[:80], media_id=img.get("id"))

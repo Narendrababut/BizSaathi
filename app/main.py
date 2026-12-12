@@ -13,6 +13,8 @@ from app.payments.upi import router as pay_router
 from app.shop_page import router as shop_router
 from app.web.admin import router as admin_router
 from app.web.auth import router as web_auth_router
+from app.web.catalog import router as catalog_router
+from app.web.imports import router as import_router
 from app.web.pages import router as web_router
 from app.web.promote import router as promote_router
 from app.web.public import SecurityHeaders
@@ -46,6 +48,8 @@ app.include_router(billing_router)
 app.include_router(shop_router)
 app.include_router(web_auth_router)
 app.include_router(web_router)
+app.include_router(catalog_router)
+app.include_router(import_router)
 app.include_router(promote_router)
 app.include_router(admin_router)
 app.include_router(web_public_router)

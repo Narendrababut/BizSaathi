@@ -1,11 +1,21 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="card"><h2>{{ t('add_customer') }}</h2>
+{% for n in notes or [] %}<p class="mut small">{{ n }}</p>{% endfor %}
+<p class="small"><a href="/app/customers/scan">📇 {{ t('scan_card_title') }}</a></p>
 <form method="post" action="/app/customers/new">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <label for="name">{{ t('name') }}</label><input id="name" name="name" value="{{ name or '' }}" required maxlength="120">
-  <label for="phone">{{ t('phone') }}</label><input id="phone" name="phone" inputmode="numeric" placeholder="98XXXXXXXX">
+  <label for="name">{{ t('name') }}</label><input id="name" name="name" value="{{ nm or '' }}" required maxlength="120">
+  <label for="phone">{{ t('phone') }}</label><input id="phone" name="phone" inputmode="numeric" placeholder="98XXXXXXXX" value="{{ phone or '' }}">
   <label class="check"><input type="checkbox" name="agreed" value="1"><span>{{ t('consent_box') }}</span></label>
+  <details {{ 'open' if company or gstin or address or email }}><summary>{{ t('buyer_details') }}</summary>
+  <label for="company">{{ t('company') }}</label><input id="company" name="company" maxlength="120" value="{{ company or '' }}">
+  <label for="gstin">GSTIN</label><input id="gstin" name="gstin" maxlength="15" value="{{ gstin or '' }}">
+  <label for="address">{{ t('address') }}</label><input id="address" name="address" maxlength="300" value="{{ address or '' }}">
+  <label for="state">{{ t('state') }}</label>
+  <select id="state" name="state"><option value="">—</option>{% for code, sname in (states or {}).items() %}<option value="{{ code }}" {{ 'selected' if state == code }}>{{ sname }}</option>{% endfor %}</select>
+  <label for="email">{{ t('email') }}</label><input id="email" name="email" type="email" maxlength="254" value="{{ email or '' }}">
+  </details>
   <button class="block">{{ t('save') }}</button>
 </form></div>
 {% endblock %}

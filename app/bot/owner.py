@@ -20,7 +20,7 @@ from app.bot.actions import reason_text, send_payment_reminder, usage_notice
 from app.bot.outbox import Outbox
 from app.bot.packs import help_text
 from app.dates import IST, fmt_date, fmt_when, ist_today, parse_when
-from app.engines import bills, credit, leads
+from app.engines import bills, credit, gst, leads
 from app.engines.schedule import cancel_jobs, schedule
 from app.i18n import tr
 from app.models import Business, Contact, PayLink, PaymentPromise, utcnow
@@ -28,9 +28,9 @@ from app.money import format_inr, line_total
 from app.support import agent as support
 
 CREATES_CONTACT = (C.Ledger, C.Bill, C.AddContact)
-NOT_A_CUSTOMER = (C.AddLead, C.FollowLead, C.CloseLead)  # `name` is a lead's name, not a customer's
+NOT_A_CUSTOMER = (C.AddLead, C.FollowLead, C.CloseLead, C.CardContact)  # `name` isn't looked up as a customer
 CHANGES_DATA = (C.Ledger, C.Bill, C.PriceList, C.AddLead, C.FollowLead, C.CloseLead, C.Limit, C.Promise, C.Remind,
-                C.AddContact, C.SetUpi, C.Undo)
+                C.AddContact, C.SetUpi, C.Undo, C.CardContact)
 
 log = logging.getLogger(__name__)
 
@@ -59,8 +59,8 @@ def handle(session: Session, ob: Outbox, business: Business, inbound, now: datet
     if inbound.kind == "contacts":
         _add_cards(x, inbound.contacts)
         return
-    if inbound.kind == "image":
-        _bill_photo(x, inbound)
+    if inbound.kind in ("image", "document"):
+        _document(x, inbound)
         return
     if inbound.kind != "text" or not inbound.text.strip():
         x.say(x.t("didnt_get"))
@@ -74,10 +74,10 @@ def handle(session: Session, ob: Outbox, business: Business, inbound, now: datet
     _run(x, cmd, confirm=from_voice)
 
 
-def _bill_photo(x: Ctx, inbound) -> None:
-    """Photo of a bill -> the same Yes/No confirmation as a typed bill. The AI copies, our code adds up."""
+def _document(x: Ctx, inbound) -> None:
+    """Photo or file (PDF, Excel, Word...) of a bill, a customer's order, or a visiting card -> the same Yes/No
+    confirmation as a typed command. The AI copies, our code adds up; nothing changes before Yes."""
     from app.ai import bill_photo
-    from app.promote.media import clean_photo
 
     if x.ai is None or not inbound.media_id:
         x.say(x.t("photo_soon"))
@@ -85,23 +85,33 @@ def _bill_photo(x: Ctx, inbound) -> None:
     if not plans.consume(x.session, x.b, "ai", x.now)[0]:
         x.say(x.t("ai_limit"))
         return
+    raw = None
     try:
         data, _ = x.ob.sender.download_media(inbound.media_id)
-        image = clean_photo(data, max_bytes=BILL_PHOTO_BYTES, side=2000)
-        raw = x.ai.read_bill(image, x.b.name or "", meter=plans.meter_for(x.session, x.b, x.now)) if image else None
+        content = bill_photo.prepare(data, inbound.filename or "")
+        if content is not None:
+            raw = x.ai.read_bill(content, x.b.name or "", meter=plans.meter_for(x.session, x.b, x.now))
     except AIError:
         raw = None
-    except Exception:  # noqa: BLE001 - download failures etc.: ask for a clearer photo
-        log.exception("bill photo for business %s failed", x.b.id)
-        raw = None
+    except Exception:  # noqa: BLE001 - download failures etc.: ask for a clearer copy
+        log.exception("document for business %s failed", x.b.id)
     d = bill_photo.to_draft(raw) if raw else None
+    if d is not None and d.kind == "card":
+        name = inbound.text or d.details["name"] or d.details["company"]
+        if not name or any(ch.isdigit() for ch in name):
+            x.say(x.t("bill_photo_unreadable"))
+            return
+        det = d.details
+        _run(x, C.CardContact(name, det["phone"], det["company"], det["email"], det["gstin"], det["address"]),
+             confirm=True)
+        return
     if d is None or d.kind == "not_a_bill" or not d.items:
         x.say(x.t("bill_photo_unreadable"))
         return
     if d.kind == "purchase":
         x.say(x.t("bill_photo_purchase_soon", name=d.party or "?"))
         return
-    name = inbound.text or d.party
+    name = inbound.text if inbound.kind == "image" and inbound.text else d.party
     if not name or any(ch.isdigit() for ch in name):
         x.say(x.t("bill_photo_no_name"))
         return
@@ -112,11 +122,10 @@ def _bill_photo(x: Ctx, inbound) -> None:
         notes.append(x.t("bill_photo_skipped", n=d.skipped))
     if notes:
         x.say("\n".join(notes))
-    cmd = C.Bill(name, items=[C.BillItem(i["name"], i["qty"], i["price"]) for i in d.items], paid=d.paid)
-    _run(x, cmd, confirm=True)
-
-
-BILL_PHOTO_BYTES = 12 * 1024 * 1024
+    items = [C.BillItem(i["name"], i["qty"], i["price"], i["hsn"], i["unit"], i["gst_bp"], i["disc"])
+             for i in d.items]
+    buyer = {k: d.details[k] for k in ("company", "gstin", "address", "email", "state_code") if d.details[k]}
+    _run(x, C.Bill(name, items=items, paid=d.paid, buyer=buyer or None), confirm=True)
 
 
 def _needs_ai(x: Ctx, cmd: C.Cmd) -> bool:
@@ -181,10 +190,15 @@ def _describe(x: Ctx, cmd: C.Cmd) -> str:
     if isinstance(cmd, C.Ledger):
         key = "desc_credit" if cmd.kind == "credit" else "desc_payment"
         return x.t(key, name=cmd.name, amount=format_inr(cmd.amount), note=note)
+    if isinstance(cmd, C.CardContact):
+        parts = [p for p in (cmd.company, f"+{cmd.phone}" if cmd.phone else "", cmd.email,
+                             f"GSTIN {cmd.gstin}" if cmd.gstin else "", cmd.address) if p]
+        return x.t("desc_card", name=cmd.name, details=", ".join(parts) or "—")
     if isinstance(cmd, C.Bill):
         items = ", ".join(f"{i.name} {i.qty}×{format_inr(i.price)}" if i.qty != "1"
                           else f"{i.name} {format_inr(i.price)}" for i in cmd.items)
-        total = sum(line_total(i.qty, i.price) for i in cmd.items)
+        total = (gst.compute(_invoice_lines(x, cmd), taxed=bool(x.b.gstin)).total if _is_invoice(x, cmd)
+                 else sum(line_total(i.qty, i.price) for i in cmd.items))
         paid = f" ({x.t('bill_paid')})" if cmd.paid else ""
         return x.t("desc_bill", name=cmd.name, items=items, amount=format_inr(total), paid=paid)
     if isinstance(cmd, C.Remind):
@@ -489,6 +503,25 @@ def _owner_task(x: Ctx, cmd: C.OwnerTask, contact):
     x.say(x.t("task_set", when=fmt_when(cmd.when), text=cmd.text))
 
 
+def _is_invoice(x: Ctx, cmd: C.Bill) -> bool:
+    return bool(x.b.gstin) or any(i.disc for i in cmd.items)
+
+
+def _invoice_lines(x: Ctx, cmd: C.Bill) -> list:
+    """Bill items -> GST engine lines; the item master fills HSN/unit/GST rate the document didn't give."""
+    from app.models import Item
+
+    master = {i.name.lower(): i for i in x.session.scalars(select(Item).where(Item.business_id == x.b.id,
+                                                                            Item.active.is_(True)))}
+    out = []
+    for i in cmd.items:
+        m = master.get(i.name.lower())
+        out.append(gst.LineIn(i.name, i.qty, i.price, i.hsn or (m.hsn if m else "") or "",
+                              i.unit or (m.unit if m else "") or "", i.gst_bp or (m.gst_bp if m else 0),
+                              gst.parse_discount(i.disc) or ("amt", 0)))
+    return out
+
+
 def _bill(x: Ctx, cmd: C.Bill, contact):
     hint = ""
     if contact is None:
@@ -496,13 +529,22 @@ def _bill(x: Ctx, cmd: C.Bill, contact):
         hint = _new_contact_hint(x, contact)
     if cmd.order and not (cmd.approved or cmd.paid) and contact.credit_limit_paise and _hold_order(x, cmd, contact):
         return
-    bill = bills.create_bill(x.session, x.b, contact,
-                             [{"name": i.name, "qty": i.qty, "price": i.price} for i in cmd.items], cmd.paid, at=x.now)
+    for key, value in (cmd.buyer or {}).items():  # details read from the document
+        if key in ("company", "gstin", "address", "email", "state_code") and value and not getattr(contact, key):
+            setattr(contact, key, value)
+    if _is_invoice(x, cmd):
+        buyer = {k: getattr(contact, k) for k in ("company", "gstin", "address", "state_code", "email")}
+        bill = bills.create_invoice(x.session, x.b, contact, _invoice_lines(x, cmd), cmd.paid, at=x.now, buyer=buyer)
+    else:
+        bill = bills.create_bill(x.session, x.b, contact,
+                                 [{"name": i.name, "qty": i.qty, "price": i.price} for i in cmd.items], cmd.paid,
+                                 at=x.now)
     pdf = bills.render_pdf(x.b, contact, bill, x.now)
-    filename = f"Bill-{bill.number}.pdf"
+    filename = f"{(bill.invoice_no or f'Bill-{bill.number}').replace('/', '-')}.pdf"
     status = x.t("bill_paid") if bill.paid else x.t("bill_added", balance=_bal_line(
         x, credit.balance(x.session, contact)))
-    x.ob.document(x.b.owner_wa_id, pdf, filename, x.t("bill_caption", number=bill.number, name=contact.name,
+    x.ob.document(x.b.owner_wa_id, pdf, filename, x.t("bill_caption", number=bill.invoice_no or bill.number,
+                                                       name=contact.name,
                                                        amount=format_inr(bill.total_paise), status=status), x.b.id)
     status, notice = sending.send_bill(x.session, x.ob, x.b, contact, bill, pdf, filename, x.now)
     if status == "sent":
@@ -512,6 +554,27 @@ def _bill(x: Ctx, cmd: C.Bill, contact):
         x.say(x.t(status) + hint)
     elif hint:
         x.say(hint.strip())
+
+
+def _card_contact(x: Ctx, cmd: C.CardContact, contact):
+    """Save a visiting card. Never counts as WhatsApp consent: the owner ticks that on the customer page."""
+    wa_id = credit.normalize_phone(cmd.phone) if cmd.phone else None
+    found = None
+    if wa_id:
+        found = x.session.scalar(select(Contact).where(Contact.business_id == x.b.id, Contact.wa_id == wa_id))
+    if found is None:
+        found = x.session.scalar(select(Contact).where(Contact.business_id == x.b.id, Contact.name == cmd.name))
+    key = "card_updated" if found else "card_saved"
+    if found is None:
+        found = credit.create_contact(x.session, x.b, cmd.name)
+    if wa_id and not found.wa_id:
+        found.wa_id = wa_id
+    g = gst.clean_gstin(cmd.gstin)
+    for attr, value in (("company", cmd.company[:120]), ("email", cmd.email[:254]), ("address", cmd.address[:300]),
+                        ("gstin", g), ("state_code", g[:2] if g else None)):
+        if value:
+            setattr(found, attr, value)
+    x.say(x.t(key, name=found.name))
 
 
 def _hold_order(x: Ctx, cmd: C.Bill, contact: Contact) -> bool:
@@ -622,6 +685,7 @@ HANDLERS = {
     C.Help: _help, C.Unknown: _unknown, C.Ledger: _ledger, C.AddContact: _add_contact, C.Statement: _statement,
     C.Dues: _dues, C.Overdue: _overdue, C.Summary: _summary, C.SetUpi: _set_upi, C.Limit: _limit, C.Remind: _remind,
     C.Promise: _promise, C.OwnerTask: _owner_task, C.Bill: _bill, C.Undo: _undo, C.SetLanguage: _set_language,
+    C.CardContact: _card_contact,
     C.PlanInfo: _plan_info,
     C.Upgrade: _upgrade,
     C.PayPlan: _pay_plan,

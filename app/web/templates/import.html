@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>⬆ {{ t('import_title') }}</h2>
+  {% if step == 'upload' %}
+  <p class="mut small">{{ t('import_help') }}</p>
+  <ul class="small">
+    <li><b>Tally</b>: {{ t('import_tally') }}</li>
+    <li><b>Vyapar / Zoho / Busy / Marg / Khatabook / Excel</b>: {{ t('import_excel') }}</li>
+  </ul>
+  <form method="post" action="/app/import" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="file">{{ t('photo_pick') }}</label>
+    <input id="file" name="file" type="file" accept=".xml,.xlsx,.csv,.txt" required>
+    <button class="block">{{ t('import_check') }}</button>
+  </form>
+  <p class="small">{{ t('import_templates') }} <a href="/app/import/template-customers.csv">{{ t('customers') }}</a> · <a href="/app/import/template-items.csv">{{ t('items_title') }}</a></p>
+  {% else %}
+  <p>{{ t('import_found', source=data.source, customers=data.customers|length, items=data.items|length, dues=dues) }}</p>
+  {% for w in data.warnings[:10] %}<p class="warn small">{{ w }}</p>{% endfor %}
+  {% if data.customers %}<h3>{{ t('customers') }}</h3><ul class="list small">
+  {% for p in data.customers[:10] %}<li class="row"><span>{{ p.name }}{% if p.company %} · {{ p.company }}{% endif %}{% if p.gstin %} · {{ p.gstin }}{% endif %}</span><span>{{ inr(p.balance) if p.balance else '' }}</span></li>{% endfor %}
+  </ul>{% endif %}
+  {% if data.items %}<h3>{{ t('items_title') }}</h3><ul class="list small">
+  {% for p in data.items[:10] %}<li class="row"><span>{{ p.name }} · HSN {{ p.hsn or '—' }} · GST {{ '%g' % (p.gst_bp / 100) }}%</span><span>{{ inr(p.price) if p.price else '' }}</span></li>{% endfor %}
+  </ul>{% endif %}
+  <form method="post" action="/app/import/{{ batch.id }}/apply">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="block" data-confirm="{{ t('import_apply') }}?">{{ t('import_apply') }}</button>
+  </form>
+  <p class="mut small">{{ t('import_safe') }}</p>
+  {% endif %}
+</div>
+{% endblock %}

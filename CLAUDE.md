@@ -79,7 +79,16 @@ only the files the task needs.
 - `app/ai/claude.py` — ClaudeAI: `interpret()` (structured output intent) and `support()` (tool loop); `get_ai()`
 - `app/ai/intent.py` — AI intent -> Cmd, re-parsing amounts/dates with our own code (AI never computes them)
 - `app/ai/stt.py` — Sarvam speech-to-text; `get_stt()`
-- `app/ai/bill_photo.py` — bill photo -> Draft (AI copies kind/party/lines/written total; code parses + adds up;
+- `app/engines/gst.py` — GST maths (paise, half-up): GSTIN checksum, STATES, rates in basis points, line % / ₹
+  discounts + bill discount (largest remainder), CGST+SGST or IGST, round-off, FY + invoice numbers, amount in words.
+  `bills.create_invoice` + `render_gst_pdf` (Rule 46 fields, HSN summary) use it when the shop has a GSTIN or a line has
+  a discount. `Item` = product master (HSN/unit/GST/rate) that fills lines; `app/web/billform.py` parses the bill form
+- `app/web/catalog.py` — /app/items (owner edits, staff views), customer GST details; `app/web/imports.py` — move-in
+  upload -> preview (ImportBatch) -> apply; `app/engines/importer.py` — Tally XML (defusedxml) + Excel/CSV synonyms
+  (Vyapar/Zoho/Busy/Marg/Khatabook), matching GSTIN > mobile > name, opening balance once (note OPENING_NOTE)
+- `app/ai/bill_photo.py` — any document (image/PDF/xlsx/docx/csv/text, type from bytes, zip-bomb guard) -> Draft
+  (kinds sales|order|purchase|card; party = name/company/phone/email/gstin/address; lines with HSN/GST/discount).
+  Visiting card -> CardContact (never consent); web /app/customers/scan. Earlier notes: bill photo -> Draft (AI copies kind/party/lines/written total; code parses + adds up;
   total_differs/skipped warnings). WhatsApp: owner._bill_photo -> same Yes/No as a typed bill (caption = name);
   web: /app/bills/photo -> prefilled New bill form. kind=purchase is refused until purchases exist (item 8)
 - `app/support/agent.py` — support agent: help library in system prompt, tools scoped to the business, tickets,
@@ -177,6 +186,12 @@ only the files the task needs.
   recognised and refused until purchases/stock exist (then item 8 posts them as draft purchases). Uses AI_MODEL
   (vision), 1 AI unit per photo. NOT TRIED LIVE (no Claude credentials here): run on real bill photos before launch.
   246 tests pass.
+- 2026-12-12: Founder request "any document + GST invoice + visiting cards + discounts + migration" done: GST engine,
+  tax invoices (when the shop has a GSTIN), items master, buyer details, line/bill discounts, document reader for
+  PDF/Excel/Word/CSV/images on WhatsApp and web, visiting-card scan, import from Tally XML / Excel / CSV (customers,
+  dues, items). Migrations 63267fbc8d75, a4e9dee0affb. 272 tests pass. NOT TRIED LIVE: AI reading, real Tally exports
+  (test with a founder-supplied export), GST PDF needs CA review. Not done: invoice history import, purchase bills,
+  HEIC photos, state abbreviations ("KA") in imports.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).
@@ -184,7 +199,7 @@ only the files the task needs.
 - Known gaps: `overdue` (PR #1) shows days as "75d" (English-only; move to strings.py) and the AI interpreter
   doesn't know `overdue` yet (add action + intent mapping); owner_alert template now ends with fixed text (Meta rejects bodies ending in a variable); bill PDFs print "Rs." (no ₹ glyph
   in built-in fonts; add a TTF font with Indic scripts in week 4); contact cards from the owner are treated as consent.
-- Billing gaps: plan change/cancel is manual by the founder (support ticket); no GST invoice yet; Razorpay plans must
+- Billing gaps: plan change/cancel is manual by the founder (support ticket); BizSaathi's own subscription invoices are not GST invoices yet; Razorpay plans must
   be created in the dashboard and listed in RAZORPAY_PLANS; live Razorpay not tried (test mode first).
 
 ## BUSINESS OS PLAN (founder, 2026-12-12) — READ BEFORE BUILDING ANYTHING
@@ -216,18 +231,20 @@ Phase 1 — foundation (tick off in order; tests with each item)
    StaffUser.user_id (no Membership table; an `accountant` staff role comes with item 3). Mobile/email + password,
    SMS (MSG91) / email (SMTP) codes, Google OIDC, sign-up, verify, reset, lockout, logout-all. Existing WhatsApp
    owners/staff link automatically when they verify the same mobile. Founder = verified FOUNDER_WA_ID + PIN.
-2. [ ] Company + masters: business legal name, GSTIN (checksum), state, address, FY start; chart of accounts
+2. [~] Company + masters (business GSTIN/legal name/state/address/prefix/bank in Settings, items master, customer
+   GSTIN/company/address/state done; chart of accounts, suppliers, credit limit/days, reorder level, FY start not yet): business legal name, GSTIN (checksum), state, address, FY start; chart of accounts
    (Indian groups: Capital, Loans, Current Liabilities/Sundry Creditors/Duties & Taxes, Fixed Assets, Current
    Assets/Sundry Debtors/Cash/Bank/Stock, Sales, Purchase, Direct/Indirect Income/Expenses); parties
    (customer/supplier with GSTIN, state, credit limit/days); items (SKU, name, HSN/SAC, unit, GST rate,
    sale/purchase price, reorder level, opening stock).
-3. [ ] Vouchers + GST invoicing: sales, purchase, receipt, payment, contra, journal, credit/debit note;
+3. [~] Vouchers + GST invoicing (GST sales invoice + PDF + discounts done on the Bill model; vouchers/double entry not yet): sales, purchase, receipt, payment, contra, journal, credit/debit note;
    quotation and sales order (non-accounting); invoice PDF (GST format, HSN summary, amount in words, bank/UPI
    QR); send by WhatsApp/email.
 4. [ ] Inventory: stock moves from vouchers, stock summary, item ledger, low-stock alerts, godowns (optional).
 5. [ ] Reports: day book, ledger, trial balance, P&L, balance sheet, cash/bank book, receivables/payables ageing,
    stock valuation, GSTR-1 data (B2B/B2CL/B2CS/HSN/docs) + GSTR-3B summary, CSV/Excel/JSON export.
-6. [ ] Move-in: import masters, opening balances and outstanding bills from Tally (XML export) or Excel;
+6. [~] Move-in (customers + opening dues + items from Tally XML / Excel / CSV done; outstanding bills, credit-book
+   posting not yet): import masters, opening balances and outstanding bills from Tally (XML export) or Excel;
    post the old credit book into the books.
 
 Phase 2 — RFQ, purchases, documents

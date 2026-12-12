@@ -88,6 +88,10 @@ class BillItem:
     name: str
     qty: str
     price: int
+    hsn: str = ""  # from documents / item master (GST invoices)
+    unit: str = ""
+    gst_bp: int = 0
+    disc: str = ""  # "10%" or "50"
 
 @dataclass
 class Bill(Cmd):
@@ -96,6 +100,18 @@ class Bill(Cmd):
     paid: bool = False
     order: bool = False  # wholesale order: held if it takes the customer over their credit limit
     approved: bool = False  # owner approved a held order
+    buyer: dict | None = None  # company/gstin/address/email read from a document: saved on the customer
+
+
+@dataclass
+class CardContact(Cmd):
+    """Customer details from a visiting card or document (photo/PDF sent on WhatsApp)."""
+    name: str
+    phone: str = ""
+    company: str = ""
+    email: str = ""
+    gstin: str = ""
+    address: str = ""
 
 @dataclass
 class PlanInfo(Cmd):
@@ -164,7 +180,7 @@ class Unknown(Cmd):
 
 ALL = {c.__name__: c for c in (Help, Undo, Dues, Overdue, Summary, SetUpi, OwnerTask, AddContact, Ledger, Statement,
                                Remind, Promise, Limit, Bill, SetLanguage, PlanInfo, Upgrade, PayPlan, BuyTopup,
-                               PriceList, SendPriceList, AddLead, Leads, FollowLead, CloseLead,
+                               PriceList, SendPriceList, AddLead, Leads, FollowLead, CloseLead, CardContact,
                                Unknown)}
 
 

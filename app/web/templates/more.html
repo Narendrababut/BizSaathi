@@ -2,6 +2,8 @@
 {% block content %}
 <div class="card"><ul class="list">
   <li><a class="row" href="/app/bills">🧾 {{ t('bills') }}</a></li>
+  <li><a class="row" href="/app/items">📦 {{ t('items_title') }}</a></li>
+  <li><a class="row" href="/app/import">⬆ {{ t('import_title') }}</a></li>
   <li><a class="row" href="/app/pricelist">🏷 {{ t('pricelist') }}</a></li>
   {% if v.is_owner %}
   <li><a class="row" href="/app/plan">💳 {{ t('plan') }}</a></li>

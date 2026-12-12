@@ -72,6 +72,13 @@ class Business(Base):
     thanks_on: Mapped[bool] = mapped_column(default=False, server_default=false())  # thank-you + review request
     last_growth_on: Mapped[date | None] = mapped_column(Date)  # daily growth run (festivals, reminders, ...)
     last_weekly_on: Mapped[date | None] = mapped_column(Date)  # weekly "what worked" summary
+    # GST (Settings): with a GSTIN, bills are tax invoices
+    legal_name: Mapped[str | None] = mapped_column(String(120))
+    gstin: Mapped[str | None] = mapped_column(String(15))
+    state_code: Mapped[str | None] = mapped_column(String(2))  # 33 = Tamil Nadu (from the GSTIN when set)
+    address: Mapped[str | None] = mapped_column(String(300))
+    invoice_prefix: Mapped[str | None] = mapped_column(String(5))  # INV -> INV/26-27/0001
+    bank_details: Mapped[str | None] = mapped_column(String(200))  # printed on invoices
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
@@ -94,6 +101,12 @@ class Contact(Base):
     remind_level: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # auto: 0 gentle 1 firm 2 call
     last_thanked_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     last_reorder_at: Mapped[datetime | None] = mapped_column(UTCDateTime)  # last "your usual order?" message
+    # billing details (GST invoices, visiting cards, imports)
+    company: Mapped[str | None] = mapped_column(String(120))
+    gstin: Mapped[str | None] = mapped_column(String(15))
+    state_code: Mapped[str | None] = mapped_column(String(2))
+    address: Mapped[str | None] = mapped_column(String(300))
+    email: Mapped[str | None] = mapped_column(String(254))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
     @property
@@ -126,9 +139,51 @@ class Bill(Base):
     business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
     contact_id: Mapped[int] = mapped_column(ForeignKey("contacts.id"))
     number: Mapped[int] = mapped_column(Integer)
-    items: Mapped[list] = mapped_column(JSON)  # [{"name", "qty", "price_paise", "total_paise"}]
+    items: Mapped[list] = mapped_column(JSON)  # [{"name", "qty", "price_paise", "total_paise", + GST fields}]
     total_paise: Mapped[int] = mapped_column(Integer)
     paid: Mapped[bool] = mapped_column(default=False)
+    # GST tax invoice (None/0 on simple bills). Lines carry hsn, gst_bp, discount/taxable/cgst/sgst/igst paise.
+    invoice_no: Mapped[str | None] = mapped_column(String(16))
+    fy: Mapped[str | None] = mapped_column(String(7))  # 2026-27
+    place_of_supply: Mapped[str | None] = mapped_column(String(2))
+    buyer: Mapped[dict | None] = mapped_column(JSON)  # name, company, gstin, address, state_code at billing time
+    discount_paise: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    taxable_paise: Mapped[int | None] = mapped_column(Integer)
+    cgst_paise: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    sgst_paise: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    igst_paise: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    round_off_paise: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class Item(Base):
+    """Product/service master: name, HSN/SAC, unit, GST rate (basis points), prices. Fills invoice lines."""
+
+    __tablename__ = "items"
+    __table_args__ = (UniqueConstraint("business_id", "name"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    hsn: Mapped[str | None] = mapped_column(String(8))
+    unit: Mapped[str | None] = mapped_column(String(10))
+    gst_bp: Mapped[int] = mapped_column(Integer, default=0)
+    price_paise: Mapped[int | None] = mapped_column(Integer)  # sale rate before tax
+    purchase_paise: Mapped[int | None] = mapped_column(Integer)
+    opening_stock: Mapped[str | None] = mapped_column(String(20))  # qty as text (decimal), until stock books exist
+    active: Mapped[bool] = mapped_column(default=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class ImportBatch(Base):
+    """An uploaded file from other billing software, parsed and waiting for the owner's OK (preview first)."""
+
+    __tablename__ = "import_batches"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    source: Mapped[str] = mapped_column(String(20))
+    filename: Mapped[str | None] = mapped_column(String(120))
+    data: Mapped[dict] = mapped_column(JSON)
+    applied_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 

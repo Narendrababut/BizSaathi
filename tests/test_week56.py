@@ -245,6 +245,22 @@ def test_read_only_after_grace(ready):
     assert "ended" in ready.say("plan")
 
 
+def test_read_only_still_bills_and_keeps_books(ready):
+    from app.engines import books, credit
+    from app.models import Bill
+
+    ready.now = NOW + timedelta(days=18)  # past the grace days
+    n = len(ready.wa.to(CUST))
+    ready.say("bill Ramesh: rice 2x60, oil 180")
+    ready.db.expire_all()
+    ramesh = ready.db.scalar(select(Contact).where(Contact.name == "Ramesh"))
+    assert ready.db.scalar(select(Bill).where(Bill.contact_id == ramesh.id)) is not None
+    assert credit.balance(ready.db, ramesh) == 50000 + 30000
+    b = ready.db.get(Business, ramesh.business_id)
+    assert books.is_on(b) and books.balance(ready.db, books.party(ready.db, b, ramesh)) == 80000
+    assert len(ready.wa.to(CUST)) == n  # nothing went to the customer
+
+
 # ---------------- founder console ----------------
 
 FOUNDER = "919999999999"

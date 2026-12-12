@@ -203,8 +203,7 @@ def test_gst_invoice_posts_tax_and_round_off(db, buyer_state, intra):
 
 def test_bot_flow_keeps_books_in_step(shop):  # noqa: F811
     b = shop.db.scalar(select(Business))
-    books.enable(shop.db, b, at=NOW)
-    shop.db.commit()
+    assert books.is_on(b) and b.books_from == NOW.date()  # new shops start with the books on
     shop.say("Ramesh 500 rice")
     shop.say("Ramesh paid 200")
     shop.say("bill Ramesh: rice 2x60, oil 180")
@@ -218,6 +217,8 @@ def test_bot_flow_keeps_books_in_step(shop):  # noqa: F811
 # ---------------- web ----------------
 
 def _web_on(web, fake_wa, db):
+    biz(db).books_from = None  # a shop from before books were on by default: the owner switches them on
+    db.commit()
     login(web, fake_wa, OWNER)
     assert "Start accounting" in web.get("/app/books").text
     assert web.get("/app/books/trial", follow_redirects=False).status_code == 303  # off: back to start page

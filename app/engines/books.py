@@ -349,6 +349,12 @@ def enable(session: Session, business: Business, actor: str = "owner", at: datet
     return post(session, business, "opening", lines, at, "Credit book balances when accounting started", actor)
 
 
+def start_for_new_shop(session: Session, business: Business, at: datetime) -> None:
+    """New shops get accounting on from day one (founder decision 2026-12-12); existing shops switch on themselves."""
+    if not is_on(business):
+        enable(session, business, actor="system", at=at)
+
+
 def has_opening(session: Session, business: Business, account: Account) -> bool:
     return bool(session.scalar(select(VoucherLine.id).join(Voucher, Voucher.id == VoucherLine.voucher_id).where(
         Voucher.business_id == business.id, Voucher.vtype == "opening", Voucher.reverses_id.is_(None),

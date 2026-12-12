@@ -6,6 +6,7 @@ from test_accounts import web as web  # noqa: F401 - fixture
 from test_gst_scheme import TN
 from test_web import csrf_of
 
+from app.engines import books
 from app.models import Business
 
 
@@ -23,6 +24,7 @@ def test_setup_with_optional_gst(web, db):
     assert r.headers["location"] == "/app"
     b = db.scalar(select(Business).where(Business.owner_wa_id == NEW))
     assert b.gst_scheme == "regular" and b.gstin == TN and b.state_code == "33"
+    assert books.is_on(b)  # new shops start with the books on
 
 
 def test_setup_unregistered_keeps_state(web, db):

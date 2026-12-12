@@ -305,6 +305,10 @@ only the files the task needs.
   cash/bank book with running balance, supplier ageing FIFO (0-30/31-60/61-90/90+). Web /app/books/pnl,
   /balance-sheet, /cashbook?acc=cash|bank, ageing on /app/suppliers; GST shops see "make a bill instead" under udhaar.
   423 tests pass. Not yet: year-end close + carry forward, receivables ageing by bill, report export. CA review needed.
+- 2026-12-12: Founder decisions: (1) an expired plan (read_only) keeps billing, credit book, purchases and books
+  working; only messages to customers stop (that was already how plans.consume worked; help article 09 now says so,
+  test_read_only_still_bills_and_keeps_books). (2) New shops start with the books on (books.start_for_new_shop from
+  WhatsApp onboarding and web create_business); existing shops still switch on from /app/books. 424 tests pass.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

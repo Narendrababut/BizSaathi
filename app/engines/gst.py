@@ -48,6 +48,12 @@ def clean_gstin(raw: str | None) -> str | None:
     return g
 
 
+def qty_text(q: Decimal) -> str:
+    """10 -> "10", 2.50 -> "2.5". Plain digits: Decimal.normalize() alone prints 10 as "1E+1"."""
+    text = format(q.normalize(), "f")
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
 def parse_rate(raw: str | None) -> int | None:
     """'18', '18%', '2.5' -> basis points. None if not a rate between 0 and 40%."""
     s = (raw or "").strip().rstrip("%").strip()

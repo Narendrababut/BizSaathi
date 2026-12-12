@@ -186,7 +186,7 @@ def _qty(raw: str) -> str | None:
         q = Decimal((raw or "1").strip().replace(",", "") or "1")
     except InvalidOperation:
         return None
-    return str(q.normalize()) if 0 < q <= 100000 else None
+    return gst.qty_text(q) if 0 < q <= 100000 else None
 
 
 def _clean(s) -> str:

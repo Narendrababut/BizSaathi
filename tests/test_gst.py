@@ -166,3 +166,14 @@ def test_staff_cannot_change_items(web, fake_wa, db):
     assert web.get("/app/items").status_code == 200
     r = web.post("/app/items", data={"csrf": page_csrf(web), "name": "X", "price": "1"})
     assert r.status_code == 403 and db.scalar(select(Item)) is None
+
+
+def test_quantities_print_as_plain_numbers():
+    """Decimal('10').normalize() is '1E+1': bills showed 'Qty 1E+1' for 10 bags."""
+    from decimal import Decimal
+
+    from app.ai.bill_photo import _qty
+
+    assert [gst.qty_text(Decimal(x)) for x in ("10", "100", "2.50", "0.5", "12.000", "1E+3")] == \
+        ["10", "100", "2.5", "0.5", "12", "1000"]
+    assert (_qty("10"), _qty("1,000"), _qty("2.5")) == ("10", "1000", "2.5")

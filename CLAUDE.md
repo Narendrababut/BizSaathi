@@ -285,13 +285,16 @@ only the files the task needs.
   B2B/B2C, docs incl. cancelled), GSTR-3B (3.1a, 3.1c, 4A5 ITC only itc=True purchases, 4D not claimed, net per head
   before set-off), composition turnover (CMP-08). Web /app/gst?month= (owner) + /app/gst/{month}.xlsx|json; export.csv
   now has bills, credit notes, purchases. BizSaathi never files returns. CA review needed.
+- 2026-12-12: Workflow fixes item E: MRP-style prices (LineIn.incl: GST backed out of the typed price, customer pays
+  exactly it; Business.prices_incl_gst default for the bill form checkbox + WhatsApp bills; migration 30158377d456).
+  Bill/credit-note PDFs use bundled Noto fonts + HarfBuzz shaping (uharfbuzz dep): ₹ sign and hi/ta/te names print;
+  bold = static instance of the variable font made once per process in the temp dir (~3-5 s first PDF).
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).
 - Translations in strings.py, packs.py HELP and templates.py are DRAFTS by Claude: native-speaker review before launch.
 - Known gaps: `overdue` (PR #1) shows days as "75d" (English-only; move to strings.py) and the AI interpreter
-  doesn't know `overdue` yet (add action + intent mapping); owner_alert template now ends with fixed text (Meta rejects bodies ending in a variable); bill PDFs print "Rs." (no ₹ glyph
-  in built-in fonts; add a TTF font with Indic scripts in week 4); contact cards from the owner are treated as consent.
+  doesn't know `overdue` yet (add action + intent mapping); owner_alert template now ends with fixed text (Meta rejects bodies ending in a variable); contact cards from the owner are treated as consent.
 - Billing gaps: plan change/cancel is manual by the founder (support ticket); BizSaathi's own subscription invoices are not GST invoices yet; Razorpay plans must
   be created in the dashboard and listed in RAZORPAY_PLANS; live Razorpay not tried (test mode first).
 

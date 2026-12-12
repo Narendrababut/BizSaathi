@@ -11,6 +11,8 @@
   <label for="sscheme">{{ t('gst_scheme') }}</label>
   <select id="sscheme" name="gst_scheme">{% for key in ('unregistered', 'regular', 'composition') %}<option value="{{ key }}" {{ 'selected' if scheme == key }}>{{ t('scheme_' + key) }}</option>{% endfor %}</select>
   <p class="mut small">{{ t('gst_scheme_help') }}</p>
+  <label class="check"><input type="checkbox" name="prices_incl_gst" value="1" {{ 'checked' if v.business.prices_incl_gst }}> {{ t('prices_incl_gst') }}</label>
+  <p class="mut small">{{ t('prices_incl_help') }}</p>
   <label for="slegal">{{ t('legal_name') }}</label><input id="slegal" name="legal_name" value="{{ v.business.legal_name or '' }}" maxlength="120">
   <label for="sgstin">GSTIN</label><input id="sgstin" name="gstin" value="{{ v.business.gstin or '' }}" maxlength="15" placeholder="33ABCDE1234F1Z5">
   <p class="mut small">{{ t('gstin_help') }}</p>

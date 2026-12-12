@@ -33,6 +33,7 @@
   </tr>{% endfor %}
   </table></div>
   <p class="mut small">{{ t('items_help_gst') if taxed else t('items_help') }}</p>
+  {% if taxed %}<label class="check"><input type="checkbox" name="incl" value="1" {{ 'checked' if (incl if incl is defined else v.business.prices_incl_gst) }}><span>{{ t('rates_incl_gst') }}</span></label>{% endif %}
   <label for="bill_disc">{{ t('bill_discount') }}</label><input id="bill_disc" name="bill_disc" inputmode="decimal" value="{{ bill_disc or '' }}" placeholder="0">
   <label for="bdate">{{ t('bill_date') }}</label><input id="bdate" name="bill_date" type="date" value="{{ bill_date or today }}" max="{{ today }}">
   <label for="bpay">{{ t('pay_mode') }}</label>

@@ -1,6 +1,10 @@
-"""Bills: totals in plain code (money.py), PDF via fpdf2. Built-in PDF fonts lack '₹', so PDFs print 'Rs.'."""
+"""Bills: totals in plain code (money.py), PDF via fpdf2. PDFs use the bundled Noto fonts (app/promote/fonts, OFL)
+with HarfBuzz shaping, so names in Hindi, Tamil and Telugu and the ₹ sign print correctly. If the fonts or uharfbuzz
+are missing, PDFs fall back to Helvetica with 'Rs.' and Latin-1 text."""
 
 from datetime import datetime, timedelta
+from functools import lru_cache
+from pathlib import Path
 
 from fpdf import FPDF
 from sqlalchemy import func, select
@@ -107,18 +111,69 @@ def create_invoice(session: Session, business: Business, contact: Contact, lines
     return bill
 
 
+FONT_DIR = Path(__file__).resolve().parents[1] / "promote" / "fonts"
+_SCRIPTS = ("Devanagari", "Tamil", "Telugu")
+
+
+def _unicode_ok() -> bool:
+    try:
+        import uharfbuzz  # noqa: F401 - needed by fpdf2 text shaping
+    except ImportError:
+        return False
+    return all((FONT_DIR / f"NotoSans{n}.ttf").exists() for n in ("",) + _SCRIPTS)
+
+
+UNICODE = _unicode_ok()
+
+
+@lru_cache(maxsize=1)
+def _bold_font() -> str:
+    """NotoSans.ttf is a variable font; making its bold instance takes ~2 s, so it is made once per process."""
+    import tempfile
+
+    from fontTools.ttLib import TTFont
+    from fontTools.varLib import instancer
+
+    out = Path(tempfile.gettempdir()) / "bizsaathi-NotoSans-Bold.ttf"
+    if not out.exists():
+        bold = instancer.instantiateVariableFont(TTFont(str(FONT_DIR / "NotoSans.ttf")), {"wght": 700})
+        tmp = out.with_suffix(f".{id(bold)}.tmp")
+        bold.save(str(tmp))
+        tmp.replace(out)
+    return str(out)
+
+
+class _PDF(FPDF):
+    """FPDF with the Noto fonts: every set_font("Helvetica", ...) in this module becomes Noto when available."""
+
+    def __init__(self, **kw):
+        super().__init__(**kw)
+        if UNICODE:
+            self.add_font("Noto", "", str(FONT_DIR / "NotoSans.ttf"))
+            self.add_font("Noto", "B", _bold_font())
+            for n in _SCRIPTS:
+                self.add_font(f"Noto{n}", "", str(FONT_DIR / f"NotoSans{n}.ttf"))
+            self.set_fallback_fonts([f"Noto{n}" for n in _SCRIPTS], exact_match=False)
+            self.set_text_shaping(True)
+
+    def set_font(self, family=None, style="", size=0):
+        if UNICODE and family == "Helvetica":
+            family = "Noto"
+        return super().set_font(family, style, size)
+
+
 def _rs(paise: int) -> str:
-    return format_inr(paise).replace("₹", "Rs. ")
+    return format_inr(paise) if UNICODE else format_inr(paise).replace("₹", "Rs. ")
 
 
 def _latin(s: str) -> str:
-    return s.encode("latin-1", "replace").decode("latin-1")
+    return s if UNICODE else s.encode("latin-1", "replace").decode("latin-1")
 
 
 def render_pdf(business: Business, contact: Contact, bill: Bill, created: datetime | None = None) -> bytes:
     if bill.invoice_no:
         return render_gst_pdf(business, contact, bill, created)
-    pdf = FPDF(format="A5")
+    pdf = _PDF(format="A5")
     pdf.set_auto_page_break(True, 15)
     pdf.add_page()
     pdf.set_font("Helvetica", "B", 16)
@@ -177,7 +232,7 @@ def render_credit_note(business: Business, contact: Contact, bill: Bill, cn) -> 
     value, CGST/SGST or IGST, total in figures and words. On a plain bill it is a return note without tax."""
     buyer = bill.buyer or {}
     taxed = bool(cn.cgst_paise or cn.sgst_paise or cn.igst_paise) or bill.doc_kind == "tax_invoice"
-    pdf = FPDF(format="A4")
+    pdf = _PDF(format="A4")
     pdf.set_auto_page_break(True, 15)
     pdf.add_page()
     pdf.set_font("Helvetica", "B", 14)
@@ -251,7 +306,7 @@ def render_gst_pdf(business: Business, contact: Contact, bill: Bill, created: da
     buyer = bill.buyer or {}
     intra = bill.igst_paise == 0
     supply = bill.doc_kind == "bill_of_supply"  # composition dealer: no GST on the bill (Rule 49)
-    pdf = FPDF(format="A4")
+    pdf = _PDF(format="A4")
     pdf.set_auto_page_break(True, 15)
     pdf.add_page()
     pdf.set_font("Helvetica", "B", 14)

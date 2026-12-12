@@ -526,7 +526,7 @@ def _invoice_lines(x: Ctx, cmd: C.Bill) -> list:
         m = master.get(i.name.lower())
         out.append(gst.LineIn(i.name, i.qty, i.price, i.hsn or (m.hsn if m else "") or "",
                               i.unit or (m.unit if m else "") or "", i.gst_bp or (m.gst_bp if m else 0),
-                              gst.parse_discount(i.disc) or ("amt", 0)))
+                              gst.parse_discount(i.disc) or ("amt", 0), incl=bool(x.b.prices_incl_gst)))
     return out
 
 

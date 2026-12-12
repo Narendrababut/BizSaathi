@@ -359,7 +359,7 @@ def _refill(form) -> dict:
     return {"rows": rows, "buyer": buyer, "new_name": str(form.get("new_name", "")),
             "bill_disc": str(form.get("bill_disc", "")), "paid": bool(form.get("paid")),
             "pay": str(form.get("pay", "")), "paid_amount": str(form.get("paid_amount", "")),
-            "bill_date": str(form.get("bill_date", ""))}
+            "bill_date": str(form.get("bill_date", "")), "incl": bool(form.get("incl"))}
 
 
 def get_bill_ai():
@@ -794,7 +794,8 @@ def settings_save(request: Request, name: str = Form(""), city: str = Form(""), 
                   language: str = Form("en"), review_url: str = Form(""), auto_remind: str = Form(""),
                   thanks_on: str = Form(""), legal_name: str = Form(""), gstin: str = Form(""),
                   address: str = Form(""), state: str = Form(""), invoice_prefix: str = Form(""),
-                  bank_details: str = Form(""), gst_scheme: str = Form(""), v: Viewer = Depends(owner_post),
+                  bank_details: str = Form(""), gst_scheme: str = Form(""), prices_incl_gst: str = Form(""),
+                  v: Viewer = Depends(owner_post),
                   db: Session = Depends(get_session), now: datetime = Depends(get_now)):
     from app.engines import gst
 
@@ -811,6 +812,7 @@ def settings_save(request: Request, name: str = Form(""), city: str = Form(""), 
     if scheme != "unregistered" and g is None:
         return _settings(request, v, error=v.t("gstin_needed"))
     b.gst_scheme, b.gstin, b.legal_name = scheme, g, legal_name.strip()[:120] or None
+    b.prices_incl_gst = bool(prices_incl_gst)
     b.state_code = g[:2] if g else (state if state in gst.STATES else None)
     b.address = " ".join(address.split())[:300] or None
     b.invoice_prefix = re.sub(r"[^A-Z0-9]", "", invoice_prefix.upper())[:5] or None

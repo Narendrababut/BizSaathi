@@ -56,7 +56,8 @@ def parse(form, db: Session, business: Business) -> Parsed:
             return out
         unit = str(form.get(f"unit{i}", "")).strip()[:10] or (item.unit if item else "") or ""
         code = re.sub(r"[^A-Za-z0-9/._-]", "", str(form.get(f"code{i}", "")))[:40]  # supplier's code (purchases)
-        lines.append(gst.LineIn(name, gst.qty_text(qty), rate, hsn, unit, gst_bp, disc, code))
+        lines.append(gst.LineIn(name, gst.qty_text(qty), rate, hsn, unit, gst_bp, disc, code,
+                                incl=bool(form.get("incl"))))
     if not lines:
         out.error = "no_items"
         return out

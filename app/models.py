@@ -78,6 +78,7 @@ class Business(Base):
     # regular = tax invoices + input credit; composition = bills of supply, no GST charged or claimed;
     # unregistered = plain bills, GST paid on purchases is part of the cost (engines/gst.scheme_of)
     gst_scheme: Mapped[str | None] = mapped_column(String(12))
+    prices_incl_gst: Mapped[bool] = mapped_column(default=False, server_default=false())  # MRP-style rates
     legal_name: Mapped[str | None] = mapped_column(String(120))
     gstin: Mapped[str | None] = mapped_column(String(15))
     state_code: Mapped[str | None] = mapped_column(String(2))  # 33 = Tamil Nadu (from the GSTIN when set)

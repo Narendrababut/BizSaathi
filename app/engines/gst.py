@@ -129,6 +129,7 @@ class LineIn:
     gst_bp: int = 0
     discount: tuple[str, int] = ("amt", 0)
     code: str = ""  # the supplier's own product / item code (purchase bills)
+    incl: bool = False  # price includes GST (MRP): tax is backed out so the customer pays exactly the price
 
 
 @dataclass
@@ -174,16 +175,31 @@ def compute(lines: list[LineIn], bill_discount: int = 0, intra: bool = True, tax
         taxable = a - s
         rate = x.gst_bp if taxed else 0
         cgst = sgst = igst = 0
-        if rate and intra:
+        price = x.price
+        if x.incl and rate:  # amounts so far include GST: the line total stays exactly what the customer pays
+            paid = taxable
+            taxable = _rhu(Decimal(paid) * 10000 / (10000 + rate))
+            tax = paid - taxable
+            if intra:
+                cgst = tax // 2
+                sgst = tax - cgst
+            else:
+                igst = tax
+            price = _rhu(Decimal(x.price) * 10000 / (10000 + rate))
+            g = _rhu(Decimal(g) * 10000 / (10000 + rate))
+            d, s = g - taxable, 0
+        elif rate and intra:
             cgst = sgst = _rhu(Decimal(taxable) * rate / 20000)
         elif rate:
             igst = _rhu(Decimal(taxable) * rate / 10000)
-        line = {"name": x.name, "hsn": x.hsn, "qty": x.qty, "unit": x.unit, "price_paise": x.price,
+        line = {"name": x.name, "hsn": x.hsn, "qty": x.qty, "unit": x.unit, "price_paise": price,
                 "gross_paise": g, "discount_paise": d + s, "taxable_paise": taxable, "gst_bp": rate,
                 "cgst_paise": cgst, "sgst_paise": sgst, "igst_paise": igst,
                 "total_paise": taxable + cgst + sgst + igst}
         if x.code:
             line["code"] = x.code
+        if x.incl and rate:
+            line["mrp_paise"] = x.price
         t.lines.append(line)
         t.gross += g
         t.discount += d + s

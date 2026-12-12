@@ -756,6 +756,10 @@ W: dict[str, dict[str, str]] = {
     "gst_composition": {"en": "Composition turnover for the month", "hi": "महीने का कम्पोज़िशन टर्नओवर", "ta": "மாதத்தின் கலவை விற்றுமுதல்", "te": "నెల కాంపోజిషన్ టర్నోవర్"},
     "gst_unregistered": {"en": "Your shop isn't registered for GST, so there are no GST returns. The Excel file still has your sales and purchase registers.", "hi": "आपकी दुकान GST में पंजीकृत नहीं है, इसलिए GST रिटर्न नहीं हैं। Excel फ़ाइल में फिर भी बिक्री और ख़रीद रजिस्टर हैं।", "ta": "உங்கள் கடை GST-இல் பதிவு செய்யப்படவில்லை, எனவே GST ரிட்டர்ன் இல்லை. Excel கோப்பில் விற்பனை, கொள்முதல் பதிவேடுகள் உள்ளன.", "te": "మీ దుకాణం GST లో నమోదు కాలేదు, కాబట్టి GST రిటర్న్‌లు లేవు. Excel ఫైల్‌లో అమ్మకాలు, కొనుగోళ్ల రిజిస్టర్‌లు ఉన్నాయి."},
     "gst_sales_count": {"en": "{n} bills and notes this month", "hi": "इस महीने {n} बिल और नोट", "ta": "இந்த மாதம் {n} பில்கள், நோட்டுகள்", "te": "ఈ నెల {n} బిల్లులు, నోట్‌లు"},
+    # MRP-style prices
+    "prices_incl_gst": {"en": "My prices include GST (MRP)", "hi": "मेरे दाम GST सहित हैं (MRP)", "ta": "என் விலைகள் GST உட்பட (MRP)", "te": "నా ధరలు GST తో కలిపి (MRP)"},
+    "prices_incl_help": {"en": "Bills then take GST out of the price, so the customer pays exactly the price you type.", "hi": "तब बिल दाम में से GST निकालेंगे, ग्राहक ठीक वही दाम देगा जो आप लिखते हैं।", "ta": "அப்போது பில்கள் விலையிலிருந்து GST-ஐப் பிரிக்கும்; நீங்கள் எழுதும் விலையையே வாடிக்கையாளர் செலுத்துவார்.", "te": "అప్పుడు బిల్లులు ధర నుంచి GST ని విడదీస్తాయి; మీరు రాసిన ధరే కస్టమర్ చెల్లిస్తారు."},
+    "rates_incl_gst": {"en": "Rates include GST", "hi": "रेट GST सहित", "ta": "விலைகள் GST உட்பட", "te": "రేట్లు GST తో కలిపి"},
 }
 
 

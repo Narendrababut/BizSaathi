@@ -18,6 +18,7 @@
     <input name="amount" inputmode="decimal" placeholder="{{ t('amount') }}" aria-label="{{ t('amount') }}" required>
     <input name="note" placeholder="{{ t('note') }}" aria-label="{{ t('note') }}" maxlength="200">
     <button class="block bad" data-confirm="{{ t('gave_credit') }}?">{{ t('save') }}</button>
+    {% if v.business.gstin %}<p class="small mut"><a href="/app/bills/new?contact={{ c.id }}">{{ t('credit_gst_hint') }}</a></p>{% endif %}
   </form>
   <form method="post" action="/app/customers/{{ c.id }}/entry" class="card">
     <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="payment">

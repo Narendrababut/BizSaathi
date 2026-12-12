@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.dates import to_ist
 from app.db import get_session
-from app.engines import books
+from app.engines import books, reports, stock
 from app.engines.books import BooksError
 from app.models import Account, Voucher
 from app.money import parse_amount
@@ -110,6 +110,56 @@ def trial(request: Request, v: Viewer = Depends(owner_viewer), db: Session = Dep
     _need_on(v)
     return render(request, "books_trial.html", v, tab="more", tb=books.trial_balance(db, v.business),
                   labels={k: lbl for k, (lbl, _, _) in books.GROUPS.items()})
+
+
+def _day(text: str | None, default: date) -> date:
+    try:
+        return date.fromisoformat(text) if text else default
+    except ValueError:
+        return default
+
+
+def _today(now: datetime) -> date:
+    return to_ist(now).date()
+
+
+def _fy_start(d: date) -> date:
+    return date(d.year if d.month >= 4 else d.year - 1, 4, 1)
+
+
+@router.get("/pnl")
+def pnl(request: Request, start: str = "", end: str = "", v: Viewer = Depends(owner_viewer),
+        db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    _need_on(v)
+    today = _today(now)
+    end_d = _day(end, today)
+    start_d = min(_day(start, max(_fy_start(end_d), v.business.books_from)), end_d)
+    unposted = 0
+    if not books.has_opening(db, v.business, books.system(db, v.business, "stock")):
+        unposted = stock.opening_value(db, v.business)
+    return render(request, "books_pnl.html", v, tab="more", p=reports.pnl(db, v.business, start_d, end_d),
+                  unposted=unposted)
+
+
+@router.get("/balance-sheet")
+def balance_sheet(request: Request, upto: str = "", v: Viewer = Depends(owner_viewer),
+                  db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    _need_on(v)
+    return render(request, "books_bs.html", v, tab="more",
+                  bs=reports.balance_sheet(db, v.business, _day(upto, _today(now))))
+
+
+@router.get("/cashbook")
+def cashbook(request: Request, acc: str = "cash", start: str = "", end: str = "", v: Viewer = Depends(owner_viewer),
+             db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    _need_on(v)
+    acc = "bank" if acc == "bank" else "cash"
+    today = _today(now)
+    end_d = _day(end, today)
+    start_d = min(_day(start, end_d.replace(day=1)), end_d)
+    opening, rows = reports.money_book(db, v.business, acc, start_d, end_d)
+    return render(request, "books_cashbook.html", v, tab="more", acc=acc, start=start_d, end=end_d,
+                  opening=opening, rows=rows, closing=rows[-1].running if rows else opening)
 
 
 @router.get("/voucher/new")

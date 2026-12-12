@@ -299,6 +299,12 @@ only the files the task needs.
   when no ITC); reorder level in the item form -> low-stock count on Home and /app/stock (+ item ledger
   /app/stock/{id}). Opening balances page /app/books/opening: cash, bank (negative = overdrawn), opening stock value
   (system ledger "stock"), up to 5 supplier dues (purchases.opening_due); each account at most once (has_opening).
+- 2026-12-12: Workflow fixes item H: `app/engines/reports.py` (read-only): P&L (periodic stock: closing stock =
+  stock.py valuation, opening = Stock-in-Hand ledger or valuation the day before), balance sheet (closing stock
+  replaces the stock ledger, debtors/creditors one line each, profit since books started; balances by construction),
+  cash/bank book with running balance, supplier ageing FIFO (0-30/31-60/61-90/90+). Web /app/books/pnl,
+  /balance-sheet, /cashbook?acc=cash|bank, ageing on /app/suppliers; GST shops see "make a bill instead" under udhaar.
+  423 tests pass. Not yet: year-end close + carry forward, receivables ageing by bill, report export. CA review needed.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).
@@ -351,7 +357,8 @@ Phase 1 — foundation (tick off in order; tests with each item)
    quotation and sales order (non-accounting); invoice PDF (GST format, HSN summary, amount in words, bank/UPI
    QR); send by WhatsApp/email.
 4. [~] Inventory (stock moves from documents, summary, item ledger, low-stock done; godowns not): stock moves from vouchers, stock summary, item ledger, low-stock alerts, godowns (optional).
-5. [ ] Reports: day book, ledger, trial balance, P&L, balance sheet, cash/bank book, receivables/payables ageing,
+5. [~] Reports (day book, ledger, trial balance, P&L, balance sheet, cash/bank book, payables ageing, GSTR-1/3B
+   data + export done; stock valuation on /app/stock; not yet: year close, per-bill receivables): day book, ledger, trial balance, P&L, balance sheet, cash/bank book, receivables/payables ageing,
    stock valuation, GSTR-1 data (B2B/B2CL/B2CS/HSN/docs) + GSTR-3B summary, CSV/Excel/JSON export.
 6. [~] Move-in (customers + opening dues + items from Tally XML / Excel / CSV done; outstanding bills, credit-book
    posting not yet): import masters, opening balances and outstanding bills from Tally (XML export) or Excel;

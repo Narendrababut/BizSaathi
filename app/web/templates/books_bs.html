@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <p class="small"><a href="/app/books">← {{ t('books_title') }}</a></p>
+  <h2>{{ t('bs_title') }}</h2>
+  <form method="get" class="row2">
+    <label>{{ t('bs_upto') }} <input type="date" name="upto" value="{{ bs.upto.isoformat() }}"></label>
+    <button class="alt">{{ t('show') }}</button>
+  </form>
+  <table>
+    <tr><th colspan="2">{{ t('bs_capital') }}</th></tr>
+    {% for x in bs.capital %}<tr><td>{{ x.name }}</td><td>{{ inr(x.amount) }}</td></tr>{% endfor %}
+    <tr><td>{{ t('bs_profit') }}</td><td>{{ inr(bs.profit) }}</td></tr>
+    <tr><th colspan="2">{{ t('bs_liabilities') }}</th></tr>
+    {% for x in bs.liabilities %}<tr><td>{{ x.name }}</td><td>{{ inr(x.amount) }}</td></tr>{% endfor %}
+    <tr><th>{{ t('total_col') }}</th><th>{{ inr(bs.total_liabilities) }}</th></tr>
+    <tr><th colspan="2">{{ t('bs_assets') }}</th></tr>
+    {% for x in bs.assets %}<tr><td>{{ x.name }}</td><td>{{ inr(x.amount) }}</td></tr>{% endfor %}
+    <tr><td>{{ t('pnl_closing_stock') }}</td><td>{{ inr(bs.closing_stock) }}</td></tr>
+    <tr><th>{{ t('total_col') }}</th><th>{{ inr(bs.total_assets) }}</th></tr>
+  </table>
+  <p class="small {{ '' if bs.balanced else 'bad' }}">{{ t('bs_ok') if bs.balanced else t('bs_bad') }}</p>
+  <p class="small mut">{{ t('pnl_help') }}</p>
+</div>
+{% endblock %}

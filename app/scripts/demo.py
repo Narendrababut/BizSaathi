@@ -1,5 +1,6 @@
 """Local demo data for trying the web app: python -m app.scripts.demo
-Creates "Demo Kirana Store" (owner number 9000000001) with customers, dues, a promise and enquiries in the local
+Creates "Demo Kirana Store" (owner 9000000001, password Demo@2026) with customers, dues, a promise and
+enquiries in the local
 database (DATABASE_URL, default bizsaathi.db). Safe to run again: it does nothing if the shop exists.
 Never run against staging/production."""
 
@@ -7,12 +8,14 @@ from datetime import timedelta
 
 from sqlalchemy import select
 
+from app.accounts.passwords import hash_password
 from app.config import get_settings
 from app.db import SessionLocal, init_db
 from app.engines import credit, leads
-from app.models import Business, Contact, PaymentPromise, utcnow
+from app.models import Business, Contact, PaymentPromise, User, utcnow
 
 OWNER = "919000000001"
+PASSWORD = "Demo@2026"  # nosec B105 - local demo account only
 
 
 def main() -> None:
@@ -25,8 +28,13 @@ def main() -> None:
         if b is None:
             b = _shop(db, now)
         _growth_examples(db, b, now)
+        if db.scalar(select(User).where(User.mobile == OWNER)) is None:
+            u = User(name="Demo Owner", mobile=OWNER, mobile_verified_at=now, password_hash=hash_password(PASSWORD))
+            db.add(u)
+            db.flush()
+            b.owner_user_id = u.id
         db.commit()
-    print("Demo shop ready. Log in at http://localhost:8000/login with 9000000001; the code appears in the server log.")
+    print(f"Demo shop ready. Log in at http://localhost:8000/login with 9000000001 and password {PASSWORD}.")
 
 
 def _growth_examples(db, b, now) -> None:

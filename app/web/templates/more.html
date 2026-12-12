@@ -28,6 +28,7 @@
   {% endif %}
   <li><a class="row" href="/privacy">🔒 {{ t('privacy') }}</a></li>
 </ul></div>
+{% include "_contact.html" %}
 <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="alt block">{{ t('logout') }}</button></form>
 <form method="post" action="/logout-all"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="bad block">{{ t('logout_all') }}</button></form>
 {% endblock %}

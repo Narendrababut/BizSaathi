@@ -592,6 +592,8 @@ W: dict[str, dict[str, str]] = {
                       "te": "అలర్ట్‌లు బ్లాక్ అయ్యాయి. బ్రౌజర్ సెట్టింగ్స్‌లో ఈ సైట్‌కి నోటిఫికేషన్లు అనుమతించి మళ్లీ ప్రయత్నించండి."},
     "notif_unsupported": {"en": "This browser can't show alerts. Use Chrome on Android.", "hi": "यह ब्राउज़र सूचनाएँ नहीं दिखा सकता। Android पर Chrome इस्तेमाल करें।",
                           "ta": "இந்த உலாவி அறிவிப்புகளைக் காட்டாது. Android-ல் Chrome பயன்படுத்தவும்.", "te": "ఈ బ్రౌజర్ అలర్ట్‌లు చూపించదు. Android లో Chrome వాడండి."},
+    "contact_title": {"en": "Need help? Contact BizSaathi", "hi": "मदद चाहिए? BizSaathi से संपर्क करें", "ta": "உதவி வேண்டுமா? BizSaathi-ஐத் தொடர்பு கொள்ளுங்கள்", "te": "సహాయం కావాలా? BizSaathi ని సంప్రదించండి"},
+    "contact_wa": {"en": "💬 WhatsApp us", "hi": "💬 WhatsApp करें", "ta": "💬 WhatsApp செய்யுங்கள்", "te": "💬 WhatsApp చేయండి"},
 }
 
 

@@ -253,3 +253,25 @@ def test_camera_and_share_hooks_on_pages(web, fake_wa, db, monkeypatch):
         app.dependency_overrides.pop(get_bill_ai, None)
     page = web.get("/app/pricelist").text
     assert "data-share-url=" in page and "https://wa.me/?text=" in page
+
+
+# ---------------- BizSaathi's own contact ----------------
+
+def test_support_contact_hidden_until_set(web):
+    assert "Need help?" not in web.get("/login").text
+
+
+def test_support_contact_on_login_more_privacy(web, fake_wa, monkeypatch):
+    monkeypatch.setattr(get_settings(), "support_email", "help@example.com")
+    monkeypatch.setattr(get_settings(), "support_phone", "98765 43210")
+    for page in (web.get("/login").text, web.get("/privacy").text):
+        assert "https://wa.me/919876543210" in page and "tel:+919876543210" in page
+        assert "mailto:help@example.com" in page and "+91 98765 43210" in page
+    login(web, fake_wa, OWNER)
+    assert "mailto:help@example.com" in web.get("/app/more").text
+
+
+def test_support_contact_ignores_bad_values(web, monkeypatch):
+    monkeypatch.setattr(get_settings(), "support_email", "not-an-email")
+    monkeypatch.setattr(get_settings(), "support_phone", "12345")
+    assert "Need help?" not in web.get("/login").text

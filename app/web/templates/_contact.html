@@ -1,0 +1,10 @@
+{% set sc = support_contact() %}{% if sc %}
+<div class="card contact">
+  <h2>💬 {{ t('contact_title') }}</h2>
+  <div class="actions">
+    {% if sc.phone %}<a class="btn alt" href="https://wa.me/{{ sc.phone }}">{{ t('contact_wa') }}</a>
+    <a class="btn alt" href="tel:+{{ sc.phone }}">📞 {{ sc.display }}</a>{% endif %}
+    {% if sc.email %}<a class="btn alt" href="mailto:{{ sc.email }}">✉ {{ sc.email }}</a>{% endif %}
+  </div>
+</div>
+{% endif %}

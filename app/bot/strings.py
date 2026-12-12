@@ -371,11 +371,17 @@ S: dict[str, dict[str, str]] = {
         "ta": "அந்தப் புகைப்படத்தில் பில்லைப் படிக்க முடியவில்லை. முழு பில்லையும் தட்டையாக, நல்ல வெளிச்சத்தில், மங்காமல் மீண்டும் அனுப்பவும்.",
         "te": "ఆ ఫోటోలో బిల్లు చదవలేకపోయాను. పూర్తి బిల్లును సమతలంగా, మంచి వెలుతురులో, మసకబారకుండా మళ్లీ పంపండి.",
     },
-    "bill_photo_purchase_soon": {
-        "en": "This looks like a supplier's bill (from {name}). Supplier bills will go into purchases and stock: coming soon. Nothing was saved.",
-        "hi": "यह सप्लायर का बिल लगता है ({name} से)। सप्लायर बिल ख़रीद और स्टॉक में जाएँगे: जल्द आ रहा है। कुछ सेव नहीं हुआ।",
-        "ta": "இது சப்ளையரின் பில் போல் உள்ளது ({name}). சப்ளையர் பில்கள் கொள்முதல் மற்றும் இருப்பில் சேரும்: விரைவில். எதுவும் சேமிக்கப்படவில்லை.",
-        "te": "ఇది సరఫరాదారు బిల్లులా ఉంది ({name} నుండి). సరఫరాదారు బిల్లులు కొనుగోళ్లు, స్టాక్‌లోకి వెళ్తాయి: త్వరలో. ఏదీ సేవ్ కాలేదు.",
+    "bill_photo_purchase_web": {
+        "en": "This is a supplier's bill from {name}. To put it in your purchases and books, upload the same file in the BizSaathi app: {link}",
+        "hi": "यह {name} का सप्लायर बिल है। इसे ख़रीद और खाते में डालने के लिए यही फ़ाइल BizSaathi ऐप में अपलोड करें: {link}",
+        "ta": "இது {name} அனுப்பிய சப்ளையர் பில். கொள்முதல் மற்றும் கணக்கில் சேர்க்க, அதே கோப்பை BizSaathi ஆப்பில் பதிவேற்றவும்: {link}",
+        "te": "ఇది {name} నుండి వచ్చిన సరఫరాదారు బిల్లు. కొనుగోళ్లు, లెక్కల్లో చేర్చడానికి అదే ఫైల్‌ను BizSaathi యాప్‌లో అప్‌లోడ్ చేయండి: {link}",
+    },
+    "bill_photo_sales_return": {
+        "en": "This is a credit note to your customer. Credit notes for customers are not in BizSaathi yet. Nothing was saved.",
+        "hi": "यह आपके ग्राहक के लिए क्रेडिट नोट है। ग्राहकों के क्रेडिट नोट अभी BizSaathi में नहीं हैं। कुछ सेव नहीं हुआ।",
+        "ta": "இது உங்கள் வாடிக்கையாளருக்கான கிரெடிட் நோட். வாடிக்கையாளர் கிரெடிட் நோட்கள் இன்னும் BizSaathi-ல் இல்லை. எதுவும் சேமிக்கப்படவில்லை.",
+        "te": "ఇది మీ కస్టమర్‌కు క్రెడిట్ నోట్. కస్టమర్ క్రెడిట్ నోట్లు ఇంకా BizSaathiలో లేవు. ఏదీ సేవ్ కాలేదు.",
     },
     "bill_photo_no_name": {
         "en": "I read the bill but can't see the customer's name. Send the photo again and type the customer's name as the caption.",

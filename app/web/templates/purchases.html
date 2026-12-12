@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>{{ t('purchases') }}</h2>
+  {% if not books_on %}<p class="warn small">{{ t('pur_books_needed') }} <a href="/app/books">📚 {{ t('books_title') }}</a></p>{% endif %}
+  {% if not gstin %}<p class="mut small">{{ t('pur_gstin_hint') }} <a href="/app/settings">⚙ {{ t('settings') }}</a></p>{% endif %}
+  <p><a class="btn" href="/app/purchases/upload">📄 {{ t('pur_upload_title') }}</a> <a class="btn alt" href="/app/purchases/new">✍ {{ t('pur_type') }}</a></p>
+  <p class="small"><a href="/app/suppliers">🏭 {{ t('suppliers') }}</a></p>
+  <table>
+    <tr><th>{{ t('pur_doc_date') }}</th><th>{{ t('pur_supplier') }}</th><th>{{ t('pur_doc_no') }}</th><th>{{ t('pur_total') }}</th></tr>
+    {% for pb in rows %}<tr><td>{{ pb.doc_date.strftime('%d-%m-%Y') }}</td><td>{{ names.get(pb.supplier_id, '') }}</td>
+      <td><a href="/app/purchases/{{ pb.id }}">{{ pb.doc_no.split('~x')[0] }}</a>{% if pb.kind == 'return' %} <span class="mut small">{{ t('pur_kind_return') }}</span>{% endif %}{% if pb.cancelled_at %} <span class="warn small">{{ t('pur_cancelled_tag') }}</span>{% endif %}</td>
+      <td>{{ '−' if pb.kind == 'return' }}{{ inr(pb.total_paise) }}</td></tr>
+    {% else %}<tr><td colspan="4" class="mut">{{ t('pur_none') }}</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

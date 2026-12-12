@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <p class="small"><a href="/app/suppliers">← {{ t('suppliers') }}</a></p>
+  <h2>{{ s.name }}</h2>
+  {% if s.gstin %}<p class="small">GSTIN {{ s.gstin }}{% if s.state_code %} · {{ states.get(s.state_code, '') }}{% endif %}</p>{% endif %}
+  {% if s.address %}<p class="mut small">{{ s.address }}</p>{% endif %}
+  <p>{% if owed >= 0 %}{{ t('pur_you_owe') }}: <b>{{ inr(owed) }}</b>{% else %}{{ t('pur_they_owe', amount=inr(-owed)) }}{% endif %}</p>
+</div>
+{% if books_on %}
+<form method="post" action="/app/suppliers/{{ s.id }}/pay" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>{{ t('pur_pay_title') }}</h2>
+  <label for="amount">{{ t('amount') }}</label><input id="amount" name="amount" inputmode="decimal" required>
+  <label for="via">{{ t('pur_via') }}</label>
+  <select id="via" name="via"><option value="cash">{{ t('pur_cash') }}</option><option value="bank">{{ t('pur_bank') }}</option></select>
+  <label for="note">{{ t('note') }}</label><input id="note" name="note" maxlength="80">
+  <button class="block" data-confirm="{{ t('pur_pay_confirm') }}">{{ t('pur_pay_btn') }}</button>
+</form>
+{% endif %}
+<div class="card">
+  <h2>{{ t('purchases') }}</h2>
+  <ul class="list">{% for pb in bills %}<li><a class="row" href="/app/purchases/{{ pb.id }}"><span>{{ pb.doc_date.strftime('%d-%m-%Y') }} · {{ shown_no(pb.doc_no) }}{% if pb.kind == 'return' %} ({{ t('pur_kind_return') }}){% endif %}{% if pb.cancelled_at %} ({{ t('pur_cancelled_tag') }}){% endif %}</span><span>{{ inr(pb.total_paise) }}</span></a></li>
+  {% else %}<li class="mut">{{ t('pur_none') }}</li>{% endfor %}</ul>
+</div>
+<div class="card">
+  <h2>{{ t('ledger') }}</h2>
+  <table>
+    <tr><th>{{ t('voucher_date') }}</th><th>{{ t('narration') }}</th><th>{{ t('debit') }}</th><th>{{ t('credit_side') }}</th><th>{{ t('balance_col') }}</th></tr>
+    {% for r in lines %}<tr><td>{{ r.voucher.on.strftime('%d-%m-%Y') }}<br><span class="mut small">{{ r.voucher.number }}</span></td><td class="small">{{ r.voucher.narration or '' }}</td>
+      <td>{{ inr(r.amount) if r.amount > 0 else '' }}</td><td>{{ inr(-r.amount) if r.amount < 0 else '' }}</td>
+      <td>{{ inr(r.running|abs) }} {{ 'Dr' if r.running > 0 else ('Cr' if r.running < 0 else '') }}</td></tr>
+    {% else %}<tr><td colspan="5" class="mut">{{ t('no_vouchers') }}</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

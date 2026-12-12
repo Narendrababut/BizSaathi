@@ -39,7 +39,9 @@ def _need_on(v: Viewer) -> None:
 
 def _manual_accounts(db: Session, v: Viewer) -> list[Account]:
     return list(db.scalars(select(Account).where(Account.business_id == v.business.id, Account.active.is_(True),
-                                                 Account.contact_id.is_(None)).order_by(Account.name)))
+                                                 Account.contact_id.is_(None),
+                                                 Account.group.not_in(("sundry_debtors", "sundry_creditors")))
+                               .order_by(Account.name)))
 
 
 @router.get("")
@@ -49,7 +51,7 @@ def home(request: Request, v: Viewer = Depends(owner_viewer), db: Session = Depe
     bal = books.balances(db, v.business)
     by_group: dict[str, list[tuple[Account, int]]] = defaultdict(list)
     for a in db.scalars(select(Account).where(Account.business_id == v.business.id).order_by(Account.name)):
-        if a.contact_id is None or bal.get(a.id):
+        if (a.contact_id is None and a.group != "sundry_creditors") or bal.get(a.id):
             by_group[a.group].append((a, bal.get(a.id, 0)))
     groups = [(key, label, by_group[key]) for key, (label, _, _) in books.GROUPS.items() if by_group.get(key)]
     tb = books.trial_balance(db, v.business)

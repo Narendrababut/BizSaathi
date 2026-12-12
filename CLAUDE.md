@@ -162,11 +162,12 @@ only the files the task needs.
 - 2026-12-11: STAGING LIVE on DigitalOcean (https://whale-app-3nqe2.ondigitalocean.app): /health, /login, Postgres OK;
   WEB_SECRET/FOUNDER_WA_ID/FOUNDER_PIN_HASH set as encrypted env vars. No WhatsApp keys yet (dry-run: login codes in
   Runtime Logs). Next for founder: restrict DB trusted sources, Meta verification + number, production app.
+- 2026-12-12: Agent PR: `overdue` list now says "75 days" via strings.py `overdue_line` (4 languages).
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).
 - Translations in strings.py, packs.py HELP and templates.py are DRAFTS by Claude: native-speaker review before launch.
-- Known gaps: `overdue` (PR #1) shows days as "75d" (English-only; move to strings.py) and the AI interpreter
+- Known gaps: the AI interpreter
   doesn't know `overdue` yet (add action + intent mapping); owner_alert template now ends with fixed text (Meta rejects bodies ending in a variable); bill PDFs print "Rs." (no ₹ glyph
   in built-in fonts; add a TTF font with Indic scripts in week 4); contact cards from the owner are treated as consent.
 - Billing gaps: plan change/cancel is manual by the founder (support ticket); no GST invoice yet; Razorpay plans must

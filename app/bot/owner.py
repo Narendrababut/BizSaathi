@@ -299,7 +299,7 @@ def _overdue(x: Ctx, cmd, contact):
     lines = [x.t("overdue_header", count=len(rows), total=format_inr(sum(d.balance for _, d in rows)),
                  days=OVERDUE_AFTER_DAYS)]
     for i, (days, d) in enumerate(rows[:OVERDUE_TOP], 1):
-        lines.append(f"{i}. {d.contact.name} — {format_inr(d.balance)} · {days}d")
+        lines.append(x.t("overdue_line", n=i, name=d.contact.name, amount=format_inr(d.balance), days=days))
     lines.append(x.t("overdue_footer"))
     x.say("\n".join(lines))
 

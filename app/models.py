@@ -530,6 +530,21 @@ class AuditLog(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
 
 
+class PushSubscription(Base):
+    """A phone (browser) that gets owner alerts as notifications. Tied to the login session that turned it on, so
+    logging out (or logout on all phones) stops the alerts. endpoint = push-service URL the browser gave us."""
+
+    __tablename__ = "push_subscriptions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    web_session_id: Mapped[int] = mapped_column(ForeignKey("web_sessions.id"), index=True)
+    endpoint: Mapped[str] = mapped_column(String(500), unique=True)
+    p256dh: Mapped[str] = mapped_column(String(100))
+    auth: Mapped[str] = mapped_column(String(40))
+    failures: Mapped[int] = mapped_column(default=0)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
 class MediaAsset(Base):
     """Images/videos the owner uploads or we generate (posters, promo videos). token = unguessable public name,
     needed so Instagram/Facebook can fetch a poster; everything else is only served to the logged-in owner."""

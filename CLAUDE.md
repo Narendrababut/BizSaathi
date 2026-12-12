@@ -36,6 +36,9 @@ only the files the task needs.
 - `app/web/` — owner web app (PWA): `auth.py` login/sign-up/forgot/Google/setup (+ founder PIN), `deps.py` Viewer/CSRF/render/flash,
   `pages.py` dashboard/customers/bills/pricelist/leads/plan/settings/staff/export, `promote.py`, `admin.py` (founder),
   `public.py` manifest/sw/privacy/security headers, `strings.py` web text (4 languages), `templates/`, `static/`
+  (`app.js` = all browser code, `sw.js` = service worker), `phone.py` push on/off + share-in page, `webpush.py`
+  Web Push crypto (RFC 8291/8292 on `cryptography`, allow-listed push hosts); `app/bot/push.py` owner alerts to phones
+  (called from Outbox.notify_owner, never raises; VAPID_* env, keys from `app.scripts.vapid_keys`)
 - `app/promote/` — `media.py` posters (Pillow + Noto fonts) and MP4 (imageio-ffmpeg), `social.py` Facebook/Instagram
 - `app/bot/sending.py` — broadcast + bill-sending rules shared by bot and web (`only=` audience filter);
   `app/bot/offers.py` — `OFFER <code> [ref]` (+ referral share link, promo code generator)
@@ -204,6 +207,15 @@ only the files the task needs.
   web /app/books, Contact.party_type + credit_days, Item.reorder_level (columns only, no UI yet). Migration
   634bfc7f1427. 288 tests pass. Next: purchase vouchers + suppliers UI, credit/debit notes, sales voucher for
   invoices cancelled, then item 4 (stock moves from vouchers). Group names are English accounting terms on purpose.
+- 2026-12-12: MOBILE APP decision by founder: stay a PWA (no Play Store / native app), Android first. Built:
+  richer manifest (id, maskable icon, long-press shortcuts, share_target), "Install BizSaathi app" button (More page),
+  camera button + in-browser photo shrink (>1.5 MB -> 2000 px JPEG) on bill/card/promote uploads, Share buttons
+  (price list + offer links via the Android share sheet; posters/videos shared as files to WhatsApp Status), share-in
+  (BizSaathi in Android's share sheet: file -> bill / customer / import forms), phone alerts via Web Push for every
+  owner alert (PushSubscription tied to the owner's WebSession; migration 3ff12846a941). 312 tests pass. Checked in
+  headless Chromium (Pixel 7): share-in -> import works, no CSP/console errors. NOT TRIED LIVE: push delivery on a real
+  phone (this sandbox can't reach Google's push registration) and the install prompt: test on staging with Chrome on
+  Android after setting VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

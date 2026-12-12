@@ -65,6 +65,11 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     google_client_secret: str = ""
 
+    # Phone notifications (Web Push). Keys from `python -m app.scripts.vapid_keys`; empty = alerts button hidden.
+    vapid_public_key: str = ""
+    vapid_private_key: str = ""
+    vapid_subject: str = "mailto:support@bizsaathi.in"
+
     # Shared secret Cloud Scheduler sends to POST /internal/tick (empty = tick endpoint disabled)
     tick_token: str = ""
     # Seconds between built-in scheduler runs (hosts without a 5-minute cron, e.g. DigitalOcean App Platform).

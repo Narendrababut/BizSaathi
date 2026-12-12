@@ -9,7 +9,8 @@
 </form>
 <div class="card">
   <p class="small">{{ t('share_link') }}</p>
-  {% if link %}<p><code>{{ link }}</code></p>{% endif %}
+  {% if link %}<p><code>{{ link }}</code></p>
+  <p><a class="btn" href="https://wa.me/?text={{ link|urlencode }}" data-share-url="{{ link }}" data-share-title="{{ v.business.name }}" data-copied="{{ t('copied') }}">📤 {{ t('share') }}</a></p>{% endif %}
   <p><a class="btn alt" href="{{ page }}">🖨 {{ t('qr_poster') }}</a></p>
   {% if v.is_owner and v.business.price_list %}<a class="btn block" href="/app/pricelist/send">📣 {{ t('send_to_customers') }}</a>{% endif %}
 </div>

@@ -531,7 +531,8 @@ def test_mask():
 def test_limits_v2_and_offer_pack(ready, client, rzp):
     assert plans.PLANS["basic"].reminders == 150 and plans.PLANS["pro"].broadcasts == 50
     assert plans.PLANS["pro"].ai == 500 and plans.PLANS["trial"] == plans.PLANS["pro"].__class__(
-        "trial", 0, 0, 300, 50, 2, 500)
+        "trial", 0, 0, 300, 50, 2, 500, doc_ai=50)
+    assert plans.PLANS["basic"].doc_ai == 10  # a few AI bill-photo reads on the basic plan
     ready.business.plan, ready.business.paid_until = "basic", NOW + timedelta(days=30)
     ready.db.commit()
     ready.say("pricelist: Rice 1150")

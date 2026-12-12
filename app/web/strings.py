@@ -594,6 +594,24 @@ W: dict[str, dict[str, str]] = {
                           "ta": "இந்த உலாவி அறிவிப்புகளைக் காட்டாது. Android-ல் Chrome பயன்படுத்தவும்.", "te": "ఈ బ్రౌజర్ అలర్ట్‌లు చూపించదు. Android లో Chrome వాడండి."},
     "contact_title": {"en": "Need help? Contact BizSaathi", "hi": "मदद चाहिए? BizSaathi से संपर्क करें", "ta": "உதவி வேண்டுமா? BizSaathi-ஐத் தொடர்பு கொள்ளுங்கள்", "te": "సహాయం కావాలా? BizSaathi ని సంప్రదించండి"},
     "contact_wa": {"en": "💬 WhatsApp us", "hi": "💬 WhatsApp करें", "ta": "💬 WhatsApp செய்யுங்கள்", "te": "💬 WhatsApp చేయండి"},
+    # ---- reading documents: free for digital files, AI for photos ----
+    "doc_free_help": {"en": "Excel, CSV, Word and PDF bills from billing software are read free, as many as you like.",
+                      "hi": "बिलिंग सॉफ़्टवेयर के Excel, CSV, Word और PDF बिल मुफ़्त पढ़े जाते हैं, जितने चाहें।",
+                      "ta": "பில்லிங் மென்பொருளின் Excel, CSV, Word, PDF பில்கள் இலவசமாகப் படிக்கப்படும், எத்தனை வேண்டுமானாலும்.",
+                      "te": "బిల్లింగ్ సాఫ్ట్‌వేర్ Excel, CSV, Word, PDF బిల్లులు ఉచితంగా చదవబడతాయి, ఎన్నైనా."},
+    "doc_ai_left": {"en": "Photos and scanned bills are read by AI: {left} of {limit} left this month.",
+                    "hi": "फ़ोटो और स्कैन किए बिल AI पढ़ता है: इस महीने {limit} में से {left} बाकी।",
+                    "ta": "புகைப்படங்கள், ஸ்கேன் பில்களை AI படிக்கும்: இந்த மாதம் {limit}-ல் {left} மீதம்.",
+                    "te": "ఫోటోలు, స్కాన్ బిల్లులను AI చదువుతుంది: ఈ నెల {limit} లో {left} మిగిలాయి."},
+    "doc_ai_off": {"en": "Photos and scanned bills need AI reading, which isn't switched on yet. Upload the Excel or PDF from your billing software instead, or type the bill.",
+                   "hi": "फ़ोटो और स्कैन बिल के लिए AI चाहिए, जो अभी चालू नहीं है। अपने बिलिंग सॉफ़्टवेयर का Excel या PDF अपलोड करें, या बिल टाइप करें।",
+                   "ta": "புகைப்படம், ஸ்கேன் பில்களுக்கு AI வாசிப்பு தேவை, அது இன்னும் இயக்கப்படவில்லை. உங்கள் பில்லிங் மென்பொருளின் Excel அல்லது PDF-ஐப் பதிவேற்றவும், அல்லது பில்லைத் தட்டச்சு செய்யவும்.",
+                   "te": "ఫోటోలు, స్కాన్ బిల్లులకు AI రీడింగ్ కావాలి, అది ఇంకా ఆన్ కాలేదు. మీ బిల్లింగ్ సాఫ్ట్‌వేర్ Excel లేదా PDF అప్‌లోడ్ చేయండి, లేదా బిల్లు టైప్ చేయండి."},
+    "doc_ai_limit": {"en": "This month's {n} AI photo reads are used up. Excel and PDF bills are still read free; or type the bill, or upgrade your plan.",
+                     "hi": "इस महीने की {n} AI फ़ोटो रीडिंग पूरी हो गई। Excel और PDF बिल अब भी मुफ़्त पढ़े जाएँगे; या बिल टाइप करें, या प्लान अपग्रेड करें।",
+                     "ta": "இந்த மாதத்தின் {n} AI புகைப்பட வாசிப்புகள் முடிந்தன. Excel, PDF பில்கள் இன்னும் இலவசமாகப் படிக்கப்படும்; அல்லது பில்லைத் தட்டச்சு செய்யவும், அல்லது திட்டத்தை மேம்படுத்தவும்.",
+                     "te": "ఈ నెల {n} AI ఫోటో రీడింగ్‌లు అయిపోయాయి. Excel, PDF బిల్లులు ఇంకా ఉచితంగా చదవబడతాయి; లేదా బిల్లు టైప్ చేయండి, లేదా ప్లాన్ అప్‌గ్రేడ్ చేయండి."},
+    "usage_doc_ai": {"en": "Bill photos read by AI", "hi": "AI से पढ़ी बिल फ़ोटो", "ta": "AI படித்த பில் புகைப்படங்கள்", "te": "AI చదివిన బిల్లు ఫోటోలు"},
 }
 
 

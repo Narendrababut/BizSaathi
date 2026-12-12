@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.dates import to_ist
 from app.models import Business, UsageCounter
 
-KINDS = ("reminder", "broadcast", "ai")
+KINDS = ("reminder", "broadcast", "ai", "doc_ai")
 
 
 @dataclass(frozen=True)
@@ -22,14 +22,16 @@ class Plan:
     broadcasts: int  # pushed marketing messages, counted per recipient (~₹0.80 each to Meta)
     staff: int
     ai: int  # AI interpreter + support answers + voice notes (each costs us money)
+    # Bill/card PHOTOS (and scanned PDFs) read by AI. Excel/CSV/Word/text-PDF bills are read free and never count.
+    doc_ai: int = 10
 
 
 PLANS = {
     # Worst case if every unit is used (utility ~₹0.12, marketing ~₹0.80, AI on Haiku): basic ~₹30, pro ~₹100.
-    "trial": Plan("trial", 0, 0, 300, 50, 2, 500),  # trial gets Pro limits so owners see everything
-    "basic": Plan("basic", 100_00, 999_00, 150, 0, 0, 200),
-    "pro": Plan("pro", 200_00, 1999_00, 300, 50, 2, 500),
-    "clinic": Plan("clinic", 499_00, 4999_00, 1000, 0, 2, 500),
+    "trial": Plan("trial", 0, 0, 300, 50, 2, 500, doc_ai=50),  # trial gets Pro limits so owners see everything
+    "basic": Plan("basic", 100_00, 999_00, 150, 0, 0, 200, doc_ai=10),
+    "pro": Plan("pro", 200_00, 1999_00, 300, 50, 2, 500, doc_ai=50),
+    "clinic": Plan("clinic", 499_00, 4999_00, 1000, 0, 2, 500, doc_ai=25),
 }
 
 
@@ -76,7 +78,7 @@ def _counter(session: Session, business: Business, kind: str, now: datetime, cre
 
 def limit_for(business: Business, kind: str, counter: UsageCounter | None) -> int:
     p = plan_of(business)
-    base = {"reminder": p.reminders, "broadcast": p.broadcasts, "ai": p.ai}[kind]
+    base = {"reminder": p.reminders, "broadcast": p.broadcasts, "ai": p.ai, "doc_ai": p.doc_ai}[kind]
     return base + (counter.extra if counter else 0)
 
 
@@ -88,16 +90,17 @@ def usage(session: Session, business: Business, kind: str, now: datetime) -> tup
 def consume(session: Session, business: Business, kind: str, now: datetime) -> tuple[bool, str | None]:
     """Use one unit. Returns (allowed, notice): notice is 'usage_80'/'usage_full' when a threshold is hit, and
     'plan_expired' / 'account_paused' when nothing may be sent (then allowed is False)."""
-    if kind != "ai" and business.paused:
+    private = kind in ("ai", "doc_ai")  # only the owner sees the result: not blocked by pause / read-only
+    if not private and business.paused:
         return False, "account_paused"
-    if kind != "ai" and access(business, now) == "read_only":
+    if not private and access(business, now) == "read_only":
         return False, "plan_expired"
     c = _counter(session, business, kind, now, create=True)
     limit = limit_for(business, kind, c)
     if c.count >= limit:
         return False, None
     c.count += 1
-    if kind == "ai":
+    if private:
         return True, None
     if c.count == limit:
         return True, "usage_full"

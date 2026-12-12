@@ -13,7 +13,7 @@ import zipfile
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 
-from app.engines import gst
+from app.engines import doc_reader, gst
 from app.engines.credit import normalize_phone
 from app.money import parse_amount
 
@@ -63,10 +63,11 @@ SYSTEM = """You read business documents for a small Indian shop called "{shop}".
 
 @dataclass
 class Content:
-    """What we send to the AI: an image, a PDF, or text pulled out of a spreadsheet/document."""
+    """What we read: an image, a PDF (with its text layer, if any), or text pulled out of a spreadsheet/document."""
     kind: str  # image | pdf | text
     data: bytes = b""
     text: str = ""
+    table: bool = False  # text is CSV rows (Excel/CSV), not free text
 
 
 @dataclass
@@ -138,7 +139,7 @@ def prepare(data: bytes, filename: str = "") -> Content | None:
         return None
     name = (filename or "").lower()
     if data[:5] == b"%PDF-":
-        return Content("pdf", data=data)
+        return Content("pdf", data=data, text=doc_reader.pdf_text(data))
     if data[:2] == b"PK":  # zip: xlsx or docx
         try:
             names = check_zip(data)
@@ -146,7 +147,8 @@ def prepare(data: bytes, filename: str = "") -> Content | None:
                 _docx_text(data) if "word/document.xml" in names else "")
         except Exception:  # noqa: BLE001 - broken or unsupported office file
             return None
-        return Content("text", text=text[:MAX_TEXT]) if text.strip() else None
+        return (Content("text", text=text[:MAX_TEXT], table="xl/workbook.xml" in names)
+                if text.strip() else None)
     image = clean_photo(data, max_bytes=MAX_BYTES, side=2000)
     if image is not None:
         return Content("image", data=image)
@@ -155,7 +157,8 @@ def prepare(data: bytes, filename: str = "") -> Content | None:
             text = data.decode("utf-8-sig")
         except UnicodeDecodeError:
             text = data.decode("latin-1")
-        return Content("text", text=text[:MAX_TEXT]) if text.strip() else None
+        table = name.endswith(".csv") or (text.count(",") > text.count("\n") and "\t" not in text[:2000])
+        return Content("text", text=text[:MAX_TEXT], table=table) if text.strip() else None
     return None
 
 
@@ -225,3 +228,31 @@ def to_draft(raw: dict) -> Draft:
     return d
 
 
+
+
+# ---------------- free reading first, AI only when needed ----------------
+
+def read_free(content: Content, own_gstin: str = "", own_phone: str = "") -> dict | None:
+    """Digital documents (Excel, CSV, Word, text PDF) read by our own code: no AI, no cost, no plan limit."""
+    if content.kind == "image" or not content.text.strip():
+        return None
+    raw = doc_reader.read(content.text, "csv" if content.table else "text", own_gstin, own_phone)
+    return raw if raw and (raw["items"] or raw["kind"] == "card") else None
+
+
+def read(content: Content, shop: str, own_gstin: str, own_phone: str, ai, allow_ai, meter=None,
+         want_card: bool = False) -> tuple[Draft | None, str]:
+    """-> (draft, how): how = free | ai | needs_ai (photo/scan and AI off) | ai_limit | failed.
+    allow_ai() is called only when the AI is really needed (it uses one unit of the monthly allowance)."""
+    raw = read_free(content, own_gstin, own_phone)
+    if raw is not None and (raw["items"] or want_card):
+        return to_draft(raw), "free"
+    if ai is None:
+        return None, "needs_ai"
+    if not allow_ai():
+        return None, "ai_limit"
+    try:
+        answer = ai.read_bill(content, shop, meter=meter)
+    except Exception:  # noqa: BLE001 - AI down or refused: same as unreadable
+        answer = None
+    return (to_draft(answer) if answer else None), ("ai" if answer else "failed")

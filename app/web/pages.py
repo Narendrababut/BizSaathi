@@ -12,7 +12,6 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.ai import bill_photo
-from app.ai.claude import AIError
 from app.ai.claude import get_ai as _get_ai
 from app.billing import plans
 from app.billing import service as billing
@@ -337,32 +336,38 @@ def _rupees(paise: int) -> str:
 
 
 @router.get("/bills/photo")
-def bill_photo_form(request: Request, v: Viewer = Depends(shop_viewer), ai=Depends(get_bill_ai)):
-    return render(request, "bill_photo.html", v, tab="more", ai_on=ai is not None, accept=bill_photo.ACCEPT,
-                  action="/app/bills/photo")
+def bill_photo_form(request: Request, v: Viewer = Depends(shop_viewer), ai=Depends(get_bill_ai),
+                    db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    return _doc_page(request, v, db, now, ai, tab="more", action="/app/bills/photo")
 
 
-async def read_document(upload: UploadFile | None, v: Viewer, db: Session, now: datetime, ai, back_to: str):
-    """Upload -> Draft, or raise back(...) with the reason. Counts one AI use."""
-    if ai is None:
-        raise back(back_to, v.t("photo_off"))
+async def read_document(upload: UploadFile | None, v: Viewer, db: Session, now: datetime, ai, back_to: str,
+                        want_card: bool = False):
+    """Upload -> Draft, or raise back(...) with the reason. Digital files (Excel, CSV, Word, text PDF) are read by
+    our own code for free; only photos/scans use the AI, one unit of the plan's monthly bill-reading allowance."""
     content = None
     if upload is not None and upload.filename:
         content = bill_photo.prepare(await upload.read(bill_photo.MAX_BYTES + 1), upload.filename)
     if content is None:
         raise back(back_to, v.t("bad_bill_photo"))
-    if not plans.consume(db, v.business, "ai", now)[0]:
-        db.commit()
-        raise back(back_to, v.t("photo_limit"))
-    try:
-        raw = ai.read_bill(content, v.business.name or "", meter=plans.meter_for(db, v.business, now))
-    except AIError:
-        raw = None
+    b = v.business
+    d, how = bill_photo.read(content, b.name or "", b.gstin or "", b.owner_wa_id or "", ai,
+                             lambda: plans.consume(db, b, "doc_ai", now)[0], plans.meter_for(db, b, now),
+                             want_card=want_card)
     db.commit()  # keep the usage count and cost
-    d = bill_photo.to_draft(raw) if raw else None
+    if how == "needs_ai":
+        raise back(back_to, v.t("doc_ai_off"))
+    if how == "ai_limit":
+        raise back(back_to, v.t("doc_ai_limit", n=plans.usage(db, b, "doc_ai", now)[1]))
     if d is None or d.kind == "not_a_bill" or (d.kind != "card" and not d.items and not d.party):
         raise back(back_to, v.t("photo_unreadable"))
     return d
+
+
+def _doc_page(request: Request, v: Viewer, db: Session, now: datetime, ai, **ctx):
+    used, limit = plans.usage(db, v.business, "doc_ai", now)
+    return render(request, "bill_photo.html", v, ai_on=ai is not None, accept=bill_photo.ACCEPT,
+                  ai_left=max(limit - used, 0), ai_limit=limit, **ctx)
 
 
 def _buyer_form(d) -> dict:
@@ -410,9 +415,10 @@ def _match_customer(db: Session, v: Viewer, d) -> tuple[int | None, str]:
 
 
 @router.get("/customers/scan")
-def customer_scan_form(request: Request, v: Viewer = Depends(shop_viewer), ai=Depends(get_bill_ai)):
-    return render(request, "bill_photo.html", v, tab="customers", ai_on=ai is not None, accept=bill_photo.ACCEPT,
-                  action="/app/customers/scan", title_key="scan_card_title", help_key="scan_card_help")
+def customer_scan_form(request: Request, v: Viewer = Depends(shop_viewer), ai=Depends(get_bill_ai),
+                       db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    return _doc_page(request, v, db, now, ai, tab="customers", action="/app/customers/scan",
+                     title_key="scan_card_title", help_key="scan_card_help")
 
 
 @router.post("/customers/scan")
@@ -422,7 +428,7 @@ async def customer_scan(request: Request, photo: UploadFile | None = File(None),
     """Visiting card / letterhead / any document -> the New customer form, filled in. Saved only on Save."""
     from app.engines.gst import STATES
 
-    d = await read_document(photo, v, db, now, ai, "/app/customers/scan")
+    d = await read_document(photo, v, db, now, ai, "/app/customers/scan", want_card=True)
     det = d.details
     audit(db, v, "card_scan", d.kind, now)
     db.commit()
@@ -566,7 +572,8 @@ def plan_page(request: Request, v: Viewer = Depends(owner_viewer), db: Session =
               now: datetime = Depends(get_now)):
     b = v.business
     usage = []
-    for kind, key in (("reminder", "usage_reminders"), ("broadcast", "usage_broadcasts"), ("ai", "usage_ai")):
+    for kind, key in (("reminder", "usage_reminders"), ("broadcast", "usage_broadcasts"), ("ai", "usage_ai"),
+                      ("doc_ai", "usage_doc_ai")):
         used, limit = plans.usage(db, b, kind, now)
         pct = min(100, round(used * 100 / limit, -1)) if limit else 0
         usage.append((v.t(key), used, limit, int(pct)))

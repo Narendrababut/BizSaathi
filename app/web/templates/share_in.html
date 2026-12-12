@@ -6,7 +6,6 @@
   <p id="share-missing" class="mut"{% if not request.query_params.get('none') %} hidden{% endif %}>{{ t('share_in_none') }}</p>
   <div id="share-choices" hidden>
     <p class="mut small">{{ t('share_in_help') }}</p>
-    {% if ai_on %}
     <form method="post" action="/app/bills/photo" enctype="multipart/form-data">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input name="photo" type="file" accept="{{ accept }}" hidden data-shared-file>
@@ -17,7 +16,7 @@
       <input name="photo" type="file" accept="{{ accept }}" hidden data-shared-file>
       <button class="alt block">{{ t('share_in_card') }}</button>
     </form>
-    {% else %}<p class="mut small">{{ t('photo_off') }}</p>{% endif %}
+    {% if not ai_on %}<p class="mut small">{{ t('doc_ai_off') }}</p>{% endif %}
     {% if v.is_owner %}
     <form method="post" action="/app/import" enctype="multipart/form-data">
       <input type="hidden" name="csrf" value="{{ csrf }}">

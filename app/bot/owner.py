@@ -79,23 +79,25 @@ def _document(x: Ctx, inbound) -> None:
     confirmation as a typed command. The AI copies, our code adds up; nothing changes before Yes."""
     from app.ai import bill_photo
 
-    if x.ai is None or not inbound.media_id:
-        x.say(x.t("photo_soon"))
+    if not inbound.media_id:
+        x.say(x.t("bill_photo_unreadable"))
         return
-    if not plans.consume(x.session, x.b, "ai", x.now)[0]:
-        x.say(x.t("ai_limit"))
-        return
-    raw = None
+    d, how = None, "failed"
     try:
         data, _ = x.ob.sender.download_media(inbound.media_id)
         content = bill_photo.prepare(data, inbound.filename or "")
-        if content is not None:
-            raw = x.ai.read_bill(content, x.b.name or "", meter=plans.meter_for(x.session, x.b, x.now))
-    except AIError:
-        raw = None
+        if content is not None:  # Excel/CSV/Word/text PDF: our own code, free; photos/scans: AI if allowed
+            d, how = bill_photo.read(content, x.b.name or "", x.b.gstin or "", x.b.owner_wa_id or "", x.ai,
+                                     lambda: plans.consume(x.session, x.b, "doc_ai", x.now)[0],
+                                     plans.meter_for(x.session, x.b, x.now))
     except Exception:  # noqa: BLE001 - download failures etc.: ask for a clearer copy
         log.exception("document for business %s failed", x.b.id)
-    d = bill_photo.to_draft(raw) if raw else None
+    if how == "needs_ai":
+        x.say(x.t("photo_needs_ai"))
+        return
+    if how == "ai_limit":
+        x.say(x.t("doc_ai_limit", n=plans.usage(x.session, x.b, "doc_ai", x.now)[1]))
+        return
     if d is not None and d.kind == "card":
         name = inbound.text or d.details["name"] or d.details["company"]
         if not name or any(ch.isdigit() for ch in name):

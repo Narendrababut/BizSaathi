@@ -102,6 +102,10 @@ only the files the task needs.
   Visiting card -> CardContact (never consent); web /app/customers/scan. Earlier notes: bill photo -> Draft (AI copies kind/party/lines/written total; code parses + adds up;
   total_differs/skipped warnings). WhatsApp: owner._bill_photo -> same Yes/No as a typed bill (caption = name);
   web: /app/bills/photo -> prefilled New bill form. kind=purchase is refused until purchases exist (item 8)
+- `app/engines/doc_reader.py` — NO-AI reader for digital documents (CSV/Excel/Word/text PDF via pypdf layout text):
+  header columns or qty x rate = amount lines -> same dict shape as the AI. `bill_photo.read()` tries it first
+  (free, unlimited); photos/scanned PDFs go to AI only if allowed, each one = 1 `doc_ai` use (plan allowance per month:
+  trial 50, basic 10, pro 50, clinic 25). Results: free | ai | needs_ai | ai_limit | failed
 - `app/support/agent.py` — support agent: help library in system prompt, tools scoped to the business, tickets,
   ratings; `app/support/help/*.md` — help library (add articles here)
 - `app/whatsapp/` — client (dry-run without token), signature check, webhook
@@ -216,6 +220,10 @@ only the files the task needs.
   headless Chromium (Pixel 7): share-in -> import works, no CSP/console errors. NOT TRIED LIVE: push delivery on a real
   phone (this sandbox can't reach Google's push registration) and the install prompt: test on staging with Chrome on
   Android after setting VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY.
+- 2026-12-12: Founder: bill upload must work without AI. doc_reader.py reads digital documents free; upload form always
+  shown on web; WhatsApp PDFs/Excel work with AI_ENABLED=false; photos need AI with a monthly `doc_ai` allowance per
+  plan. pypdf added. 327 tests pass. Also fixed qty "1E+1" on invoices (gst.qty_text) and support contact card
+  (SUPPORT_EMAIL/SUPPORT_PHONE env). Known: Devanagari name doesn't match a Latin-script customer (duplicate made).
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

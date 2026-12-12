@@ -4,12 +4,12 @@ from datetime import timedelta
 
 import pytest
 from conftest import NOW
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.bot.router import handle_inbound, record_inbound
 from app.bot.tick import run_tick
 from app.engines import credit
-from app.models import Business, Contact, LedgerEntry, PaymentPromise, ScheduledJob
+from app.models import Business, Contact, LedgerEntry, MessageLog, PaymentPromise, ScheduledJob
 
 OWNER, CUST = "919000000001", "919876543210"
 
@@ -156,6 +156,9 @@ def test_customer_pays_later_promise_and_followup(shop):
     p = shop.db.scalar(select(PaymentPromise))
     assert p.status == "open"
     sent_before = len(shop.wa.to(CUST))
+    # inbound rows are stamped with the wall clock; put them at the simulated time so the 24 h window below
+    # doesn't depend on the day the tests run (it failed whenever the real date was 12-13 Dec 2026)
+    shop.db.execute(update(MessageLog).where(MessageLog.direction == "in").values(created_at=NOW))
     shop.tick(timedelta(days=3))  # 13 Dec 11:00 IST: follow-up reminder is due
     assert len(shop.wa.to(CUST)) == sent_before + 1
     shop.tick(timedelta(hours=9))  # 20:00 IST: summary settles the promise as broken

@@ -757,7 +757,7 @@ def _confirm_payment(x: Ctx, token: str, ok: bool) -> None:
         x.say(x.t("payment_settled", name=contact.name))
         return
     amount = min(link.amount_paise, bal)
-    credit.add_entry(x.session, x.b, contact, "payment", amount, "UPI (confirmed)", at=x.now)
+    credit.add_entry(x.session, x.b, contact, "payment", amount, "UPI (confirmed)", at=x.now, via="bank")
     x.say(x.t("payment_recorded", name=contact.name, amount=format_inr(amount)) + "\n"
           + _bal_line(x, credit.balance(x.session, contact)))
 

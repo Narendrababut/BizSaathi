@@ -189,7 +189,7 @@ def customer_entry(contact_id: int, kind: str = Form(...), amount: str = Form(..
     paise = parse_amount(amount)
     if kind not in ("credit", "payment") or not paise:
         raise back(f"/app/customers/{c.id}", v.t("bad_amount"))
-    credit.add_entry(db, v.business, c, kind, paise, note.strip()[:200] or None, at=now)
+    credit.add_entry(db, v.business, c, kind, paise, note.strip()[:200] or None, at=now, actor=v.actor)
     audit(db, v, f"ledger_{kind}", f"{c.name} {format_inr(paise)}", now)
     db.commit()
     raise back(f"/app/customers/{c.id}", v.t("entry_added", bal=format_inr(credit.balance(db, c))))

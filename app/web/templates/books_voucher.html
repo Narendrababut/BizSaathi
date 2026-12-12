@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<form method="post" action="/app/books/voucher" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <p class="small"><a href="/app/books">← {{ t('books_title') }}</a></p>
+  <h2>➕ {{ t('new_voucher') }}</h2>
+  <label for="vtype">{{ t('voucher_type') }}</label>
+  <select id="vtype" name="vtype">{% for k in types %}<option value="{{ k }}" {{ 'selected' if k == vtype }}>{{ labels[k] }}</option>{% endfor %}</select>
+  <label for="von">{{ t('voucher_date') }}</label><input id="von" name="on" type="date" value="{{ today }}" max="{{ today }}">
+  <table>
+    <tr><th>{{ t('ledger') }}</th><th>{{ t('debit') }}</th><th>{{ t('credit_side') }}</th></tr>
+    {% for i in rows %}<tr>
+      <td><select name="acc{{ i }}" aria-label="{{ t('ledger') }} {{ i + 1 }}"><option value=""></option>{% for a in accounts %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}</select></td>
+      <td><input name="dr{{ i }}" inputmode="decimal" aria-label="{{ t('debit') }} {{ i + 1 }}"></td>
+      <td><input name="cr{{ i }}" inputmode="decimal" aria-label="{{ t('credit_side') }} {{ i + 1 }}"></td>
+    </tr>{% endfor %}
+  </table>
+  <label for="vnar">{{ t('narration') }}</label><input id="vnar" name="narration" maxlength="200">
+  <p class="mut small">{{ t('voucher_help') }}</p>
+  <button class="block">{{ t('save') }}</button>
+</form>
+{% endblock %}

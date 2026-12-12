@@ -83,6 +83,14 @@ only the files the task needs.
   discounts + bill discount (largest remainder), CGST+SGST or IGST, round-off, FY + invoice numbers, amount in words.
   `bills.create_invoice` + `render_gst_pdf` (Rule 46 fields, HSN summary) use it when the shop has a GSTIN or a line has
   a discount. `Item` = product master (HSN/unit/GST/rate) that fills lines; `app/web/billform.py` parses the bill form
+- `app/engines/books.py` — double-entry books: GROUPS (Indian chart), SYSTEM_ACCOUNTS (cash/bank/sales/purchase/
+  GST in+out/round off/opening...), `post()` (refuses unbalanced/zero/foreign-account lines; number SAL/26-27/0001 per
+  type per FY), `cancel()` = reversal voucher, balances/ledger/trial_balance. `enable()` switches a business on
+  (Business.books_from; credit-book balances -> one opening voucher). Hooks keep books in step: credit.add_entry ->
+  on_entry (credit = Dr party/Cr Sales, payment = Dr Cash|Bank (`via=`)/Cr party), bills.create_* -> on_bill (Dr party
+  or Cash, Cr Sales taxable + output GST + round off), credit.undo_last -> on_undo (cancels the mirrored voucher).
+  `app/web/books.py` — /app/books (owner only): enable, chart + add ledger, ledger, day book, trial balance, manual
+  receipt/payment/contra/journal (party ledgers excluded: customer money goes via the customer page), cancel
 - `app/web/catalog.py` — /app/items (owner edits, staff views), customer GST details; `app/web/imports.py` — move-in
   upload -> preview (ImportBatch) -> apply; `app/engines/importer.py` — Tally XML (defusedxml) + Excel/CSV synonyms
   (Vyapar/Zoho/Busy/Marg/Khatabook), matching GSTIN > mobile > name, opening balance once (note OPENING_NOTE)
@@ -192,6 +200,10 @@ only the files the task needs.
   dues, items). Migrations 63267fbc8d75, a4e9dee0affb. 272 tests pass. NOT TRIED LIVE: AI reading, real Tally exports
   (test with a founder-supplied export), GST PDF needs CA review. Not done: invoice history import, purchase bills,
   HEIC photos, state abbreviations ("KA") in imports.
+- 2026-12-12: Books core (items 2+3 accounting half): Account/Voucher/VoucherLine (BigInteger paise), engines/books.py,
+  web /app/books, Contact.party_type + credit_days, Item.reorder_level (columns only, no UI yet). Migration
+  634bfc7f1427. 288 tests pass. Next: purchase vouchers + suppliers UI, credit/debit notes, sales voucher for
+  invoices cancelled, then item 4 (stock moves from vouchers). Group names are English accounting terms on purpose.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).
@@ -232,12 +244,15 @@ Phase 1 — foundation (tick off in order; tests with each item)
    SMS (MSG91) / email (SMTP) codes, Google OIDC, sign-up, verify, reset, lockout, logout-all. Existing WhatsApp
    owners/staff link automatically when they verify the same mobile. Founder = verified FOUNDER_WA_ID + PIN.
 2. [~] Company + masters (business GSTIN/legal name/state/address/prefix/bank in Settings, items master, customer
-   GSTIN/company/address/state done; chart of accounts, suppliers, credit limit/days, reorder level, FY start not yet): business legal name, GSTIN (checksum), state, address, FY start; chart of accounts
+   GSTIN/company/address/state, chart of accounts + add ledger done; party_type/credit_days/reorder_level columns exist
+   but no UI; suppliers UI, opening stock as vouchers not yet; FY is fixed Apr-Mar): business legal name, GSTIN (checksum), state, address, FY start; chart of accounts
    (Indian groups: Capital, Loans, Current Liabilities/Sundry Creditors/Duties & Taxes, Fixed Assets, Current
    Assets/Sundry Debtors/Cash/Bank/Stock, Sales, Purchase, Direct/Indirect Income/Expenses); parties
    (customer/supplier with GSTIN, state, credit limit/days); items (SKU, name, HSN/SAC, unit, GST rate,
    sale/purchase price, reorder level, opening stock).
-3. [~] Vouchers + GST invoicing (GST sales invoice + PDF + discounts done on the Bill model; vouchers/double entry not yet): sales, purchase, receipt, payment, contra, journal, credit/debit note;
+3. [~] Vouchers + GST invoicing (GST invoice + PDF + discounts on Bill; double entry done: every bill/credit/payment
+   posts a voucher once books are on, manual receipt/payment/contra/journal + cancel on web. Not yet: purchase
+   voucher with input GST, credit/debit notes, quotation/sales order, invoice by email): sales, purchase, receipt, payment, contra, journal, credit/debit note;
    quotation and sales order (non-accounting); invoice PDF (GST format, HSN summary, amount in words, bank/UPI
    QR); send by WhatsApp/email.
 4. [ ] Inventory: stock moves from vouchers, stock summary, item ledger, low-stock alerts, godowns (optional).

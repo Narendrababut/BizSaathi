@@ -2,6 +2,7 @@ from datetime import UTC, date, datetime
 
 from sqlalchemy import (
     JSON,
+    BigInteger,
     Date,
     DateTime,
     ForeignKey,
@@ -79,6 +80,7 @@ class Business(Base):
     address: Mapped[str | None] = mapped_column(String(300))
     invoice_prefix: Mapped[str | None] = mapped_column(String(5))  # INV -> INV/26-27/0001
     bank_details: Mapped[str | None] = mapped_column(String(200))  # printed on invoices
+    books_from: Mapped[date | None] = mapped_column(Date)  # accounting switched on (engines/books.py); None = off
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
@@ -107,6 +109,9 @@ class Contact(Base):
     state_code: Mapped[str | None] = mapped_column(String(2))
     address: Mapped[str | None] = mapped_column(String(300))
     email: Mapped[str | None] = mapped_column(String(254))
+    # customer | supplier | both
+    party_type: Mapped[str] = mapped_column(String(10), default="customer", server_default="customer")
+    credit_days: Mapped[int | None] = mapped_column(Integer)  # payment terms
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
     @property
@@ -170,8 +175,58 @@ class Item(Base):
     price_paise: Mapped[int | None] = mapped_column(Integer)  # sale rate before tax
     purchase_paise: Mapped[int | None] = mapped_column(Integer)
     opening_stock: Mapped[str | None] = mapped_column(String(20))  # qty as text (decimal), until stock books exist
+    reorder_level: Mapped[str | None] = mapped_column(String(20))  # qty as text (decimal); low-stock alert below it
     active: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class Account(Base):
+    """A ledger in the chart of accounts (engines/books.py GROUPS). key = system ledger (cash, sales, cgst_out, ...);
+    contact_id = the party ledger of a customer/supplier."""
+
+    __tablename__ = "accounts"
+    __table_args__ = (UniqueConstraint("business_id", "name"), UniqueConstraint("business_id", "key"),
+                      UniqueConstraint("business_id", "contact_id"))
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    group: Mapped[str] = mapped_column(String(24))
+    key: Mapped[str | None] = mapped_column(String(16))
+    contact_id: Mapped[int | None] = mapped_column(ForeignKey("contacts.id"))
+    active: Mapped[bool] = mapped_column(default=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class Voucher(Base):
+    """Accounting voucher. Append-only: cancel = reversal voucher (reverses_id). Lines must balance (books.post)."""
+
+    __tablename__ = "vouchers"
+    __table_args__ = (UniqueConstraint("business_id", "vtype", "fy", "seq"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    vtype: Mapped[str] = mapped_column(String(12))  # sales | purchase | receipt | payment | contra | journal | ...
+    fy: Mapped[str] = mapped_column(String(7))  # 2026-27
+    seq: Mapped[int] = mapped_column(Integer)
+    number: Mapped[str] = mapped_column(String(20))  # SAL/26-27/0001
+    on: Mapped[date] = mapped_column(Date, index=True)  # voucher date (IST)
+    narration: Mapped[str | None] = mapped_column(String(200))
+    actor: Mapped[str] = mapped_column(String(40), default="owner")  # owner | staff:<id> | agent:<name> | system
+    contact_id: Mapped[int | None] = mapped_column(ForeignKey("contacts.id"), index=True)
+    bill_id: Mapped[int | None] = mapped_column(ForeignKey("bills.id"), index=True)
+    ledger_entry_id: Mapped[int | None] = mapped_column(ForeignKey("ledger_entries.id"), index=True)
+    reverses_id: Mapped[int | None] = mapped_column(ForeignKey("vouchers.id"), unique=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class VoucherLine(Base):
+    """amount_paise > 0 = debit, < 0 = credit."""
+
+    __tablename__ = "voucher_lines"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    voucher_id: Mapped[int] = mapped_column(ForeignKey("vouchers.id"), index=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"), index=True)
+    amount_paise: Mapped[int] = mapped_column(BigInteger)
 
 
 class ImportBatch(Base):

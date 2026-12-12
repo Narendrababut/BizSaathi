@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.dates import ist_today, to_ist
+from app.engines import books
 from app.models import Business, Contact, LedgerEntry, utcnow
 
 UNDO_WINDOW = timedelta(hours=24)
@@ -74,7 +75,10 @@ def normalize_phone(raw: str) -> str | None:
 # ---------- ledger ----------
 
 def add_entry(session: Session, business: Business, contact: Contact, kind: str, amount_paise: int,
-              note: str | None = None, bill_id: int | None = None, at: datetime | None = None) -> LedgerEntry:
+              note: str | None = None, bill_id: int | None = None, at: datetime | None = None,
+              via: str = "cash", actor: str = "owner") -> LedgerEntry:
+    """via: cash | bank (where a payment went, for the books). With accounting on, the row is mirrored
+    as a voucher (engines/books.py)."""
     if kind not in ("credit", "payment") or amount_paise <= 0:
         raise ValueError(f"bad ledger entry: {kind} {amount_paise}")
     entry = LedgerEntry(
@@ -86,6 +90,7 @@ def add_entry(session: Session, business: Business, contact: Contact, kind: str,
         entry.created_at = at
     session.add(entry)
     session.flush()
+    books.on_entry(session, business, contact, entry, via=via, actor=actor)
     return entry
 
 
@@ -116,6 +121,7 @@ def undo_last(session: Session, business: Business, now: datetime | None = None)
         amount_paise=-last.amount_paise, note=f"undo #{last.id}", reverses_id=last.id,
     ))
     session.flush()
+    books.on_undo(session, business, last, now)
     return last
 
 

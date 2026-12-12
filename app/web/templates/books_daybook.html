@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <p class="small"><a href="/app/books">← {{ t('books_title') }}</a></p>
+  <h2>{{ t('daybook') }}</h2>
+  <ul class="list">
+  {% for x, lines in rows %}
+    <li><b>{{ x.number }}</b> · {{ labels[x.vtype] }} · {{ x.on.strftime('%d-%m-%Y') }}{% if x.id in cancelled %} · <span class="bad">{{ t('cancelled_tag') }}</span>{% endif %}
+      <br><span class="mut small">{{ x.narration or '' }}</span>
+      <table>{% for name, amount in lines %}<tr><td>{{ name }}</td><td>{{ inr(amount) if amount > 0 else '' }}</td><td>{{ inr(-amount) if amount < 0 else '' }}</td></tr>{% endfor %}</table>
+      {% if not x.reverses_id and not x.bill_id and not x.ledger_entry_id and x.vtype != 'opening' and x.id not in cancelled %}
+      <form method="post" action="/app/books/voucher/{{ x.id }}/cancel"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="bad small" data-confirm="{{ t('voucher_cancel_confirm') }}">{{ t('voucher_cancel') }}</button></form>
+      {% endif %}
+    </li>
+  {% else %}<li class="mut">{{ t('no_vouchers') }}</li>{% endfor %}
+  </ul>
+</div>
+{% endblock %}

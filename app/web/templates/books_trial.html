@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <p class="small"><a href="/app/books">← {{ t('books_title') }}</a></p>
+  <h2>{{ t('trial_balance') }}</h2>
+  <table>
+    <tr><th>{{ t('ledger') }}</th><th>{{ t('debit') }}</th><th>{{ t('credit_side') }}</th></tr>
+    {% for r in tb.rows %}<tr><td><a href="/app/books/accounts/{{ r.account.id }}">{{ r.account.name }}</a><br><span class="mut small">{{ labels[r.account.group] }}</span></td>
+      <td>{{ inr(r.debit) if r.debit else '' }}</td><td>{{ inr(r.credit) if r.credit else '' }}</td></tr>{% endfor %}
+    <tr><th>{{ t('total_col') }}</th><th>{{ inr(tb.debit) }}</th><th>{{ inr(tb.credit) }}</th></tr>
+  </table>
+  <p class="small {{ '' if tb.balanced else 'bad' }}">{{ t('tb_ok') if tb.balanced else t('tb_bad') }}</p>
+</div>
+{% endblock %}

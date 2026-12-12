@@ -15,11 +15,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.engines import credit, gst
+from app.engines.books import OPENING_NOTE
 from app.models import Business, Contact, Item, LedgerEntry
 from app.money import parse_amount, rupees_to_paise
 
 MAX_ROWS = 5000
-OPENING_NOTE = "Opening balance (imported)"
 
 
 @dataclass

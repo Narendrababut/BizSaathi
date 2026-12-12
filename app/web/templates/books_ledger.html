@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <p class="small"><a href="/app/books">← {{ t('books_title') }}</a></p>
+  <h2>{{ acc.name }}</h2>
+  <p class="mut small">{{ group }}</p>
+  <table>
+    <tr><th>{{ t('voucher_date') }}</th><th>{{ t('narration') }}</th><th>{{ t('debit') }}</th><th>{{ t('credit_side') }}</th><th>{{ t('balance_col') }}</th></tr>
+    {% for r in rows %}<tr><td>{{ r.voucher.on.strftime('%d-%m-%Y') }}<br><span class="mut small">{{ r.voucher.number }}</span></td><td class="small">{{ r.voucher.narration or '' }}</td>
+      <td>{{ inr(r.amount) if r.amount > 0 else '' }}</td><td>{{ inr(-r.amount) if r.amount < 0 else '' }}</td>
+      <td>{{ inr(r.running|abs) }} {{ 'Dr' if r.running > 0 else ('Cr' if r.running < 0 else '') }}</td></tr>
+    {% else %}<tr><td colspan="5" class="mut">{{ t('no_vouchers') }}</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

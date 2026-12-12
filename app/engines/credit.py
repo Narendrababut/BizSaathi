@@ -4,12 +4,12 @@ import difflib
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.dates import ist_today, to_ist
 from app.engines import books
-from app.models import Business, Contact, LedgerEntry, utcnow
+from app.models import Bill, Business, Contact, CreditNote, LedgerEntry, utcnow
 
 UNDO_WINDOW = timedelta(hours=24)
 
@@ -79,7 +79,7 @@ def add_entry(session: Session, business: Business, contact: Contact, kind: str,
               via: str = "cash", actor: str = "owner") -> LedgerEntry:
     """via: cash | bank (where a payment went, for the books). With accounting on, the row is mirrored
     as a voucher (engines/books.py)."""
-    if kind not in ("credit", "payment") or amount_paise <= 0:
+    if kind not in ("credit", "payment", "return") or amount_paise <= 0:
         raise ValueError(f"bad ledger entry: {kind} {amount_paise}")
     entry = LedgerEntry(
         business_id=business.id, contact_id=contact.id, kind=kind,
@@ -107,9 +107,11 @@ def undo_last(session: Session, business: Business, now: datetime | None = None)
     now = now or utcnow()
     reversed_ids = select(LedgerEntry.reverses_id).where(
         LedgerEntry.business_id == business.id, LedgerEntry.reverses_id.is_not(None))
+    returned = select(CreditNote.bill_id).where(CreditNote.business_id == business.id)  # goods came back: no undo
     last = session.scalar(
         select(LedgerEntry)
-        .where(LedgerEntry.business_id == business.id, LedgerEntry.kind != "reversal",
+        .where(LedgerEntry.business_id == business.id, LedgerEntry.kind.not_in(("reversal", "return")),
+               or_(LedgerEntry.bill_id.is_(None), LedgerEntry.bill_id.not_in(returned)),
                LedgerEntry.id.not_in(reversed_ids), LedgerEntry.created_at >= now - UNDO_WINDOW)
         .order_by(LedgerEntry.id.desc())
         .limit(1)
@@ -122,6 +124,10 @@ def undo_last(session: Session, business: Business, now: datetime | None = None)
     ))
     session.flush()
     books.on_undo(session, business, last, now)
+    if last.kind == "credit" and last.bill_id is not None:  # undoing a bill's credit = the bill is cancelled
+        bill = session.get(Bill, last.bill_id)
+        if bill is not None and bill.cancelled_at is None:
+            bill.cancelled_at, bill.cancel_reason = now, "undo"
     return last
 
 
@@ -204,7 +210,7 @@ def day_summary(session: Session, business: Business, day: date) -> DaySummary:
     all_dues = dues(session, business)
     return DaySummary(
         credit_given=sum(r.amount_paise for r in todays if r.amount_paise > 0),
-        collected=-sum(r.amount_paise for r in todays if r.amount_paise < 0),
+        collected=-sum(r.amount_paise for r in todays if r.kind == "payment"),
         total_dues=sum(d.balance for d in all_dues),
         customers_owing=len(all_dues),
     )

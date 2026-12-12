@@ -87,6 +87,7 @@ def render_pdf(business: Business, contact: Contact, bill: Bill, created: dateti
     pdf.add_page()
     pdf.set_font("Helvetica", "B", 16)
     pdf.cell(0, 9, _latin(business.name or "Bill"), new_x="LMARGIN", new_y="NEXT")
+    _cancelled_mark(pdf, bill)
     pdf.set_font("Helvetica", "", 9)
     if business.city:
         pdf.cell(0, 5, _latin(business.city), new_x="LMARGIN", new_y="NEXT")
@@ -122,6 +123,86 @@ def render_pdf(business: Business, contact: Contact, bill: Bill, created: dateti
     return bytes(pdf.output())
 
 
+def _cancelled_mark(pdf: FPDF, bill: Bill) -> None:
+    if bill.cancelled_at is None:
+        return
+    pdf.set_text_color(200, 0, 0)
+    pdf.set_font("Helvetica", "B", 12)
+    when = to_ist(bill.cancelled_at).strftime("%d-%m-%Y")
+    pdf.cell(0, 7, f"CANCELLED on {when}", align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_text_color(0)
+    pdf.set_font("Helvetica", "", 9)
+
+
+def render_credit_note(business: Business, contact: Contact, bill: Bill, cn) -> bytes:
+    """Credit note (GST section 34 / Rule 53 fields): number + date, the original invoice, buyer, lines, taxable
+    value, CGST/SGST or IGST, total in figures and words. On a plain bill it is a return note without tax."""
+    buyer = bill.buyer or {}
+    taxed = bool(cn.cgst_paise or cn.sgst_paise or cn.igst_paise) or bill.doc_kind == "tax_invoice"
+    pdf = FPDF(format="A4")
+    pdf.set_auto_page_break(True, 15)
+    pdf.add_page()
+    pdf.set_font("Helvetica", "B", 14)
+    pdf.cell(0, 8, "CREDIT NOTE" if bill.invoice_no else "RETURN NOTE", align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "B", 12)
+    pdf.cell(0, 7, _latin(business.legal_name or business.name or ""), new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "", 9)
+    for line in (business.address, f"GSTIN: {business.gstin}" if business.gstin else ""):
+        if line:
+            pdf.cell(0, 5, _latin(line), new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(2)
+    pdf.cell(95, 5, _latin(f"Credit note no: {cn.number}"))
+    pdf.cell(0, 5, f"Date: {to_ist(cn.created_at).strftime('%d-%m-%Y')}", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 5, _latin(f"Against: {bill.invoice_no or f'Bill #{bill.number}'} dated "
+                          f"{to_ist(bill.created_at).strftime('%d-%m-%Y')}"), new_x="LMARGIN", new_y="NEXT")
+    if cn.reason:
+        pdf.cell(0, 5, _latin(f"Reason: {cn.reason}"), new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(2)
+    for line in (buyer.get("company") or "", buyer.get("name") or contact.name,
+                 f"GSTIN: {buyer['gstin']}" if buyer.get("gstin") else ""):
+        if line:
+            pdf.cell(0, 5, _latin(line), new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(3)
+    cols = (("Item", 70, "L"), ("HSN", 18, "L"), ("Qty", 18, "R"), ("Rate", 22, "R"), ("Value", 25, "R"),
+            ("GST", 12, "R"), ("Tax", 20, "R"))
+    pdf.set_font("Helvetica", "B", 8)
+    for head, w, align in cols:
+        pdf.cell(w, 6, head, border="B", align=align)
+    pdf.ln()
+    pdf.set_font("Helvetica", "", 8)
+    for it in cn.lines:
+        tax = it.get("cgst_paise", 0) + it.get("sgst_paise", 0) + it.get("igst_paise", 0)
+        row = (_latin(it["name"])[:44], it.get("hsn") or "", f"{it['qty']} {it.get('unit') or ''}".strip(),
+               _rs(it["price_paise"]), _rs(it["taxable_paise"]), _bp(it.get("gst_bp", 0)) if taxed else "",
+               _rs(tax) if taxed else "")
+        for (_, w, align), v in zip(cols, row, strict=True):
+            pdf.cell(w, 6, v, align=align)
+        pdf.ln()
+    pdf.ln(2)
+    pdf.set_font("Helvetica", "", 9)
+    rows = [("Value", cn.taxable_paise)]
+    if taxed:
+        rows += ([("CGST", cn.cgst_paise), ("SGST", cn.sgst_paise)] if not cn.igst_paise else [("IGST", cn.igst_paise)])
+    if cn.round_off_paise:
+        rows.append(("Round off", cn.round_off_paise))
+    for lab, amount in rows:
+        pdf.cell(150, 5, lab, align="R")
+        pdf.cell(30, 5, _rs(amount), align="R", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "B", 10)
+    pdf.cell(150, 7, "Total", border="T", align="R")
+    pdf.cell(30, 7, _rs(cn.total_paise), border="T", align="R", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "", 9)
+    pdf.multi_cell(0, 5, _latin(gst.amount_in_words(cn.total_paise)), new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(2)
+    pdf.cell(0, 5, "Refunded" if cn.refund else "Adjusted against what you owe", new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(6)
+    pdf.cell(0, 5, _latin(f"For {business.legal_name or business.name or ''}"), align="R", new_x="LMARGIN",
+             new_y="NEXT")
+    pdf.ln(8)
+    pdf.cell(0, 5, "Authorised signatory", align="R", new_x="LMARGIN", new_y="NEXT")
+    return bytes(pdf.output())
+
+
 def _bp(bp: int) -> str:
     return f"{bp / 100:g}%"
 
@@ -137,6 +218,7 @@ def render_gst_pdf(business: Business, contact: Contact, bill: Bill, created: da
     pdf.add_page()
     pdf.set_font("Helvetica", "B", 14)
     pdf.cell(0, 8, "BILL OF SUPPLY" if supply else "TAX INVOICE", align="C", new_x="LMARGIN", new_y="NEXT")
+    _cancelled_mark(pdf, bill)
     pdf.set_font("Helvetica", "B", 12)
     pdf.cell(0, 7, _latin(business.legal_name or business.name or ""), new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "", 9)

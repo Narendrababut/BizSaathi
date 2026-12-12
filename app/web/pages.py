@@ -467,6 +467,90 @@ def bill_pdf(bill_id: int, v: Viewer = Depends(shop_viewer), db: Session = Depen
                     headers={"Content-Disposition": f'inline; filename="Bill-{bill.number}.pdf"'})
 
 
+@router.get("/bills/{bill_id:int}")
+def bill_view(request: Request, bill_id: int, v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session)):
+    return _bill_page(request, v, db, bill_id)
+
+
+def _bill_page(request, v, db, bill_id, **kw):
+    from app.engines import returns
+
+    bill = db.get(Bill, bill_id)
+    if bill is None or bill.business_id != v.business.id:
+        raise HTTPException(404, v.t("not_found"))
+    done = returns.returned_qty(db, bill)
+    return render(request, "bill.html", v, tab="more", bill=bill, contact=db.get(Contact, bill.contact_id),
+                  notes=returns.notes_of(db, bill), done=[gst_qty(q) for q in done], to_ist=to_ist,
+                  label=returns.label(bill), **kw)
+
+
+def _ret_err(v, code: str) -> str:
+    from app.web.strings import W
+
+    key = f"ret_err_{code}"
+    return v.t(key if key in W else "ret_err_no_lines")
+
+
+def gst_qty(q) -> str:
+    from app.engines.gst import qty_text
+
+    return qty_text(q)
+
+
+@router.post("/bills/{bill_id}/cancel")
+def bill_cancel(request: Request, bill_id: int, reason: str = Form(""), v: Viewer = Depends(owner_post),
+                db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    from app.engines import returns
+
+    bill = db.get(Bill, bill_id)
+    if bill is None or bill.business_id != v.business.id:
+        raise HTTPException(404, v.t("not_found"))
+    try:
+        returns.cancel_bill(db, v.business, bill, v.actor, now, reason)
+    except returns.ReturnError as e:
+        db.rollback()
+        return _bill_page(request, v, db, bill_id, error=_ret_err(v, e.code))
+    audit(db, v, "bill_cancelled", returns.label(bill), now)
+    db.commit()
+    raise back(f"/app/bills/{bill_id}", v.t("bill_cancelled", no=returns.label(bill)))
+
+
+@router.post("/bills/{bill_id}/return")
+async def bill_return(request: Request, bill_id: int, v: Viewer = Depends(owner_post),
+                      db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    from app.engines import returns
+
+    bill = db.get(Bill, bill_id)
+    if bill is None or bill.business_id != v.business.id:
+        raise HTTPException(404, v.t("not_found"))
+    form = await request.form()
+    qtys = [returns.parse_qty(str(form.get(f"q{i}", ""))) for i in range(len(bill.items))]
+    if any(q is None for q in qtys):
+        return _bill_page(request, v, db, bill_id, error=v.t("ret_err_no_lines"))
+    try:
+        cn = returns.credit_note(db, v.business, bill, qtys, refund=bool(form.get("refund")), actor=v.actor,
+                                 at=now, reason=str(form.get("reason", "")))
+    except returns.ReturnError as e:
+        db.rollback()
+        return _bill_page(request, v, db, bill_id, error=_ret_err(v, e.code))
+    audit(db, v, "credit_note", f"{cn.number} {format_inr(cn.total_paise)}", now)
+    db.commit()
+    raise back(f"/app/bills/{bill_id}", v.t("cn_made", no=cn.number, amount=format_inr(cn.total_paise)))
+
+
+@router.get("/credit-notes/{cn_id}.pdf")
+def credit_note_pdf(cn_id: int, v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session)):
+    from app.models import CreditNote
+
+    cn = db.get(CreditNote, cn_id)
+    if cn is None or cn.business_id != v.business.id:
+        raise HTTPException(404, v.t("not_found"))
+    bill = db.get(Bill, cn.bill_id)
+    pdf = bills.render_credit_note(v.business, db.get(Contact, cn.contact_id), bill, cn)
+    return Response(pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": f'inline; filename="{cn.number.replace("/", "-")}.pdf"'})
+
+
 # ---------------- price list ----------------
 
 @router.get("/pricelist")

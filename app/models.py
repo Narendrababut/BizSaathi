@@ -132,7 +132,7 @@ class LedgerEntry(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
     contact_id: Mapped[int] = mapped_column(ForeignKey("contacts.id"), index=True)
-    kind: Mapped[str] = mapped_column(String(10))  # credit | payment | reversal
+    kind: Mapped[str] = mapped_column(String(10))  # credit | payment | return (credit note) | reversal
     amount_paise: Mapped[int] = mapped_column(Integer)
     note: Mapped[str | None] = mapped_column(String(200))
     reverses_id: Mapped[int | None] = mapped_column(ForeignKey("ledger_entries.id"), unique=True)
@@ -164,6 +164,36 @@ class Bill(Base):
     round_off_paise: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # numbered GST document type: tax_invoice | bill_of_supply (composition); None = plain bill / older invoice
     doc_kind: Mapped[str | None] = mapped_column(String(16))
+    cancelled_at: Mapped[datetime | None] = mapped_column(UTCDateTime)  # engines/returns.cancel_bill (or undo)
+    cancel_reason: Mapped[str | None] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class CreditNote(Base):
+    """Goods returned against a sales bill (GST section 34 credit note; on a plain bill a return note). Lines and
+    totals are our own maths (engines/returns.py). Append-only: a credit note is never edited or deleted."""
+
+    __tablename__ = "credit_notes"
+    __table_args__ = (UniqueConstraint("business_id", "fy", "seq"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    bill_id: Mapped[int] = mapped_column(ForeignKey("bills.id"), index=True)
+    contact_id: Mapped[int] = mapped_column(ForeignKey("contacts.id"))
+    fy: Mapped[str] = mapped_column(String(7))
+    seq: Mapped[int] = mapped_column(Integer)
+    number: Mapped[str] = mapped_column(String(16))  # CN/26-27/0001
+    lines: Mapped[list] = mapped_column(JSON)  # same shape as Bill.items, plus "line" = index in the bill
+    taxable_paise: Mapped[int] = mapped_column(Integer)
+    cgst_paise: Mapped[int] = mapped_column(Integer, default=0)
+    sgst_paise: Mapped[int] = mapped_column(Integer, default=0)
+    igst_paise: Mapped[int] = mapped_column(Integer, default=0)
+    round_off_paise: Mapped[int] = mapped_column(Integer, default=0)
+    total_paise: Mapped[int] = mapped_column(Integer)
+    refund: Mapped[bool] = mapped_column(default=False)  # True: money given back; False: less to pay (credit book)
+    reason: Mapped[str | None] = mapped_column(String(200))
+    voucher_id: Mapped[int | None] = mapped_column(ForeignKey("vouchers.id"))
+    actor: Mapped[str] = mapped_column(String(40), default="owner")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 

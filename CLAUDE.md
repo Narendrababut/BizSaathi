@@ -269,6 +269,13 @@ only the files the task needs.
   GST). Web bill form refuses B2B lines without HSN and unregistered-buyer bills > Rs 50,000 without address
   (gst.invoice_problem). Migration 57b40b1e0894. Next PRs: sales cancel/credit notes, payment mode + bill date, GST
   reports + export, MRP-inclusive + Unicode PDF font, Home/undo, opening balances + stock, P&L/BS.
+- 2026-12-12: Workflow fixes item B: sales bill cancel + credit notes (engines/returns.py, CreditNote table, Bill.
+  cancelled_at/cancel_reason; migration 1f09c3ebca92). Cancel = sales voucher reversed + reversal row on the bill's
+  credit entry, number kept; refused once a credit note exists. Credit note CN/26-27/0001 per FY from the bill's lines
+  (qty back per line, never more than billed minus earlier returns; last return of a line takes the rest of its
+  discount so full returns are exact), voucher credit_note (Dr Sales + Output GST, Cr customer or Cash if refunded),
+  credit-book kind `return` (not counted as collected, not undoable). Undo of a bill's credit marks the bill cancelled.
+  Web /app/bills/{id} (view, Return items, Cancel), /app/credit-notes/{id}.pdf.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

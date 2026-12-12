@@ -19,6 +19,7 @@ from app.bot import pricelist, sending
 from app.bot.actions import reason_text, send_payment_reminder, usage_notice
 from app.bot.outbox import Outbox
 from app.bot.packs import help_text
+from app.config import get_settings
 from app.dates import IST, fmt_date, fmt_when, ist_today, parse_when
 from app.engines import bills, credit, gst, leads
 from app.engines.schedule import cancel_jobs, schedule
@@ -110,8 +111,12 @@ def _document(x: Ctx, inbound) -> None:
     if d is None or d.kind == "not_a_bill" or not d.items:
         x.say(x.t("bill_photo_unreadable"))
         return
-    if d.kind == "purchase":
-        x.say(x.t("bill_photo_purchase_soon", name=d.party or "?"))
+    if d.kind in ("purchase", "purchase_return"):  # supplier documents are checked on the web purchase form
+        x.say(x.t("bill_photo_purchase_web", name=d.party or "?",
+                  link=f"{get_settings().public_base_url.rstrip('/')}/app/purchases/upload"))
+        return
+    if d.kind == "sales_return":
+        x.say(x.t("bill_photo_sales_return"))
         return
     name = inbound.text if inbound.kind == "image" and inbound.text else d.party
     if not name or any(ch.isdigit() for ch in name):

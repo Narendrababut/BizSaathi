@@ -1,0 +1,12 @@
+# Purchase bills from suppliers
+- Web app: *More → Purchases*. Only the shop owner can enter purchases. Accounting must be on (*More → Books*), and your GSTIN should be in *Settings* so BizSaathi can tell a bill sent TO you (a purchase) from your own sales bill.
+- *Upload a supplier bill*: the PDF or photo of a supplier's invoice or credit note. PDFs from billing software are read free (also big ERP layouts with items over several rows and pages). Photos are read free when the lines add up to the printed total, otherwise by AI (counts against your monthly bill-reading allowance).
+- Uploading a supplier's bill on the *Bill from photo* page also opens the purchase form.
+- Check the form: supplier, GSTIN, their invoice number and date, every line (qty, rate before GST, discount, GST %). BizSaathi works out GST and totals itself. Nothing is saved until you tap *Save purchase*.
+- If the printed total is more than ₹1 away from what the lines add up to, you are asked to check first. Within ₹1 it is the supplier's round-off.
+- Same-state supplier = CGST + SGST input credit; other state (by their GSTIN) = IGST.
+- The same invoice number from the same supplier can't be entered twice. Entered by mistake? Open it and tap *Cancel this entry*: the voucher is reversed in the books and you can enter it again.
+- A supplier's *credit note* (goods returned, discount after billing) reduces what you owe them.
+- *Suppliers* shows what you owe each one. On a supplier's page, *Record a payment* notes money you paid (cash or bank/UPI). BizSaathi never sends money itself.
+- On WhatsApp, a supplier's bill is not saved: you get a link to upload it in the web app, where you can check every line.
+- Stock quantities from purchases come later with inventory.

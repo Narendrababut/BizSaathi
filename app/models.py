@@ -229,6 +229,51 @@ class VoucherLine(Base):
     amount_paise: Mapped[int] = mapped_column(BigInteger)
 
 
+class Supplier(Base):
+    """A business the shop buys from. Kept apart from Contact (customers get reminders/offers; suppliers never do).
+    account_id = its ledger under Sundry Creditors (credit balance = what the shop owes)."""
+
+    __tablename__ = "suppliers"
+    __table_args__ = (UniqueConstraint("business_id", "name"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    gstin: Mapped[str | None] = mapped_column(String(15), index=True)
+    state_code: Mapped[str | None] = mapped_column(String(2))
+    address: Mapped[str | None] = mapped_column(String(300))
+    phone: Mapped[str | None] = mapped_column(String(15))
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class PurchaseBill(Base):
+    """A supplier's invoice (kind=purchase) or credit note (kind=return) entered into the books. Amounts are our own
+    maths (engines/purchases.py); written_paise = the total printed on the document. Append-only: cancel = the
+    voucher is reversed and cancelled_at set."""
+
+    __tablename__ = "purchase_bills"
+    __table_args__ = (UniqueConstraint("business_id", "supplier_id", "kind", "doc_no"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    supplier_id: Mapped[int] = mapped_column(ForeignKey("suppliers.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(10))  # purchase | return
+    doc_no: Mapped[str] = mapped_column(String(40))
+    doc_date: Mapped[date] = mapped_column(Date)
+    ref_no: Mapped[str | None] = mapped_column(String(40))  # credit note: original invoice no.
+    lines: Mapped[list] = mapped_column(JSON)  # gst.compute() lines
+    taxable_paise: Mapped[int] = mapped_column(BigInteger)
+    cgst_paise: Mapped[int] = mapped_column(BigInteger, default=0)
+    sgst_paise: Mapped[int] = mapped_column(BigInteger, default=0)
+    igst_paise: Mapped[int] = mapped_column(BigInteger, default=0)
+    round_off_paise: Mapped[int] = mapped_column(BigInteger, default=0)
+    total_paise: Mapped[int] = mapped_column(BigInteger)
+    written_paise: Mapped[int | None] = mapped_column(BigInteger)
+    voucher_id: Mapped[int] = mapped_column(ForeignKey("vouchers.id"))
+    actor: Mapped[str] = mapped_column(String(40), default="owner")
+    cancelled_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
 class ImportBatch(Base):
     """An uploaded file from other billing software, parsed and waiting for the owner's OK (preview first)."""
 

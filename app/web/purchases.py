@@ -1,0 +1,201 @@
+"""Purchases (owner only): supplier invoices and credit notes into the books, suppliers with what is owed, payments.
+
+Upload a supplier's PDF/photo (same reader as bills) or type it -> a form with every line -> Save posts the voucher
+(engines/purchases.py does all maths and checks). Nothing is saved before the owner taps Save."""
+
+from datetime import date, datetime
+
+from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
+from sqlalchemy.orm import Session
+
+from app.dates import to_ist
+from app.db import get_session
+from app.engines import books, gst, purchases
+from app.engines.purchases import PurchaseError
+from app.models import Account
+from app.money import format_inr, parse_amount
+from app.web.deps import Viewer, audit, back, get_now, owner_viewer, render
+from app.web.pages import _doc_page, _rupees, get_bill_ai, owner_post, read_document
+
+router = APIRouter(prefix="/app", tags=["web-purchases"])
+
+ERRORS = {"books_off": "books_off", "doc_no_needed": "pur_err_doc_no", "duplicate": "pur_err_duplicate",
+          "future_date": "pur_err_date", "bad_gstin": "bad_gstin", "name_needed": "pur_err_supplier",
+          "no_lines": "no_items", "zero_total": "no_items", "bad_amount": "bad_amount"}
+KIND_OF_DRAFT = {"purchase": "purchase", "purchase_return": "return"}
+
+
+def _err(v: Viewer, e: PurchaseError) -> str:
+    return v.t(ERRORS.get(e.code, "pur_err"), no=str(e).split(": ", 1)[-1])
+
+
+def _form(request: Request, v: Viewer, now: datetime, **kw):
+    kw.setdefault("kind", "purchase")
+    kw.setdefault("doc_date", to_ist(now).date().isoformat())
+    return render(request, "purchase_new.html", v, tab="more", books_on=books.is_on(v.business),
+                  taxed=True, **kw)
+
+
+def purchase_form_from_draft(request: Request, v: Viewer, now: datetime, d) -> object:
+    """The filled-in purchase form for a Draft read from a supplier's document."""
+    notes = [v.t("pur_read")]
+    if d.kind not in KIND_OF_DRAFT:
+        notes.append(v.t("pur_who_unknown"))
+    if d.skipped:
+        notes.append(v.t("photo_skipped", n=d.skipped))
+    supplier = d.details if d.kind in KIND_OF_DRAFT else {}
+    rows = [{"name": i["name"], "qty": i["qty"], "rate": _rupees(i["price"]), "hsn": i["hsn"], "unit": i["unit"],
+             "disc": i["disc"], "gst": f"{i['gst_bp'] / 100:g}" if i["gst_bp"] else ""} for i in d.items]
+    return _form(request, v, now, kind=KIND_OF_DRAFT.get(d.kind, "purchase"), notes=notes, rows=rows,
+                 s_name=(supplier.get("company") or supplier.get("name") or "") if supplier else "",
+                 s_gstin=supplier.get("gstin", ""), s_address=supplier.get("address", ""),
+                 doc_no=d.doc_no, doc_date=d.doc_date or to_ist(now).date().isoformat(), ref_no=d.ref_no,
+                 written=_rupees(d.written_paise) if d.written_paise else "")
+
+
+@router.get("/purchases")
+def purchase_list(request: Request, v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session)):
+    rows = purchases.bills(db, v.business)
+    names = {s.id: s.name for s, _ in purchases.suppliers(db, v.business)}
+    return render(request, "purchases.html", v, tab="more", rows=rows, names=names,
+                  books_on=books.is_on(v.business), gstin=v.business.gstin)
+
+
+@router.get("/purchases/new")
+def purchase_new(request: Request, v: Viewer = Depends(owner_viewer), now: datetime = Depends(get_now)):
+    return _form(request, v, now)
+
+
+@router.get("/purchases/upload")
+def purchase_upload_form(request: Request, v: Viewer = Depends(owner_viewer), ai=Depends(get_bill_ai),
+                         db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    return _doc_page(request, v, db, now, ai, tab="more", action="/app/purchases/upload",
+                     title_key="pur_upload_title", help_key="pur_upload_help")
+
+
+@router.post("/purchases/upload")
+async def purchase_upload(request: Request, photo: UploadFile | None = File(None), v: Viewer = Depends(owner_post),
+                          db: Session = Depends(get_session), now: datetime = Depends(get_now),
+                          ai=Depends(get_bill_ai)):
+    d = await read_document(photo, v, db, now, ai, "/app/purchases/upload")
+    audit(db, v, "purchase_read", f"{d.kind}: {len(d.items)} lines read", now)
+    db.commit()
+    return purchase_form_from_draft(request, v, now, d)
+
+
+def _refill(form) -> dict:
+    rows = []
+    for i in range(30):
+        if str(form.get(f"item{i}", "")).strip():
+            rows.append({k: str(form.get(f"{k}{i}", "")) for k in ("qty", "rate", "hsn", "unit", "disc", "gst")}
+                        | {"name": str(form.get(f"item{i}", ""))})
+    return {k: str(form.get(k, "")) for k in ("kind", "s_name", "s_gstin", "s_address", "doc_no", "doc_date",
+                                                  "ref_no", "written", "paid_via")} | {"rows": rows}
+
+
+@router.post("/purchases")
+async def purchase_save(request: Request, v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
+                        now: datetime = Depends(get_now)):
+    from app.web import billform
+
+    form = await request.form()
+    again = _refill(form)
+    p = billform.parse(form, db, v.business)
+    if p.error:
+        return _form(request, v, now, error=v.t(p.error), **again)
+    try:
+        doc_date = date.fromisoformat(str(form.get("doc_date", "")))
+    except ValueError:
+        return _form(request, v, now, error=v.t("pur_err_date"), **again)
+    written_raw = str(form.get("written", "")).strip()
+    written = parse_amount(written_raw) if written_raw else None
+    if written_raw and not written:
+        return _form(request, v, now, error=v.t("bad_amount"), **again)
+    kind = "return" if form.get("kind") == "return" else "purchase"
+    pin = purchases.PurchaseIn(kind=kind, supplier_name=str(form.get("s_name", "")), doc_no=str(form.get("doc_no", "")),
+                               doc_date=doc_date, lines=p.lines, supplier_gstin=str(form.get("s_gstin", "")).strip(),
+                               supplier_address=" ".join(str(form.get("s_address", "")).split()),
+                               ref_no=str(form.get("ref_no", "")), written_paise=written)
+    try:
+        w = purchases.work_out(v.business, pin.supplier_gstin, pin.lines, written)
+        if w.mismatch and form.get("accept_diff") != "1":  # printed total far from ours: owner must look first
+            return _form(request, v, now, ask_diff=True, error=v.t(
+                "pur_total_diff", written=format_inr(written), ours=format_inr(w.totals.total)), **again)
+        pb = purchases.record(db, v.business, pin, v.actor, now)
+        via = str(form.get("paid_via", ""))
+        if via in ("cash", "bank") and kind == "purchase":
+            s = purchases.get_supplier(db, v.business, pb.supplier_id)
+            purchases.pay(db, v.business, s, pb.total_paise, via, v.actor, now, f"bill {pb.doc_no}")
+    except PurchaseError as e:
+        db.rollback()
+        return _form(request, v, now, error=_err(v, e), **again)
+    audit(db, v, "purchase_saved", f"{kind} {pb.doc_no} {pb.total_paise}", now)
+    db.commit()
+    raise back(f"/app/purchases/{pb.id}", v.t("pur_saved", total=format_inr(pb.total_paise)))
+
+
+def _shown_no(doc_no: str) -> str:
+    return doc_no.split("~x")[0]
+
+
+@router.get("/purchases/{bill_id}")
+def purchase_view(bill_id: int, request: Request, v: Viewer = Depends(owner_viewer),
+                  db: Session = Depends(get_session)):
+    try:
+        pb = purchases.get_bill(db, v.business, bill_id)
+    except PurchaseError:
+        raise back("/app/purchases", v.t("not_found")) from None
+    s = purchases.get_supplier(db, v.business, pb.supplier_id)
+    voucher = books.get_voucher(db, v.business, pb.voucher_id)
+    return render(request, "purchase.html", v, tab="more", pb=pb, s=s, voucher=voucher, doc_no=_shown_no(pb.doc_no))
+
+
+@router.post("/purchases/{bill_id}/cancel")
+def purchase_cancel(bill_id: int, v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
+                    now: datetime = Depends(get_now)):
+    try:
+        pb = purchases.get_bill(db, v.business, bill_id)
+        purchases.cancel(db, v.business, pb, v.actor, now)
+    except (PurchaseError, books.BooksError):
+        raise back(f"/app/purchases/{bill_id}", v.t("pur_err")) from None
+    audit(db, v, "purchase_cancelled", _shown_no(pb.doc_no), now)
+    db.commit()
+    raise back(f"/app/purchases/{bill_id}", v.t("pur_cancelled"))
+
+
+@router.get("/suppliers")
+def supplier_list(request: Request, v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session)):
+    rows = purchases.suppliers(db, v.business)
+    return render(request, "suppliers.html", v, tab="more", rows=rows, total=sum(o for _, o in rows if o > 0))
+
+
+@router.get("/suppliers/{supplier_id}")
+def supplier_view(supplier_id: int, request: Request, v: Viewer = Depends(owner_viewer),
+                  db: Session = Depends(get_session)):
+    try:
+        s = purchases.get_supplier(db, v.business, supplier_id)
+    except PurchaseError:
+        raise back("/app/suppliers", v.t("not_found")) from None
+    lines = books.ledger(db, db.get(Account, s.account_id))
+    return render(request, "supplier.html", v, tab="more", s=s, owed=purchases.owed(db, s), lines=lines,
+                  bills=purchases.bills(db, v.business, s), shown_no=_shown_no, books_on=books.is_on(v.business),
+                  states=gst.STATES)
+
+
+@router.post("/suppliers/{supplier_id}/pay")
+def supplier_pay(supplier_id: int, amount: str = Form(""), via: str = Form("cash"), note: str = Form(""),
+                 v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
+                 now: datetime = Depends(get_now)):
+    to = f"/app/suppliers/{supplier_id}"
+    paise = parse_amount(amount)
+    if not paise:
+        raise back(to, v.t("bad_amount"))
+    try:
+        s = purchases.get_supplier(db, v.business, supplier_id)
+        purchases.pay(db, v.business, s, paise, via, v.actor, now, " ".join(note.split())[:80])
+    except PurchaseError as e:
+        db.rollback()
+        raise back(to, _err(v, e)) from None
+    audit(db, v, "supplier_paid", f"{s.id} {paise} {via}", now)
+    db.commit()
+    raise back(to, v.t("pur_paid", amount=format_inr(paise), name=s.name))

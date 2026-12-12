@@ -34,13 +34,27 @@ HEADERS = {
 SKIP_WORDS = re.compile(
     r"\b(sub\s*-?\s*total|grand\s*total|total|cgst|sgst|igst|utgst|cess|round(ed)?\s*off|tax(able)?|discount|"
     r"amount\s+in\s+words|rupees|balance|received|paid|freight|e\s*&\s*o\s*e|bank|ifsc|a/c|terms)\b", re.I)
-TOTAL_RX = re.compile(r"\b(grand\s*total|net\s*amount|total\s*amount|invoice\s*total|amount\s*payable|total)\b"
-                      r"[^\d₹]*(?:rs\.?|inr|₹)?\s*([\d,]+(?:\.\d{1,2})?)", re.I)
 GSTIN_RX = re.compile(r"\b\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]\b")
 PHONE_RX = re.compile(r"(?<!\d)(?:\+?91[\s-]?)?([6-9]\d{4}[\s-]?\d{5})(?!\d)")
 EMAIL_RX = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 PARTY_LABEL = re.compile(r"^\s*(?:bill(?:ed)?\s*to|buyer|customer|party|consignee|ship(?:ped)?\s*to|sold\s*to|"
                          r"to|m/s\.?)\s*[:\-]?\s*(.*)$", re.I)
+
+
+NOT_A_NAME = re.compile(r"(?i)^(gstin|gst|code|id|no\b|name\s*:|p\.?\s*o\b|phone|mobile|contact|state|address|"
+                        r"details|place)")
+# Words that mark the buyer's part of a document ("Details of Receiver (Billed To)", "Customer GSTIN").
+BUYER_RX = re.compile(r"(?i)\b(bill(?:ed)?\s*to|buyer|receiver|consignee|ship(?:ped)?\s*to|sold\s*to|customer)\b")
+TITLE_RX = re.compile(r"(?i)^(tax\s*invoice|invoice|bill\s*of\s*supply|credit\s*note|debit\s*note|cash\s*memo|"
+                      r"estimate|quotation|original|duplicate|triplicate|retail\s*invoice|sales\s*invoice)\b")
+DOC_NO_RX = re.compile(r"(?i)\b(?:invoice|inv|bill|credit\s*note|debit\s*note|document|voucher)\s*(?:no|number|#)"
+                       r"\.?\s*[:\-]?\s*([A-Z0-9][A-Z0-9/\-]{2,24})")
+DATE_RX = re.compile(r"(?i)\bdate[d]?\s*[:\-]?\s*(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})\b")
+REF_RX = re.compile(r"(?i)\boriginal\s*(?:invoice|bill)\s*(?:no|number)\.?\s*[:\-]?\s*([A-Z0-9][A-Z0-9/\-]{2,24})")
+MONEY_RX = re.compile(r"(?<![\d.%/-])(\d{1,3}(?:,\d{2,3})+(?:\.\d{1,2})?|\d+\.\d{1,2}|\d+)(?![\d%])")
+TOTAL_WORDS = (re.compile(r"(?i)net\s*amount\s*payable|amount\s*payable|net\s*payable|invoice\s*value"),
+               re.compile(r"(?i)grand\s*total|invoice\s*total|bill\s*total|net\s*amount|total\s*amount"),
+               re.compile(r"(?i)\btotal\b"))
 
 
 def _key(cell: str) -> str:
@@ -177,6 +191,209 @@ def _from_lines(rows: list[list[Cell]]) -> list[dict]:
     return items
 
 
+# ---------------- ERP layouts: headings and each item spread over several rows ----------------
+# (big-ERP invoices: row 1 code + qty + rates, row 2 taxable value + total, row 3 description + tax amounts)
+
+Span = tuple[int, int, str]
+
+
+def _spans(line: str) -> list[Span]:
+    return [(m.start(), m.end(), m.group(0)) for m in re.finditer(r"\S+(?: \S+)*", line)]
+
+
+SERIAL_RX = re.compile(r"^\s{0,4}(\d{1,3})\s{2,}\S")
+
+
+def _columns(header_lines: list[str]) -> list[list]:
+    """Header spans from all heading rows, merged where they overlap: [[start, end, 'label words'], ...]."""
+    cols: list[list] = []
+    for start, end, text in sorted(sp for line in header_lines for sp in _spans(line)):
+        for c in cols:
+            if start < c[1] and end > c[0]:
+                c[0], c[1], c[2] = min(c[0], start), max(c[1], end), c[2] + " " + text.lower()
+                break
+        else:
+            cols.append([start, end, text.lower()])
+    return cols
+
+
+def _role(label: str) -> str | None:
+    lab = " ".join(label.split())
+    if re.search(r"description|particular|product|item\s*name", lab):
+        return "name"
+    if re.search(r"\b(hsn|sac)\b", lab):
+        return "hsn"
+    if re.search(r"\bqty\b|quantity", lab):
+        return "qty"
+    for tax in ("cgst", "sgst", "igst"):
+        if tax in lab:
+            return tax
+    if "taxable" in lab:
+        return "taxable"
+    if "discount" in lab or re.search(r"\bdisc\b", lab):
+        return "disc_total" if "total" in lab else "disc"
+    if re.search(r"\bbasic\b|\brate\b|\bprice\b|\bmrp\b", lab):
+        return "rate"
+    if re.search(r"\btotal\b|\bamount\b|\bamt\b", lab):
+        return "total"
+    return None
+
+
+def _first_num(values: list[str], pct: bool = False) -> str:
+    for v in values:
+        v = v.strip()
+        if v.endswith("%") == pct and _num(v.rstrip("%")) is not None:
+            return v.rstrip("%").strip()
+    return ""
+
+
+HEADER_WORDS = re.compile(r"(?i)\b(qty|rate|hsn|discount\d?|description|amt|uom|taxable|sr|code|item|value|pkg)\b")
+PAGE_JUNK = re.compile(r"(?i)page\s*no|invoice\s*no|receiver\s*:|consignee|continued")
+
+
+def _roles(cols: list[list]) -> dict[int, str] | None:
+    roles: dict[int, str] = {}
+    for i, c in enumerate(cols):
+        role = _role(c[2])
+        if role and (role not in roles.values() or role in ("disc", "total")):
+            roles[i] = role
+    for i, c in enumerate(cols):  # "Item Code" next to the description: long descriptions spill into it
+        if i not in roles and re.search(r"\bitem\b", c[2]) and roles.get(i + 1) == "name":
+            roles[i] = "name2"
+    ok = "name" in roles.values() and "qty" in roles.values() and {"rate", "taxable"} & set(roles.values())
+    return roles if ok else None
+
+
+def _block_item(block: list[str], cols: list[list], roles: dict[int, str]) -> dict | None:
+    cells: dict[str, list[str]] = {}
+    for ln in block:
+        for start, end, value in _spans(ln):
+            best = max(range(len(cols)), key=lambda i: (min(end, cols[i][1]) - max(start, cols[i][0]),
+                                                        -abs((start + end) / 2 - (cols[i][0] + cols[i][1]) / 2)))
+            if best in roles:
+                cells.setdefault(roles[best], []).append(value)
+    names = [v for v in cells.get("name", []) if re.search(r"[A-Za-z]", v)]
+    spill = [v for v in cells.get("name2", []) if re.search(r"[A-Za-z]", v)]
+    name = next((v for v in reversed(names + spill) if " " in v), (names or spill or [""])[0])
+    qty = _first_num(cells.get("qty", []))
+    rate = _first_num(cells.get("rate", []))
+    taxable = _first_num(cells.get("taxable", []))
+    if not name or not qty or not (rate or taxable):
+        return None
+    disc = _first_num(cells.get("disc_total", [])) or _first_num(cells.get("disc", []))
+    if not rate:  # only the taxable value: keep it as one line at that value
+        rate, qty, disc = taxable, "1", ""
+    gst_rate = ""
+    c_rate, s_rate, i_rate = (_first_num(cells.get(t, []), pct=True) for t in ("cgst", "sgst", "igst"))
+    if i_rate and _num(i_rate):
+        gst_rate = format(_num(i_rate).normalize(), "f")
+    elif c_rate and s_rate:
+        gst_rate = format((_num(c_rate) + _num(s_rate)).normalize(), "f")
+    unit = next((v for v in cells.get("qty", []) if re.fullmatch(r"[A-Za-z]{1,6}", v)), "")
+    hsn = re.sub(r"\D", "", "".join(cells.get("hsn", [])))[:8]
+    return _item(name[:80], qty, rate, hsn=hsn if gst.HSN_RX.match(hsn) else "", unit=unit,
+                 disc=disc if disc and _num(disc) else "", gst_rate=gst_rate)
+
+
+def _from_blocks(text: str) -> list[dict]:
+    lines = [ln for ln in text.expandtabs(8).splitlines()[:MAX_ROWS] if ln.strip()]
+    first = next((n for n, ln in enumerate(lines) if SERIAL_RX.match(ln) and SERIAL_RX.match(ln).group(1) == "1"
+                  and len(_spans(ln)) >= 4), None)
+    if first is None:
+        return []
+    header = [ln for ln in lines[max(0, first - 6):first] if len(HEADER_WORDS.findall(ln)) >= 2]
+    cols = _columns(header)
+    roles = _roles(cols)
+    if roles is None:
+        return []
+    items, block, pending = [], None, []
+    for ln in lines[first:]:
+        if SERIAL_RX.match(ln) and len(_spans(ln)) >= 4:
+            if block:
+                items.append(_block_item(block, cols, roles))
+            if len(pending) >= 2 and _roles(_columns(pending)):  # the next page repeats the headings
+                cols = _columns(pending)
+                roles = _roles(cols)
+            block, pending = [ln], []
+        elif re.match(r"(?i)\s*(total|sub\s*total|net\s*amount|grand)\b", ln):
+            break
+        elif len(HEADER_WORDS.findall(ln)) >= 2 or PAGE_JUNK.search(ln) or TITLE_RX.match(ln.strip()):
+            if block:  # page footer/header: this item is complete
+                items.append(_block_item(block, cols, roles))
+                block = None
+            if len(HEADER_WORDS.findall(ln)) >= 2:
+                pending.append(ln)
+        elif block is not None:
+            block.append(ln)
+        if len(items) >= 50:
+            break
+    if block:
+        items.append(_block_item(block, cols, roles))
+    return [i for i in items if i]
+
+
+# ---------------- who is buying, document number, date, total ----------------
+
+def _total(text: str) -> str:
+    """The amount on the strongest 'total' line (Net amount payable > Grand total > Total), last number on it."""
+    lines = text.splitlines()
+    for rx in TOTAL_WORDS:
+        found = ""
+        for ln in lines:
+            if rx.search(ln) and not re.search(r"(?i)in\s*words", ln):
+                nums = MONEY_RX.findall(ln.replace("₹", " ").replace("Rs.", " "))
+                if nums:
+                    found = nums[-1]
+        if found:
+            return found
+    return ""
+
+
+def _own_is_buyer(text: str, own_gstin: str, own_name: str) -> bool:
+    lines = text.splitlines()
+    zone: set[int] = set()
+    for i, ln in enumerate(lines):
+        if BUYER_RX.search(ln):
+            zone.update(range(i, i + 9))
+    name = " ".join(own_name.lower().split())
+    for i, ln in enumerate(lines):
+        low = " ".join(ln.lower().split())
+        if own_gstin and own_gstin.lower() in low:
+            left = low[:low.index(own_gstin.lower())]
+            if BUYER_RX.search(left[-60:]) or (i in zone and not left.strip()):
+                return True
+        if len(name) >= 4 and name in low and i in zone:
+            return True
+    return False
+
+
+def _seller_name(text: str) -> str:
+    for ln in text.splitlines()[:8]:
+        first = (re.split(r"\s{2,}|\t", ln.strip()) or [""])[0].strip(" ,:")
+        if first and not TITLE_RX.match(first) and re.search(r"[A-Za-z]{3}", first) and not GSTIN_RX.search(first):
+            return first[:120]
+    return ""
+
+
+def _meta(text: str) -> dict:
+    out = {"doc_no": "", "doc_date": "", "ref_no": ""}
+    for m in DOC_NO_RX.finditer(text):
+        if not re.search(r"(?i)original\s*$", text[max(0, m.start() - 12):m.start()]):
+            out["doc_no"] = m.group(1)
+            break
+    for m in DATE_RX.finditer(text):
+        if re.search(r"(?i)original\s*(invoice\s*)?$", text[max(0, m.start() - 20):m.start()]):
+            continue
+        d, mth, y = (int(x) for x in m.groups())
+        y = y + 2000 if y < 100 else y
+        if 1 <= d <= 31 and 1 <= mth <= 12 and 2000 <= y <= 2100:
+            out["doc_date"] = f"{y:04d}-{mth:02d}-{d:02d}"
+            break
+    m = REF_RX.search(text)
+    out["ref_no"] = m.group(1) if m else ""
+    return out
+
+
 def _party(text: str, own_gstin: str, own_phone: str) -> dict:
     party = {"name": "", "company": "", "phone": "", "email": "", "gstin": "", "address": ""}
     for g in GSTIN_RX.findall(text.upper()):
@@ -200,27 +417,38 @@ def _party(text: str, own_gstin: str, own_phone: str) -> dict:
         if not rest:  # "Bill to:" with the name on the next line
             rest = next((ln for ln in lines[n + 1:n + 3] if ln), "")
             rest = re.split(r"\s{2,}|\t", rest)[0].strip(" ,:")
+        if NOT_A_NAME.match(rest):  # "Customer GSTIN ID :", "Customer Code/Name:" are labels, not names
+            continue
         if rest and not any(ch.isdigit() for ch in rest) and len(rest) <= 80:
             party["name"] = rest
             break
     return party
 
 
-def read(text: str, kind: str = "text", own_gstin: str = "", own_phone: str = "") -> dict | None:
+def read(text: str, kind: str = "text", own_gstin: str = "", own_phone: str = "", own_name: str = "") -> dict | None:
     """Text of a digital document -> AI-shaped dict, or None when nothing usable is found (then AI may try).
-    kind: 'csv' for spreadsheet text, anything else for free text."""
+    kind: 'csv' for spreadsheet text, anything else for free text.
+    A document addressed TO this shop (its GSTIN or name in the buyer part) is a supplier's bill: kind 'purchase'
+    ('purchase_return' for a supplier's credit note) and party = the supplier."""
     if not text or not text.strip():
         return None
+    own_gstin = (own_gstin or "").upper()
     rows = _rows(text, kind)
-    items = _from_table(rows, kind == "csv") or _from_lines(rows)
-    party = _party(text, (own_gstin or "").upper(), own_phone or "")
-    total = ""
-    for m in TOTAL_RX.finditer(text):
-        total = m.group(2)  # the last "total" in the document is the grand total
+    items = _from_table(rows, kind == "csv") or (_from_blocks(text) if kind != "csv" else []) or _from_lines(rows)
+    head = " ".join(ln.strip() for ln in text.splitlines()[:6]).lower()
+    credit_note = "credit note" in head
+    if items and _own_is_buyer(text, own_gstin, own_name):
+        seller = next((g for g in GSTIN_RX.findall(text.upper()) if g != own_gstin and gst.clean_gstin(g)), "")
+        party = {"name": "", "company": _seller_name(text), "phone": "", "email": "", "gstin": seller,
+                 "address": ""}
+        doc_kind = "purchase_return" if credit_note else "purchase"
+    else:
+        party = _party(text, own_gstin, own_phone or "")
+        doc_kind = ("sales_return" if credit_note else "sales") if items else "card"
     if not items and not (party["phone"] or party["email"] or party["gstin"]):
         return None
-    return {"kind": "sales" if items else "card", "party": party, "items": items[:30], "total": total,
-            "paid": False}
+    return {"kind": doc_kind, "party": party, "items": items[:30], "total": _total(text), "paid": False,
+            **_meta(text)}
 
 
 def pdf_text(data: bytes) -> str:

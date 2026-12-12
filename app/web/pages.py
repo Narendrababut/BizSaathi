@@ -383,8 +383,16 @@ async def bill_photo_read(request: Request, photo: UploadFile | None = File(None
                           ai=Depends(get_bill_ai)):
     """Read a photo/PDF/spreadsheet into the normal New bill form. Nothing is saved until the owner taps Make bill."""
     d = await read_document(photo, v, db, now, ai, "/app/bills/photo")
-    if d.kind == "purchase":
-        raise back("/app/bills/photo", v.t("photo_purchase_soon", name=d.party or "?"))
+    if d.kind in ("purchase", "purchase_return"):  # a supplier's document addressed to this shop
+        if not v.is_owner:
+            raise back("/app/bills/photo", v.t("pur_owner_only", name=d.party or "?"))
+        from app.web.purchases import purchase_form_from_draft
+
+        audit(db, v, "purchase_read", f"{d.kind}: {len(d.items)} lines read", now)
+        db.commit()
+        return purchase_form_from_draft(request, v, now, d)
+    if d.kind == "sales_return":
+        raise back("/app/bills/photo", v.t("doc_sales_return"))
     notes = [v.t("photo_read") if d.items else v.t("doc_details_only")]
     if d.total_differs:
         notes.append(v.t("photo_total_diff", written=format_inr(d.written_paise), ours=format_inr(d.total_paise)))

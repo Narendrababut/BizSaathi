@@ -26,7 +26,8 @@ _TEXT = {"type": "string"}
 SCHEMA = {
     "type": "object",
     "properties": {
-        "kind": {"type": "string", "enum": ["sales", "order", "purchase", "card", "unclear", "not_a_bill"]},
+        "kind": {"type": "string", "enum": ["sales", "order", "purchase", "purchase_return", "card", "unclear",
+                                            "not_a_bill"]},
         "party": {"type": "object", "properties": {k: _TEXT for k in (
             "name", "company", "phone", "email", "gstin", "address")},
             "required": ["name", "company", "phone", "email", "gstin", "address"], "additionalProperties": False},
@@ -37,15 +38,19 @@ SCHEMA = {
             "additionalProperties": False}},
         "total": _TEXT,
         "paid": {"type": "boolean"},
+        "doc_no": _TEXT,
+        "doc_date": _TEXT,
+        "ref_no": _TEXT,
     },
-    "required": ["kind", "party", "items", "total", "paid"],
+    "required": ["kind", "party", "items", "total", "paid", "doc_no", "doc_date", "ref_no"],
     "additionalProperties": False,
 }
 
 SYSTEM = """You read business documents for a small Indian shop called "{shop}". You COPY, you never calculate.
 - kind: "sales" = the shop's own bill/invoice to a customer (the shop's name is the seller, or a handwritten bill
   book page); "order" = a customer's purchase order, enquiry or list of items they want (the customer is the
-  buyer, the shop will bill it); "purchase" = another business's bill/invoice TO this shop; "card" = a visiting
+  buyer, the shop will bill it); "purchase" = another business's bill/invoice TO this shop; "purchase_return" = a
+  supplier's credit note TO this shop; "card" = a visiting
   card, letterhead or anything that only gives a person's/firm's details; "unclear" if you can't tell;
   "not_a_bill" if it is none of these.
 - party: the OTHER side: the customer for sales/order/card, the supplier for purchase. name = person's name,
@@ -58,6 +63,8 @@ SYSTEM = """You read business documents for a small Indian shop called "{shop}".
   never compute. Skip tax, total, sub-total and round-off lines.
 - total: the grand total exactly as written, digits only; empty if none.
 - paid: true only if it clearly says paid / cash received.
+- doc_no: the invoice / credit note number as printed; doc_date: its date as yyyy-mm-dd; ref_no: for a credit
+  note, the original invoice number it refers to. Empty strings when not printed.
 - Never invent anything. If a number is unreadable, leave that line out."""
 
 
@@ -80,6 +87,9 @@ class Draft:
     written_paise: int | None = None
     paid: bool = False
     skipped: int = 0
+    doc_no: str = ""  # the document's own number (supplier invoice / credit note no.)
+    doc_date: str = ""  # yyyy-mm-dd when it could be read
+    ref_no: str = ""  # credit note: the original invoice number
 
     @property
     def total_differs(self) -> bool:
@@ -207,6 +217,10 @@ def to_draft(raw: dict) -> Draft:
                "gstin": g or "", "address": _clean(party.get("address"))[:300], "state_code": g[:2] if g else ""}
     d = Draft(kind=str(raw.get("kind") or "unclear"), party=name or company, details=details,
               paid=raw.get("paid") is True)
+    d.doc_no = re.sub(r"[^A-Za-z0-9/-]", "", str(raw.get("doc_no") or ""))[:40]
+    d.ref_no = re.sub(r"[^A-Za-z0-9/-]", "", str(raw.get("ref_no") or ""))[:40]
+    dd = str(raw.get("doc_date") or "")
+    d.doc_date = dd if re.fullmatch(r"20\d\d-[01]\d-[0-3]\d", dd) else ""
     for it in (raw.get("items") or [])[:MAX_LINES]:
         iname = _clean(it.get("name"))[:80]
         qty, price = _qty(str(it.get("qty") or "1")), parse_amount(str(it.get("rate") or ""))
@@ -254,11 +268,11 @@ def better(first: dict, second: dict) -> dict:
 
 # ---------------- free reading first, AI only when needed ----------------
 
-def read_free(content: Content, own_gstin: str = "", own_phone: str = "") -> dict | None:
+def read_free(content: Content, own_gstin: str = "", own_phone: str = "", own_name: str = "") -> dict | None:
     """Digital documents (Excel, CSV, Word, text PDF) read by our own code: no AI, no cost, no plan limit."""
     if content.kind == "image" or not content.text.strip():
         return None
-    raw = doc_reader.read(content.text, "csv" if content.table else "text", own_gstin, own_phone)
+    raw = doc_reader.read(content.text, "csv" if content.table else "text", own_gstin, own_phone, own_name)
     return raw if raw and (raw["items"] or raw["kind"] == "card") else None
 
 
@@ -276,12 +290,12 @@ def trusted(d: Draft) -> bool:
     return False
 
 
-def read_photo_free(content: Content, own_gstin: str = "", own_phone: str = "") -> Draft | None:
+def read_photo_free(content: Content, own_gstin: str = "", own_phone: str = "", own_name: str = "") -> Draft | None:
     """Photo -> OCR on our server -> the same reader as text PDFs. None unless the result is trusted()."""
     if content.kind != "image" or not ocr.available():
         return None
     text = ocr.read_text(content.data)
-    raw = doc_reader.read(text, "text", own_gstin, own_phone) if text else None
+    raw = doc_reader.read(text, "text", own_gstin, own_phone, own_name) if text else None
     if not raw or not raw["items"]:
         return None
     d = to_draft(raw)
@@ -293,11 +307,11 @@ def read(content: Content, shop: str, own_gstin: str, own_phone: str, ai, allow_
     """-> (draft, how): how = free | ai | needs_ai (photo/scan and AI off) | ai_limit | failed.
     Free = digital documents, or a photo whose OCR lines add up to its written total (no AI unit used).
     allow_ai() is called only when the AI is really needed (it uses one unit of the monthly allowance)."""
-    raw = read_free(content, own_gstin, own_phone)
+    raw = read_free(content, own_gstin, own_phone, shop)
     if raw is not None and (raw["items"] or want_card):
         return to_draft(raw), "free"
     if not want_card:
-        d = read_photo_free(content, own_gstin, own_phone)
+        d = read_photo_free(content, own_gstin, own_phone, shop)
         if d is not None:
             return d, "free"
     if ai is None:

@@ -101,13 +101,24 @@ only the files the task needs.
   (kinds sales|order|purchase|card; party = name/company/phone/email/gstin/address; lines with HSN/GST/discount).
   Visiting card -> CardContact (never consent); web /app/customers/scan. Earlier notes: bill photo -> Draft (AI copies kind/party/lines/written total; code parses + adds up;
   total_differs/skipped warnings). WhatsApp: owner._bill_photo -> same Yes/No as a typed bill (caption = name);
-  web: /app/bills/photo -> prefilled New bill form. kind=purchase is refused until purchases exist (item 8)
+  web: /app/bills/photo -> prefilled New bill form; kinds purchase|purchase_return (supplier documents addressed to
+  the shop's own GSTIN/name) -> the purchase form instead (owner only); sales_return refused (customer credit notes not built)
 - `app/engines/doc_reader.py` — NO-AI reader for digital documents (CSV/Excel/Word/text PDF via pypdf layout text):
   header columns or qty x rate = amount lines -> same dict shape as the AI. `bill_photo.read()` tries it first
   (free, unlimited); photos/scanned PDFs go to AI only if allowed, each one = 1 `doc_ai` use (plan allowance per month:
   trial 50, basic 10, pro 50, clinic 25). Results: free | ai | needs_ai | ai_limit | failed
   AI reading: ClaudeAI.read_bill uses AI_DOC_MODEL (Haiku 5.5) and re-reads with AI_DOC_RETRY_MODEL (Sonnet 5.5) when
   bill_photo.doubtful() (no lines, skipped lines, total differs, card without name/phone); bill_photo.better() picks.
+- `app/engines/purchases.py` — supplier bills: `Supplier` (own table, NOT a Contact: suppliers never get customer
+  messages; ledger under Sundry Creditors via account_id), `PurchaseBill` (kind purchase|return, supplier doc_no unique
+  per supplier+kind, lines + totals from gst.compute, written_paise = printed total). work_out(): IGST when supplier
+  GSTIN state != ours; printed total within ₹1 = round-off, else `mismatch` (web asks the owner to tick before saving).
+  record() -> purchase voucher (Dr Purchase + Input GST [+ Round Off], Cr Supplier) or debit_note (reverse); pay()
+  -> payment voucher (Dr Supplier, Cr Cash|Bank); cancel() = books.cancel + doc_no renamed "~x<id>" so it can be
+  re-entered. Needs books on. `app/web/purchases.py` — /app/purchases (list, upload, new, save, view, cancel),
+  /app/suppliers (owed, ledger, pay). Manual vouchers can't use supplier ledgers. WhatsApp supplier bills -> link to
+  the web upload. doc_reader `_from_blocks` reads ERP layouts (headings over 4 rows, item over 3 rows, multi-page);
+  test documents are made up in tests/supplier_doc.py (never commit real supplier bills: the repo is public)
 - `app/engines/ocr.py` — free OCR of bill photos (RapidOCR = PaddleOCR models on ONNX Runtime, bundled, Apache 2.0):
   words -> layout() (undo tilt, rows, columns) -> doc_reader. bill_photo.read_photo_free() runs before any AI and is
   used only if bill_photo.trusted() (lines add up to the written total; GST totals within ₹1). One photo at a time
@@ -235,6 +246,12 @@ only the files the task needs.
 - 2026-12-12: Free OCR step for bill photos (rapidocr + onnxruntime, +~280 MB image). Synthetic printed bills read
   5/5 even tilted/dim; Tesseract was tried and rejected (0/5 on a hard photo). NOT TRIED: real phone photos,
   handwriting (expected to go to AI), Hindi/Tamil/Telugu text (needs other OCR models), memory on the 1 GB instance.
+- 2026-12-12: Purchase bills (founder request after real supplier PDFs failed): doc_reader reads multi-row multi-page
+  ERP invoices/credit notes (headings over rows, items over 3 rows, discounts, doc no/date/original invoice), detects
+  "addressed to us" by own GSTIN/name, purchase form -> purchase / debit-note vouchers with input GST, suppliers +
+  payments + cancel. Migration 223b69b09fd9. 360 tests pass. Checked on the founder's two real supplier PDFs locally
+  (exact totals); those files are NOT in the repo. Not yet: stock from purchases (item 4), purchase returns linked to
+  the original bill's lines, TDS, purchase register report/GSTR-2B match.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).
@@ -282,8 +299,9 @@ Phase 1 — foundation (tick off in order; tests with each item)
    (customer/supplier with GSTIN, state, credit limit/days); items (SKU, name, HSN/SAC, unit, GST rate,
    sale/purchase price, reorder level, opening stock).
 3. [~] Vouchers + GST invoicing (GST invoice + PDF + discounts on Bill; double entry done: every bill/credit/payment
-   posts a voucher once books are on, manual receipt/payment/contra/journal + cancel on web. Not yet: purchase
-   voucher with input GST, credit/debit notes, quotation/sales order, invoice by email): sales, purchase, receipt, payment, contra, journal, credit/debit note;
+   posts a voucher once books are on, manual receipt/payment/contra/journal + cancel on web; purchase voucher with
+   input GST + supplier debit notes + supplier payments done. Not yet: customer credit notes, quotation/sales order,
+   invoice by email): sales, purchase, receipt, payment, contra, journal, credit/debit note;
    quotation and sales order (non-accounting); invoice PDF (GST format, HSN summary, amount in words, bank/UPI
    QR); send by WhatsApp/email.
 4. [ ] Inventory: stock moves from vouchers, stock summary, item ledger, low-stock alerts, godowns (optional).

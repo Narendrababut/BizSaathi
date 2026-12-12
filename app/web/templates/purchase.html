@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <p class="small"><a href="/app/purchases">← {{ t('purchases') }}</a></p>
+  <h2>{{ t('pur_return_title') if pb.kind == 'return' else t('pur_bill_title') }} {{ doc_no }}</h2>
+  {% if pb.cancelled_at %}<p class="warn">{{ t('pur_cancelled_tag') }}</p>{% endif %}
+  <p><a href="/app/suppliers/{{ s.id }}">🏭 {{ s.name }}</a>{% if s.gstin %} <span class="mut small">GSTIN {{ s.gstin }}</span>{% endif %}</p>
+  <p class="small">{{ t('pur_doc_date') }}: {{ pb.doc_date.strftime('%d-%m-%Y') }}{% if pb.ref_no %} · {{ t('pur_ref_no') }}: {{ pb.ref_no }}{% endif %} · {{ t('pur_voucher') }}: {{ voucher.number }}</p>
+  <div class="scroll"><table>
+    <tr><th>{{ t('item') }}</th><th>HSN</th><th>{{ t('qty') }}</th><th>{{ t('rate') }}</th><th>{{ t('discount') }}</th><th>{{ t('pur_taxable') }}</th><th>GST</th><th>{{ t('pur_total') }}</th></tr>
+    {% for ln in pb.lines %}<tr><td>{{ ln.name }}</td><td>{{ ln.hsn }}</td><td>{{ ln.qty }} {{ ln.unit }}</td><td>{{ inr(ln.price_paise) }}</td>
+      <td>{{ inr(ln.discount_paise) if ln.discount_paise else '' }}</td><td>{{ inr(ln.taxable_paise) }}</td><td>{{ '%g' % (ln.gst_bp / 100) }}%</td><td>{{ inr(ln.total_paise) }}</td></tr>{% endfor %}
+  </table></div>
+  <table>
+    <tr><td>{{ t('pur_taxable') }}</td><td>{{ inr(pb.taxable_paise) }}</td></tr>
+    {% if pb.cgst_paise %}<tr><td>CGST</td><td>{{ inr(pb.cgst_paise) }}</td></tr><tr><td>SGST</td><td>{{ inr(pb.sgst_paise) }}</td></tr>{% endif %}
+    {% if pb.igst_paise %}<tr><td>IGST</td><td>{{ inr(pb.igst_paise) }}</td></tr>{% endif %}
+    {% if pb.round_off_paise %}<tr><td>{{ t('pur_round_off') }}</td><td>{{ inr(pb.round_off_paise) }}</td></tr>{% endif %}
+    <tr><th>{{ t('pur_total') }}</th><th>{{ inr(pb.total_paise) }}</th></tr>
+    {% if pb.written_paise is not none and pb.written_paise != pb.total_paise %}<tr><td class="warn">{{ t('pur_written') }}</td><td class="warn">{{ inr(pb.written_paise) }}</td></tr>{% endif %}
+  </table>
+  {% if not pb.cancelled_at %}
+  <form method="post" action="/app/purchases/{{ pb.id }}/cancel">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><button class="bad block" data-confirm="{{ t('pur_cancel_confirm') }}">{{ t('pur_cancel') }}</button></form>
+  {% endif %}
+</div>
+{% endblock %}

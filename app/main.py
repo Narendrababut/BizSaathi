@@ -21,6 +21,7 @@ from app.web.phone import router as phone_router
 from app.web.promote import router as promote_router
 from app.web.public import SecurityHeaders
 from app.web.public import router as web_public_router
+from app.web.purchases import router as purchases_router
 from app.whatsapp.webhook import router as whatsapp_router
 
 logging.basicConfig(level=logging.INFO)
@@ -53,6 +54,7 @@ app.include_router(web_router)
 app.include_router(phone_router)
 app.include_router(catalog_router)
 app.include_router(books_router)
+app.include_router(purchases_router)
 app.include_router(import_router)
 app.include_router(promote_router)
 app.include_router(admin_router)

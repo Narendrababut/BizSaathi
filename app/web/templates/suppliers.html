@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <p class="small"><a href="/app/purchases">← {{ t('purchases') }}</a></p>
+  <h2>{{ t('suppliers') }}</h2>
+  <p>{{ t('pur_owed_total') }}: <b>{{ inr(total) }}</b></p>
+  <ul class="list">
+    {% for s, owed in rows %}<li><a class="row" href="/app/suppliers/{{ s.id }}"><span>{{ s.name }}</span>
+      <span>{% if owed > 0 %}{{ inr(owed) }}{% elif owed < 0 %}<span class="mut small">{{ t('pur_they_owe', amount=inr(-owed)) }}</span>{% else %}<span class="mut small">✔</span>{% endif %}</span></a></li>
+    {% else %}<li class="mut">{{ t('pur_no_suppliers') }}</li>{% endfor %}
+  </ul>
+</div>
+{% endblock %}

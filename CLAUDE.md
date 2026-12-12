@@ -108,6 +108,10 @@ only the files the task needs.
   trial 50, basic 10, pro 50, clinic 25). Results: free | ai | needs_ai | ai_limit | failed
   AI reading: ClaudeAI.read_bill uses AI_DOC_MODEL (Haiku 5.5) and re-reads with AI_DOC_RETRY_MODEL (Sonnet 5.5) when
   bill_photo.doubtful() (no lines, skipped lines, total differs, card without name/phone); bill_photo.better() picks.
+- `app/engines/ocr.py` — free OCR of bill photos (RapidOCR = PaddleOCR models on ONNX Runtime, bundled, Apache 2.0):
+  words -> layout() (undo tilt, rows, columns) -> doc_reader. bill_photo.read_photo_free() runs before any AI and is
+  used only if bill_photo.trusted() (lines add up to the written total; GST totals within ₹1). One photo at a time
+  (lock), ~400 MB, 2-3 s. OCR_ENABLED (tests set it false; tests/test_ocr.py turns it on). Not for visiting cards.
 - `app/support/agent.py` — support agent: help library in system prompt, tools scoped to the business, tickets,
   ratings; `app/support/help/*.md` — help library (add articles here)
 - `app/whatsapp/` — client (dry-run without token), signature check, webhook
@@ -228,6 +232,9 @@ only the files the task needs.
   (SUPPORT_EMAIL/SUPPORT_PHONE env). Known: Devanagari name doesn't match a Latin-script customer (duplicate made).
 - 2026-12-12: Bill photos cost ~40x less: Haiku 5.5 first (~₹0.15/photo), Sonnet 5.5 re-read only when the answer looks
   wrong (~₹2-3); one doc_ai unit either way, both reads metered. NOT TRIED LIVE: compare Haiku vs Sonnet on real bills.
+- 2026-12-12: Free OCR step for bill photos (rapidocr + onnxruntime, +~280 MB image). Synthetic printed bills read
+  5/5 even tilted/dim; Tesseract was tried and rejected (0/5 on a hard photo). NOT TRIED: real phone photos,
+  handwriting (expected to go to AI), Hindi/Tamil/Telugu text (needs other OCR models), memory on the 1 GB instance.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

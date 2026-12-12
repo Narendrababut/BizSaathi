@@ -1065,10 +1065,10 @@ S: dict[str, dict[str, str]] = {
     },
 
     "photo_needs_ai": {
-        "en": "Photos and scanned bills need AI reading, which isn't switched on yet. Send the Excel or PDF from your billing software instead (read free), or type the bill — for example *bill Ramesh: rice 2x60*.",
-        "hi": "फ़ोटो और स्कैन बिल के लिए AI चाहिए, जो अभी चालू नहीं है। अपने बिलिंग सॉफ़्टवेयर का Excel या PDF भेजें (मुफ़्त पढ़ा जाता है), या बिल टाइप करें — जैसे *bill रमेश: चावल 2x60*।",
-        "ta": "புகைப்படம், ஸ்கேன் பில்களுக்கு AI வாசிப்பு தேவை, அது இன்னும் இயக்கப்படவில்லை. உங்கள் பில்லிங் மென்பொருளின் Excel அல்லது PDF-ஐ அனுப்பவும் (இலவசமாகப் படிக்கப்படும்), அல்லது பில்லைத் தட்டச்சு செய்யவும் — எ.கா. *bill ரமேஷ்: அரிசி 2x60*.",
-        "te": "ఫోటోలు, స్కాన్ బిల్లులకు AI రీడింగ్ కావాలి, అది ఇంకా ఆన్ కాలేదు. మీ బిల్లింగ్ సాఫ్ట్‌వేర్ Excel లేదా PDF పంపండి (ఉచితంగా చదవబడుతుంది), లేదా బిల్లు టైప్ చేయండి — ఉదా. *bill రమేష్: బియ్యం 2x60*.",
+        "en": "I couldn't read this photo for free, and AI reading isn't switched on yet. Send a clearer photo of a printed bill, the Excel or PDF from your billing software (read free), or type the bill — for example *bill Ramesh: rice 2x60*.",
+        "hi": "यह फ़ोटो मुफ़्त में नहीं पढ़ी जा सकी, और AI रीडिंग अभी चालू नहीं है। छपे बिल की साफ़ फ़ोटो, अपने बिलिंग सॉफ़्टवेयर का Excel या PDF भेजें (मुफ़्त पढ़ा जाता है), या बिल टाइप करें — जैसे *bill रमेश: चावल 2x60*।",
+        "ta": "இந்தப் புகைப்படத்தை இலவசமாகப் படிக்க முடியவில்லை, AI வாசிப்பு இன்னும் இயக்கப்படவில்லை. அச்சிட்ட பில்லின் தெளிவான புகைப்படம், உங்கள் பில்லிங் மென்பொருளின் Excel அல்லது PDF-ஐ அனுப்பவும் (இலவசமாகப் படிக்கப்படும்), அல்லது பில்லைத் தட்டச்சு செய்யவும் — எ.கா. *bill ரமேஷ்: அரிசி 2x60*.",
+        "te": "ఈ ఫోటోను ఉచితంగా చదవలేకపోయాను, AI రీడింగ్ ఇంకా ఆన్ కాలేదు. ముద్రించిన బిల్లు స్పష్టమైన ఫోటో, మీ బిల్లింగ్ సాఫ్ట్‌వేర్ Excel లేదా PDF పంపండి (ఉచితంగా చదవబడుతుంది), లేదా బిల్లు టైప్ చేయండి — ఉదా. *bill రమేష్: బియ్యం 2x60*.",
     },
     "doc_ai_limit": {
         "en": "This month's {n} AI photo reads are used up. Excel and PDF bills are still read free; or type the bill. Send *plan* to see your plan.",

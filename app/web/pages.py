@@ -23,7 +23,7 @@ from app.bot.actions import reason_text, send_payment_reminder, usage_notice
 from app.bot.outbox import Outbox
 from app.dates import IST, ist_today, to_ist
 from app.db import get_session
-from app.engines import bills, credit, growth, leads
+from app.engines import bills, credit, growth, leads, ocr
 from app.i18n import SUPPORTED
 from app.models import Bill, Contact, Lead, LedgerEntry, PaymentPromise, StaffUser, WebSession
 from app.money import format_inr, parse_amount
@@ -366,6 +366,7 @@ async def read_document(upload: UploadFile | None, v: Viewer, db: Session, now: 
 
 def _doc_page(request: Request, v: Viewer, db: Session, now: datetime, ai, **ctx):
     used, limit = plans.usage(db, v.business, "doc_ai", now)
+    ctx.setdefault("ocr_on", ocr.available())
     return render(request, "bill_photo.html", v, ai_on=ai is not None, accept=bill_photo.ACCEPT,
                   ai_left=max(limit - used, 0), ai_limit=limit, **ctx)
 
@@ -418,7 +419,7 @@ def _match_customer(db: Session, v: Viewer, d) -> tuple[int | None, str]:
 def customer_scan_form(request: Request, v: Viewer = Depends(shop_viewer), ai=Depends(get_bill_ai),
                        db: Session = Depends(get_session), now: datetime = Depends(get_now)):
     return _doc_page(request, v, db, now, ai, tab="customers", action="/app/customers/scan",
-                     title_key="scan_card_title", help_key="scan_card_help")
+                     title_key="scan_card_title", help_key="scan_card_help", ocr_on=False)
 
 
 @router.post("/customers/scan")

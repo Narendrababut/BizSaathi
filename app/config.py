@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     ai_interpret_model: str = "claude-haiku-5-5"
     # Reading bill photos/scans: the cheap model first; if its answer looks wrong (no lines, lines it couldn't read,
     # or lines that don't add up to the written total) the retry model reads it again. Empty retry = no second try.
+    # Free OCR of bill photos on our own server (app/engines/ocr.py) before any AI. False = photos go straight to AI.
+    ocr_enabled: bool = True
     ai_doc_model: str = "claude-haiku-5-5"
     ai_doc_retry_model: str = "claude-sonnet-5-5"
     usd_inr: float = 86.0  # for cost tracking only

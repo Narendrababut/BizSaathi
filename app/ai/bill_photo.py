@@ -13,7 +13,7 @@ import zipfile
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 
-from app.engines import doc_reader, gst
+from app.engines import doc_reader, gst, ocr
 from app.engines.credit import normalize_phone
 from app.money import parse_amount
 
@@ -262,13 +262,44 @@ def read_free(content: Content, own_gstin: str = "", own_phone: str = "") -> dic
     return raw if raw and (raw["items"] or raw["kind"] == "card") else None
 
 
+def trusted(d: Draft) -> bool:
+    """A free (OCR) reading is used only when its lines add up to the total written on the bill: one misread digit
+    breaks the sum, so wrong readings go to the AI instead of reaching the owner."""
+    if not d.items or d.skipped or d.written_paise is None:
+        return False
+    if d.written_paise == d.total_paise:
+        return True
+    if any(i["gst_bp"] for i in d.items):  # total written after tax: compare with our own tax maths (rupee round-off)
+        lines = [gst.LineIn(i["name"], i["qty"], i["price"], gst_bp=i["gst_bp"],
+                            discount=gst.parse_discount(i["disc"]) or ("amt", 0)) for i in d.items]
+        return abs(gst.compute(lines, taxed=True).total - d.written_paise) <= 100
+    return False
+
+
+def read_photo_free(content: Content, own_gstin: str = "", own_phone: str = "") -> Draft | None:
+    """Photo -> OCR on our server -> the same reader as text PDFs. None unless the result is trusted()."""
+    if content.kind != "image" or not ocr.available():
+        return None
+    text = ocr.read_text(content.data)
+    raw = doc_reader.read(text, "text", own_gstin, own_phone) if text else None
+    if not raw or not raw["items"]:
+        return None
+    d = to_draft(raw)
+    return d if trusted(d) else None
+
+
 def read(content: Content, shop: str, own_gstin: str, own_phone: str, ai, allow_ai, meter=None,
          want_card: bool = False) -> tuple[Draft | None, str]:
     """-> (draft, how): how = free | ai | needs_ai (photo/scan and AI off) | ai_limit | failed.
+    Free = digital documents, or a photo whose OCR lines add up to its written total (no AI unit used).
     allow_ai() is called only when the AI is really needed (it uses one unit of the monthly allowance)."""
     raw = read_free(content, own_gstin, own_phone)
     if raw is not None and (raw["items"] or want_card):
         return to_draft(raw), "free"
+    if not want_card:
+        d = read_photo_free(content, own_gstin, own_phone)
+        if d is not None:
+            return d, "free"
     if ai is None:
         return None, "needs_ai"
     if not allow_ai():

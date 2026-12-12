@@ -143,7 +143,7 @@ def test_whatsapp_pdf_bill_read_without_ai(shop):  # noqa: F811 - fixture
 
 
 def test_whatsapp_photo_without_ai_explains(shop):  # noqa: F811 - fixture
-    assert "need AI reading" in send_photo(shop, None)
+    assert "AI reading isn't switched on" in send_photo(shop, None)
 
 
 def test_xlsx_helper_unchanged():

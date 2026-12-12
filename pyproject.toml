@@ -21,6 +21,8 @@ dependencies = [
     "openpyxl>=3.1",
     "defusedxml>=0.7",
     "pypdf>=5",
+    "rapidocr>=3.10",  # free OCR of bill photos (PaddleOCR models bundled, Apache 2.0)
+    "onnxruntime>=1.20",
 ]
 
 [project.optional-dependencies]

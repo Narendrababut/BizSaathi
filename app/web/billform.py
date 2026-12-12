@@ -1,6 +1,7 @@
 """Parse the New bill form (rows + discounts + buyer) into GST engine input. Item master fills HSN, unit, GST rate
 and rate when the owner leaves them empty. No maths here: engines/gst.py does it."""
 
+import re
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
@@ -54,7 +55,8 @@ def parse(form, db: Session, business: Business) -> Parsed:
             out.error = "bad_line"
             return out
         unit = str(form.get(f"unit{i}", "")).strip()[:10] or (item.unit if item else "") or ""
-        lines.append(gst.LineIn(name, gst.qty_text(qty), rate, hsn, unit, gst_bp, disc))
+        code = re.sub(r"[^A-Za-z0-9/._-]", "", str(form.get(f"code{i}", "")))[:40]  # supplier's code (purchases)
+        lines.append(gst.LineIn(name, gst.qty_text(qty), rate, hsn, unit, gst_bp, disc, code))
     if not lines:
         out.error = "no_items"
         return out

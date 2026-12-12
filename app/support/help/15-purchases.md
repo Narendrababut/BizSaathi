@@ -2,6 +2,8 @@
 - Web app: *More → Purchases*. Only the shop owner can enter purchases. Accounting must be on (*More → Books*), and your GSTIN should be in *Settings* so BizSaathi can tell a bill sent TO you (a purchase) from your own sales bill.
 - *Upload a supplier bill*: the PDF or photo of a supplier's invoice or credit note. PDFs from billing software are read free (also big ERP layouts with items over several rows and pages). Photos are read free when the lines add up to the printed total, otherwise by AI (counts against your monthly bill-reading allowance).
 - Uploading a supplier's bill on the *Bill from photo* page also opens the purchase form.
+- Every supplier prints differently. If BizSaathi finds the supplier, number and date but not the item lines of a new layout, type the lines once (with the supplier's product code if printed) and save: BizSaathi learns where that supplier's PDFs put each column and reads its next bills by itself ("Read with the layout BizSaathi learned").
+- *Supplier's code* column: the supplier's own product / item code. Change a line's name to your own item name once (and its HSN / GST %): next time that supplier's code (or description) gets your name by itself.
 - Check the form: supplier, GSTIN, their invoice number and date, every line (qty, rate before GST, discount, GST %). BizSaathi works out GST and totals itself. Nothing is saved until you tap *Save purchase*.
 - If the printed total is more than ₹1 away from what the lines add up to, you are asked to check first. Within ₹1 it is the supplier's round-off.
 - Same-state supplier = CGST + SGST input credit; other state (by their GSTIN) = IGST.

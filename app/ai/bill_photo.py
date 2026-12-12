@@ -33,8 +33,8 @@ SCHEMA = {
             "required": ["name", "company", "phone", "email", "gstin", "address"], "additionalProperties": False},
         "items": {"type": "array", "items": {
             "type": "object",
-            "properties": {k: _TEXT for k in ("name", "hsn", "qty", "unit", "rate", "discount", "gst_rate")},
-            "required": ["name", "hsn", "qty", "unit", "rate", "discount", "gst_rate"],
+            "properties": {k: _TEXT for k in ("name", "code", "hsn", "qty", "unit", "rate", "discount", "gst_rate")},
+            "required": ["name", "code", "hsn", "qty", "unit", "rate", "discount", "gst_rate"],
             "additionalProperties": False}},
         "total": _TEXT,
         "paid": {"type": "boolean"},
@@ -56,7 +56,9 @@ SYSTEM = """You read business documents for a small Indian shop called "{shop}".
 - party: the OTHER side: the customer for sales/order/card, the supplier for purchase. name = person's name,
   company = firm name, phone = mobile digits as written, email, gstin = the 15-character GSTIN if printed,
   address = one line. Empty strings when not written.
-- items: one per line in the order written (none for a card). name as written; hsn (HSN/SAC code) if printed;
+- items: one per line in the order written (none for a card). name as written; code = the seller's own item /
+  product / part / material / SKU code for the line if printed (never the HSN), else empty; hsn (HSN/SAC code)
+  if printed;
   qty and unit (pcs, kg, box...) as written, qty "1" if none; rate = price of ONE unit BEFORE tax as written
   (if only a line amount is written, put it in rate with qty "1"); discount as written ("10%" or an amount),
   empty if none; gst_rate = the GST % for the line if printed (e.g. "18"), else empty. Copy digits exactly;
@@ -90,6 +92,8 @@ class Draft:
     doc_no: str = ""  # the document's own number (supplier invoice / credit note no.)
     doc_date: str = ""  # yyyy-mm-dd when it could be read
     ref_no: str = ""  # credit note: the original invoice number
+    text: str = ""  # the document's text layer (digital PDFs/files): kept so a supplier's layout can be learned
+    learned: bool = False  # lines read with the layout learned for this supplier
 
     @property
     def total_differs(self) -> bool:
@@ -221,8 +225,10 @@ def to_draft(raw: dict) -> Draft:
     d.ref_no = re.sub(r"[^A-Za-z0-9/-]", "", str(raw.get("ref_no") or ""))[:40]
     dd = str(raw.get("doc_date") or "")
     d.doc_date = dd if re.fullmatch(r"20\d\d-[01]\d-[0-3]\d", dd) else ""
+    d.learned = raw.get("learned") is True
     for it in (raw.get("items") or [])[:MAX_LINES]:
         iname = _clean(it.get("name"))[:80]
+        code = re.sub(r"[^A-Za-z0-9/._-]", "", str(it.get("code") or ""))[:40]
         qty, price = _qty(str(it.get("qty") or "1")), parse_amount(str(it.get("rate") or ""))
         bp = gst.parse_rate(str(it.get("gst_rate") or ""))
         disc = _clean(it.get("discount"))
@@ -233,7 +239,8 @@ def to_draft(raw: dict) -> Draft:
         if gst.parse_discount(disc) is None:
             disc = ""
         d.items.append({"name": iname, "qty": qty, "price": price, "hsn": hsn if gst.HSN_RX.match(hsn) else "",
-                        "unit": _clean(it.get("unit"))[:10], "gst_bp": bp or 0, "disc": disc})
+                        "unit": _clean(it.get("unit"))[:10], "gst_bp": bp or 0, "disc": disc, "code": code,
+                        "vname": iname})
     lines = [gst.LineIn(i["name"], i["qty"], i["price"], discount=gst.parse_discount(i["disc"]) or ("amt", 0))
              for i in d.items]
     d.total_paise = gst.compute(lines, taxed=False).total if lines else 0
@@ -268,12 +275,18 @@ def better(first: dict, second: dict) -> dict:
 
 # ---------------- free reading first, AI only when needed ----------------
 
-def read_free(content: Content, own_gstin: str = "", own_phone: str = "", own_name: str = "") -> dict | None:
-    """Digital documents (Excel, CSV, Word, text PDF) read by our own code: no AI, no cost, no plan limit."""
+PURCHASE_KINDS = ("purchase", "purchase_return")
+
+
+def read_free(content: Content, own_gstin: str = "", own_phone: str = "", own_name: str = "",
+              layout_for=None, purchase: bool = False) -> dict | None:
+    """Digital documents (Excel, CSV, Word, text PDF) read by our own code: no AI, no cost, no plan limit.
+    A supplier's bill comes back even without lines (supplier, number, date and total filled in)."""
     if content.kind == "image" or not content.text.strip():
         return None
-    raw = doc_reader.read(content.text, "csv" if content.table else "text", own_gstin, own_phone, own_name)
-    return raw if raw and (raw["items"] or raw["kind"] == "card") else None
+    raw = doc_reader.read(content.text, "csv" if content.table else "text", own_gstin, own_phone, own_name,
+                          layout_for=layout_for, purchase=purchase)
+    return raw if raw and (raw["items"] or raw["kind"] in ("card", *PURCHASE_KINDS)) else None
 
 
 def trusted(d: Draft) -> bool:
@@ -303,23 +316,41 @@ def read_photo_free(content: Content, own_gstin: str = "", own_phone: str = "", 
 
 
 def read(content: Content, shop: str, own_gstin: str, own_phone: str, ai, allow_ai, meter=None,
-         want_card: bool = False) -> tuple[Draft | None, str]:
+         want_card: bool = False, layout_for=None, purchase: bool = False) -> tuple[Draft | None, str]:
     """-> (draft, how): how = free | ai | needs_ai (photo/scan and AI off) | ai_limit | failed.
     Free = digital documents, or a photo whose OCR lines add up to its written total (no AI unit used).
-    allow_ai() is called only when the AI is really needed (it uses one unit of the monthly allowance)."""
-    raw = read_free(content, own_gstin, own_phone, shop)
+    allow_ai() is called only when the AI is really needed (it uses one unit of the monthly allowance).
+    A supplier's digital bill whose lines our code can't read goes to the AI when it is on; otherwise (or when
+    the AI fails) it still comes back without lines, for the owner to type once (then its layout is learned)."""
+    text = content.text if content.kind in ("pdf", "text") else ""
+    raw = read_free(content, own_gstin, own_phone, shop, layout_for, purchase)
     if raw is not None and (raw["items"] or want_card):
-        return to_draft(raw), "free"
+        d = to_draft(raw)
+        d.text = text
+        return d, "free"
+    bare = raw if raw is not None and raw["kind"] in PURCHASE_KINDS else None
+
+    def fallback(how: str) -> tuple[Draft | None, str]:
+        if bare is None:
+            return None, how
+        d = to_draft(bare)
+        d.text = text
+        return d, "free"
+
     if not want_card:
         d = read_photo_free(content, own_gstin, own_phone, shop)
         if d is not None:
             return d, "free"
     if ai is None:
-        return None, "needs_ai"
+        return fallback("needs_ai")
     if not allow_ai():
-        return None, "ai_limit"
+        return fallback("ai_limit")
     try:
         answer = ai.read_bill(content, shop, meter=meter)
     except Exception:  # noqa: BLE001 - AI down or refused: same as unreadable
         answer = None
-    return (to_draft(answer) if answer else None), ("ai" if answer else "failed")
+    if not answer or (bare is not None and not answer.get("items")):
+        return fallback("failed")
+    d = to_draft(answer)
+    d.text = text
+    return d, "ai"

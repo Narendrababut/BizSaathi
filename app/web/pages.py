@@ -23,7 +23,7 @@ from app.bot.actions import reason_text, send_payment_reminder, usage_notice
 from app.bot.outbox import Outbox
 from app.dates import IST, ist_today, to_ist
 from app.db import get_session
-from app.engines import bills, credit, growth, leads, ocr
+from app.engines import bills, credit, growth, leads, ocr, purchases
 from app.i18n import SUPPORTED
 from app.models import Bill, Contact, Lead, LedgerEntry, PaymentPromise, StaffUser, WebSession
 from app.money import format_inr, parse_amount
@@ -342,7 +342,7 @@ def bill_photo_form(request: Request, v: Viewer = Depends(shop_viewer), ai=Depen
 
 
 async def read_document(upload: UploadFile | None, v: Viewer, db: Session, now: datetime, ai, back_to: str,
-                        want_card: bool = False):
+                        want_card: bool = False, purchase: bool = False):
     """Upload -> Draft, or raise back(...) with the reason. Digital files (Excel, CSV, Word, text PDF) are read by
     our own code for free; only photos/scans use the AI, one unit of the plan's monthly bill-reading allowance."""
     content = None
@@ -353,7 +353,7 @@ async def read_document(upload: UploadFile | None, v: Viewer, db: Session, now: 
     b = v.business
     d, how = bill_photo.read(content, b.name or "", b.gstin or "", b.owner_wa_id or "", ai,
                              lambda: plans.consume(db, b, "doc_ai", now)[0], plans.meter_for(db, b, now),
-                             want_card=want_card)
+                             want_card=want_card, layout_for=purchases.layout_for(db, b), purchase=purchase)
     db.commit()  # keep the usage count and cost
     if how == "needs_ai":
         raise back(back_to, v.t("doc_ai_off"))
@@ -390,7 +390,7 @@ async def bill_photo_read(request: Request, photo: UploadFile | None = File(None
 
         audit(db, v, "purchase_read", f"{d.kind}: {len(d.items)} lines read", now)
         db.commit()
-        return purchase_form_from_draft(request, v, now, d)
+        return purchase_form_from_draft(request, v, now, d, db)
     if d.kind == "sales_return":
         raise back("/app/bills/photo", v.t("doc_sales_return"))
     notes = [v.t("photo_read") if d.items else v.t("doc_details_only")]

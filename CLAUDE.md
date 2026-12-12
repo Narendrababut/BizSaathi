@@ -119,6 +119,11 @@ only the files the task needs.
   /app/suppliers (owed, ledger, pay). Manual vouchers can't use supplier ledgers. WhatsApp supplier bills -> link to
   the web upload. doc_reader `_from_blocks` reads ERP layouts (headings over 4 rows, item over 3 rows, multi-page);
   test documents are made up in tests/supplier_doc.py (never commit real supplier bills: the repo is public)
+  Per-supplier learning: `app/engines/doc_layout.py` learn()/apply() = column positions relative to the qty+rate row,
+  learned on Save from the corrected lines (kept only if it reads the same document back), stored in Supplier.layout
+  and tried first via doc_reader.read(layout_for=); SupplierItem = supplier code/description -> owner's name, HSN,
+  unit, GST (purchases.remember/known_items); ReadDoc keeps the text between upload and Save (purged after 2 days).
+  A supplier bill whose lines can't be read still opens the form (supplier/no/date filled) so the owner types once
 - `app/engines/ocr.py` — free OCR of bill photos (RapidOCR = PaddleOCR models on ONNX Runtime, bundled, Apache 2.0):
   words -> layout() (undo tilt, rows, columns) -> doc_reader. bill_photo.read_photo_free() runs before any AI and is
   used only if bill_photo.trusted() (lines add up to the written total; GST totals within ₹1). One photo at a time
@@ -252,6 +257,10 @@ only the files the task needs.
   payments + cancel. Migration 223b69b09fd9. 360 tests pass. Checked on the founder's two real supplier PDFs locally
   (exact totals); those files are NOT in the repo. Not yet: stock from purchases (item 4), purchase returns linked to
   the original bill's lines, TDS, purchase register report/GSTR-2B match.
+- 2026-12-12: Supplier bills in any layout (founder: a Godrej invoice wasn't understood): supplier's product code per
+  line (form column, stored in PurchaseBill.lines[].code, AI schema `code`), readers for rows without serial numbers
+  and SAP 10/20/30 numbering, "recipient" as a buyer label, Purchases upload always treated as a purchase, layout
+  learning + supplier item names (see file map). Migration c9b991ca7493. Not checked on the real Godrej PDF yet.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

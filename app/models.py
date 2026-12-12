@@ -243,7 +243,39 @@ class Supplier(Base):
     address: Mapped[str | None] = mapped_column(String(300))
     phone: Mapped[str | None] = mapped_column(String(15))
     account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"))
+    # Where this supplier's PDFs put each column, learned when the owner saves a bill (engines/doc_layout.py)
+    layout: Mapped[dict | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class SupplierItem(Base):
+    """What the owner calls a supplier's product: the supplier's code (or its description when it prints no code)
+    -> the owner's own item name, HSN, unit, GST rate. Learned on every saved purchase; fills the next bill."""
+
+    __tablename__ = "supplier_items"
+    __table_args__ = (UniqueConstraint("supplier_id", "key"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    supplier_id: Mapped[int] = mapped_column(ForeignKey("suppliers.id"), index=True)
+    key: Mapped[str] = mapped_column(String(130))  # "c:<code>" or "n:<description, lower case>"
+    code: Mapped[str | None] = mapped_column(String(40))
+    vendor_name: Mapped[str | None] = mapped_column(String(120))
+    name: Mapped[str] = mapped_column(String(80))
+    hsn: Mapped[str | None] = mapped_column(String(8))
+    unit: Mapped[str | None] = mapped_column(String(10))
+    gst_bp: Mapped[int | None] = mapped_column(Integer)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class ReadDoc(Base):
+    """Text of a supplier document just read, kept until the owner saves the purchase so BizSaathi can learn the
+    supplier's layout from the corrected lines. Deleted on save; anything older than 2 days is purged by the tick."""
+
+    __tablename__ = "read_docs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
 
 
 class PurchaseBill(Base):

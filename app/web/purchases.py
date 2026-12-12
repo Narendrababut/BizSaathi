@@ -36,17 +36,31 @@ def _form(request: Request, v: Viewer, now: datetime, **kw):
                   taxed=True, **kw)
 
 
-def purchase_form_from_draft(request: Request, v: Viewer, now: datetime, d) -> object:
-    """The filled-in purchase form for a Draft read from a supplier's document."""
+def purchase_form_from_draft(request: Request, v: Viewer, now: datetime, d, db: Session) -> object:
+    """The filled-in purchase form for a Draft read from a supplier's document. Lines get the owner's own names
+    for this supplier's products (learned from earlier bills); the text is kept so its layout can be learned."""
     notes = [v.t("pur_read")]
     if d.kind not in KIND_OF_DRAFT:
         notes.append(v.t("pur_who_unknown"))
+    supplier = d.details if d.kind in KIND_OF_DRAFT else {}
+    known = purchases.find_supplier(db, v.business, supplier.get("company") or supplier.get("name") or "",
+                                    supplier.get("gstin", "")) if supplier else None
+    if d.learned:
+        notes.append(v.t("pur_learned"))
+    if not d.items and d.kind in KIND_OF_DRAFT:
+        notes.append(v.t("pur_no_lines"))
+    mapped = purchases.known_items(db, v.business, known, d.items)
+    if mapped:
+        notes.append(v.t("pur_mapped", n=mapped))
     if d.skipped:
         notes.append(v.t("photo_skipped", n=d.skipped))
-    supplier = d.details if d.kind in KIND_OF_DRAFT else {}
+    read_id = purchases.keep_text(db, v.business, d.text) if d.kind in KIND_OF_DRAFT else None
+    db.commit()
     rows = [{"name": i["name"], "qty": i["qty"], "rate": _rupees(i["price"]), "hsn": i["hsn"], "unit": i["unit"],
-             "disc": i["disc"], "gst": f"{i['gst_bp'] / 100:g}" if i["gst_bp"] else ""} for i in d.items]
+             "disc": i["disc"], "gst": f"{i['gst_bp'] / 100:g}" if i["gst_bp"] else "", "code": i.get("code", ""),
+             "vname": i.get("vname", "")} for i in d.items]
     return _form(request, v, now, kind=KIND_OF_DRAFT.get(d.kind, "purchase"), notes=notes, rows=rows,
+                 read_id=read_id or "",
                  s_name=(supplier.get("company") or supplier.get("name") or "") if supplier else "",
                  s_gstin=supplier.get("gstin", ""), s_address=supplier.get("address", ""),
                  doc_no=d.doc_no, doc_date=d.doc_date or to_ist(now).date().isoformat(), ref_no=d.ref_no,
@@ -77,20 +91,29 @@ def purchase_upload_form(request: Request, v: Viewer = Depends(owner_viewer), ai
 async def purchase_upload(request: Request, photo: UploadFile | None = File(None), v: Viewer = Depends(owner_post),
                           db: Session = Depends(get_session), now: datetime = Depends(get_now),
                           ai=Depends(get_bill_ai)):
-    d = await read_document(photo, v, db, now, ai, "/app/purchases/upload")
+    d = await read_document(photo, v, db, now, ai, "/app/purchases/upload", purchase=True)
     audit(db, v, "purchase_read", f"{d.kind}: {len(d.items)} lines read", now)
     db.commit()
-    return purchase_form_from_draft(request, v, now, d)
+    return purchase_form_from_draft(request, v, now, d, db)
+
+
+ROW_FIELDS = ("qty", "rate", "hsn", "unit", "disc", "gst", "code", "vname")
 
 
 def _refill(form) -> dict:
     rows = []
     for i in range(30):
         if str(form.get(f"item{i}", "")).strip():
-            rows.append({k: str(form.get(f"{k}{i}", "")) for k in ("qty", "rate", "hsn", "unit", "disc", "gst")}
+            rows.append({k: str(form.get(f"{k}{i}", "")) for k in ROW_FIELDS}
                         | {"name": str(form.get(f"item{i}", ""))})
     return {k: str(form.get(k, "")) for k in ("kind", "s_name", "s_gstin", "s_address", "doc_no", "doc_date",
-                                                  "ref_no", "written", "paid_via")} | {"rows": rows}
+                                                  "ref_no", "written", "paid_via", "read_id")} | {"rows": rows}
+
+
+def _saved_rows(rows: list[dict]) -> list[purchases.SavedRow]:
+    return [purchases.SavedRow(name=" ".join(r["name"].split())[:80], vendor_name=" ".join(r["vname"].split()),
+                               **{k: r[k].strip() for k in ("code", "qty", "rate", "hsn", "unit", "disc", "gst")})
+            for r in rows if r["rate"].strip()]
 
 
 @router.post("/purchases")
@@ -122,16 +145,19 @@ async def purchase_save(request: Request, v: Viewer = Depends(owner_post), db: S
             return _form(request, v, now, ask_diff=True, error=v.t(
                 "pur_total_diff", written=format_inr(written), ours=format_inr(w.totals.total)), **again)
         pb = purchases.record(db, v.business, pin, v.actor, now)
+        s = purchases.get_supplier(db, v.business, pb.supplier_id)
+        learned = purchases.remember(db, v.business, s, _saved_rows(again["rows"]),
+                                     purchases.take_text(db, v.business, form.get("read_id")), now)
         via = str(form.get("paid_via", ""))
         if via in ("cash", "bank") and kind == "purchase":
-            s = purchases.get_supplier(db, v.business, pb.supplier_id)
             purchases.pay(db, v.business, s, pb.total_paise, via, v.actor, now, f"bill {pb.doc_no}")
     except PurchaseError as e:
         db.rollback()
         return _form(request, v, now, error=_err(v, e), **again)
     audit(db, v, "purchase_saved", f"{kind} {pb.doc_no} {pb.total_paise}", now)
     db.commit()
-    raise back(f"/app/purchases/{pb.id}", v.t("pur_saved", total=format_inr(pb.total_paise)))
+    msg = v.t("pur_saved", total=format_inr(pb.total_paise))
+    raise back(f"/app/purchases/{pb.id}", msg + (" " + v.t("pur_layout_kept") if learned else ""))
 
 
 def _shown_no(doc_no: str) -> str:

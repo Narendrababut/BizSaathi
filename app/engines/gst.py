@@ -90,6 +90,7 @@ class LineIn:
     unit: str = ""
     gst_bp: int = 0
     discount: tuple[str, int] = ("amt", 0)
+    code: str = ""  # the supplier's own product / item code (purchase bills)
 
 
 @dataclass
@@ -143,6 +144,8 @@ def compute(lines: list[LineIn], bill_discount: int = 0, intra: bool = True, tax
                 "gross_paise": g, "discount_paise": d + s, "taxable_paise": taxable, "gst_bp": rate,
                 "cgst_paise": cgst, "sgst_paise": sgst, "igst_paise": igst,
                 "total_paise": taxable + cgst + sgst + igst}
+        if x.code:
+            line["code"] = x.code
         t.lines.append(line)
         t.gross += g
         t.discount += d + s

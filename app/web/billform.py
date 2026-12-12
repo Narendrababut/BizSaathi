@@ -54,7 +54,7 @@ def parse(form, db: Session, business: Business) -> Parsed:
             out.error = "bad_line"
             return out
         unit = str(form.get(f"unit{i}", "")).strip()[:10] or (item.unit if item else "") or ""
-        lines.append(gst.LineIn(name, str(qty.normalize()), rate, hsn, unit, gst_bp, disc))
+        lines.append(gst.LineIn(name, gst.qty_text(qty), rate, hsn, unit, gst_bp, disc))
     if not lines:
         out.error = "no_items"
         return out

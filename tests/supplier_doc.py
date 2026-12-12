@@ -133,3 +133,61 @@ def pdf(text: str) -> bytes:
         for i, row in enumerate(rows[chunk_start:chunk_start + 70]):
             p.text(5, 8 + i * 3.9, row.replace("₹", "R"))  # built-in fonts have no ₹; same width
     return bytes(p.output())
+
+
+# ---------------- a layout none of the general readers can read ----------------
+# Headings our readers don't know ("Mat.No.", "Text", "Net Val."), no serial numbers, the description on its own
+# row above the numbers, and a net value after discount (so qty x rate != the amount on the row).
+
+ODD_SELLER = "NOVA LOCKS AND STEEL PVT LTD"
+ODD_GSTIN = "33AAACN4567K1ZB"
+
+ODD_ITEMS_1 = [  # code, description, hsn, qty, rate paise, discount %
+    ("NL-4471", "Mortise Lock Body 65mm SS", "83014090", 12, 85000, 5),
+    ("NL-2208", "Pad Lock 50mm Brass Hardened", "83011000", 30, 42050, 2),
+    ("NL-9013", "Door Closer Hydraulic 40kg", "83024190", 4, 189900, 10),
+]
+ODD_ITEMS_2 = [
+    ("NL-2208", "Pad Lock 50mm Brass Hardened", "83011000", 18, 43000, 0),
+    ("NL-7720", "Glass Door Handle 300mm Steel", "83024110", 6, 120000, 5),
+]
+
+
+def _odd_lines(items) -> tuple[list[str], int]:
+    from app.engines import gst
+
+    rows, lines = [], []
+    for code, desc, hsn, qty, rate, pct in items:
+        ln = gst.LineIn(desc, str(qty), rate, hsn, "NOS", 1800, ("pct", pct * 100))
+        lines.append(ln)
+        net = gst.compute([ln], taxed=False).total
+        rows += [_row([(4, "l", desc)]),
+                 _row([(4, "l", code), (30, "l", hsn), (52, "r", str(qty)), (55, "l", "NOS"), (72, "r", _money(rate)),
+                       (82, "r", f"{pct}%"), (90, "r", "18%"), (106, "r", _money(net))]),
+                 ""]
+    total = gst.compute(lines, intra=True, taxed=True).total
+    return rows, total
+
+
+def odd_invoice(doc_no: str = "NL/26/0101", date: str = "01-12-2026", items=None, buyer_gstin: str = BUYER_GSTIN):
+    """-> (text, printed total in paise)."""
+    rows, total = _odd_lines(items or ODD_ITEMS_1)
+    head = [
+        " " * 40 + "TAX INVOICE",
+        ODD_SELLER,
+        "45 Lock Street, Dindigul 624001",
+        f"GSTIN : {ODD_GSTIN}" + " " * 30 + f"Invoice No : {doc_no}",
+        " " * 58 + f"Date : {date}",
+        "",
+        "Sold To Party",
+        BUYER,
+        "7 MARKET STREET, TIRUVALLUR",
+        f"GSTIN : {buyer_gstin}",
+        "",
+        "    Mat.No.                Tariff        Bill.Qty   UoM     Unit Pr.     Off.    Levy        Net Val.",
+        "    Text",
+        "",
+    ]
+    tail = ["", _row([(4, "l", "Net Amount Payable"), (106, "r", _money(total))]), "",
+            "E & O E. Goods once sold will not be taken back."]
+    return "\n".join(head + rows + tail), total

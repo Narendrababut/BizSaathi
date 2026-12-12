@@ -12,7 +12,7 @@ import io
 import re
 from decimal import Decimal, InvalidOperation
 
-from app.engines import gst
+from app.engines import doc_layout, gst
 
 MAX_ROWS = 400
 
@@ -21,6 +21,9 @@ HEADERS = {
     "name": ("item", "items", "itemname", "description", "descriptionofgoods", "itemdescription", "particulars",
              "product", "productname", "goods", "material", "name", "itemdetails", "descriptionofgoodsservices"),
     "hsn": ("hsn", "sac", "hsnsac", "hsncode", "hsnsaccode"),
+    "code": ("code", "itemcode", "productcode", "materialcode", "partno", "partnumber", "partcode", "sku",
+             "skucode", "articleno", "articlecode", "catno", "catalogueno", "catalogno", "modelno", "itemno",
+             "productid", "itemid", "materialno", "article"),
     "qty": ("qty", "quantity", "nos", "pcs", "qtyunit"),
     "unit": ("unit", "uom", "per", "units"),
     "rate": ("rate", "price", "unitprice", "rateperunit", "mrp", "ratersp", "rate₹", "priceperunit", "rateincl"),
@@ -44,7 +47,8 @@ PARTY_LABEL = re.compile(r"^\s*(?:bill(?:ed)?\s*to|buyer|customer|party|consigne
 NOT_A_NAME = re.compile(r"(?i)^(gstin|gst|code|id|no\b|name\s*:|p\.?\s*o\b|phone|mobile|contact|state|address|"
                         r"details|place)")
 # Words that mark the buyer's part of a document ("Details of Receiver (Billed To)", "Customer GSTIN").
-BUYER_RX = re.compile(r"(?i)\b(bill(?:ed)?\s*to|buyer|receiver|consignee|ship(?:ped)?\s*to|sold\s*to|customer)\b")
+BUYER_RX = re.compile(r"(?i)\b(bill(?:ed)?\s*to|buyer|receiver|consignee|ship(?:ped)?\s*to|sold\s*to|customer|"
+                      r"(?<!for )recipient|purchaser)\b")
 TITLE_RX = re.compile(r"(?i)^(tax\s*invoice|invoice|bill\s*of\s*supply|credit\s*note|debit\s*note|cash\s*memo|"
                       r"estimate|quotation|original|duplicate|triplicate|retail\s*invoice|sales\s*invoice)\b")
 DOC_NO_RX = re.compile(r"(?i)\b(?:invoice|inv|bill|credit\s*note|debit\s*note|document|voucher)\s*(?:no|number|#)"
@@ -102,9 +106,13 @@ def _money(text: str) -> str:
     return re.sub(r"^(?:rs\.?|inr|₹)\s*", "", text.strip(), flags=re.I)
 
 
-def _item(name: str, qty: str, rate: str, *, hsn="", unit="", disc="", gst_rate="") -> dict:
-    return {"name": name, "hsn": hsn, "qty": qty or "1", "unit": unit, "rate": _money(rate), "discount": disc,
-            "gst_rate": gst_rate}
+def _code(text: str) -> str:
+    return re.sub(r"[^A-Za-z0-9/._-]", "", text or "")[:40]
+
+
+def _item(name: str, qty: str, rate: str, *, hsn="", unit="", disc="", gst_rate="", code="") -> dict:
+    return {"name": name, "code": _code(code), "hsn": hsn, "qty": qty or "1", "unit": unit, "rate": _money(rate),
+            "discount": disc, "gst_rate": gst_rate}
 
 
 def _place(row: list[Cell], cols: dict[str, float], csv_mode: bool) -> dict[str, str]:
@@ -145,6 +153,7 @@ def _from_table(rows: list[list[Cell]], csv_mode: bool) -> list[dict]:
                 continue
             items.append(_item(name, qty_raw, rate, hsn=re.sub(r"\D", "", cell.get("hsn", "")), unit=unit,
                                disc=cell.get("disc", "").strip(),
+                               code=next((t for t in reversed(cell.get("code", "").split()) if CODE_RX.match(t)), ""),
                                gst_rate=(re.findall(r"\d+(?:\.\d+)?", cell.get("gst", "")) or [""])[0]))
         if items:
             return items
@@ -201,7 +210,11 @@ def _spans(line: str) -> list[Span]:
     return [(m.start(), m.end(), m.group(0)) for m in re.finditer(r"\S+(?: \S+)*", line)]
 
 
-SERIAL_RX = re.compile(r"^\s{0,4}(\d{1,3})\s{2,}\S")
+SERIAL_RX = re.compile(r"^\s{0,4}(\d{1,6})\.?\s{2,}\S")
+
+
+def _first_serial(m) -> bool:
+    return m is not None and int(m.group(1)) in (1, 10)  # 1, 01, 0001 / SAP's 10, 20, 30
 
 
 def _columns(header_lines: list[str]) -> list[list]:
@@ -223,6 +236,9 @@ def _role(label: str) -> str | None:
         return "name"
     if re.search(r"\b(hsn|sac)\b", lab):
         return "hsn"
+    if re.search(r"\b(item|material|product|part|article|cat(alogue)?|model|sku)\s*(code|no|number|id|#)|\bsku\b",
+                 lab):
+        return "code"
     if re.search(r"\bqty\b|quantity", lab):
         return "qty"
     for tax in ("cgst", "sgst", "igst"):
@@ -258,13 +274,13 @@ def _roles(cols: list[list]) -> dict[int, str] | None:
         if role and (role not in roles.values() or role in ("disc", "total")):
             roles[i] = role
     for i, c in enumerate(cols):  # "Item Code" next to the description: long descriptions spill into it
-        if i not in roles and re.search(r"\bitem\b", c[2]) and roles.get(i + 1) == "name":
+        if roles.get(i) in (None, "code") and re.search(r"\bitem\b", c[2]) and roles.get(i + 1) == "name":
             roles[i] = "name2"
     ok = "name" in roles.values() and "qty" in roles.values() and {"rate", "taxable"} & set(roles.values())
     return roles if ok else None
 
 
-def _block_item(block: list[str], cols: list[list], roles: dict[int, str]) -> dict | None:
+def _cells(block: list[str], cols: list[list], roles: dict[int, str]) -> dict[str, list[str]]:
     cells: dict[str, list[str]] = {}
     for ln in block:
         for start, end, value in _spans(ln):
@@ -272,9 +288,23 @@ def _block_item(block: list[str], cols: list[list], roles: dict[int, str]) -> di
                                                         -abs((start + end) / 2 - (cols[i][0] + cols[i][1]) / 2)))
             if best in roles:
                 cells.setdefault(roles[best], []).append(value)
+    return cells
+
+
+CODE_RX = re.compile(r"^(?=.*\d)[A-Za-z0-9][A-Za-z0-9/._-]{3,39}$")
+
+
+def _block_item(block: list[str], cols: list[list], roles: dict[int, str]) -> dict | None:
+    cells = _cells(block, cols, roles)
     names = [v for v in cells.get("name", []) if re.search(r"[A-Za-z]", v)]
     spill = [v for v in cells.get("name2", []) if re.search(r"[A-Za-z]", v)]
     name = next((v for v in reversed(names + spill) if " " in v), (names or spill or [""])[0])
+    code = next((v for v in cells.get("code", []) if CODE_RX.match(v)), "")
+    if not code:  # "Item Code / Item Description" in one column: the code is the single word with digits
+        label = " ".join(c[2] for i, c in enumerate(cols) if roles.get(i) in ("name", "name2"))
+        if re.search(r"\bcode\b", label):
+            code = next((v for v in cells.get("name", []) + cells.get("name2", [])
+                         if CODE_RX.match(v) and v != name), "")
     qty = _first_num(cells.get("qty", []))
     rate = _first_num(cells.get("rate", []))
     taxable = _first_num(cells.get("taxable", []))
@@ -292,15 +322,15 @@ def _block_item(block: list[str], cols: list[list], roles: dict[int, str]) -> di
     unit = next((v for v in cells.get("qty", []) if re.fullmatch(r"[A-Za-z]{1,6}", v)), "")
     hsn = re.sub(r"\D", "", "".join(cells.get("hsn", [])))[:8]
     return _item(name[:80], qty, rate, hsn=hsn if gst.HSN_RX.match(hsn) else "", unit=unit,
-                 disc=disc if disc and _num(disc) else "", gst_rate=gst_rate)
+                 disc=disc if disc and _num(disc) else "", gst_rate=gst_rate, code=code)
 
 
 def _from_blocks(text: str) -> list[dict]:
     lines = [ln for ln in text.expandtabs(8).splitlines()[:MAX_ROWS] if ln.strip()]
-    first = next((n for n, ln in enumerate(lines) if SERIAL_RX.match(ln) and SERIAL_RX.match(ln).group(1) == "1"
+    first = next((n for n, ln in enumerate(lines) if _first_serial(SERIAL_RX.match(ln))
                   and len(_spans(ln)) >= 4), None)
     if first is None:
-        return []
+        return _from_anchors(lines)
     header = [ln for ln in lines[max(0, first - 6):first] if len(HEADER_WORDS.findall(ln)) >= 2]
     cols = _columns(header)
     roles = _roles(cols)
@@ -330,6 +360,38 @@ def _from_blocks(text: str) -> list[dict]:
     if block:
         items.append(_block_item(block, cols, roles))
     return [i for i in items if i]
+
+
+def _from_anchors(lines: list[str]) -> list[dict]:
+    """No serial numbers: the headings give the columns, and an item starts at each row with a number under the
+    quantity heading and one under the rate (or taxable value) heading."""
+    for h in range(len(lines)):
+        if len(HEADER_WORDS.findall(lines[h])) < 2:
+            continue
+        header = [ln for ln in lines[h:h + 4] if len(HEADER_WORDS.findall(ln)) >= 1]
+        cols = _columns(header)
+        roles = _roles(cols)
+        if roles is None:
+            continue
+        items, block = [], None
+        for ln in lines[h + len(header):]:
+            if re.match(r"(?i)\s*(total|sub\s*total|net\s*amount|grand|amount\s*in\s*words)\b", ln):
+                break
+            c = _cells([ln], cols, roles)
+            if _first_num(c.get("qty", [])) and (_first_num(c.get("rate", [])) or _first_num(c.get("taxable", []))):
+                if block:
+                    items.append(_block_item(block, cols, roles))
+                block = [ln]
+            elif block is not None and not PAGE_JUNK.search(ln) and len(HEADER_WORDS.findall(ln)) < 2:
+                block.append(ln)
+            if len(items) >= 50:
+                break
+        if block:
+            items.append(_block_item(block, cols, roles))
+        items = [i for i in items if i]
+        if items:
+            return items
+    return []
 
 
 # ---------------- who is buying, document number, date, total ----------------
@@ -425,20 +487,32 @@ def _party(text: str, own_gstin: str, own_phone: str) -> dict:
     return party
 
 
-def read(text: str, kind: str = "text", own_gstin: str = "", own_phone: str = "", own_name: str = "") -> dict | None:
+def read(text: str, kind: str = "text", own_gstin: str = "", own_phone: str = "", own_name: str = "",
+         layout_for=None, purchase: bool = False) -> dict | None:
     """Text of a digital document -> AI-shaped dict, or None when nothing usable is found (then AI may try).
     kind: 'csv' for spreadsheet text, anything else for free text.
     A document addressed TO this shop (its GSTIN or name in the buyer part) is a supplier's bill: kind 'purchase'
-    ('purchase_return' for a supplier's credit note) and party = the supplier."""
+    ('purchase_return' for a supplier's credit note) and party = the supplier. layout_for(gstin, name) gives the
+    layout learned for that supplier (engines/doc_layout.py), tried before the general readers. A supplier's bill
+    whose lines can't be read still comes back (no items) so the owner can type them once and BizSaathi learns.
+    purchase=True: the owner uploaded it as a supplier bill, so it is one even if our GSTIN/name isn't found."""
     if not text or not text.strip():
         return None
     own_gstin = (own_gstin or "").upper()
     rows = _rows(text, kind)
-    items = _from_table(rows, kind == "csv") or (_from_blocks(text) if kind != "csv" else []) or _from_lines(rows)
+    ours = purchase or _own_is_buyer(text, own_gstin, own_name)
+    seller = next((g for g in GSTIN_RX.findall(text.upper()) if g != own_gstin and gst.clean_gstin(g)), "") \
+        if ours else ""
+    items: list[dict] = []
+    learned = False
+    if ours and layout_for is not None and kind != "csv":
+        items = doc_layout.apply(text, layout_for(seller, _seller_name(text)))
+        learned = bool(items)
+    items = items or _from_table(rows, kind == "csv") or (_from_blocks(text) if kind != "csv" else []) or \
+        _from_lines(rows)
     head = " ".join(ln.strip() for ln in text.splitlines()[:6]).lower()
     credit_note = "credit note" in head
-    if items and _own_is_buyer(text, own_gstin, own_name):
-        seller = next((g for g in GSTIN_RX.findall(text.upper()) if g != own_gstin and gst.clean_gstin(g)), "")
+    if ours and (items or seller):
         party = {"name": "", "company": _seller_name(text), "phone": "", "email": "", "gstin": seller,
                  "address": ""}
         doc_kind = "purchase_return" if credit_note else "purchase"
@@ -448,7 +522,7 @@ def read(text: str, kind: str = "text", own_gstin: str = "", own_phone: str = ""
     if not items and not (party["phone"] or party["email"] or party["gstin"]):
         return None
     return {"kind": doc_kind, "party": party, "items": items[:30], "total": _total(text), "paid": False,
-            **_meta(text)}
+            "learned": learned, **_meta(text)}
 
 
 def pdf_text(data: bytes) -> str:

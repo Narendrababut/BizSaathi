@@ -114,6 +114,9 @@ def purge_old_bodies(session: Session, now: datetime) -> int:
         state.value = today
     n = session.execute(update(MessageLog).where(
         MessageLog.created_at < utcnow() - KEEP_BODIES, MessageLog.body.is_not(None)).values(body=None)).rowcount
+    from app.engines.purchases import purge_read_docs
+
+    purge_read_docs(session, utcnow())  # supplier documents read but never saved
     session.commit()
     return n or 0
 

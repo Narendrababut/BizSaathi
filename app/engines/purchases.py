@@ -21,8 +21,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.dates import to_ist
-from app.engines import books, gst
-from app.models import Account, Business, PurchaseBill, Supplier, Voucher, utcnow
+from app.engines import books, doc_layout, gst
+from app.models import Account, Business, PurchaseBill, ReadDoc, Supplier, SupplierItem, Voucher, utcnow
 
 ROUND_LIMIT = 100  # paise: a printed total this close to our exact amount is the supplier's round-off
 KINDS = ("purchase", "return")
@@ -252,3 +252,133 @@ def pay(session: Session, business: Business, supplier: Supplier, amount_paise: 
     return books.post(session, business, "payment", [(supplier.account_id, amount_paise),
                                                       (books.system(session, business, via), -amount_paise)],
                       at, text[:200], actor)
+
+
+# ---------------- learning each supplier's way of printing ----------------
+# Two things are remembered per supplier when the owner saves a purchase that came from a document:
+# - its layout (engines/doc_layout.py): where its PDFs put each column, so the next PDF reads even when the
+#   general readers can't;
+# - its products (SupplierItem): the supplier's code (or description) -> the owner's own name, HSN, unit, GST.
+
+KEEP_READ_DOCS_DAYS = 2
+
+
+def layout_for(session: Session, business: Business):
+    """For doc_reader.read(layout_for=...): (seller GSTIN, seller name) -> the layout learned for that supplier."""
+    def lookup(gstin: str, name: str) -> dict | None:
+        s = find_supplier(session, business, name, gstin)
+        return s.layout if s is not None else None
+    return lookup
+
+
+def keep_text(session: Session, business: Business, text: str) -> int | None:
+    """Keep a document's text until the purchase is saved (learning needs it). -> id for the form."""
+    text = (text or "")[:60_000]
+    if not text.strip():
+        return None
+    doc = ReadDoc(business_id=business.id, text=text)
+    session.add(doc)
+    session.flush()
+    return doc.id
+
+
+def take_text(session: Session, business: Business, read_id) -> str:
+    """The kept text (and it is deleted): only this business's own documents."""
+    try:
+        doc = session.get(ReadDoc, int(read_id))
+    except (TypeError, ValueError):
+        return ""
+    if doc is None or doc.business_id != business.id:
+        return ""
+    text = doc.text
+    session.delete(doc)
+    session.flush()
+    return text
+
+
+def purge_read_docs(session: Session, now: datetime) -> int:
+    from datetime import timedelta
+
+    from sqlalchemy import delete
+
+    return session.execute(delete(ReadDoc).where(
+        ReadDoc.created_at < now - timedelta(days=KEEP_READ_DOCS_DAYS))).rowcount or 0
+
+
+def _item_key(code: str, vendor_name: str) -> str:
+    code = re.sub(r"[^A-Za-z0-9/._-]", "", code or "")[:40]
+    if code:
+        return "c:" + code.upper()
+    name = " ".join((vendor_name or "").lower().split())[:120]
+    return "n:" + name if name else ""
+
+
+def known_items(session: Session, business: Business, supplier: Supplier | None, items: list[dict]) -> int:
+    """Fill draft lines (bill_photo.Draft.items) with the owner's own names for this supplier's products.
+    The printed rate, quantity, discount and GST stay as read; HSN/unit/GST only fill empty ones. -> lines changed."""
+    if supplier is None or not items:
+        return 0
+    known = {k.key: k for k in session.scalars(select(SupplierItem).where(
+        SupplierItem.business_id == business.id, SupplierItem.supplier_id == supplier.id))}
+    n = 0
+    for it in items:
+        k = known.get(_item_key(it.get("code", ""), "")) or known.get(_item_key("", it.get("vname") or it["name"]))
+        if k is None:
+            continue
+        it["name"] = k.name
+        it["hsn"] = it.get("hsn") or k.hsn or ""
+        it["unit"] = it.get("unit") or k.unit or ""
+        if not it.get("gst_bp") and k.gst_bp:
+            it["gst_bp"] = k.gst_bp
+        n += 1
+    return n
+
+
+@dataclass
+class SavedRow:
+    """One line of the saved purchase form, as the owner left it, plus the supplier's own description."""
+    name: str
+    vendor_name: str = ""
+    code: str = ""
+    qty: str = ""
+    rate: str = ""
+    hsn: str = ""
+    unit: str = ""
+    disc: str = ""
+    gst: str = ""
+
+
+def remember(session: Session, business: Business, supplier: Supplier, rows: list[SavedRow], text: str = "",
+             at: datetime | None = None) -> bool:
+    """After a purchase is saved: keep code/description -> the owner's item details, and (when the document's
+    text is known) learn the supplier's layout. -> True when a layout was learned."""
+    at = at or utcnow()
+    known = {k.key: k for k in session.scalars(select(SupplierItem).where(
+        SupplierItem.business_id == business.id, SupplierItem.supplier_id == supplier.id))}
+    for r in rows:
+        key = _item_key(r.code, r.vendor_name or r.name)
+        if not key or not r.name.strip():
+            continue
+        gst_bp = gst.parse_rate(r.gst) if r.gst.strip() else None
+        k = known.get(key)
+        if k is None:
+            k = SupplierItem(business_id=business.id, supplier_id=supplier.id, key=key)
+            session.add(k)
+            known[key] = k
+        k.code = re.sub(r"[^A-Za-z0-9/._-]", "", r.code)[:40] or None
+        k.vendor_name = " ".join((r.vendor_name or r.name).split())[:120] or None
+        k.name = " ".join(r.name.split())[:80]
+        k.hsn = r.hsn.strip()[:8] or None
+        k.unit = r.unit.strip()[:10] or None
+        k.gst_bp = gst_bp
+        k.updated_at = at
+    if not text:
+        session.flush()
+        return False
+    layout = doc_layout.learn(text, [{"qty": r.qty, "rate": r.rate, "name": r.vendor_name or r.name,
+                                      "code": r.code, "hsn": r.hsn, "unit": r.unit, "disc": r.disc, "gst": r.gst}
+                                     for r in rows])
+    if layout:
+        supplier.layout = layout
+    session.flush()
+    return layout is not None

@@ -36,6 +36,9 @@ Layout:
    Optional encrypted vars for login: `MSG91_AUTHKEY`, `MSG91_OTP_TEMPLATE_ID` (SMS codes; needs DLT), `SMTP_HOST`,
    `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` (email codes), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
    (Google sign-in; redirect URI `https://<app>/login/google/callback`).
+   Phone alerts for owners (optional): run `.venv\Scripts\python -m app.scripts.vapid_keys` ONCE and add both lines,
+   `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` (encrypted). Without them the "Alerts on this phone" card is hidden.
+   Production gets its own pair; changing a pair later means owners turn alerts on again.
 
 ## 3. GitHub (once)
 Repo Settings → Environments → `production` → Required reviewers: you. (Used by "Promote to production".)

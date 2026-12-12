@@ -17,6 +17,7 @@ from app.web.books import router as books_router
 from app.web.catalog import router as catalog_router
 from app.web.imports import router as import_router
 from app.web.pages import router as web_router
+from app.web.phone import router as phone_router
 from app.web.promote import router as promote_router
 from app.web.public import SecurityHeaders
 from app.web.public import router as web_public_router
@@ -49,6 +50,7 @@ app.include_router(billing_router)
 app.include_router(shop_router)
 app.include_router(web_auth_router)
 app.include_router(web_router)
+app.include_router(phone_router)
 app.include_router(catalog_router)
 app.include_router(books_router)
 app.include_router(import_router)

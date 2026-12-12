@@ -15,16 +15,17 @@
   <img src="/app/media/{{ tokens.poster }}" alt="{{ p.title }}">
   <p class="small">{{ p.text }}</p>
   <div class="actions">
-    <a class="btn alt" href="/app/media/{{ tokens.poster }}?download=1">⬇ {{ t('download_square') }}</a>
-    {% if tokens.story %}<a class="btn alt" href="/app/media/{{ tokens.story }}?download=1">⬇ {{ t('download_story') }}</a>{% endif %}
-    {% if tokens.video %}<a class="btn alt" href="/app/media/{{ tokens.video }}?download=1">⬇ {{ t('download_video') }}</a>{% endif %}
+    <a class="btn alt" href="/app/media/{{ tokens.poster }}?download=1" data-share-file="/app/media/{{ tokens.poster }}" data-name="offer" data-share-text="{{ p.text }}">📤 {{ t('download_square') }}</a>
+    {% if tokens.story %}<a class="btn alt" href="/app/media/{{ tokens.story }}?download=1" data-share-file="/app/media/{{ tokens.story }}" data-name="offer-story">📤 {{ t('download_story') }}</a>{% endif %}
+    {% if tokens.video %}<a class="btn alt" href="/app/media/{{ tokens.video }}?download=1" data-share-file="/app/media/{{ tokens.video }}" data-name="offer-video">📤 {{ t('download_video') }}</a>{% endif %}
   </div>
   <p class="mut small">{{ t('status_help') }}</p>
 </div>
 <div class="card">
   <a class="btn block" href="/app/promote/{{ p.id }}/send">📩 {{ t('send_to_customers') }}</a>
   {% if lapsed %}<a class="btn alt block" href="/app/promote/{{ p.id }}/send?aud=lapsed30">💤 {{ t('send_winback', n=lapsed) }}</a>{% endif %}
-  {% if link %}<p class="small">{{ t('offer_link') }}<br><code>{{ link }}</code></p>{% endif %}
+  {% if link %}<p class="small">{{ t('offer_link') }}<br><code>{{ link }}</code></p>
+  <a class="btn alt block" href="https://wa.me/?text={{ link|urlencode }}" data-share-url="{{ link }}" data-share-title="{{ p.title }}" data-copied="{{ t('copied') }}">📤 {{ t('share') }}</a>{% endif %}
   {% if social_on %}
     {% for net, label in (('facebook', t('post_facebook')), ('instagram', t('post_instagram'))) %}
       {% if accounts.get(net) %}

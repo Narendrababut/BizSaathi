@@ -7,7 +7,7 @@
   {% if prefill %}<p class="mut small">{{ t('winback_help') }}</p>{% endif %}
   <label for="ptitle">{{ t('offer_title') }}</label><input id="ptitle" name="title" required maxlength="80" value="{{ prefill }}">
   <label for="pdetails">{{ t('offer_details') }}</label><textarea id="pdetails" name="details" maxlength="500"></textarea>
-  <label for="pphoto">{{ t('photo') }}</label><input id="pphoto" type="file" name="photo" accept="image/jpeg,image/png,image/webp">
+  <label for="pphoto">{{ t('photo') }}</label><input id="pphoto" type="file" name="photo" accept="image/jpeg,image/png,image/webp" data-camera="{{ t('take_photo') }}" data-shrink>
   <label for="plang">{{ t('language') }}</label>
   <select id="plang" name="language">{% for code, name in LANGS %}<option value="{{ code }}" {{ 'selected' if v.business.language == code }}>{{ name }}</option>{% endfor %}</select>
   <button class="block">✍ {{ t('draft_text') }}</button>

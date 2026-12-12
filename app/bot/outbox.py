@@ -95,6 +95,9 @@ class Outbox:
 
     # ---- owner notifications: free-form if possible, template otherwise ----
     def notify_owner(self, business: Business, body: str) -> None:
+        from app.bot import push  # phone notification too, if the owner turned alerts on (never raises)
+
+        push.notify_owner(self.session, business, body, now=self.now)
         self.notify(business.owner_wa_id, body, business.id, business.language)
 
     def notify(self, wa_id: str, body: str, business_id: int | None, lang: str) -> None:

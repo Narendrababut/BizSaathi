@@ -38,6 +38,9 @@ model or outside service. `[x]` = in place and tested, `[ ]` = open (owner and p
 | `GET /app/media/{token}` | session, same business | posters/videos/photos |
 | `GET /m/{token}` | 192-bit random token, only `public=True` assets | posters the owner chose to post on Facebook/Instagram |
 | `GET /app/social/callback` | session + OAuth `state` bound to the session | Meta page tokens stored encrypted (Fernet key from `WEB_SECRET`) |
+| `POST /app/push/subscribe`, `/app/push/unsubscribe` | owner session + CSRF | endpoint must be https on a known push service (FCM, Mozilla, Apple, Windows) and the key a valid P-256 point: the server POSTs there, so no other host (SSRF) |
+| `GET /app/share-in` | session (shop) | page only; the shared file reaches the server only through the normal upload forms above (CSRF, limits) |
+| `POST /app/share-in` | none | reached only without the service worker; reads nothing, redirects to the GET page |
 | `GET /privacy`, `/manifest.webmanifest`, `/sw.js`, `/static/web/*` | none | static; service worker caches only CSS/JS/icons, never pages |
 
 ## Tenant isolation
@@ -57,6 +60,12 @@ model or outside service. `[x]` = in place and tested, `[ ]` = open (owner and p
 - Flash messages are signed, so crafted links can't put text on our pages. Jinja autoescape on.
 - `WEB_SECRET` (32+ chars) required in production: it keys code/session hashes, flash signatures and token encryption.
   Rotating it logs everyone out and makes stored social tokens unreadable (owners reconnect).
+- Phone app (PWA): a file shared in from another app is held by the service worker in Cache Storage only until the
+  share page opens, which deletes it at once and keeps it in page memory; nothing is uploaded until the owner picks
+  an action. Phone alerts (Web Push) are end-to-end encrypted (RFC 8291) and signed with VAPID (`VAPID_PRIVATE_KEY`,
+  an encrypted env var); they go only to phones of a live owner session (logout / logout-all / expiry stops them),
+  the text is the same as the WhatsApp owner alert, cut to 240 characters. Gone subscriptions (404/410) and ones
+  failing 5 times in a row are deleted.
 - Staff: removing a staff member revokes their sessions at once; all web actions go to `audit_log` with the actor.
 - [x] Every web login (owner or staff) is announced to the owner on WhatsApp, with how to log out everywhere.
 - Referral codes (`OFFER <code> <ref>`) are 6 hex chars of a keyed hash (`WEB_SECRET`) of the sharer's number: they

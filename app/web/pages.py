@@ -554,7 +554,11 @@ def lead_close(lead_id: int, status: str = Form(...), v: Viewer = Depends(shop_p
 
 @router.get("/more")
 def more(request: Request, v: Viewer = Depends(shop_viewer)):
-    return render(request, "more.html", v, tab="more")
+    from app.bot import push
+    from app.config import get_settings
+
+    vapid = get_settings().vapid_public_key if v.is_owner and push.enabled() else ""
+    return render(request, "more.html", v, tab="more", vapid=vapid)
 
 
 @router.get("/plan")

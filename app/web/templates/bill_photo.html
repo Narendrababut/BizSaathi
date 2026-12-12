@@ -7,7 +7,7 @@
   <form method="post" action="{{ action }}" enctype="multipart/form-data">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label for="photo">{{ t('photo_pick') }}</label>
-    <input id="photo" name="photo" type="file" accept="{{ accept }}" required>
+    <input id="photo" name="photo" type="file" accept="{{ accept }}" required data-camera="{{ t('take_photo') }}" data-shrink>
     <p class="mut small">{{ t('doc_types') }}</p>
     <button class="block">{{ t('photo_read_btn') }}</button>
   </form>

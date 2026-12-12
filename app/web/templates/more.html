@@ -1,5 +1,19 @@
 {% extends "base.html" %}
 {% block content %}
+<div class="card" id="install" hidden>
+  <p class="small">{{ t('install_help') }}</p>
+  <button class="block" data-install>📲 {{ t('install_app') }}</button>
+</div>
+{% if vapid %}
+<div class="card" id="alerts" data-key="{{ vapid }}" data-csrf="{{ csrf }}" data-done="{{ t('notif_done') }}"
+     data-blocked="{{ t('notif_blocked') }}" data-unsupported="{{ t('notif_unsupported') }}">
+  <h2>{{ t('notif_title') }}</h2>
+  <p class="mut small">{{ t('notif_help') }}</p>
+  <p class="small" data-alerts-msg hidden></p>
+  <button class="block" data-alerts-on hidden>{{ t('notif_on') }}</button>
+  <button class="alt block" data-alerts-off hidden>{{ t('notif_off') }}</button>
+</div>
+{% endif %}
 <div class="card"><ul class="list">
   <li><a class="row" href="/app/bills">🧾 {{ t('bills') }}</a></li>
   <li><a class="row" href="/app/items">📦 {{ t('items_title') }}</a></li>

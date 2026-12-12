@@ -289,6 +289,10 @@ only the files the task needs.
   exactly it; Business.prices_incl_gst default for the bill form checkbox + WhatsApp bills; migration 30158377d456).
   Bill/credit-note PDFs use bundled Noto fonts + HarfBuzz shaping (uharfbuzz dep): ₹ sign and hi/ta/te names print;
   bold = static instance of the variable font made once per process in the temp dir (~3-5 s first PDF).
+- 2026-12-12: Workflow fixes item F: Home has New bill first, sales today/month (bills not cancelled less credit
+  notes), money in = payment rows + bills paid in full; walk-in bills (contact_id=walkin -> shared contact
+  credit.CASH_SALE, must be paid, buyer details stay on the bill); Undo on a customer page = credit.undo_last(contact=)
+  with credit.undoable() preview ("Undo: cement ₹500"). Global /app/undo kept.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

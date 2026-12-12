@@ -760,6 +760,13 @@ W: dict[str, dict[str, str]] = {
     "prices_incl_gst": {"en": "My prices include GST (MRP)", "hi": "मेरे दाम GST सहित हैं (MRP)", "ta": "என் விலைகள் GST உட்பட (MRP)", "te": "నా ధరలు GST తో కలిపి (MRP)"},
     "prices_incl_help": {"en": "Bills then take GST out of the price, so the customer pays exactly the price you type.", "hi": "तब बिल दाम में से GST निकालेंगे, ग्राहक ठीक वही दाम देगा जो आप लिखते हैं।", "ta": "அப்போது பில்கள் விலையிலிருந்து GST-ஐப் பிரிக்கும்; நீங்கள் எழுதும் விலையையே வாடிக்கையாளர் செலுத்துவார்.", "te": "అప్పుడు బిల్లులు ధర నుంచి GST ని విడదీస్తాయి; మీరు రాసిన ధరే కస్టమర్ చెల్లిస్తారు."},
     "rates_incl_gst": {"en": "Rates include GST", "hi": "रेट GST सहित", "ta": "விலைகள் GST உட்பட", "te": "రేట్లు GST తో కలిపి"},
+    # Home + walk-in + undo per customer
+    "walkin": {"en": "Walk-in (cash sale)", "hi": "काउंटर ग्राहक (नक़द बिक्री)", "ta": "நேரடி வாடிக்கையாளர் (ரொக்க விற்பனை)", "te": "కౌంటర్ కస్టమర్ (నగదు అమ్మకం)"},
+    "walkin_pays": {"en": "A walk-in bill must be paid now: pick Cash, UPI or Bank, or choose the customer for credit.", "hi": "काउंटर बिल का भुगतान अभी होना चाहिए: नक़द, UPI या बैंक चुनें, या उधार के लिए ग्राहक चुनें।", "ta": "நேரடி பில் இப்போதே செலுத்தப்பட வேண்டும்: ரொக்கம், UPI அல்லது வங்கியைத் தேர்ந்தெடுக்கவும், அல்லது கடனுக்கு வாடிக்கையாளரைத் தேர்ந்தெடுக்கவும்.", "te": "కౌంటర్ బిల్లు ఇప్పుడే చెల్లించాలి: నగదు, UPI లేదా బ్యాంక్ ఎంచుకోండి, లేదా అప్పుకు కస్టమర్‌ను ఎంచుకోండి."},
+    "sales_today": {"en": "Sales today", "hi": "आज की बिक्री", "ta": "இன்றைய விற்பனை", "te": "ఈరోజు అమ్మకాలు"},
+    "sales_month": {"en": "Sales this month", "hi": "इस महीने की बिक्री", "ta": "இந்த மாத விற்பனை", "te": "ఈ నెల అమ్మకాలు"},
+    "bills_n": {"en": "{n} bills", "hi": "{n} बिल", "ta": "{n} பில்கள்", "te": "{n} బిల్లులు"},
+    "undo_this": {"en": "Undo: {what}", "hi": "वापस लें: {what}", "ta": "திரும்பப் பெறு: {what}", "te": "రద్దు చేయి: {what}"},
 }
 
 

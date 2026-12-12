@@ -7,7 +7,7 @@
   {% for n in notes or [] %}<p class="{{ 'mut small' if loop.first else 'warn small' }}">{{ n }}</p>{% endfor %}
   <p class="small"><a href="/app/bills/photo">📄 {{ t('fill_from_doc') }}</a>{% if not v.business.gstin and v.is_owner %} · <a href="/app/settings">{{ t('add_gstin_hint') }}</a>{% endif %}</p>
   <label for="contact_id">{{ t('customer') }}</label>
-  <select id="contact_id" name="contact_id"><option value="">—</option>
+  <select id="contact_id" name="contact_id"><option value="">—</option><option value="walkin" {{ 'selected' if selected == 'walkin' }}>🚶 {{ t('walkin') }}</option>
   {% for c in contacts %}<option value="{{ c.id }}" {{ 'selected' if selected == c.id }}>{{ c.name }}{% if c.company %} ({{ c.company }}){% endif %}</option>{% endfor %}</select>
   <input name="new_name" aria-label="{{ t('new_customer_name') }}" placeholder="{{ t('new_customer_name') }}" maxlength="120" value="{{ new_name or '' }}">
   <details {{ 'open' if buyer.gstin or buyer.company or buyer.address }}>

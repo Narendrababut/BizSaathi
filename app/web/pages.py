@@ -93,10 +93,26 @@ def dashboard(request: Request, v: Viewer = Depends(shop_viewer), db: Session = 
             buckets["31_60"] += a.get("31-60", 0)
             buckets["60"] += a.get("61-90", 0) + a.get("90+", 0)
         eff = _effective(db, b.id)
-        collected_today = -sum(e.amount_paise for e in eff
-                               if e.amount_paise < 0 and to_ist(e.created_at).date() == today)
-        collected_month = -sum(e.amount_paise for e in eff
-                               if e.amount_paise < 0 and to_ist(e.created_at).date() >= month_start)
+        since = datetime.combine(month_start, time(0), IST)
+        month_bills = db.scalars(select(Bill).where(Bill.business_id == b.id, Bill.created_at >= since,
+                                                    Bill.cancelled_at.is_(None))).all()
+        from app.models import CreditNote
+        month_notes = db.scalars(select(CreditNote).where(CreditNote.business_id == b.id,
+                                                          CreditNote.created_at >= since)).all()
+
+        def _is_today(x) -> bool:
+            return to_ist(x.created_at).date() == today
+
+        # money in = payments in the credit book + bills paid in full at the counter (not cancelled)
+        collected_today = (-sum(e.amount_paise for e in eff if e.kind == "payment" and _is_today(e))
+                           + sum(x.total_paise for x in month_bills if x.paid and _is_today(x)))
+        collected_month = (-sum(e.amount_paise for e in eff if e.kind == "payment"
+                                and to_ist(e.created_at).date() >= month_start)
+                           + sum(x.total_paise for x in month_bills if x.paid))
+        ctx.update(sales_today=sum(x.total_paise for x in month_bills if _is_today(x))
+                   - sum(n.total_paise for n in month_notes if _is_today(n)),
+                   sales_month=sum(x.total_paise for x in month_bills) - sum(n.total_paise for n in month_notes),
+                   bills_today=sum(1 for x in month_bills if _is_today(x)))
         promises = [p for p in db.scalars(select(PaymentPromise).where(
             PaymentPromise.business_id == b.id, PaymentPromise.status == "open")).all()
             if to_ist(p.due_at).date() <= today]
@@ -168,16 +184,17 @@ def customer_create(request: Request, name: str = Form(...), phone: str = Form("
 
 
 @router.get("/customers/{contact_id:int}")
-def customer(request: Request, contact_id: int, v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session)):
+def customer(request: Request, contact_id: int, v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session),
+             now: datetime = Depends(get_now)):
     c = _contact(db, v, contact_id)
+    last = credit.undoable(db, v.business, now, contact=c) if v.is_owner else None
     entries = db.scalars(select(LedgerEntry).where(LedgerEntry.business_id == v.business.id,
                                                    LedgerEntry.contact_id == c.id)
                          .order_by(LedgerEntry.id.desc()).limit(60)).all()
     from app.engines.gst import STATES
 
     return render(request, "customer.html", v, tab="customers", c=c, states=STATES, balance=credit.balance(db, c),
-                  entries=entries,
-                  to_ist=to_ist)
+                  entries=entries, undo_entry=last, to_ist=to_ist)
 
 
 @router.post("/customers/{contact_id}/entry")
@@ -243,6 +260,17 @@ def customer_phone(contact_id: int, phone: str = Form(...), agreed: str = Form("
     raise back(f"/app/customers/{c.id}", v.t("saved"))
 
 
+@router.post("/customers/{contact_id}/undo")
+def customer_undo(contact_id: int, v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
+                  now: datetime = Depends(get_now)):
+    c = _contact(db, v, contact_id)
+    entry = credit.undo_last(db, v.business, now, contact=c)
+    if entry is not None:
+        audit(db, v, "undo", f"{c.name} #{entry.id}", now)
+    db.commit()
+    raise back(f"/app/customers/{c.id}", v.t("undone") if entry else v.t("nothing_to_undo"))
+
+
 @router.post("/undo")
 def undo(v: Viewer = Depends(owner_post), db: Session = Depends(get_session), now: datetime = Depends(get_now)):
     entry = credit.undo_last(db, v.business, now)
@@ -290,16 +318,24 @@ async def bill_create(request: Request, v: Viewer = Depends(shop_post), db: Sess
     if p.error:
         return _bill_form(request, v, db, now=now, error=v.t(p.error), **_refill(form))
     contact_id, new_name = str(form.get("contact_id", "")), str(form.get("new_name", "")).strip()
-    if contact_id.isdigit():
+    walkin = contact_id == "walkin"
+    if walkin:
+        if (str(form.get("pay", "")) or ("cash" if form.get("paid") else "credit")) not in bills.PAY_MODES:
+            return _bill_form(request, v, db, now=now, error=v.t("walkin_pays"), **_refill(form))
+        c = credit.cash_sale_contact(db, v.business)
+    elif contact_id.isdigit():
         c = _contact(db, v, int(contact_id))
     elif new_name and not any(ch.isdigit() for ch in new_name):
         c = credit.create_contact(db, v.business, new_name)
     else:
         return _bill_form(request, v, db, now=now, error=v.t("customer"), **_refill(form))
-    for key in ("company", "gstin", "address", "state_code", "email"):  # remember the customer's details
-        if p.buyer.get(key):
-            setattr(c, key, p.buyer[key])
-    buyer = {k: getattr(c, k) for k in ("company", "gstin", "address", "state_code", "email")}
+    if walkin:  # details typed for one walk-in buyer stay on that bill, not on the shared contact
+        buyer = {k: p.buyer.get(k) for k in ("company", "gstin", "address", "state_code", "email")}
+    else:
+        for key in ("company", "gstin", "address", "state_code", "email"):  # remember the customer's details
+            if p.buyer.get(key):
+                setattr(c, key, p.buyer[key])
+        buyer = {k: getattr(c, k) for k in ("company", "gstin", "address", "state_code", "email")}
     from app.engines import gst
 
     total = gst.compute(p.lines, p.bill_discount, taxed=gst.charges_gst(v.business),
@@ -345,7 +381,7 @@ async def bill_create(request: Request, v: Viewer = Depends(shop_post), db: Sess
             msg += " " + reason_text(status, c, v.lang)
     audit(db, v, "bill", f"{label} {c.name} {format_inr(bill.total_paise)}", now)
     db.commit()
-    raise back(f"/app/customers/{c.id}", msg)
+    raise back(f"/app/bills/{bill.id}" if walkin else f"/app/customers/{c.id}", msg)
 
 
 def _refill(form) -> dict:
@@ -356,7 +392,9 @@ def _refill(form) -> dict:
             for i in range(MAX_LINES)]
     rows = [{"name": r["item"], **r} for r in rows if r["item"]]
     buyer = {k: str(form.get(f"b_{k}", "")) for k in ("company", "gstin", "address", "state", "email")}
+    sel = str(form.get("contact_id", ""))
     return {"rows": rows, "buyer": buyer, "new_name": str(form.get("new_name", "")),
+            "selected": int(sel) if sel.isdigit() else (sel or None),
             "bill_disc": str(form.get("bill_disc", "")), "paid": bool(form.get("paid")),
             "pay": str(form.get("pay", "")), "paid_amount": str(form.get("paid_amount", "")),
             "bill_date": str(form.get("bill_date", "")), "incl": bool(form.get("incl"))}

@@ -45,6 +45,14 @@ def resolve_contact(session: Session, business: Business, name: str) -> Resoluti
     return Resolution("none")
 
 
+CASH_SALE = "Cash sale"  # walk-in customers paid at the counter share this one contact
+
+
+def cash_sale_contact(session: Session, business: Business) -> Contact:
+    c = session.scalar(select(Contact).where(Contact.business_id == business.id, Contact.name == CASH_SALE))
+    return c or create_contact(session, business, CASH_SALE)
+
+
 def create_contact(session: Session, business: Business, name: str, wa_id: str | None = None,
                    opt_in_source: str | None = None) -> Contact:
     c = Contact(business_id=business.id, name=_clean_name(name), wa_id=wa_id, language=business.language or "en")
@@ -102,20 +110,29 @@ def balance(session: Session, contact: Contact) -> int:
     return int(total)
 
 
-def undo_last(session: Session, business: Business, now: datetime | None = None) -> LedgerEntry | None:
-    """Reverse the most recent entry from the last 24 hours that hasn't been reversed yet."""
+def undoable(session: Session, business: Business, now: datetime | None = None,
+             contact: Contact | None = None) -> LedgerEntry | None:
+    """The entry undo_last would reverse (optionally only this customer's): the latest from the last 24 hours that
+    isn't reversed, isn't a credit note row, and isn't a bill that has credit notes."""
     now = now or utcnow()
     reversed_ids = select(LedgerEntry.reverses_id).where(
         LedgerEntry.business_id == business.id, LedgerEntry.reverses_id.is_not(None))
     returned = select(CreditNote.bill_id).where(CreditNote.business_id == business.id)  # goods came back: no undo
-    last = session.scalar(
-        select(LedgerEntry)
-        .where(LedgerEntry.business_id == business.id, LedgerEntry.kind.not_in(("reversal", "return")),
-               or_(LedgerEntry.bill_id.is_(None), LedgerEntry.bill_id.not_in(returned)),
-               LedgerEntry.id.not_in(reversed_ids), LedgerEntry.created_at >= now - UNDO_WINDOW)
-        .order_by(LedgerEntry.id.desc())
-        .limit(1)
-    )
+    q = (select(LedgerEntry)
+         .where(LedgerEntry.business_id == business.id, LedgerEntry.kind.not_in(("reversal", "return")),
+                or_(LedgerEntry.bill_id.is_(None), LedgerEntry.bill_id.not_in(returned)),
+                LedgerEntry.id.not_in(reversed_ids), LedgerEntry.created_at >= now - UNDO_WINDOW))
+    if contact is not None:
+        q = q.where(LedgerEntry.contact_id == contact.id)
+    return session.scalar(q.order_by(LedgerEntry.id.desc()).limit(1))
+
+
+def undo_last(session: Session, business: Business, now: datetime | None = None,
+              contact: Contact | None = None) -> LedgerEntry | None:
+    """Reverse the most recent entry from the last 24 hours that hasn't been reversed yet (only this customer's when
+    contact is given)."""
+    now = now or utcnow()
+    last = undoable(session, business, now, contact)
     if last is None:
         return None
     session.add(LedgerEntry(

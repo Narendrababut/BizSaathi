@@ -8,6 +8,9 @@
   <label for="slang">{{ t('language') }}</label>
   <select id="slang" name="language">{% for code, name in LANGS %}<option value="{{ code }}" {{ 'selected' if v.business.language == code }}>{{ name }}</option>{% endfor %}</select>
   <h2>🧾 {{ t('gst_settings') }}</h2>
+  <label for="sscheme">{{ t('gst_scheme') }}</label>
+  <select id="sscheme" name="gst_scheme">{% for key in ('unregistered', 'regular', 'composition') %}<option value="{{ key }}" {{ 'selected' if scheme == key }}>{{ t('scheme_' + key) }}</option>{% endfor %}</select>
+  <p class="mut small">{{ t('gst_scheme_help') }}</p>
   <label for="slegal">{{ t('legal_name') }}</label><input id="slegal" name="legal_name" value="{{ v.business.legal_name or '' }}" maxlength="120">
   <label for="sgstin">GSTIN</label><input id="sgstin" name="gstin" value="{{ v.business.gstin or '' }}" maxlength="15" placeholder="33ABCDE1234F1Z5">
   <p class="mut small">{{ t('gstin_help') }}</p>

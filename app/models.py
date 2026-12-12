@@ -13,6 +13,7 @@ from sqlalchemy import (
     TypeDecorator,
     UniqueConstraint,
     false,
+    true,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -73,7 +74,10 @@ class Business(Base):
     thanks_on: Mapped[bool] = mapped_column(default=False, server_default=false())  # thank-you + review request
     last_growth_on: Mapped[date | None] = mapped_column(Date)  # daily growth run (festivals, reminders, ...)
     last_weekly_on: Mapped[date | None] = mapped_column(Date)  # weekly "what worked" summary
-    # GST (Settings): with a GSTIN, bills are tax invoices
+    # GST (Settings). gst_scheme: unregistered | regular | composition (None = from the GSTIN: regular if set).
+    # regular = tax invoices + input credit; composition = bills of supply, no GST charged or claimed;
+    # unregistered = plain bills, GST paid on purchases is part of the cost (engines/gst.scheme_of)
+    gst_scheme: Mapped[str | None] = mapped_column(String(12))
     legal_name: Mapped[str | None] = mapped_column(String(120))
     gstin: Mapped[str | None] = mapped_column(String(15))
     state_code: Mapped[str | None] = mapped_column(String(2))  # 33 = Tamil Nadu (from the GSTIN when set)
@@ -158,6 +162,8 @@ class Bill(Base):
     sgst_paise: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     igst_paise: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     round_off_paise: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # numbered GST document type: tax_invoice | bill_of_supply (composition); None = plain bill / older invoice
+    doc_kind: Mapped[str | None] = mapped_column(String(16))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
@@ -301,6 +307,9 @@ class PurchaseBill(Base):
     total_paise: Mapped[int] = mapped_column(BigInteger)
     written_paise: Mapped[int | None] = mapped_column(BigInteger)
     voucher_id: Mapped[int] = mapped_column(ForeignKey("vouchers.id"))
+    # input GST taken as credit (Input CGST/SGST/IGST ledgers). False = the tax is part of the purchase cost:
+    # the shop isn't a regular GST dealer, or the supplier has no GSTIN
+    itc: Mapped[bool] = mapped_column(default=True, server_default=true())
     actor: Mapped[str] = mapped_column(String(40), default="owner")
     cancelled_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

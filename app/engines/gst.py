@@ -28,6 +28,44 @@ HSN_RX = re.compile(r"^[0-9]{4,8}$")
 MAX_RATE_BP = 4000  # 40%
 
 
+SCHEMES = ("unregistered", "regular", "composition")
+B2C_ADDRESS_LIMIT = 5_000_000  # paise: an unregistered buyer's invoice above Rs 50,000 needs their address
+
+
+def scheme_of(business) -> str:
+    """unregistered | regular | composition. Older shops have no scheme saved: a GSTIN means regular."""
+    s = getattr(business, "gst_scheme", None)
+    if s in SCHEMES and (s == "unregistered" or business.gstin):
+        return s
+    return "regular" if business.gstin else "unregistered"
+
+
+def charges_gst(business) -> bool:
+    """Only a regular GST dealer charges GST on its bills (tax invoice)."""
+    return scheme_of(business) == "regular"
+
+
+def numbered_doc(business) -> bool:
+    """Regular dealers issue tax invoices, composition dealers bills of supply: both numbered per FY."""
+    return scheme_of(business) in ("regular", "composition")
+
+
+def claims_itc(business, supplier_gstin: str | None) -> bool:
+    """Input GST is credit only for a regular dealer buying from a registered supplier; otherwise it is cost."""
+    return charges_gst(business) and bool(clean_gstin(supplier_gstin))
+
+
+def invoice_problem(business, lines: list["LineIn"], buyer: dict, total_paise: int) -> str | None:
+    """Rule 46 checks before a tax invoice is made. Returns a web string key, or None if fine."""
+    if not charges_gst(business):
+        return None
+    if buyer.get("gstin") and any(not x.hsn for x in lines):
+        return "hsn_needed"  # B2B invoices need HSN/SAC on every line
+    if not buyer.get("gstin") and total_paise > B2C_ADDRESS_LIMIT and not buyer.get("address"):
+        return "address_needed"
+    return None
+
+
 def _rhu(value: Decimal) -> int:
     return int(value.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 

@@ -46,14 +46,17 @@ def create_invoice(session: Session, business: Business, contact: Contact, lines
     All maths in engines/gst.py. Unpaid bills go to the credit book."""
     at = at or utcnow()
     buyer = {k: v for k, v in (buyer or {}).items() if v} | {"name": contact.name}
-    taxed = bool(business.gstin)
-    pos = place_of_supply(business, buyer) if taxed else None
-    t = gst.compute(lines, bill_discount, intra=(pos == business.state_code), taxed=taxed)
+    taxed = gst.charges_gst(business)
+    numbered = gst.numbered_doc(business)
+    pos = place_of_supply(business, buyer) if numbered else None
+    t = gst.compute(lines, bill_discount, intra=(pos == business.state_code), taxed=taxed,
+                    round_rupee=True if numbered else None)
     bill = Bill(business_id=business.id, contact_id=contact.id, number=_next_number(session, business),
                 items=t.lines, total_paise=t.total, paid=paid, discount_paise=t.discount, taxable_paise=t.taxable,
                 cgst_paise=t.cgst, sgst_paise=t.sgst, igst_paise=t.igst, round_off_paise=t.round_off,
                 buyer=buyer, created_at=at)
-    if taxed:
+    if numbered:
+        bill.doc_kind = "tax_invoice" if taxed else "bill_of_supply"
         fy = gst.fy_of(to_ist(at).date())
         seq = (session.scalar(select(func.count(Bill.id)).where(Bill.business_id == business.id, Bill.fy == fy))
                or 0) + 1
@@ -128,11 +131,12 @@ def render_gst_pdf(business: Business, contact: Contact, bill: Bill, created: da
     taxable value, rate, CGST/SGST or IGST, discount, round-off, total in figures and words, HSN summary."""
     buyer = bill.buyer or {}
     intra = bill.igst_paise == 0
+    supply = bill.doc_kind == "bill_of_supply"  # composition dealer: no GST on the bill (Rule 49)
     pdf = FPDF(format="A4")
     pdf.set_auto_page_break(True, 15)
     pdf.add_page()
     pdf.set_font("Helvetica", "B", 14)
-    pdf.cell(0, 8, "TAX INVOICE", align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 8, "BILL OF SUPPLY" if supply else "TAX INVOICE", align="C", new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "B", 12)
     pdf.cell(0, 7, _latin(business.legal_name or business.name or ""), new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "", 9)
@@ -146,6 +150,11 @@ def render_gst_pdf(business: Business, contact: Contact, bill: Bill, created: da
     pdf.cell(95, 5, _latin(f"Invoice no: {bill.invoice_no}"))
     pdf.cell(0, 5, _latin(f"Date: {when}"), new_x="LMARGIN", new_y="NEXT")
     pdf.cell(0, 5, _latin(f"Place of supply: {gst.STATES.get(pos, '')} ({pos})"), new_x="LMARGIN", new_y="NEXT")
+    if supply:
+        pdf.cell(0, 5, "Composition taxable person, not eligible to collect tax on supplies", new_x="LMARGIN",
+                 new_y="NEXT")
+    else:
+        pdf.cell(0, 5, "Tax payable on reverse charge: No", new_x="LMARGIN", new_y="NEXT")
     pdf.ln(2)
     pdf.set_font("Helvetica", "B", 9)
     pdf.cell(0, 5, "Bill to:", new_x="LMARGIN", new_y="NEXT")
@@ -157,6 +166,9 @@ def render_gst_pdf(business: Business, contact: Contact, bill: Bill, created: da
     pdf.ln(3)
     cols = (("#", 7, "L"), ("Item", 52, "L"), ("HSN", 16, "L"), ("Qty", 15, "R"), ("Rate", 20, "R"),
             ("Disc.", 17, "R"), ("Taxable", 22, "R"), ("GST", 12, "R"), ("Tax", 19, "R"))
+    if supply:
+        cols = (("#", 7, "L"), ("Item", 75, "L"), ("HSN", 20, "L"), ("Qty", 20, "R"), ("Rate", 20, "R"),
+                ("Disc.", 18, "R"), ("Amount", 22, "R"))
     pdf.set_font("Helvetica", "B", 8)
     for head, w, align in cols:
         pdf.cell(w, 6, head, border="B", align=align)
@@ -168,15 +180,16 @@ def render_gst_pdf(business: Business, contact: Contact, bill: Bill, created: da
         row = (str(n), _latin(it["name"])[:32], it.get("hsn") or "", qty, _rs(it["price_paise"]),
                _rs(it.get("discount_paise", 0)) if it.get("discount_paise") else "", _rs(it["taxable_paise"]),
                _bp(it.get("gst_bp", 0)), _rs(tax))
-        for (_, w, align), v in zip(cols, row, strict=True):
+        for (_, w, align), v in zip(cols, row[:len(cols)], strict=True):
             pdf.cell(w, 6, v, align=align)
         pdf.ln()
     pdf.ln(2)
     pdf.set_font("Helvetica", "", 9)
-    rows = [("Taxable value", bill.taxable_paise or 0)]
+    rows = [("Value" if supply else "Taxable value", bill.taxable_paise or 0)]
     if bill.discount_paise:
         rows.insert(0, ("Discount given", bill.discount_paise))
-    rows += [("CGST", bill.cgst_paise), ("SGST", bill.sgst_paise)] if intra else [("IGST", bill.igst_paise)]
+    if not supply:
+        rows += [("CGST", bill.cgst_paise), ("SGST", bill.sgst_paise)] if intra else [("IGST", bill.igst_paise)]
     if bill.round_off_paise:
         rows.append(("Round off", bill.round_off_paise))
     for label, amount in rows:
@@ -188,6 +201,9 @@ def render_gst_pdf(business: Business, contact: Contact, bill: Bill, created: da
     pdf.set_font("Helvetica", "", 9)
     pdf.multi_cell(0, 5, _latin(gst.amount_in_words(bill.total_paise)), new_x="LMARGIN", new_y="NEXT")
     pdf.ln(3)
+    if supply:
+        _pdf_footer(pdf, business, bill)
+        return bytes(pdf.output())
     pdf.set_font("Helvetica", "B", 8)
     hcols = (("HSN/SAC", 30), ("Rate", 20), ("Taxable", 35)) + (
         (("CGST", 30), ("SGST", 30)) if intra else (("IGST", 30),))
@@ -206,6 +222,11 @@ def render_gst_pdf(business: Business, contact: Contact, bill: Bill, created: da
         for (head, w), v in zip(hcols, vals, strict=True):
             pdf.cell(w, 5, v, align="R" if head != "HSN/SAC" else "L")
         pdf.ln()
+    _pdf_footer(pdf, business, bill)
+    return bytes(pdf.output())
+
+
+def _pdf_footer(pdf: FPDF, business: Business, bill: Bill) -> None:
     pdf.ln(4)
     if business.bank_details:
         pdf.multi_cell(0, 5, _latin(f"Bank: {business.bank_details}"), new_x="LMARGIN", new_y="NEXT")
@@ -219,4 +240,3 @@ def render_gst_pdf(business: Business, contact: Contact, bill: Bill, created: da
     pdf.cell(0, 5, "Authorised signatory", align="R", new_x="LMARGIN", new_y="NEXT")
     pdf.set_text_color(130)
     pdf.cell(0, 5, "Computer-generated invoice. Made with BizSaathi.", new_x="LMARGIN", new_y="NEXT")
-    return bytes(pdf.output())

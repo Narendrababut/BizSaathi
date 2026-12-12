@@ -259,6 +259,7 @@ def bill_list(request: Request, v: Viewer = Depends(shop_viewer), db: Session = 
 
 
 def _bill_form(request, v, db, **kw):
+    from app.engines import gst as gst_engine
     from app.engines.gst import STATES
     from app.models import Item
 
@@ -266,7 +267,7 @@ def _bill_form(request, v, db, **kw):
     items = db.scalars(select(Item).where(Item.business_id == v.business.id, Item.active.is_(True))
                        .order_by(Item.name)).all()
     return render(request, "bill_new.html", v, tab="more", contacts=contacts, items=items, states=STATES,
-                  taxed=bool(v.business.gstin), **kw)
+                  taxed=gst_engine.charges_gst(v.business), **kw)
 
 
 @router.get("/bills/new")
@@ -295,6 +296,13 @@ async def bill_create(request: Request, v: Viewer = Depends(shop_post), db: Sess
         if p.buyer.get(key):
             setattr(c, key, p.buyer[key])
     buyer = {k: getattr(c, k) for k in ("company", "gstin", "address", "state_code", "email")}
+    from app.engines import gst
+
+    total = gst.compute(p.lines, p.bill_discount, taxed=gst.charges_gst(v.business)).total
+    problem = gst.invoice_problem(v.business, p.lines, buyer, total)
+    if problem:
+        db.rollback()
+        return _bill_form(request, v, db, error=v.t(problem), **_refill(form))
     paid = bool(form.get("paid"))
     bill = bills.create_invoice(db, v.business, c, p.lines, paid, at=now, bill_discount=p.bill_discount, buyer=buyer)
     label = bill.invoice_no or f"#{bill.number}"
@@ -615,9 +623,9 @@ def plan_topup(counter: str = Form(...), v: Viewer = Depends(owner_post), db: Se
 
 
 def _settings(request, v, **kw):
-    from app.engines.gst import STATES
+    from app.engines.gst import STATES, scheme_of
 
-    return render(request, "settings.html", v, tab="more", states=STATES, **kw)
+    return render(request, "settings.html", v, tab="more", states=STATES, scheme=scheme_of(v.business), **kw)
 
 
 @router.get("/settings")
@@ -630,8 +638,8 @@ def settings_save(request: Request, name: str = Form(""), city: str = Form(""), 
                   language: str = Form("en"), review_url: str = Form(""), auto_remind: str = Form(""),
                   thanks_on: str = Form(""), legal_name: str = Form(""), gstin: str = Form(""),
                   address: str = Form(""), state: str = Form(""), invoice_prefix: str = Form(""),
-                  bank_details: str = Form(""), v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
-                  now: datetime = Depends(get_now)):
+                  bank_details: str = Form(""), gst_scheme: str = Form(""), v: Viewer = Depends(owner_post),
+                  db: Session = Depends(get_session), now: datetime = Depends(get_now)):
     from app.engines import gst
 
     b = v.business
@@ -640,10 +648,13 @@ def settings_save(request: Request, name: str = Form(""), city: str = Form(""), 
         return _settings(request, v, error=v.t("upi_id"))
     if review_url and not REVIEW_RX.match(review_url):
         return _settings(request, v, error=v.t("review_link"))
-    g = gst.clean_gstin(gstin) if gstin.strip() else None
-    if gstin.strip() and g is None:
+    scheme = gst_scheme if gst_scheme in gst.SCHEMES else ("regular" if gstin.strip() else "unregistered")
+    g = gst.clean_gstin(gstin) if gstin.strip() and scheme != "unregistered" else None
+    if scheme != "unregistered" and gstin.strip() and g is None:
         return _settings(request, v, error=v.t("bad_gstin"))
-    b.gstin, b.legal_name = g, legal_name.strip()[:120] or None
+    if scheme != "unregistered" and g is None:
+        return _settings(request, v, error=v.t("gstin_needed"))
+    b.gst_scheme, b.gstin, b.legal_name = scheme, g, legal_name.strip()[:120] or None
     b.state_code = g[:2] if g else (state if state in gst.STATES else None)
     b.address = " ".join(address.split())[:300] or None
     b.invoice_prefix = re.sub(r"[^A-Z0-9]", "", invoice_prefix.upper())[:5] or None

@@ -7,6 +7,9 @@ kept as written_paise: within ₹1 of our exact amount it becomes the round-off;
 Vouchers (append-only, books.post):
 - purchase:   Dr Purchase (taxable), Dr Input CGST/SGST/IGST, Dr/Cr Round Off, Cr Supplier (total)
 - return:     debit_note, every line the other way round (Dr Supplier, Cr Purchase + Input GST)
+- Input GST is credit only for a regular GST dealer buying from a supplier with a GSTIN (gst.claims_itc). Otherwise
+  (unregistered or composition shop, or no supplier GSTIN) the GST is part of the cost: Dr Purchase = taxable + GST,
+  PurchaseBill.itc = False.
 - payment:    Dr Supplier, Cr Cash/Bank
 Stock moves come later with inventory (plan item 4).
 """
@@ -185,9 +188,12 @@ def record(session: Session, business: Business, p: PurchaseIn, actor: str = "ow
         raise PurchaseError("duplicate", doc_no)
     t = w.totals
     sign = 1 if p.kind == "purchase" else -1  # purchase: debits to purchase/GST; return: the other way round
-    lines: list[tuple[Account | int, int]] = [(books.system(session, business, "purchase"), sign * t.taxable)]
+    itc = gst.claims_itc(business, s.gstin)
+    tax = t.cgst + t.sgst + t.igst
+    lines: list[tuple[Account | int, int]] = [(books.system(session, business, "purchase"),
+                                               sign * (t.taxable if itc else t.taxable + tax))]
     for key, amount in (("cgst_in", t.cgst), ("sgst_in", t.sgst), ("igst_in", t.igst)):
-        if amount:
+        if amount and itc:
             lines.append((books.system(session, business, key), sign * amount))
     if t.round_off:
         lines.append((books.system(session, business, "round_off"), sign * t.round_off))
@@ -200,7 +206,8 @@ def record(session: Session, business: Business, p: PurchaseIn, actor: str = "ow
     pb = PurchaseBill(business_id=business.id, supplier_id=s.id, kind=p.kind, doc_no=doc_no, doc_date=p.doc_date,
                       ref_no=clean_doc_no(p.ref_no) or None, lines=t.lines, taxable_paise=t.taxable,
                       cgst_paise=t.cgst, sgst_paise=t.sgst, igst_paise=t.igst, round_off_paise=t.round_off,
-                      total_paise=t.total, written_paise=p.written_paise, voucher_id=voucher.id, actor=actor[:40],
+                      total_paise=t.total, written_paise=p.written_paise, voucher_id=voucher.id, itc=itc,
+                      actor=actor[:40],
                       created_at=at)
     session.add(pb)
     session.flush()

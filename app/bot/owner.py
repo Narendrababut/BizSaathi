@@ -204,7 +204,8 @@ def _describe(x: Ctx, cmd: C.Cmd) -> str:
     if isinstance(cmd, C.Bill):
         items = ", ".join(f"{i.name} {i.qty}×{format_inr(i.price)}" if i.qty != "1"
                           else f"{i.name} {format_inr(i.price)}" for i in cmd.items)
-        total = (gst.compute(_invoice_lines(x, cmd), taxed=bool(x.b.gstin)).total if _is_invoice(x, cmd)
+        total = (gst.compute(_invoice_lines(x, cmd), taxed=gst.charges_gst(x.b),
+                             round_rupee=True if gst.numbered_doc(x.b) else None).total if _is_invoice(x, cmd)
                  else sum(line_total(i.qty, i.price) for i in cmd.items))
         paid = f" ({x.t('bill_paid')})" if cmd.paid else ""
         return x.t("desc_bill", name=cmd.name, items=items, amount=format_inr(total), paid=paid)

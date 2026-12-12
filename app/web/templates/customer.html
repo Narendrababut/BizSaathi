@@ -23,6 +23,7 @@
     <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="payment">
     <h2 class="pd">✔ {{ t('got_payment') }}</h2>
     <input name="amount" inputmode="decimal" placeholder="{{ t('amount') }}" aria-label="{{ t('amount') }}" required>
+    <select name="via" aria-label="{{ t('pur_via') }}">{% for key in ('cash', 'upi', 'bank') %}<option value="{{ key }}">{{ t('pay_' + key) }}</option>{% endfor %}</select>
     <input name="note" placeholder="{{ t('note') }}" aria-label="{{ t('note') }}" maxlength="200">
     <button class="block" data-confirm="{{ t('got_payment') }}?">{{ t('save') }}</button>
   </form>

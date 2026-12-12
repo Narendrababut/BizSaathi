@@ -34,7 +34,10 @@
   </table></div>
   <p class="mut small">{{ t('items_help_gst') if taxed else t('items_help') }}</p>
   <label for="bill_disc">{{ t('bill_discount') }}</label><input id="bill_disc" name="bill_disc" inputmode="decimal" value="{{ bill_disc or '' }}" placeholder="0">
-  <label class="check"><input type="checkbox" name="paid" value="1" {{ 'checked' if paid }}><span>{{ t('paid_now') }}</span></label>
+  <label for="bdate">{{ t('bill_date') }}</label><input id="bdate" name="bill_date" type="date" value="{{ bill_date or today }}" max="{{ today }}">
+  <label for="bpay">{{ t('pay_mode') }}</label>
+  <select id="bpay" name="pay">{% for key in ('credit', 'cash', 'upi', 'bank') %}<option value="{{ key }}" {{ 'selected' if (pay or ('cash' if paid else 'credit')) == key }}>{{ t('pay_' + key) }}</option>{% endfor %}</select>
+  <label for="bpaid">{{ t('paid_amount') }}</label><input id="bpaid" name="paid_amount" inputmode="decimal" value="{{ paid_amount or '' }}">
   <label class="check"><input type="checkbox" name="send" value="1" checked><span>WhatsApp ✔</span></label>
   <button class="block">{{ t('make_bill') }}</button>
 </form>

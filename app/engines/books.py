@@ -358,7 +358,8 @@ def on_bill(session: Session, business: Business, contact: Contact, bill: Bill, 
     """Sales voucher for a bill: Dr customer (unpaid) or Cash (paid); Cr Sales (taxable), output GST, round off."""
     if not is_on(business) or bill.total_paise <= 0:
         return None
-    debit = system(session, business, "cash") if bill.paid else party(session, business, contact)
+    money = "bank" if bill.paid_via in ("upi", "bank") else "cash"
+    debit = system(session, business, money) if bill.paid else party(session, business, contact)
     taxable = bill.taxable_paise if bill.taxable_paise is not None else bill.total_paise
     lines: list[tuple[Account | int, int]] = [(debit, bill.total_paise), (system(session, business, "sales"),
                                                                           -taxable)]

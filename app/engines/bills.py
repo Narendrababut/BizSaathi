@@ -1,6 +1,6 @@
 """Bills: totals in plain code (money.py), PDF via fpdf2. Built-in PDF fonts lack '₹', so PDFs print 'Rs.'."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from fpdf import FPDF
 from sqlalchemy import func, select
@@ -40,10 +40,41 @@ def place_of_supply(business: Business, buyer: dict) -> str | None:
     return (g[:2] if g else None) or buyer.get("state_code") or business.state_code
 
 
+PAY_MODES = ("cash", "upi", "bank")
+
+
+def bill_time(day, now: datetime) -> datetime:
+    """The moment a bill dated `day` (IST) is recorded: now for today, else noon IST of that day."""
+    from datetime import time
+
+    from app.dates import IST
+
+    if day == to_ist(now).date():
+        return now
+    return datetime.combine(day, time(12, 0), IST).astimezone(now.tzinfo)
+
+
+def date_problem(day, now: datetime) -> str | None:
+    """Bills may be dated back to the 1st of last month (GST returns for older months are usually filed), never
+    in the future."""
+    today = to_ist(now).date()
+    first_last_month = (today.replace(day=1) - timedelta(days=1)).replace(day=1)
+    if day > today or day < first_last_month:
+        return "bad_bill_date"
+    return None
+
+
+def books_via(mode: str | None) -> str:
+    """Where the money lands in the books: UPI and bank transfers go to Bank, cash to Cash."""
+    return "bank" if mode in ("upi", "bank") else "cash"
+
+
 def create_invoice(session: Session, business: Business, contact: Contact, lines: list[gst.LineIn], paid: bool,
-                   at: datetime | None = None, bill_discount: int = 0, buyer: dict | None = None) -> Bill:
+                   at: datetime | None = None, bill_discount: int = 0, buyer: dict | None = None,
+                   via: str = "cash", paid_now: int = 0) -> Bill:
     """Bill with discounts; a GST tax invoice (CGST+SGST or IGST, FY invoice number) when the shop has a GSTIN.
-    All maths in engines/gst.py. Unpaid bills go to the credit book."""
+    All maths in engines/gst.py. paid = paid in full now (via cash | upi | bank). Otherwise the bill goes to the
+    credit book, and paid_now (part-payment at the counter) is recorded straight after as a payment."""
     at = at or utcnow()
     buyer = {k: v for k, v in (buyer or {}).items() if v} | {"name": contact.name}
     taxed = gst.charges_gst(business)
@@ -54,7 +85,7 @@ def create_invoice(session: Session, business: Business, contact: Contact, lines
     bill = Bill(business_id=business.id, contact_id=contact.id, number=_next_number(session, business),
                 items=t.lines, total_paise=t.total, paid=paid, discount_paise=t.discount, taxable_paise=t.taxable,
                 cgst_paise=t.cgst, sgst_paise=t.sgst, igst_paise=t.igst, round_off_paise=t.round_off,
-                buyer=buyer, created_at=at)
+                buyer=buyer, created_at=at, paid_via=(via if via in PAY_MODES else "cash") if paid else None)
     if numbered:
         bill.doc_kind = "tax_invoice" if taxed else "bill_of_supply"
         fy = gst.fy_of(to_ist(at).date())
@@ -68,6 +99,11 @@ def create_invoice(session: Session, business: Business, contact: Contact, lines
     if not paid and bill.total_paise > 0:
         note = f"Invoice {bill.invoice_no}" if bill.invoice_no else f"Bill #{bill.number}"
         credit.add_entry(session, business, contact, "credit", bill.total_paise, note, bill_id=bill.id, at=at)
+        part = min(max(paid_now, 0), bill.total_paise)
+        if part:
+            bill.paid_now_paise, bill.paid_via = part, via if via in PAY_MODES else "cash"
+            credit.add_entry(session, business, contact, "payment", part, f"Paid at billing ({note}, {bill.paid_via})",
+                             at=at, via=books_via(via))
     return bill
 
 
@@ -114,6 +150,8 @@ def render_pdf(business: Business, contact: Contact, bill: Bill, created: dateti
     pdf.ln(12)
     pdf.set_font("Helvetica", "", 9)
     status = "PAID" if bill.paid else "Added to your account (unpaid)"
+    if bill.paid_now_paise:
+        status = f"Paid {_rs(bill.paid_now_paise)}, balance {_rs(bill.total_paise - bill.paid_now_paise)} due"
     pdf.cell(0, 5, status, new_x="LMARGIN", new_y="NEXT")
     if business.upi_vpa and not bill.paid:
         pdf.cell(0, 5, _latin(f"Pay by UPI: {business.upi_vpa}"), new_x="LMARGIN", new_y="NEXT")
@@ -314,7 +352,10 @@ def _pdf_footer(pdf: FPDF, business: Business, bill: Bill) -> None:
         pdf.multi_cell(0, 5, _latin(f"Bank: {business.bank_details}"), new_x="LMARGIN", new_y="NEXT")
     if business.upi_vpa and not bill.paid:
         pdf.cell(0, 5, _latin(f"Pay by UPI: {business.upi_vpa}"), new_x="LMARGIN", new_y="NEXT")
-    pdf.cell(0, 5, "PAID" if bill.paid else "Payment due", new_x="LMARGIN", new_y="NEXT")
+    status = "PAID" if bill.paid else "Payment due"
+    if bill.paid_now_paise:
+        status = f"Paid {_rs(bill.paid_now_paise)}, balance {_rs(bill.total_paise - bill.paid_now_paise)} due"
+    pdf.cell(0, 5, status, new_x="LMARGIN", new_y="NEXT")
     pdf.ln(6)
     pdf.cell(0, 5, _latin(f"For {business.legal_name or business.name or ''}"), align="R", new_x="LMARGIN",
              new_y="NEXT")

@@ -25,7 +25,7 @@ from app.dates import IST, ist_today, to_ist
 from app.db import get_session
 from app.engines import bills, credit, growth, leads, ocr, purchases
 from app.i18n import SUPPORTED
-from app.models import Bill, Contact, Lead, LedgerEntry, PaymentPromise, StaffUser, WebSession
+from app.models import Bill, Contact, Lead, LedgerEntry, PaymentPromise, StaffUser, WebSession, utcnow
 from app.money import format_inr, parse_amount
 from app.web.deps import Viewer, audit, back, csrf_ok, get_now, owner_viewer, render, shop_viewer
 from app.whatsapp.webhook import get_wa_client
@@ -182,13 +182,16 @@ def customer(request: Request, contact_id: int, v: Viewer = Depends(shop_viewer)
 
 @router.post("/customers/{contact_id}/entry")
 def customer_entry(contact_id: int, kind: str = Form(...), amount: str = Form(...), note: str = Form(""),
-                   v: Viewer = Depends(shop_post), db: Session = Depends(get_session),
+                   via: str = Form("cash"), v: Viewer = Depends(shop_post), db: Session = Depends(get_session),
                    now: datetime = Depends(get_now)):
     c = _contact(db, v, contact_id)
     paise = parse_amount(amount)
     if kind not in ("credit", "payment") or not paise:
         raise back(f"/app/customers/{c.id}", v.t("bad_amount"))
-    credit.add_entry(db, v.business, c, kind, paise, note.strip()[:200] or None, at=now, actor=v.actor)
+    via = via if via in bills.PAY_MODES else "cash"
+    text = note.strip()[:200] or (via.upper() if kind == "payment" and via != "cash" else None)
+    credit.add_entry(db, v.business, c, kind, paise, text, at=now, actor=v.actor,
+                     via=bills.books_via(via) if kind == "payment" else "cash")
     audit(db, v, f"ledger_{kind}", f"{c.name} {format_inr(paise)}", now)
     db.commit()
     raise back(f"/app/customers/{c.id}", v.t("entry_added", bal=format_inr(credit.balance(db, c))))
@@ -267,13 +270,14 @@ def _bill_form(request, v, db, **kw):
     items = db.scalars(select(Item).where(Item.business_id == v.business.id, Item.active.is_(True))
                        .order_by(Item.name)).all()
     return render(request, "bill_new.html", v, tab="more", contacts=contacts, items=items, states=STATES,
+                  today=to_ist(kw.pop("now", None) or utcnow()).date().isoformat(),
                   taxed=gst_engine.charges_gst(v.business), **kw)
 
 
 @router.get("/bills/new")
 def bill_new(request: Request, contact: int | None = None, v: Viewer = Depends(shop_viewer),
-             db: Session = Depends(get_session)):
-    return _bill_form(request, v, db, selected=contact)
+             db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    return _bill_form(request, v, db, selected=contact, now=now)
 
 
 @router.post("/bills/new")
@@ -284,27 +288,49 @@ async def bill_create(request: Request, v: Viewer = Depends(shop_post), db: Sess
     form = await request.form()
     p = billform.parse(form, db, v.business)
     if p.error:
-        return _bill_form(request, v, db, error=v.t(p.error), **_refill(form))
+        return _bill_form(request, v, db, now=now, error=v.t(p.error), **_refill(form))
     contact_id, new_name = str(form.get("contact_id", "")), str(form.get("new_name", "")).strip()
     if contact_id.isdigit():
         c = _contact(db, v, int(contact_id))
     elif new_name and not any(ch.isdigit() for ch in new_name):
         c = credit.create_contact(db, v.business, new_name)
     else:
-        return _bill_form(request, v, db, error=v.t("customer"), **_refill(form))
+        return _bill_form(request, v, db, now=now, error=v.t("customer"), **_refill(form))
     for key in ("company", "gstin", "address", "state_code", "email"):  # remember the customer's details
         if p.buyer.get(key):
             setattr(c, key, p.buyer[key])
     buyer = {k: getattr(c, k) for k in ("company", "gstin", "address", "state_code", "email")}
     from app.engines import gst
 
-    total = gst.compute(p.lines, p.bill_discount, taxed=gst.charges_gst(v.business)).total
+    total = gst.compute(p.lines, p.bill_discount, taxed=gst.charges_gst(v.business),
+                        round_rupee=True if gst.numbered_doc(v.business) else None).total
     problem = gst.invoice_problem(v.business, p.lines, buyer, total)
+    day, at = to_ist(now).date(), now
+    raw_day = str(form.get("bill_date", "")).strip()
+    if raw_day:
+        try:
+            day = date.fromisoformat(raw_day)
+        except ValueError:
+            problem = problem or "bad_bill_date"
+        else:
+            problem = problem or bills.date_problem(day, now)
+            at = bills.bill_time(day, now)
+    mode = str(form.get("pay", "")) or ("cash" if form.get("paid") else "credit")
+    paid, paid_now = False, 0
+    if mode in bills.PAY_MODES:
+        raw_amt = str(form.get("paid_amount", "")).strip()
+        amt = parse_amount(raw_amt) if raw_amt else total
+        if amt is None:
+            problem = problem or "bad_amount"
+        elif amt >= total:
+            paid = True
+        else:
+            paid_now = amt
     if problem:
         db.rollback()
-        return _bill_form(request, v, db, error=v.t(problem), **_refill(form))
-    paid = bool(form.get("paid"))
-    bill = bills.create_invoice(db, v.business, c, p.lines, paid, at=now, bill_discount=p.bill_discount, buyer=buyer)
+        return _bill_form(request, v, db, now=now, error=v.t(problem), **_refill(form))
+    bill = bills.create_invoice(db, v.business, c, p.lines, paid, at=at, bill_discount=p.bill_discount, buyer=buyer,
+                                via=mode if mode in bills.PAY_MODES else "cash", paid_now=paid_now)
     label = bill.invoice_no or f"#{bill.number}"
     msg = v.t("bill_made", n=label, total=format_inr(bill.total_paise))
     if form.get("send"):
@@ -331,7 +357,9 @@ def _refill(form) -> dict:
     rows = [{"name": r["item"], **r} for r in rows if r["item"]]
     buyer = {k: str(form.get(f"b_{k}", "")) for k in ("company", "gstin", "address", "state", "email")}
     return {"rows": rows, "buyer": buyer, "new_name": str(form.get("new_name", "")),
-            "bill_disc": str(form.get("bill_disc", "")), "paid": bool(form.get("paid"))}
+            "bill_disc": str(form.get("bill_disc", "")), "paid": bool(form.get("paid")),
+            "pay": str(form.get("pay", "")), "paid_amount": str(form.get("paid_amount", "")),
+            "bill_date": str(form.get("bill_date", ""))}
 
 
 def get_bill_ai():

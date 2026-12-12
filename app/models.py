@@ -164,6 +164,8 @@ class Bill(Base):
     round_off_paise: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # numbered GST document type: tax_invoice | bill_of_supply (composition); None = plain bill / older invoice
     doc_kind: Mapped[str | None] = mapped_column(String(16))
+    paid_via: Mapped[str | None] = mapped_column(String(8))  # cash | upi | bank: how the money came at billing
+    paid_now_paise: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # part-paid at billing
     cancelled_at: Mapped[datetime | None] = mapped_column(UTCDateTime)  # engines/returns.cancel_bill (or undo)
     cancel_reason: Mapped[str | None] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

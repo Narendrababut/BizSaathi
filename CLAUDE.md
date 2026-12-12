@@ -79,6 +79,9 @@ only the files the task needs.
 - `app/ai/claude.py` — ClaudeAI: `interpret()` (structured output intent) and `support()` (tool loop); `get_ai()`
 - `app/ai/intent.py` — AI intent -> Cmd, re-parsing amounts/dates with our own code (AI never computes them)
 - `app/ai/stt.py` — Sarvam speech-to-text; `get_stt()`
+- `app/ai/bill_photo.py` — bill photo -> Draft (AI copies kind/party/lines/written total; code parses + adds up;
+  total_differs/skipped warnings). WhatsApp: owner._bill_photo -> same Yes/No as a typed bill (caption = name);
+  web: /app/bills/photo -> prefilled New bill form. kind=purchase is refused until purchases exist (item 8)
 - `app/support/agent.py` — support agent: help library in system prompt, tools scoped to the business, tickets,
   ratings; `app/support/help/*.md` — help library (add articles here)
 - `app/whatsapp/` — client (dry-run without token), signature check, webhook
@@ -170,6 +173,10 @@ only the files the task needs.
   StaffUser.user_id, WebSession.user_id; migration 2f7ce97b6cb8). Login = mobile/email + password, SMS/email codes,
   Google; WhatsApp code login removed (template login_code no longer used). WhatsApp-started shops get their web
   account via "Forgot password?" with the same mobile. Not tried live: MSG91, SMTP, Google. 237 tests pass.
+- 2026-12-12: Bill from photo (founder request): WhatsApp image + web upload, sales bills only; supplier bills
+  recognised and refused until purchases/stock exist (then item 8 posts them as draft purchases). Uses AI_MODEL
+  (vision), 1 AI unit per photo. NOT TRIED LIVE (no Claude credentials here): run on real bill photos before launch.
+  246 tests pass.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).
@@ -228,6 +235,7 @@ Phase 2 — RFQ, purchases, documents
    (to several suppliers → compare replies → purchase order → purchase voucher on receipt).
 8. [ ] Documents: upload/photo, stored in DigitalOcean Spaces (private, signed URLs), linked to party/voucher,
    search, expiry reminders; AI reads supplier bills into a DRAFT purchase voucher (code recomputes totals).
+   Reuse app/ai/bill_photo.py (kind=purchase already detected; extend the schema with GSTIN, HSN, tax lines).
 
 Phase 3 — customers, new business, channels
 9. [ ] Customer 360 (contacts, quotes, invoices, payments, chats, documents, segments); reuse growth engines.

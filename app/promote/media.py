@@ -45,16 +45,16 @@ def _wrap(draw: ImageDraw.ImageDraw, text: str, size: int, width: int, max_lines
         size -= 4
 
 
-def clean_photo(data: bytes) -> bytes | None:
+def clean_photo(data: bytes, max_bytes: int = MAX_PHOTO_BYTES, side: int = 1600) -> bytes | None:
     """Re-encode an uploaded photo (drops EXIF/location data, limits size). None if it isn't a usable image."""
-    if not data or len(data) > MAX_PHOTO_BYTES:
+    if not data or len(data) > max_bytes:
         return None
     try:
         with Image.open(io.BytesIO(data)) as im:
             if im.format not in ("JPEG", "PNG", "WEBP"):
                 return None
             im = ImageOps.exif_transpose(im).convert("RGB")
-            im.thumbnail((1600, 1600))
+            im.thumbnail((side, side))
             out = io.BytesIO()
             im.save(out, "JPEG", quality=85)
             return out.getvalue()

@@ -60,7 +60,7 @@ def handle(session: Session, ob: Outbox, business: Business, inbound, now: datet
         _add_cards(x, inbound.contacts)
         return
     if inbound.kind == "image":
-        x.say(x.t("photo_soon"))
+        _bill_photo(x, inbound)
         return
     if inbound.kind != "text" or not inbound.text.strip():
         x.say(x.t("didnt_get"))
@@ -72,6 +72,51 @@ def handle(session: Session, ob: Outbox, business: Business, inbound, now: datet
         _ask_ai(x, inbound.text, from_voice)
         return
     _run(x, cmd, confirm=from_voice)
+
+
+def _bill_photo(x: Ctx, inbound) -> None:
+    """Photo of a bill -> the same Yes/No confirmation as a typed bill. The AI copies, our code adds up."""
+    from app.ai import bill_photo
+    from app.promote.media import clean_photo
+
+    if x.ai is None or not inbound.media_id:
+        x.say(x.t("photo_soon"))
+        return
+    if not plans.consume(x.session, x.b, "ai", x.now)[0]:
+        x.say(x.t("ai_limit"))
+        return
+    try:
+        data, _ = x.ob.sender.download_media(inbound.media_id)
+        image = clean_photo(data, max_bytes=BILL_PHOTO_BYTES, side=2000)
+        raw = x.ai.read_bill(image, x.b.name or "", meter=plans.meter_for(x.session, x.b, x.now)) if image else None
+    except AIError:
+        raw = None
+    except Exception:  # noqa: BLE001 - download failures etc.: ask for a clearer photo
+        log.exception("bill photo for business %s failed", x.b.id)
+        raw = None
+    d = bill_photo.to_draft(raw) if raw else None
+    if d is None or d.kind == "not_a_bill" or not d.items:
+        x.say(x.t("bill_photo_unreadable"))
+        return
+    if d.kind == "purchase":
+        x.say(x.t("bill_photo_purchase_soon", name=d.party or "?"))
+        return
+    name = inbound.text or d.party
+    if not name or any(ch.isdigit() for ch in name):
+        x.say(x.t("bill_photo_no_name"))
+        return
+    notes = []
+    if d.total_differs:
+        notes.append(x.t("bill_photo_total_diff", written=format_inr(d.written_paise), ours=format_inr(d.total_paise)))
+    if d.skipped:
+        notes.append(x.t("bill_photo_skipped", n=d.skipped))
+    if notes:
+        x.say("\n".join(notes))
+    cmd = C.Bill(name, items=[C.BillItem(i["name"], i["qty"], i["price"]) for i in d.items], paid=d.paid)
+    _run(x, cmd, confirm=True)
+
+
+BILL_PHOTO_BYTES = 12 * 1024 * 1024
 
 
 def _needs_ai(x: Ctx, cmd: C.Cmd) -> bool:

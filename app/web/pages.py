@@ -7,11 +7,14 @@ import re
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.ai import bill_photo
+from app.ai.claude import AIError
+from app.ai.claude import get_ai as _get_ai
 from app.billing import plans
 from app.billing import service as billing
 from app.billing.costs import WA_PAISE
@@ -255,7 +258,7 @@ async def bill_create(request: Request, v: Viewer = Depends(shop_post), db: Sess
                       now: datetime = Depends(get_now), wa=Depends(get_wa_client)):
     form = await request.form()
     items = []
-    for i in range(10):
+    for i in range(bill_photo.MAX_LINES):
         name = str(form.get(f"item{i}", "")).strip()[:80]
         rate = parse_amount(str(form.get(f"rate{i}", "")))
         qty_raw = str(form.get(f"qty{i}", "") or "1").strip()
@@ -292,6 +295,65 @@ async def bill_create(request: Request, v: Viewer = Depends(shop_post), db: Sess
     audit(db, v, "bill", f"#{bill.number} {c.name} {format_inr(bill.total_paise)}", now)
     db.commit()
     raise back(f"/app/customers/{c.id}", msg)
+
+
+def get_bill_ai():
+    """Overridden in tests."""
+    return _get_ai()
+
+
+def _rupees(paise: int) -> str:
+    return f"{paise // 100}" if paise % 100 == 0 else f"{paise // 100}.{paise % 100:02d}"
+
+
+@router.get("/bills/photo")
+def bill_photo_form(request: Request, v: Viewer = Depends(shop_viewer), ai=Depends(get_bill_ai)):
+    return render(request, "bill_photo.html", v, tab="more", ai_on=ai is not None)
+
+
+@router.post("/bills/photo")
+async def bill_photo_read(request: Request, photo: UploadFile | None = File(None), v: Viewer = Depends(shop_post),
+                          db: Session = Depends(get_session), now: datetime = Depends(get_now),
+                          ai=Depends(get_bill_ai)):
+    """Read a bill photo into the normal New bill form. Nothing is saved until the owner taps Make bill."""
+    from app.promote.media import clean_photo
+
+    if ai is None:
+        raise back("/app/bills/photo", v.t("photo_off"))
+    image = None
+    if photo is not None and photo.filename:
+        image = clean_photo(await photo.read(BILL_PHOTO_BYTES + 1), max_bytes=BILL_PHOTO_BYTES, side=2000)
+    if image is None:
+        raise back("/app/bills/photo", v.t("bad_bill_photo"))
+    if not plans.consume(db, v.business, "ai", now)[0]:
+        db.commit()
+        raise back("/app/bills/photo", v.t("photo_limit"))
+    try:
+        raw = ai.read_bill(image, v.business.name or "", meter=plans.meter_for(db, v.business, now))
+    except AIError:
+        raw = None
+    db.commit()  # keep the usage count and cost
+    d = bill_photo.to_draft(raw) if raw else None
+    if d is None or d.kind == "not_a_bill" or not d.items:
+        raise back("/app/bills/photo", v.t("photo_unreadable"))
+    if d.kind == "purchase":
+        raise back("/app/bills/photo", v.t("photo_purchase_soon", name=d.party or "?"))
+    notes = [v.t("photo_read")]
+    if d.total_differs:
+        notes.append(v.t("photo_total_diff", written=format_inr(d.written_paise), ours=format_inr(d.total_paise)))
+    if d.skipped:
+        notes.append(v.t("photo_skipped", n=d.skipped))
+    selected, new_name = None, ""
+    if d.party:
+        res = credit.resolve_contact(db, v.business, d.party)
+        selected, new_name = (res.contact.id, "") if res.status == "found" else (None, d.party)
+    rows = [{"name": i["name"], "qty": i["qty"], "rate": _rupees(i["price"])} for i in d.items]
+    audit(db, v, "bill_photo", f"{len(rows)} lines read", now)
+    db.commit()
+    return _bill_form(request, v, db, selected=selected, new_name=new_name, rows=rows, paid=d.paid, notes=notes)
+
+
+BILL_PHOTO_BYTES = 12 * 1024 * 1024
 
 
 @router.get("/bills/{bill_id}.pdf")

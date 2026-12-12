@@ -52,6 +52,9 @@ class Inbound:
         if kind == "button":  # quick reply on a template
             b = msg.get("button", {})
             return cls(wa_id, kind, b.get("text", ""), b.get("payload"))
+        if kind == "image":  # caption = the customer's name, if the owner typed one
+            img = msg.get("image") or {}
+            return cls(wa_id, "image", (img.get("caption") or "").strip()[:80], media_id=img.get("id"))
         if kind in ("audio", "voice"):
             return cls(wa_id, "audio", media_id=(msg.get(kind) or {}).get("id"))
         if kind == "contacts":

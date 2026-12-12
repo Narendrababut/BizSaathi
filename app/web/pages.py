@@ -579,6 +579,50 @@ def credit_note_pdf(cn_id: int, v: Viewer = Depends(shop_viewer), db: Session = 
                     headers={"Content-Disposition": f'inline; filename="{cn.number.replace("/", "-")}.pdf"'})
 
 
+# ---------------- GST returns data ----------------
+
+def _month(month: str, now: datetime) -> str:
+    from app.engines import gst_reports
+
+    if month:
+        try:
+            gst_reports.month_range(month)
+            return month
+        except (ValueError, TypeError):
+            pass
+    return to_ist(now).strftime("%Y-%m")
+
+
+@router.get("/gst")
+def gst_page(request: Request, month: str = "", v: Viewer = Depends(owner_viewer),
+             db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    from app.engines import gst_reports
+
+    month = _month(month, now)
+    rep = gst_reports.report(db, v.business, month)
+    return render(request, "gst.html", v, tab="more", rep=rep, month=month)
+
+
+@router.get("/gst/{month}.{ext}")
+def gst_download(month: str, ext: str, v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session),
+                 now: datetime = Depends(get_now)):
+    from app.engines import gst_reports
+
+    if ext not in ("xlsx", "json"):
+        raise HTTPException(404, v.t("not_found"))
+    month = _month(month, now)
+    rep = gst_reports.report(db, v.business, month)
+    audit(db, v, "gst_download", f"{month}.{ext}", now)
+    db.commit()
+    name = f"bizsaathi-gst-{month}.{ext}"
+    if ext == "json":
+        return Response(gst_reports.to_json(rep), media_type="application/json",
+                        headers={"Content-Disposition": f'attachment; filename="{name}"'})
+    return Response(gst_reports.to_xlsx(rep),
+                    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
 # ---------------- price list ----------------
 
 @router.get("/pricelist")
@@ -842,10 +886,47 @@ def export(v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session)
     for e in db.scalars(select(LedgerEntry).where(LedgerEntry.business_id == v.business.id).order_by(LedgerEntry.id)):
         w.writerow([e.id, to_ist(e.created_at).strftime("%Y-%m-%d %H:%M"), _safe(names.get(e.contact_id, "")),
                     e.kind, f"{e.amount_paise / 100:.2f}", _safe(e.note or ""), e.reverses_id or ""])
+    w.writerow([])
+    w.writerow(["bills"])
+    w.writerow(["id", "date_ist", "number", "kind", "customer", "buyer_gstin", "taxable_rupees", "igst", "cgst",
+                "sgst", "total_rupees", "paid", "paid_via", "cancelled"])
+    for bl in db.scalars(select(Bill).where(Bill.business_id == v.business.id).order_by(Bill.id)):
+        w.writerow([bl.id, to_ist(bl.created_at).strftime("%Y-%m-%d"), bl.invoice_no or f"#{bl.number}",
+                    bl.doc_kind or ("tax_invoice" if bl.invoice_no else "bill"), _safe(names.get(bl.contact_id, "")),
+                    (bl.buyer or {}).get("gstin") or "", _csv_rs(bl.taxable_paise if bl.taxable_paise is not None
+                                                                  else bl.total_paise),
+                    _csv_rs(bl.igst_paise), _csv_rs(bl.cgst_paise), _csv_rs(bl.sgst_paise), _csv_rs(bl.total_paise),
+                    bl.paid, bl.paid_via or "", bool(bl.cancelled_at)])
+    from app.models import CreditNote, PurchaseBill, Supplier
+    w.writerow([])
+    w.writerow(["credit_notes"])
+    w.writerow(["id", "date_ist", "number", "bill_id", "customer", "taxable_rupees", "igst", "cgst", "sgst",
+                "total_rupees", "refund", "reason"])
+    for cn in db.scalars(select(CreditNote).where(CreditNote.business_id == v.business.id).order_by(CreditNote.id)):
+        w.writerow([cn.id, to_ist(cn.created_at).strftime("%Y-%m-%d"), cn.number, cn.bill_id,
+                    _safe(names.get(cn.contact_id, "")), _csv_rs(cn.taxable_paise), _csv_rs(cn.igst_paise),
+                    _csv_rs(cn.cgst_paise), _csv_rs(cn.sgst_paise), _csv_rs(cn.total_paise), cn.refund,
+                    _safe(cn.reason or "")])
+    suppliers = {s.id: s for s in db.scalars(select(Supplier).where(Supplier.business_id == v.business.id))}
+    w.writerow([])
+    w.writerow(["purchases"])
+    w.writerow(["id", "doc_date", "doc_no", "kind", "supplier", "supplier_gstin", "taxable_rupees", "igst", "cgst",
+                "sgst", "total_rupees", "input_credit", "cancelled"])
+    for pb in db.scalars(select(PurchaseBill).where(PurchaseBill.business_id == v.business.id)
+                         .order_by(PurchaseBill.id)):
+        sup = suppliers.get(pb.supplier_id)
+        w.writerow([pb.id, pb.doc_date.isoformat(), _safe(pb.doc_no), pb.kind, _safe(sup.name if sup else ""),
+                    (sup.gstin if sup else "") or "", _csv_rs(pb.taxable_paise), _csv_rs(pb.igst_paise),
+                    _csv_rs(pb.cgst_paise), _csv_rs(pb.sgst_paise), _csv_rs(pb.total_paise), pb.itc,
+                    bool(pb.cancelled_at)])
     audit(db, v, "export", "", now)
     db.commit()
     return Response(out.getvalue(), media_type="text/csv",
                     headers={"Content-Disposition": 'attachment; filename="bizsaathi-export.csv"'})
+
+
+def _csv_rs(paise: int | None) -> str:
+    return f"{(paise or 0) / 100:.2f}"
 
 
 def _safe(value: str) -> str:

@@ -743,6 +743,19 @@ W: dict[str, dict[str, str]] = {
     "paid_amount": {"en": "Amount paid now (empty = full bill)", "hi": "अभी दी गई राशि (ख़ाली = पूरा बिल)", "ta": "இப்போது செலுத்திய தொகை (காலி = முழு பில்)", "te": "ఇప్పుడు చెల్లించిన మొత్తం (ఖాళీ = పూర్తి బిల్లు)"},
     "bill_date": {"en": "Bill date", "hi": "बिल की तारीख़", "ta": "பில் தேதி", "te": "బిల్లు తేదీ"},
     "bad_bill_date": {"en": "The bill date can't be in the future or before the 1st of last month.", "hi": "बिल की तारीख़ आगे की या पिछले महीने की 1 तारीख़ से पहले की नहीं हो सकती।", "ta": "பில் தேதி எதிர்காலத்திலோ கடந்த மாதம் 1-ஆம் தேதிக்கு முன்போ இருக்க முடியாது.", "te": "బిల్లు తేదీ భవిష్యత్తులో లేదా గత నెల 1వ తేదీకి ముందు ఉండకూడదు."},
+    # GST returns data (engines/gst_reports.py)
+    "gst_title": {"en": "GST returns", "hi": "GST रिटर्न", "ta": "GST ரிட்டர்ன்", "te": "GST రిటర్న్‌లు"},
+    "gst_help": {"en": "Numbers from your bills and purchases for the month. Download the Excel file for your CA. BizSaathi doesn't file returns.", "hi": "महीने के बिलों और ख़रीद से बने आँकड़े। अपने CA के लिए Excel फ़ाइल डाउनलोड करें। BizSaathi रिटर्न फ़ाइल नहीं करता।", "ta": "மாதத்தின் பில்கள் மற்றும் கொள்முதலில் இருந்து எண்கள். உங்கள் CA-க்கு Excel கோப்பைப் பதிவிறக்கவும். BizSaathi ரிட்டர்ன் தாக்கல் செய்யாது.", "te": "నెల బిల్లులు మరియు కొనుగోళ్ల నుండి సంఖ్యలు. మీ CA కోసం Excel ఫైల్ డౌన్‌లోడ్ చేయండి. BizSaathi రిటర్న్‌లు ఫైల్ చేయదు."},
+    "gst_month": {"en": "Month", "hi": "महीना", "ta": "மாதம்", "te": "నెల"},
+    "gst_show": {"en": "Show", "hi": "दिखाएँ", "ta": "காட்டு", "te": "చూపించు"},
+    "gst_download_xlsx": {"en": "Download Excel for CA", "hi": "CA के लिए Excel डाउनलोड", "ta": "CA-க்கு Excel பதிவிறக்கு", "te": "CA కోసం Excel డౌన్‌లోడ్"},
+    "gst_outward": {"en": "Sales (taxable)", "hi": "बिक्री (कर योग्य)", "ta": "விற்பனை (வரிக்குட்பட்டது)", "te": "అమ్మకాలు (పన్ను విధించదగినవి)"},
+    "gst_itc": {"en": "Input credit on purchases", "hi": "ख़रीद पर इनपुट क्रेडिट", "ta": "கொள்முதலில் உள்ளீட்டு வரவு", "te": "కొనుగోళ్లపై ఇన్‌పుట్ క్రెడిట్"},
+    "gst_net": {"en": "GST to pay (before set-off rules)", "hi": "देय GST (सेट-ऑफ़ नियमों से पहले)", "ta": "செலுத்த வேண்டிய GST (ஈடுசெய் விதிகளுக்கு முன்)", "te": "చెల్లించాల్సిన GST (సెట్-ఆఫ్ నియమాలకు ముందు)"},
+    "gst_counts": {"en": "B2B {b2b} · B2C large {b2cl} · B2C rows {b2cs} · credit notes {cdn}", "hi": "B2B {b2b} · बड़े B2C {b2cl} · B2C पंक्तियाँ {b2cs} · क्रेडिट नोट {cdn}", "ta": "B2B {b2b} · பெரிய B2C {b2cl} · B2C வரிகள் {b2cs} · கிரெடிட் நோட்டுகள் {cdn}", "te": "B2B {b2b} · పెద్ద B2C {b2cl} · B2C వరుసలు {b2cs} · క్రెడిట్ నోట్‌లు {cdn}"},
+    "gst_composition": {"en": "Composition turnover for the month", "hi": "महीने का कम्पोज़िशन टर्नओवर", "ta": "மாதத்தின் கலவை விற்றுமுதல்", "te": "నెల కాంపోజిషన్ టర్నోవర్"},
+    "gst_unregistered": {"en": "Your shop isn't registered for GST, so there are no GST returns. The Excel file still has your sales and purchase registers.", "hi": "आपकी दुकान GST में पंजीकृत नहीं है, इसलिए GST रिटर्न नहीं हैं। Excel फ़ाइल में फिर भी बिक्री और ख़रीद रजिस्टर हैं।", "ta": "உங்கள் கடை GST-இல் பதிவு செய்யப்படவில்லை, எனவே GST ரிட்டர்ன் இல்லை. Excel கோப்பில் விற்பனை, கொள்முதல் பதிவேடுகள் உள்ளன.", "te": "మీ దుకాణం GST లో నమోదు కాలేదు, కాబట్టి GST రిటర్న్‌లు లేవు. Excel ఫైల్‌లో అమ్మకాలు, కొనుగోళ్ల రిజిస్టర్‌లు ఉన్నాయి."},
+    "gst_sales_count": {"en": "{n} bills and notes this month", "hi": "इस महीने {n} बिल और नोट", "ta": "இந்த மாதம் {n} பில்கள், நோட்டுகள்", "te": "ఈ నెల {n} బిల్లులు, నోట్‌లు"},
 }
 
 

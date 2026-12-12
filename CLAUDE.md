@@ -280,6 +280,11 @@ only the files the task needs.
   bills.books_via) and part-payment at billing (Bill.paid_now_paise = a payment row right after the bill's credit);
   customer-page payments take a mode; bill date field (bills.date_problem: not ahead, not before the 1st of last month;
   bill_time = noon IST). Migration be438ebb4911.
+- 2026-12-12: Workflow fixes item D: `app/engines/gst_reports.py` (read-only): sales + purchase registers, GSTR-1
+  (b2b, b2cl > Rs 1 lakh inter-state, b2cs by POS+rate with B2C credit notes netted, cdnr/cdnur, nil, HSN split
+  B2B/B2C, docs incl. cancelled), GSTR-3B (3.1a, 3.1c, 4A5 ITC only itc=True purchases, 4D not claimed, net per head
+  before set-off), composition turnover (CMP-08). Web /app/gst?month= (owner) + /app/gst/{month}.xlsx|json; export.csv
+  now has bills, credit notes, purchases. BizSaathi never files returns. CA review needed.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

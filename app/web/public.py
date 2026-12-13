@@ -14,7 +14,8 @@ from app.web.deps import render
 
 router = APIRouter(tags=["web-public"])
 STATIC = Path(__file__).parent / "static"
-WEB_PREFIXES = ("/app", "/admin", "/login", "/logout", "/privacy", "/static/web", "/sw.js", "/manifest.webmanifest")
+WEB_PREFIXES = ("/app", "/admin", "/login", "/logout", "/privacy", "/card/", "/static/web", "/sw.js",
+                "/manifest.webmanifest")
 CSP = ("default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self'; script-src 'self'; "
        "connect-src 'self'; frame-ancestors 'none'; form-action 'self' https://*.razorpay.com https://rzp.io "
        "https://www.facebook.com; base-uri 'none'; object-src 'none'")

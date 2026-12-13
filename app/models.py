@@ -86,6 +86,12 @@ class Business(Base):
     invoice_prefix: Mapped[str | None] = mapped_column(String(5))  # INV -> INV/26-27/0001
     bank_details: Mapped[str | None] = mapped_column(String(200))  # printed on invoices
     books_from: Mapped[date | None] = mapped_column(Date)  # accounting switched on (engines/books.py); None = off
+    # digital visiting card (app/web/card.py): public page /card/{code}, off until the owner switches it on
+    card_on: Mapped[bool] = mapped_column(default=False, server_default=false())
+    card_phone: Mapped[str | None] = mapped_column(String(20))  # public call/WhatsApp number (91XXXXXXXXXX)
+    card_tagline: Mapped[str | None] = mapped_column(String(120))  # "Electricals & hardware since 1998"
+    card_hours: Mapped[str | None] = mapped_column(String(80))  # "Mon-Sat 9 am - 8 pm"
+    card_map_url: Mapped[str | None] = mapped_column(String(300))  # Google Maps link for directions
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
@@ -490,7 +496,7 @@ class Lead(Base):
     name: Mapped[str] = mapped_column(String(80))
     wa_id: Mapped[str] = mapped_column(String(20))
     note: Mapped[str | None] = mapped_column(String(300))
-    source: Mapped[str] = mapped_column(String(20), default="manual")  # manual | pricelist | promo | referral
+    source: Mapped[str] = mapped_column(String(20), default="manual")  # manual | pricelist | promo | referral | card
     status: Mapped[str] = mapped_column(String(10), default="open", index=True)  # open | won | lost
     next_follow_up: Mapped[datetime | None] = mapped_column(UTCDateTime)
     contact_id: Mapped[int | None] = mapped_column(ForeignKey("contacts.id"))

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>📇 {{ t('card_title') }}</h2>
+  <p class="mut small">{{ t('card_owner_help') }}</p>
+  {% if v.business.card_on %}
+  <div class="center">{{ qr|safe }}</div>
+  <p><code>{{ url }}</code></p>
+  <div class="actions">
+    <a class="btn" href="https://wa.me/?text={{ url|urlencode }}" data-share-url="{{ url }}" data-share-title="{{ v.business.name }}" data-copied="{{ t('copied') }}">📤 {{ t('share') }}</a>
+    <a class="btn alt" href="/card/{{ code }}">👁 {{ t('card_open') }}</a>
+    <a class="btn alt" href="/card/{{ code }}/qr.png">⬇ {{ t('card_qr_png') }}</a>
+    <a class="btn alt" href="/card/{{ code }}/poster">🖨 {{ t('qr_poster') }}</a>
+  </div>
+  {% else %}<p class="warn">{{ t('card_is_off') }}</p>{% endif %}
+</div>
+{% if v.is_owner %}
+<form method="post" action="/app/card" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label class="check"><input type="checkbox" name="on" value="1"{% if v.business.card_on %} checked{% endif %}> {{ t('card_on') }}</label>
+  <label for="cphone">{{ t('card_phone') }}</label><input id="cphone" name="phone" inputmode="numeric" maxlength="20" value="{{ phone10 }}">
+  <p class="mut small">{{ t('card_phone_help') }}</p>
+  <label for="ctag">{{ t('card_tagline') }}</label><input id="ctag" name="tagline" maxlength="120" value="{{ v.business.card_tagline or '' }}" placeholder="{{ t('card_tagline_eg') }}">
+  <label for="chours">{{ t('card_hours') }}</label><input id="chours" name="hours" maxlength="80" value="{{ v.business.card_hours or '' }}" placeholder="{{ t('card_hours_eg') }}">
+  <label for="cmap">{{ t('card_map') }}</label><input id="cmap" name="map_url" type="url" maxlength="300" value="{{ v.business.card_map_url or '' }}" placeholder="https://maps.app.goo.gl/...">
+  <p class="mut small">{{ t('card_address_help') }}</p>
+  <button class="block">{{ t('save') }}</button>
+</form>
+{% endif %}
+{% endblock %}

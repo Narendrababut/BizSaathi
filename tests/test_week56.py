@@ -219,7 +219,9 @@ def test_trial_nudges_once_a_day(ready):
         new = ready.wa.to(OWNER)[before:]
         texts = [m["text"]["body"] if m["type"] == "text" else m["template"]["components"][0]["parameters"][0]["text"]
                  for m in new]
-        return [t for t in texts if not t.startswith("🪔")]  # festival offer drafts (test_growth) also start 20 Dec
+        # festival offer drafts (test_growth) also start 20 Dec; the Sunday weekly summary (test_growth) lands on
+        # 20 Dec too and has news whenever rows created at the real clock's time fall in that week
+        return [t for t in texts if not t.startswith(("🪔", "📊"))]
 
     assert tick(10) == []
     day11 = tick(11)

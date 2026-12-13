@@ -139,6 +139,11 @@ only the files the task needs.
 - `app/support/agent.py` — support agent: help library in system prompt, tools scoped to the business, tickets,
   ratings; `app/support/help/*.md` — help library (add articles here)
 - `app/whatsapp/` — client (dry-run without token), signature check, webhook
+- Voice control (web): 🎤 in base.html header -> app.js Web Speech API (en-IN/hi-IN/ta-IN/te-IN, choice in
+  localStorage) -> POST /app/voice (`app/web/voice.py`). `app/engines/voice.py` (pure) = page names / search words in
+  4 languages, else `commands.parse`. Never saves: Ledger -> confirm screen posting the normal entry form, Bill ->
+  prefilled New bill form, name not sure -> pick list. `app/translit.py` = cross-script name skeletons ("रमेश" ~
+  "Ramesh") used only to SUGGEST customers. Permissions-Policy allows microphone=(self). No AI fallback yet
 
 ## Invariants (never break)
 1. Money is integer paise, computed only in plain code (`money.py`, `engines/`). AI never calculates amounts.
@@ -330,6 +335,10 @@ only the files the task needs.
 - 2026-12-13: Digital visiting card (founder request): /app/card + public /card/{code} with QR, guided questions per
   need, enquiry + owner alert, vCard, poster, 4 languages. Migration e8fbe3e44977. Help article 16. Not tried on a
   real phone yet.
+- 2026-12-13: Voice control in the web app (founder request): mic on every page, navigate / search / udhaar + payment
+  (confirm screen) / statement / bill (prefilled form) in en/hi/ta/te, Hindi/Tamil/Telugu names matched to Latin names
+  by sound (offered, never guessed). NOT TRIED on a real phone (sandbox has no mic): test Chrome on Android on staging.
+  Fixed test_week56::test_trial_nudges_once_a_day (failed when run in the week of 20 Dec: weekly summary + real clock).
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

@@ -5,9 +5,9 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <h2>{{ t('tax_invoice') if taxed else t('new_bill') }}</h2>
   {% for n in notes or [] %}<p class="{{ 'mut small' if loop.first else 'warn small' }}">{{ n }}</p>{% endfor %}
-  <p class="small"><a href="/app/bills/photo">📄 {{ t('fill_from_doc') }}</a>{% if not taxed and v.is_owner %} · <a href="/app/settings">{{ t('add_gstin_hint') }}</a>{% endif %}</p>
+  <p class="small"><a href="/app/bills/photo">📄 {{ t('fill_from_doc') }}</a>{% if not v.business.gstin and v.is_owner %} · <a href="/app/settings">{{ t('add_gstin_hint') }}</a>{% endif %}</p>
   <label for="contact_id">{{ t('customer') }}</label>
-  <select id="contact_id" name="contact_id"><option value="">—</option>
+  <select id="contact_id" name="contact_id"><option value="">—</option><option value="walkin" {{ 'selected' if selected == 'walkin' }}>🚶 {{ t('walkin') }}</option>
   {% for c in contacts %}<option value="{{ c.id }}" {{ 'selected' if selected == c.id }}>{{ c.name }}{% if c.company %} ({{ c.company }}){% endif %}</option>{% endfor %}</select>
   <input name="new_name" aria-label="{{ t('new_customer_name') }}" placeholder="{{ t('new_customer_name') }}" maxlength="120" value="{{ new_name or '' }}">
   <details {{ 'open' if buyer.gstin or buyer.company or buyer.address }}>
@@ -33,8 +33,12 @@
   </tr>{% endfor %}
   </table></div>
   <p class="mut small">{{ t('items_help_gst') if taxed else t('items_help') }}</p>
+  {% if taxed %}<label class="check"><input type="checkbox" name="incl" value="1" {{ 'checked' if (incl if incl is defined else v.business.prices_incl_gst) }}><span>{{ t('rates_incl_gst') }}</span></label>{% endif %}
   <label for="bill_disc">{{ t('bill_discount') }}</label><input id="bill_disc" name="bill_disc" inputmode="decimal" value="{{ bill_disc or '' }}" placeholder="0">
-  <label class="check"><input type="checkbox" name="paid" value="1" {{ 'checked' if paid }}><span>{{ t('paid_now') }}</span></label>
+  <label for="bdate">{{ t('bill_date') }}</label><input id="bdate" name="bill_date" type="date" value="{{ bill_date or today }}" max="{{ today }}">
+  <label for="bpay">{{ t('pay_mode') }}</label>
+  <select id="bpay" name="pay">{% for key in ('credit', 'cash', 'upi', 'bank') %}<option value="{{ key }}" {{ 'selected' if (pay or ('cash' if paid else 'credit')) == key }}>{{ t('pay_' + key) }}</option>{% endfor %}</select>
+  <label for="bpaid">{{ t('paid_amount') }}</label><input id="bpaid" name="paid_amount" inputmode="decimal" value="{{ paid_amount or '' }}">
   <label class="check"><input type="checkbox" name="send" value="1" checked><span>WhatsApp ✔</span></label>
   <button class="block">{{ t('make_bill') }}</button>
 </form>

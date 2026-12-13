@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.accounts.passwords import check_password, hash_password
 from app.config import get_settings
+from app.engines import books
 from app.engines.credit import normalize_phone
 from app.models import Business, LoginFailure, OtpCode, StaffUser, User
 from app.web.security import keyed_hash
@@ -201,5 +202,7 @@ def create_business(db: Session, user: User, name: str, city: str, segment: str,
     b.owner_user_id, b.name, b.city, b.segment = user.id, name.strip()[:120], city.strip().title()[:80], segment
     if b.onboarding_step != "done":
         b.onboarding_step, b.trial_ends_at = "done", now + TRIAL
+        db.flush()
+        books.start_for_new_shop(db, b, now)
     db.flush()
     return b

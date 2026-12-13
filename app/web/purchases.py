@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.dates import to_ist
 from app.db import get_session
-from app.engines import books, gst, purchases
+from app.engines import books, gst, purchases, reports
 from app.engines.purchases import PurchaseError
 from app.models import Account
 from app.money import format_inr, parse_amount
@@ -190,9 +190,12 @@ def purchase_cancel(bill_id: int, v: Viewer = Depends(owner_post), db: Session =
 
 
 @router.get("/suppliers")
-def supplier_list(request: Request, v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session)):
+def supplier_list(request: Request, v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session),
+                  now: datetime = Depends(get_now)):
     rows = purchases.suppliers(db, v.business)
-    return render(request, "suppliers.html", v, tab="more", rows=rows, total=sum(o for _, o in rows if o > 0))
+    aged = reports.payables(db, v.business, to_ist(now).date())
+    return render(request, "suppliers.html", v, tab="more", rows=rows, total=sum(o for _, o in rows if o > 0),
+                  aged=aged, buckets=reports.AGE_BUCKETS)
 
 
 @router.get("/suppliers/{supplier_id}")

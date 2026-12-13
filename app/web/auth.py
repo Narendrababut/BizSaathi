@@ -288,8 +288,10 @@ def google_back(request: Request, state: str = "", code: str = "", db: Session =
 # ---------------- first-time setup (logged in, no business yet) ----------------
 
 def _setup_page(request: Request, v: Viewer, step: str, **ctx):
+    from app.engines.gst import STATES
+
     segs = [(k, p.label(v.lang)) for k, p in PACKS.items()]
-    return render(request, "setup.html", v, step=step, segments=segs, **ctx)
+    return render(request, "setup.html", v, step=step, segments=segs, states=STATES, **ctx)
 
 
 def user_viewer(v: Viewer = Depends(viewer)) -> Viewer:
@@ -349,14 +351,25 @@ def setup_mobile_verify(request: Request, mobile: str = Form(""), code: str = Fo
 
 @router.post("/setup")
 def setup(request: Request, name: str = Form(""), city: str = Form(""), segment: str = Form(""),
+          gst_scheme: str = Form("unregistered"), gstin: str = Form(""), state: str = Form(""),
           v: Viewer = Depends(_user_csrf), db: Session = Depends(get_session), now: datetime = Depends(get_now),
           wa=Depends(get_wa_client)):
+    from app.engines import gst
+
     user = db.get(User, v.user.id)
     if not (user.mobile and user.mobile_verified_at):
         return _setup_page(request, v, "mobile")
+    again = {"nm": name, "city": city, "scheme": gst_scheme, "gstin": gstin, "state": state}
     if not (2 <= len(name.strip()) <= 80 and 2 <= len(city.strip()) <= 60 and segment in PACKS):
-        return _setup_page(request, v, "details", error=v.t("setup_fill"), nm=name, city=city)
-    acc.create_business(db, user, name, city, segment, now)
+        return _setup_page(request, v, "details", error=v.t("setup_fill"), **again)
+    scheme = gst_scheme if gst_scheme in gst.SCHEMES else "unregistered"
+    g = gst.clean_gstin(gstin) if scheme != "unregistered" and gstin.strip() else None
+    if scheme != "unregistered" and g is None:
+        return _setup_page(request, v, "details", error=v.t("bad_gstin" if gstin.strip() else "gstin_needed"),
+                           **again)
+    b = acc.create_business(db, user, name, city, segment, now)
+    b.gst_scheme, b.gstin = scheme, g
+    b.state_code = g[:2] if g else (state if state in gst.STATES else None)
     db.get(WebSession, v.row.id).revoked = True
     return _land(db, user, now, wa)
 

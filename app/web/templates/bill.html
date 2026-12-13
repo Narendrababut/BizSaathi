@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <p class="small"><a href="/app/bills">← {{ t('bills') }}</a></p>
+  <h2>{{ label }} · {{ contact.name }}</h2>
+  {% if bill.cancelled_at %}<p class="warn">{{ t('cancelled_tag') }} {{ to_ist(bill.cancelled_at).strftime('%d %b %Y') }}{% if bill.cancel_reason %}: {{ bill.cancel_reason }}{% endif %}</p>{% endif %}
+  <p class="small mut">{{ to_ist(bill.created_at).strftime('%d %b %Y, %I:%M %p') }} · <a href="/app/bills/{{ bill.id }}.pdf">PDF</a></p>
+  <div class="scroll"><table>
+    <tr><th>{{ t('item') }}</th><th>{{ t('qty') }}</th><th>{{ t('rate') }}</th><th>{{ t('pur_total') }}</th>{% if notes %}<th>{{ t('returned') }}</th>{% endif %}</tr>
+    {% for it in bill['items'] %}<tr><td>{{ it.name }}</td><td>{{ it.qty }} {{ it.unit or '' }}</td><td>{{ inr(it.price_paise) }}</td><td>{{ inr(it.total_paise) }}</td>{% if notes %}<td>{{ done[loop.index0] }}</td>{% endif %}</tr>{% endfor %}
+    <tr><th colspan="3">{{ t('pur_total') }}</th><th>{{ inr(bill.total_paise) }}</th>{% if notes %}<th></th>{% endif %}</tr>
+  </table></div>
+</div>
+{% if notes %}
+<div class="card"><h2>{{ t('credit_notes') }}</h2><ul class="list">
+{% for cn in notes %}<li><span>{{ cn.number }}<br><span class="mut small">{{ to_ist(cn.created_at).strftime('%d %b %Y') }}{% if cn.reason %} · {{ cn.reason }}{% endif %}</span></span><span><span class="amt">{{ inr(cn.total_paise) }}</span> <a href="/app/credit-notes/{{ cn.id }}.pdf">PDF</a></span></li>{% endfor %}
+</ul></div>
+{% endif %}
+{% if v.is_owner and not bill.cancelled_at %}
+<form method="post" action="/app/bills/{{ bill.id }}/return" class="card">
+  <h2>↩ {{ t('return_items') }}</h2>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="scroll"><table>
+    <tr><th>{{ t('item') }}</th><th>{{ t('qty') }}</th><th>{{ t('return_qty') }}</th></tr>
+    {% for it in bill['items'] %}<tr><td>{{ it.name }}</td><td>{{ it.qty }}{% if notes %} ({{ t('returned') }} {{ done[loop.index0] }}){% endif %}</td>
+      <td><input name="q{{ loop.index0 }}" inputmode="decimal" size="4" aria-label="{{ t('return_qty') }} {{ loop.index }}"></td></tr>{% endfor %}
+  </table></div>
+  <label for="rreason">{{ t('reason') }}</label><input id="rreason" name="reason" maxlength="200">
+  <label class="check"><input type="checkbox" name="refund" value="1" {{ 'checked' if bill.paid }}> {{ t('return_refund') }}</label>
+  <p class="mut small">{{ t('return_refund_help') }}</p>
+  <button class="block" data-confirm="{{ t('return_confirm') }}">{{ t('return_btn') }}</button>
+</form>
+{% if not notes %}
+<form method="post" action="/app/bills/{{ bill.id }}/cancel" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <p class="mut small">{{ t('bill_cancel_help') }}</p>
+  <label for="creason">{{ t('reason') }}</label><input id="creason" name="reason" maxlength="200">
+  <button class="bad block" data-confirm="{{ t('bill_cancel_confirm') }}">{{ t('bill_cancel') }}</button>
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

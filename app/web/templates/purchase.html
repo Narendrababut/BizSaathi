@@ -19,6 +19,7 @@
     <tr><th>{{ t('pur_total') }}</th><th>{{ inr(pb.total_paise) }}</th></tr>
     {% if pb.written_paise is not none and pb.written_paise != pb.total_paise %}<tr><td class="warn">{{ t('pur_written') }}</td><td class="warn">{{ inr(pb.written_paise) }}</td></tr>{% endif %}
   </table>
+  {% if not pb.itc and (pb.cgst_paise or pb.sgst_paise or pb.igst_paise) %}<p class="mut small">{{ t('pur_no_itc') }}</p>{% endif %}
   {% if not pb.cancelled_at %}
   <form method="post" action="/app/purchases/{{ pb.id }}/cancel">
     <input type="hidden" name="csrf" value="{{ csrf }}"><button class="bad block" data-confirm="{{ t('pur_cancel_confirm') }}">{{ t('pur_cancel') }}</button></form>

@@ -21,6 +21,7 @@ dependencies = [
     "openpyxl>=3.1",
     "defusedxml>=0.7",
     "pypdf>=5",
+    "uharfbuzz>=0.39",  # text shaping for Hindi/Tamil/Telugu names on bill PDFs (fpdf2)
     "rapidocr>=3.10",  # free OCR of bill photos (PaddleOCR models bundled, Apache 2.0)
     "onnxruntime>=1.20",
 ]

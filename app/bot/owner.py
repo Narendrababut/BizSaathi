@@ -204,7 +204,8 @@ def _describe(x: Ctx, cmd: C.Cmd) -> str:
     if isinstance(cmd, C.Bill):
         items = ", ".join(f"{i.name} {i.qty}×{format_inr(i.price)}" if i.qty != "1"
                           else f"{i.name} {format_inr(i.price)}" for i in cmd.items)
-        total = (gst.compute(_invoice_lines(x, cmd), taxed=bool(x.b.gstin)).total if _is_invoice(x, cmd)
+        total = (gst.compute(_invoice_lines(x, cmd), taxed=gst.charges_gst(x.b),
+                             round_rupee=True if gst.numbered_doc(x.b) else None).total if _is_invoice(x, cmd)
                  else sum(line_total(i.qty, i.price) for i in cmd.items))
         paid = f" ({x.t('bill_paid')})" if cmd.paid else ""
         return x.t("desc_bill", name=cmd.name, items=items, amount=format_inr(total), paid=paid)
@@ -525,7 +526,7 @@ def _invoice_lines(x: Ctx, cmd: C.Bill) -> list:
         m = master.get(i.name.lower())
         out.append(gst.LineIn(i.name, i.qty, i.price, i.hsn or (m.hsn if m else "") or "",
                               i.unit or (m.unit if m else "") or "", i.gst_bp or (m.gst_bp if m else 0),
-                              gst.parse_discount(i.disc) or ("amt", 0)))
+                              gst.parse_discount(i.disc) or ("amt", 0), incl=bool(x.b.prices_incl_gst)))
     return out
 
 

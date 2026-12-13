@@ -128,6 +128,10 @@ only the files the task needs.
   words -> layout() (undo tilt, rows, columns) -> doc_reader. bill_photo.read_photo_free() runs before any AI and is
   used only if bill_photo.trusted() (lines add up to the written total; GST totals within ₹1). One photo at a time
   (lock), ~400 MB, 2-3 s. OCR_ENABLED (tests set it false; tests/test_ocr.py turns it on). Not for visiting cards.
+- `app/web/card.py` — digital visiting card: owner /app/card (switch on, public phone, tagline, hours, Maps link; QR
+  SVG/PNG, poster, share); public /card/{code} (Business.code) -> "How can we help you?" (price | order | callback |
+  visit | other) -> questions -> Lead(source=card) + owner alert (strings `card_new_lead`) -> wa.me to the shop with the
+  request typed. No session on the public form: signed form token + honeypot + per-IP/per-shop limits. 404 unless card_on
 - `app/support/agent.py` — support agent: help library in system prompt, tools scoped to the business, tickets,
   ratings; `app/support/help/*.md` — help library (add articles here)
 - `app/whatsapp/` — client (dry-run without token), signature check, webhook
@@ -261,6 +265,9 @@ only the files the task needs.
   line (form column, stored in PurchaseBill.lines[].code, AI schema `code`), readers for rows without serial numbers
   and SAP 10/20/30 numbering, "recipient" as a buyer label, Purchases upload always treated as a purchase, layout
   learning + supplier item names (see file map). Migration c9b991ca7493. Not checked on the real Godrej PDF yet.
+- 2026-12-13: Digital visiting card (founder request): /app/card + public /card/{code} with QR, guided questions per
+  need, enquiry + owner alert, vCard, poster, 4 languages. Migration e8fbe3e44977. Help article 16. Not tried on a
+  real phone yet. Known (not from this change): test_week56::test_trial_nudges_once_a_day fails on a real-clock Sunday.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

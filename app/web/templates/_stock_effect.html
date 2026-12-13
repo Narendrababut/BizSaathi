@@ -1,0 +1,10 @@
+{% if moved or untracked %}
+<div class="card"><h2>📦 {{ t('stock_title') }}</h2>
+  {% if moved %}<table><tr><th>{{ t('item') }}</th><th class="num">{{ t('stock_move') }}</th><th class="num">{{ t('stock_on_hand') }}</th></tr>
+  {% for m in moved %}<tr><td>{{ m.name }}</td><td class="num">{{ '+' if m.qty > 0 }}{{ qty(m.qty) }} {{ m.unit }}</td><td class="num">{{ qty(m.on_hand) }} {{ m.unit }}</td></tr>{% endfor %}
+  </table>{% endif %}
+  {% if untracked %}<p class="warn small">{{ t('stock_untracked', names=untracked|join(', ')) }}</p>
+  {% if v.is_owner %}<p class="small"><a href="/app/items">{{ t('items_title') }}</a></p>{% endif %}{% endif %}
+  <p class="mut small">{{ t(help_key) }}</p>
+</div>
+{% endif %}

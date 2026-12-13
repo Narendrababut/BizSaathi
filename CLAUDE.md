@@ -309,6 +309,13 @@ only the files the task needs.
   working; only messages to customers stop (that was already how plans.consume worked; help article 09 now says so,
   test_read_only_still_bills_and_keeps_books). (2) New shops start with the books on (books.start_for_new_shop from
   WhatsApp onboarding and web create_business); existing shops still switch on from /app/books. 424 tests pass.
+- 2026-12-13: Bill upload page + stock (founder: column widths unclear, how do purchase/sales bills move stock):
+  purchase + sales line tables use fixed column widths (`.lines` colgroup, item name widest, min 760 px, scroll on
+  phones, page up to 1040 px wide on desktop via `.wideform`), supplier fields in two columns, item-name datalist and a
+  "in stock list / new item" tag per read line. Purchase form tick `add_items` (on by default): stock.add_new_items()
+  makes Items from new product lines before record(), so the purchase counts in stock. Bill and purchase pages show
+  stock.effect(): what the document moved, on hand now, and line names that moved nothing (not in the item list).
+  test_week56::test_trial_nudges_once_a_day fails on Sundays (weekly summary): pre-existing, date-dependent.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

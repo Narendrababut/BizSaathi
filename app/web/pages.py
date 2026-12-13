@@ -128,10 +128,10 @@ def customers(request: Request, q: str = "", v: Viewer = Depends(shop_viewer), d
 
 
 @router.get("/customers/new")
-def customer_new(request: Request, v: Viewer = Depends(shop_viewer)):
+def customer_new(request: Request, name: str = "", v: Viewer = Depends(shop_viewer)):
     from app.engines.gst import STATES
 
-    return render(request, "customer_new.html", v, tab="customers", states=STATES)
+    return render(request, "customer_new.html", v, tab="customers", states=STATES, nm=name.strip()[:120])
 
 
 @router.post("/customers/new")

@@ -1,5 +1,5 @@
 // No inline scripts (CSP). Every feature here is an extra: the pages work without JavaScript.
-// confirm dialogs · offline shell · install button · camera + photo shrink · share · shared-in files · phone alerts
+// confirm dialogs · offline shell · install button · camera + photo shrink · share · shared-in files · phone alerts · voice
 (function () {
   "use strict";
 
@@ -188,5 +188,63 @@
         });
       }).catch(function () { say("unsupported"); });
     }
+  }
+  // ---- Voice commands: 🎤 in the header. The browser turns speech into text; the server decides what it means
+  // and never saves anything without a Yes on the next screen. No speech support -> the link opens /app/voice.
+  var voiceForm = document.getElementById("voice");
+  var Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (voiceForm && !Recognition) {
+    document.querySelectorAll("[data-voice-unsupported]").forEach(function (p) { p.hidden = false; });
+  }
+  if (voiceForm && Recognition) {
+    var vStatus = voiceForm.querySelector(".voice-status"), vText = voiceForm.querySelector(".voice-text");
+    var vLang = voiceForm.querySelector("[data-voice-lang]"), rec = null, sent = false;
+    var saved = null;
+    try { saved = localStorage.getItem("bs-voice-lang"); } catch (e) { saved = null; }
+    vLang.value = saved || voiceForm.getAttribute("data-lang");
+    var vSay = function (key) { vStatus.textContent = voiceForm.getAttribute("data-" + key); };
+    var vClose = function () { voiceForm.hidden = true; voiceForm.classList.remove("on"); if (rec) { try { rec.abort(); } catch (e) {} } rec = null; };
+    var vStart = function () {
+      sent = false; vText.textContent = ""; vSay("listening");
+      voiceForm.hidden = false; voiceForm.classList.add("on");
+      rec = new Recognition();
+      rec.lang = vLang.value; rec.interimResults = true; rec.maxAlternatives = 1; rec.continuous = false;
+      var finalText = "";
+      rec.onresult = function (ev) {
+        var interim = "";
+        for (var i = ev.resultIndex; i < ev.results.length; i++) {
+          if (ev.results[i].isFinal) { finalText += ev.results[i][0].transcript; } else { interim += ev.results[i][0].transcript; }
+        }
+        vText.textContent = (finalText + " " + interim).trim();
+      };
+      rec.onerror = function (ev) {
+        voiceForm.classList.remove("on");
+        vSay(ev.error === "not-allowed" || ev.error === "service-not-allowed" ? "no-mic" : "no-speech");
+      };
+      rec.onend = function () {
+        rec = null;
+        voiceForm.classList.remove("on");
+        var said = (finalText || vText.textContent).trim();
+        if (said && !sent) {
+          sent = true; vSay("working");
+          voiceForm.querySelector("[name=text]").value = said.slice(0, 200);
+          voiceForm.submit();
+        } else if (!said && !voiceForm.hidden && vStatus.textContent === voiceForm.getAttribute("data-listening")) {
+          vSay("no-speech");
+        }
+      };
+      try { rec.start(); } catch (e) { vSay("no-mic"); }
+    };
+    vLang.addEventListener("change", function () {
+      try { localStorage.setItem("bs-voice-lang", vLang.value); } catch (e) {}
+      if (rec) { rec.onend = null; try { rec.abort(); } catch (e) {} }
+      vStart();
+    });
+    document.addEventListener("click", function (e) {
+      if (e.target.closest("[data-voice-start]")) { e.preventDefault(); vStart(); return; }
+      if (e.target.closest("[data-voice-stop]")) { if (rec) { rec.stop(); } else { vClose(); } return; }
+      if (e.target === voiceForm) { vClose(); }  // tap outside the box
+    });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !voiceForm.hidden) { vClose(); } });
   }
 })();

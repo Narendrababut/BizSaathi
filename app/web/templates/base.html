@@ -14,7 +14,26 @@
 <header class="top">
   <h1>{% block heading %}{{ v.business.name if v and v.business else t('app_name') }}{% endblock %}</h1>
   {% block topright %}{% endblock %}
+  {% if v and v.role in ('owner', 'staff') %}<a href="/app/voice" class="mic" data-voice-start aria-label="{{ t('voice_mic') }}" title="{{ t('voice_mic') }}">🎤</a>{% endif %}
 </header>
+{% if v and v.role in ('owner', 'staff') %}
+<form method="post" action="/app/voice" id="voice" class="voice" hidden data-lang="{{ {'en': 'en-IN', 'hi': 'hi-IN', 'ta': 'ta-IN', 'te': 'te-IN'}.get(lang, 'en-IN') }}"
+      data-no-mic="{{ t('voice_no_mic') }}" data-no-speech="{{ t('voice_no_speech') }}"
+      data-listening="{{ t('voice_listening') }}" data-working="{{ t('voice_working') }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="text">
+  <div class="voice-box" role="dialog" aria-modal="true" aria-label="{{ t('voice_title') }}">
+    <div class="voice-dot" aria-hidden="true">🎤</div>
+    <p class="voice-status" role="status" aria-live="polite">{{ t('voice_listening') }}</p>
+    <p class="voice-text" aria-live="polite"></p>
+    <label for="voice-lang">{{ t('voice_lang') }}</label>
+    <select id="voice-lang" data-voice-lang>
+      <option value="en-IN">English</option><option value="hi-IN">हिन्दी</option><option value="ta-IN">தமிழ்</option><option value="te-IN">తెలుగు</option>
+    </select>
+    <button type="button" class="alt block" data-voice-stop>{{ t('voice_stop') }}</button>
+    <p class="small mut">{{ t('voice_privacy') }}</p>
+  </div>
+</form>
+{% endif %}
 <main>
   {% if flash %}<div class="flash">{{ flash }}</div>{% endif %}
   {% if error %}<div class="error">{{ error }}</div>{% endif %}

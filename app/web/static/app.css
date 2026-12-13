@@ -64,3 +64,15 @@ p.warn{color:var(--amb);font-weight:600}
 .toast{position:fixed;left:12px;right:12px;bottom:84px;z-index:9;background:var(--ink);color:#fff;padding:10px 14px;border-radius:10px;text-align:center}
 @media (display-mode:standalone){header.top{padding-top:calc(12px + env(safe-area-inset-top))}nav.tabs{padding-bottom:env(safe-area-inset-bottom)}}
 .contact .actions{margin:0}
+header.top .mic{font-size:20px;line-height:1;padding:6px 8px;margin-left:8px;border-radius:99px;background:rgba(255,255,255,.18)}
+.voice{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.voice[hidden]{display:none}
+.voice-box{background:#fff;width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:18px 16px 22px;text-align:center}
+.voice-dot{font-size:34px;width:64px;height:64px;line-height:64px;margin:0 auto 6px;border-radius:99px;background:var(--g2)}
+.voice.on .voice-dot{animation:vpulse 1.2s ease-in-out infinite}
+@keyframes vpulse{0%,100%{box-shadow:0 0 0 0 rgba(11,122,75,.45)}50%{box-shadow:0 0 0 14px rgba(11,122,75,0)}}
+.voice-status{font-weight:600;margin:6px 0}
+.voice-text{min-height:1.5em;font-size:18px;margin:4px 0 8px}
+.voice-box select{margin-bottom:4px}
+.mic-big{font-size:18px;padding:16px}
+@media (prefers-reduced-motion:reduce){.voice.on .voice-dot{animation:none}}

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block heading %}{{ t('voice_title') }}{% endblock %}
+{% block content %}
+{% if heard %}<p class="mut">{{ t('voice_heard', heard=heard) }}</p>{% endif %}
+<form method="post" action="/app/customers/{{ c.id }}/entry" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="{{ entry.kind }}">
+  <h2 class="{{ 'cr' if entry.kind == 'credit' else 'pd' }}">{{ t('voice_confirm_' + entry.kind, name=c.name, amount=entry.shown) }}</h2>
+  <p class="small mut">{{ t('balance') }}: {{ inr(balance) }}</p>
+  <label for="vamt">{{ t('amount') }}</label>
+  <input id="vamt" name="amount" inputmode="decimal" value="{{ entry.amount }}" required>
+  <p class="small mut">{{ t('voice_fix_amount') }}</p>
+  <label for="vnote">{{ t('note') }}</label>
+  <input id="vnote" name="note" maxlength="200" value="{{ entry.note }}">
+  <button class="block {{ 'bad' if entry.kind == 'credit' }}">{{ t('voice_yes') }}</button>
+  <a class="btn alt block" href="/app/customers/{{ c.id }}">{{ t('cancel') }}</a>
+</form>
+{% endblock %}

@@ -11,6 +11,7 @@
     <tr><th colspan="3">{{ t('pur_total') }}</th><th>{{ inr(bill.total_paise) }}</th>{% if notes %}<th></th>{% endif %}</tr>
   </table></div>
 </div>
+{% with help_key = "stock_help_sale" %}{% include "_stock_effect.html" %}{% endwith %}
 {% if notes %}
 <div class="card"><h2>{{ t('credit_notes') }}</h2><ul class="list">
 {% for cn in notes %}<li><span>{{ cn.number }}<br><span class="mut small">{{ to_ist(cn.created_at).strftime('%d %b %Y') }}{% if cn.reason %} · {{ cn.reason }}{% endif %}</span></span><span><span class="amt">{{ inr(cn.total_paise) }}</span> <a href="/app/credit-notes/{{ cn.id }}.pdf">PDF</a></span></li>{% endfor %}

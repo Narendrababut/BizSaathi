@@ -55,7 +55,7 @@ def cash_sale_contact(session: Session, business: Business) -> Contact:
 
 def create_contact(session: Session, business: Business, name: str, wa_id: str | None = None,
                    opt_in_source: str | None = None, at: datetime | None = None) -> Contact:
-    """at = the request time (like ledger rows), so 'new customers this week' counts by when it happened."""
+    """at = the request time (like ledger rows), so weekly counts of new customers follow the message, not the clock."""
     at = at or utcnow()
     c = Contact(business_id=business.id, name=_clean_name(name), wa_id=wa_id, language=business.language or "en",
                 created_at=at)

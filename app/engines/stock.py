@@ -137,3 +137,57 @@ def item_ledger(session: Session, business: Business, item: Item) -> list[StockM
     return list(session.scalars(select(StockMove).where(StockMove.business_id == business.id,
                                                         StockMove.item_id == item.id)
                                 .order_by(StockMove.on, StockMove.id)))
+
+
+def add_new_items(session: Session, business: Business, lines: list[gst.LineIn], at: datetime | None = None
+                  ) -> list[str]:
+    """A purchase's products that aren't in the item list yet become items (name, HSN, unit, GST, purchase rate), so
+    the purchase that follows counts them in stock. Names already there, even switched off, are left alone."""
+    known = {i.name.lower() for i in session.scalars(select(Item).where(Item.business_id == business.id))}
+    added = []
+    for ln in lines:
+        name = " ".join(ln.name.split())[:80]
+        if not name or name.lower() in known or dec(ln.qty) <= 0:
+            continue
+        known.add(name.lower())
+        session.add(Item(business_id=business.id, name=name, hsn=ln.hsn or None, unit=ln.unit or None,
+                         gst_bp=ln.gst_bp, purchase_paise=ln.price, created_at=at or utcnow()))
+        added.append(name)
+    session.flush()
+    return added
+
+
+@dataclass
+class Effect:
+    name: str
+    unit: str
+    qty: Decimal  # what this document moved (+ in, - out), cancels included
+    on_hand: Decimal  # now, after everything
+
+
+def effect(session: Session, business: Business, lines: list[dict], *, bill_id: int | None = None,
+           purchase_id: int | None = None) -> tuple[list[Effect], list[str]]:
+    """What a bill or purchase did to stock: per item the quantity it moved and what is on hand now, and the line
+    names that moved nothing because they aren't in the item list (services, or a name typed differently)."""
+    q = select(StockMove).where(StockMove.business_id == business.id)
+    q = q.where(StockMove.bill_id == bill_id) if bill_id is not None else q.where(StockMove.purchase_id == purchase_id)
+    moved: dict[int, Decimal] = {}
+    for m in session.scalars(q.order_by(StockMove.id)):
+        moved[m.item_id] = moved.get(m.item_id, Decimal(0)) + dec(m.qty)
+    out, names = [], set()
+    for item_id, qty in moved.items():
+        item = session.get(Item, item_id)
+        total = dec(item.opening_stock) + sum((dec(x) for x in session.scalars(
+            select(StockMove.qty).where(StockMove.business_id == business.id, StockMove.item_id == item_id))),
+            Decimal(0))
+        out.append(Effect(item.name, item.unit or "", qty, total))
+        names.add(item.name.lower())
+    untracked = [str(ln.get("name", "")) for ln in lines
+                 if str(ln.get("name", "")).lower() not in names and dec(ln.get("qty")) > 0]
+    return out, untracked
+
+
+def item_names(session: Session, business: Business) -> list[str]:
+    """Active item names, for the bill and purchase forms (pick a name and stock counts the line)."""
+    return list(session.scalars(select(Item.name).where(Item.business_id == business.id, Item.active.is_(True))
+                                .order_by(Item.name)))

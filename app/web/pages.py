@@ -543,13 +543,15 @@ def bill_view(request: Request, bill_id: int, v: Viewer = Depends(shop_viewer), 
 
 
 def _bill_page(request, v, db, bill_id, **kw):
-    from app.engines import returns
+    from app.engines import returns, stock
 
     bill = db.get(Bill, bill_id)
     if bill is None or bill.business_id != v.business.id:
         raise HTTPException(404, v.t("not_found"))
     done = returns.returned_qty(db, bill)
+    moved, untracked = stock.effect(db, v.business, bill.items, bill_id=bill.id)
     return render(request, "bill.html", v, tab="more", bill=bill, contact=db.get(Contact, bill.contact_id),
+                  moved=moved, untracked=untracked, qty=gst_qty,
                   notes=returns.notes_of(db, bill), done=[gst_qty(q) for q in done], to_ist=to_ist,
                   label=returns.label(bill), **kw)
 

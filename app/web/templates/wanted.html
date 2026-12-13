@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% macro act(x, action, label, cls='alt') %}<form method="post" action="/app/wanted/{{ x.id }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="{{ action }}"><button class="{{ cls }} small">{{ label }}</button></form>{% endmacro %}
+{% macro who(x) %}{% if x.asked_by or x.phone %}{{ t('wanted_for') }} {{ x.asked_by or '' }}{% if x.phone %} <a href="tel:+{{ x.phone }}">+{{ x.phone }}</a>{% endif %}{% endif %}{% if x.note %} · {{ x.note }}{% endif %}{% endmacro %}
+{% block content %}
+<form method="post" action="/app/wanted" class="card" id="add">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>📝 {{ t('wanted_title') }}</h2>
+  <p class="mut small">{{ t('wanted_help') }}</p>
+  <label for="wname">{{ t('item') }}</label><input id="wname" name="name" maxlength="80" required list="witems" autocomplete="off">
+  <datalist id="witems">{% for n in names %}<option value="{{ n }}">{% endfor %}</datalist>
+  <label for="wqty">{{ t('stock_qty') }}</label><input id="wqty" name="qty" inputmode="decimal" maxlength="12">
+  <label for="wwho">{{ t('wanted_asked_by') }}</label><input id="wwho" name="asked_by" maxlength="80">
+  <label for="wphone">{{ t('phone') }}</label><input id="wphone" name="phone" inputmode="numeric" maxlength="15">
+  <label for="wnote">{{ t('wanted_note') }}</label><input id="wnote" name="note" maxlength="200">
+  <button class="block">➕ {{ t('wanted_add') }}</button>
+</form>
+
+<div class="card">
+  <h2>🛒 {{ t('wanted_to_order') }} ({{ w.to_order }})</h2>
+  <ul class="list">
+  {% for x in w.open %}<li><span><b>{{ x.name }}</b>{% if x.qty %} · {{ x.qty }}{% endif %}<br><span class="mut small">{{ who(x) }}</span><br>
+    {{ act(x, 'ordered', '✅ ' + t('wanted_ordered')) }} {{ act(x, 'drop', '✖ ' + t('wanted_drop'), 'bad') }}</span></li>{% endfor %}
+  {% for lw in w.low %}<li><span><b>{{ lw.item.name }}</b> <span class="tag due">⚠ {{ t('wanted_low') }}</span><br>
+    <span class="mut small">{{ t('stock_on_hand') }} {{ qty(lw.on_hand) }} {{ lw.item.unit or '' }} · {{ t('wanted_warn_at', n=qty(lw.level)) }}</span>
+    <form method="post" action="/app/wanted/low/{{ lw.item.id }}" class="row2"><input type="hidden" name="csrf" value="{{ csrf }}"><input name="qty" value="{{ lw.suggest }}" inputmode="decimal" aria-label="{{ t('stock_qty') }}"><button class="alt small">✅ {{ t('wanted_ordered') }}</button></form></span></li>{% endfor %}
+  {% if not w.open and not w.low %}<li class="mut">{{ t('wanted_none') }}</li>{% endif %}
+  </ul>
+  {% if w.to_order %}
+  <p class="mut small">{{ t('wanted_share_help') }}</p>
+  <textarea readonly aria-label="{{ t('wanted_order_title') }}">{{ share }}</textarea>
+  <a class="btn block" href="{{ share_link }}" rel="noopener">📤 {{ t('wanted_share') }}</a>
+  {% endif %}
+</div>
+
+{% if w.ordered %}<div class="card">
+  <h2>🚚 {{ t('wanted_on_order') }} ({{ w.ordered|length }})</h2>
+  <p class="mut small">{{ t('wanted_on_order_help') }}</p>
+  <ul class="list">
+  {% for x in w.ordered %}<li><span><b>{{ x.name }}</b>{% if x.qty %} · {{ x.qty }}{% endif %}<br><span class="mut small">{{ who(x) }}</span><br>
+    {{ act(x, 'arrived', '📦 ' + t('wanted_arrived')) }} {{ act(x, 'reopen', '↩ ' + t('wanted_reopen')) }} {{ act(x, 'drop', '✖ ' + t('wanted_drop'), 'bad') }}</span></li>{% endfor %}
+  </ul>
+</div>{% endif %}
+
+{% if w.arrived %}<div class="card">
+  <h2>📣 {{ t('wanted_came') }} ({{ w.arrived|length }})</h2>
+  <p class="mut small">{{ t('wanted_came_help') }}</p>
+  <ul class="list">
+  {% for x in w.arrived %}<li><span><b>{{ x.name }}</b>{% if x.qty %} · {{ x.qty }}{% endif %}<br><span class="mut small">{{ who(x) }}</span><br>
+    {% if x.phone %}<a class="btn alt small" href="https://wa.me/{{ x.phone }}?text={{ quote(t('wanted_tell_msg', name=x.asked_by or '', item=x.name, shop=v.business.name or '')) }}" rel="noopener">💬 {{ t('wanted_tell') }}</a>{% endif %}
+    {{ act(x, 'done', '✔ ' + t('wanted_done')) }}</span></li>{% endfor %}
+  </ul>
+</div>{% endif %}
+{% endblock %}

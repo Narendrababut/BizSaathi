@@ -29,6 +29,13 @@
       <input id="city" name="city" value="{{ city or '' }}" maxlength="60" required>
       <label for="segment">{{ t('biz_type') }}</label>
       <select id="segment" name="segment">{% for key, label in segments %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
+      <label for="scheme">{{ t('gst_scheme') }}</label>
+      <select id="scheme" name="gst_scheme">{% for key in ('unregistered', 'regular', 'composition') %}<option value="{{ key }}" {{ 'selected' if scheme == key }}>{{ t('scheme_' + key) }}</option>{% endfor %}</select>
+      <p class="mut small">{{ t('setup_gst_help') }}</p>
+      <label for="gstin">GSTIN</label>
+      <input id="gstin" name="gstin" value="{{ gstin or '' }}" maxlength="15" placeholder="33ABCDE1234F1Z5" autocapitalize="characters">
+      <label for="state">{{ t('state') }}</label>
+      <select id="state" name="state"><option value="">—</option>{% for code, sname in states.items() %}<option value="{{ code }}" {{ 'selected' if state == code }}>{{ sname }}</option>{% endfor %}</select>
       <button class="block">{{ t('setup_btn') }}</button>
     </form>
     {% endif %}

@@ -378,10 +378,10 @@ S: dict[str, dict[str, str]] = {
         "te": "ఇది {name} నుండి వచ్చిన సరఫరాదారు బిల్లు. కొనుగోళ్లు, లెక్కల్లో చేర్చడానికి అదే ఫైల్‌ను BizSaathi యాప్‌లో అప్‌లోడ్ చేయండి: {link}",
     },
     "bill_photo_sales_return": {
-        "en": "This is a credit note to your customer. Credit notes for customers are not in BizSaathi yet. Nothing was saved.",
-        "hi": "यह आपके ग्राहक के लिए क्रेडिट नोट है। ग्राहकों के क्रेडिट नोट अभी BizSaathi में नहीं हैं। कुछ सेव नहीं हुआ।",
-        "ta": "இது உங்கள் வாடிக்கையாளருக்கான கிரெடிட் நோட். வாடிக்கையாளர் கிரெடிட் நோட்கள் இன்னும் BizSaathi-ல் இல்லை. எதுவும் சேமிக்கப்படவில்லை.",
-        "te": "ఇది మీ కస్టమర్‌కు క్రెడిట్ నోట్. కస్టమర్ క్రెడిట్ నోట్లు ఇంకా BizSaathiలో లేవు. ఏదీ సేవ్ కాలేదు.",
+        "en": "This is a credit note to your customer. In the web app, open the bill under More → Bills and use Return items. Nothing was saved.",
+        "hi": "यह आपके ग्राहक के लिए क्रेडिट नोट है। वेब ऐप में मोर → बिल में वह बिल खोलें और 'सामान वापस' इस्तेमाल करें। कुछ सेव नहीं हुआ।",
+        "ta": "இது உங்கள் வாடிக்கையாளருக்கான கிரெடிட் நோட். வெப் ஆப்பில் மேலும் → பில்கள் இல் அந்த பில்லைத் திறந்து 'பொருள் திருப்பம்' பயன்படுத்தவும். எதுவும் சேமிக்கப்படவில்லை.",
+        "te": "ఇది మీ కస్టమర్‌కు క్రెడిట్ నోట్. వెబ్ యాప్‌లో మరిన్ని → బిల్లులు లో ఆ బిల్లు తెరిచి 'సరుకు వాపసు' వాడండి. ఏదీ సేవ్ కాలేదు.",
     },
     "bill_photo_no_name": {
         "en": "I read the bill but can't see the customer's name. Send the photo again and type the customer's name as the caption.",

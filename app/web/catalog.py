@@ -31,10 +31,21 @@ def item_list(request: Request, q: str = "", v: Viewer = Depends(shop_viewer), d
     return render(request, "items.html", v, tab="more", rows=rows, q=q, rupees=_rupees)
 
 
+def _qty(raw: str) -> str | None:
+    from decimal import Decimal, InvalidOperation
+
+    try:
+        q = Decimal(raw.strip())
+    except InvalidOperation:
+        return None
+    return gst.qty_text(q) if q >= 0 else None
+
+
 @router.post("/items")
 def item_save(request: Request, item_id: str = Form(""), name: str = Form(""), hsn: str = Form(""),
               unit: str = Form(""), gst_rate: str = Form(""), price: str = Form(""), purchase: str = Form(""),
-              opening: str = Form(""), v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
+              opening: str = Form(""), reorder: str = Form(""), v: Viewer = Depends(owner_post),
+              db: Session = Depends(get_session),
               now: datetime = Depends(get_now)):
     name, hsn = " ".join(name.split())[:80], hsn.strip()
     bp = gst.parse_rate(gst_rate)
@@ -52,7 +63,8 @@ def item_save(request: Request, item_id: str = Form(""), name: str = Form(""), h
     item.name, item.hsn, item.unit, item.gst_bp, item.active = name, hsn or None, unit.strip()[:10] or None, bp, True
     item.price_paise = parse_amount(price) if price.strip() else None
     item.purchase_paise = parse_amount(purchase) if purchase.strip() else None
-    item.opening_stock = opening.strip()[:20] or item.opening_stock
+    item.opening_stock = _qty(opening) or item.opening_stock
+    item.reorder_level = _qty(reorder) or item.reorder_level
     audit(db, v, "item", name, now)
     db.commit()
     raise back("/app/items", v.t("saved"))

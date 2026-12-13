@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.bot.outbox import Outbox
 from app.bot.packs import PACKS, match_type
+from app.engines import books
 from app.i18n import tr
 from app.models import Business
 
@@ -58,6 +59,7 @@ def handle(session: Session, ob: Outbox, business: Business, inbound, now: datet
             return
         business.city, business.onboarding_step = city.title(), "done"
         business.trial_ends_at = now + TRIAL
+        books.start_for_new_shop(session, business, now)
         pack = PACKS[business.segment]
         msg = tr("onb_ready", lang, name=business.name)
         if not pack.available:

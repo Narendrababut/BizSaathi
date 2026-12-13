@@ -10,12 +10,12 @@ from sqlalchemy.orm import Session
 
 from app.dates import to_ist
 from app.db import get_session
-from app.engines import books, gst, purchases
+from app.engines import books, gst, purchases, reports, stock
 from app.engines.purchases import PurchaseError
 from app.models import Account
 from app.money import format_inr, parse_amount
 from app.web.deps import Viewer, audit, back, get_now, owner_viewer, render
-from app.web.pages import _doc_page, _rupees, get_bill_ai, owner_post, read_document
+from app.web.pages import _doc_page, _rupees, get_bill_ai, gst_qty, owner_post, read_document
 
 router = APIRouter(prefix="/app", tags=["web-purchases"])
 
@@ -29,11 +29,11 @@ def _err(v: Viewer, e: PurchaseError) -> str:
     return v.t(ERRORS.get(e.code, "pur_err"), no=str(e).split(": ", 1)[-1])
 
 
-def _form(request: Request, v: Viewer, now: datetime, **kw):
+def _form(request: Request, v: Viewer, now: datetime, db: Session, **kw):
     kw.setdefault("kind", "purchase")
     kw.setdefault("doc_date", to_ist(now).date().isoformat())
     return render(request, "purchase_new.html", v, tab="more", books_on=books.is_on(v.business),
-                  taxed=True, **kw)
+                  taxed=True, item_names=stock.item_names(db, v.business), **kw)
 
 
 def purchase_form_from_draft(request: Request, v: Viewer, now: datetime, d, db: Session) -> object:
@@ -59,7 +59,7 @@ def purchase_form_from_draft(request: Request, v: Viewer, now: datetime, d, db: 
     rows = [{"name": i["name"], "qty": i["qty"], "rate": _rupees(i["price"]), "hsn": i["hsn"], "unit": i["unit"],
              "disc": i["disc"], "gst": f"{i['gst_bp'] / 100:g}" if i["gst_bp"] else "", "code": i.get("code", ""),
              "vname": i.get("vname", "")} for i in d.items]
-    return _form(request, v, now, kind=KIND_OF_DRAFT.get(d.kind, "purchase"), notes=notes, rows=rows,
+    return _form(request, v, now, db, kind=KIND_OF_DRAFT.get(d.kind, "purchase"), notes=notes, rows=rows,
                  read_id=read_id or "",
                  s_name=(supplier.get("company") or supplier.get("name") or "") if supplier else "",
                  s_gstin=supplier.get("gstin", ""), s_address=supplier.get("address", ""),
@@ -76,8 +76,9 @@ def purchase_list(request: Request, v: Viewer = Depends(owner_viewer), db: Sessi
 
 
 @router.get("/purchases/new")
-def purchase_new(request: Request, v: Viewer = Depends(owner_viewer), now: datetime = Depends(get_now)):
-    return _form(request, v, now)
+def purchase_new(request: Request, v: Viewer = Depends(owner_viewer), now: datetime = Depends(get_now),
+                 db: Session = Depends(get_session)):
+    return _form(request, v, now, db)
 
 
 @router.get("/purchases/upload")
@@ -107,7 +108,8 @@ def _refill(form) -> dict:
             rows.append({k: str(form.get(f"{k}{i}", "")) for k in ROW_FIELDS}
                         | {"name": str(form.get(f"item{i}", ""))})
     return {k: str(form.get(k, "")) for k in ("kind", "s_name", "s_gstin", "s_address", "doc_no", "doc_date",
-                                                  "ref_no", "written", "paid_via", "read_id")} | {"rows": rows}
+                                                  "ref_no", "written", "paid_via", "read_id",
+                                                  "add_items")} | {"rows": rows}
 
 
 def _saved_rows(rows: list[dict]) -> list[purchases.SavedRow]:
@@ -125,15 +127,15 @@ async def purchase_save(request: Request, v: Viewer = Depends(owner_post), db: S
     again = _refill(form)
     p = billform.parse(form, db, v.business)
     if p.error:
-        return _form(request, v, now, error=v.t(p.error), **again)
+        return _form(request, v, now, db, error=v.t(p.error), **again)
     try:
         doc_date = date.fromisoformat(str(form.get("doc_date", "")))
     except ValueError:
-        return _form(request, v, now, error=v.t("pur_err_date"), **again)
+        return _form(request, v, now, db, error=v.t("pur_err_date"), **again)
     written_raw = str(form.get("written", "")).strip()
     written = parse_amount(written_raw) if written_raw else None
     if written_raw and not written:
-        return _form(request, v, now, error=v.t("bad_amount"), **again)
+        return _form(request, v, now, db, error=v.t("bad_amount"), **again)
     kind = "return" if form.get("kind") == "return" else "purchase"
     pin = purchases.PurchaseIn(kind=kind, supplier_name=str(form.get("s_name", "")), doc_no=str(form.get("doc_no", "")),
                                doc_date=doc_date, lines=p.lines, supplier_gstin=str(form.get("s_gstin", "")).strip(),
@@ -142,8 +144,10 @@ async def purchase_save(request: Request, v: Viewer = Depends(owner_post), db: S
     try:
         w = purchases.work_out(v.business, pin.supplier_gstin, pin.lines, written)
         if w.mismatch and form.get("accept_diff") != "1":  # printed total far from ours: owner must look first
-            return _form(request, v, now, ask_diff=True, error=v.t(
+            return _form(request, v, now, db, ask_diff=True, error=v.t(
                 "pur_total_diff", written=format_inr(written), ours=format_inr(w.totals.total)), **again)
+        added = stock.add_new_items(db, v.business, pin.lines, now) if (
+            kind == "purchase" and form.get("add_items") == "1") else []
         pb = purchases.record(db, v.business, pin, v.actor, now)
         s = purchases.get_supplier(db, v.business, pb.supplier_id)
         learned = purchases.remember(db, v.business, s, _saved_rows(again["rows"]),
@@ -153,10 +157,11 @@ async def purchase_save(request: Request, v: Viewer = Depends(owner_post), db: S
             purchases.pay(db, v.business, s, pb.total_paise, via, v.actor, now, f"bill {pb.doc_no}")
     except PurchaseError as e:
         db.rollback()
-        return _form(request, v, now, error=_err(v, e), **again)
+        return _form(request, v, now, db, error=_err(v, e), **again)
     audit(db, v, "purchase_saved", f"{kind} {pb.doc_no} {pb.total_paise}", now)
     db.commit()
     msg = v.t("pur_saved", total=format_inr(pb.total_paise))
+    msg += " " + v.t("pur_items_added", n=len(added)) if added else ""
     raise back(f"/app/purchases/{pb.id}", msg + (" " + v.t("pur_layout_kept") if learned else ""))
 
 
@@ -173,7 +178,9 @@ def purchase_view(bill_id: int, request: Request, v: Viewer = Depends(owner_view
         raise back("/app/purchases", v.t("not_found")) from None
     s = purchases.get_supplier(db, v.business, pb.supplier_id)
     voucher = books.get_voucher(db, v.business, pb.voucher_id)
-    return render(request, "purchase.html", v, tab="more", pb=pb, s=s, voucher=voucher, doc_no=_shown_no(pb.doc_no))
+    moved, untracked = stock.effect(db, v.business, pb.lines, purchase_id=pb.id)
+    return render(request, "purchase.html", v, tab="more", pb=pb, s=s, voucher=voucher, doc_no=_shown_no(pb.doc_no),
+                  moved=moved, untracked=untracked, qty=gst_qty)
 
 
 @router.post("/purchases/{bill_id}/cancel")
@@ -190,9 +197,12 @@ def purchase_cancel(bill_id: int, v: Viewer = Depends(owner_post), db: Session =
 
 
 @router.get("/suppliers")
-def supplier_list(request: Request, v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session)):
+def supplier_list(request: Request, v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session),
+                  now: datetime = Depends(get_now)):
     rows = purchases.suppliers(db, v.business)
-    return render(request, "suppliers.html", v, tab="more", rows=rows, total=sum(o for _, o in rows if o > 0))
+    aged = reports.payables(db, v.business, to_ist(now).date())
+    return render(request, "suppliers.html", v, tab="more", rows=rows, total=sum(o for _, o in rows if o > 0),
+                  aged=aged, buckets=reports.AGE_BUCKETS)
 
 
 @router.get("/suppliers/{supplier_id}")

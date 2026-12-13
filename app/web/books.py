@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.dates import to_ist
 from app.db import get_session
-from app.engines import books
+from app.engines import books, reports, stock
 from app.engines.books import BooksError
 from app.models import Account, Voucher
 from app.money import parse_amount
@@ -112,6 +112,56 @@ def trial(request: Request, v: Viewer = Depends(owner_viewer), db: Session = Dep
                   labels={k: lbl for k, (lbl, _, _) in books.GROUPS.items()})
 
 
+def _day(text: str | None, default: date) -> date:
+    try:
+        return date.fromisoformat(text) if text else default
+    except ValueError:
+        return default
+
+
+def _today(now: datetime) -> date:
+    return to_ist(now).date()
+
+
+def _fy_start(d: date) -> date:
+    return date(d.year if d.month >= 4 else d.year - 1, 4, 1)
+
+
+@router.get("/pnl")
+def pnl(request: Request, start: str = "", end: str = "", v: Viewer = Depends(owner_viewer),
+        db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    _need_on(v)
+    today = _today(now)
+    end_d = _day(end, today)
+    start_d = min(_day(start, max(_fy_start(end_d), v.business.books_from)), end_d)
+    unposted = 0
+    if not books.has_opening(db, v.business, books.system(db, v.business, "stock")):
+        unposted = stock.opening_value(db, v.business)
+    return render(request, "books_pnl.html", v, tab="more", p=reports.pnl(db, v.business, start_d, end_d),
+                  unposted=unposted)
+
+
+@router.get("/balance-sheet")
+def balance_sheet(request: Request, upto: str = "", v: Viewer = Depends(owner_viewer),
+                  db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    _need_on(v)
+    return render(request, "books_bs.html", v, tab="more",
+                  bs=reports.balance_sheet(db, v.business, _day(upto, _today(now))))
+
+
+@router.get("/cashbook")
+def cashbook(request: Request, acc: str = "cash", start: str = "", end: str = "", v: Viewer = Depends(owner_viewer),
+             db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    _need_on(v)
+    acc = "bank" if acc == "bank" else "cash"
+    today = _today(now)
+    end_d = _day(end, today)
+    start_d = min(_day(start, end_d.replace(day=1)), end_d)
+    opening, rows = reports.money_book(db, v.business, acc, start_d, end_d)
+    return render(request, "books_cashbook.html", v, tab="more", acc=acc, start=start_d, end=end_d,
+                  opening=opening, rows=rows, closing=rows[-1].running if rows else opening)
+
+
 @router.get("/voucher/new")
 def voucher_form(request: Request, vtype: str = "journal", v: Viewer = Depends(owner_viewer),
                  db: Session = Depends(get_session), now: datetime = Depends(get_now)):
@@ -174,3 +224,58 @@ def voucher_cancel(voucher_id: int, v: Viewer = Depends(owner_post), db: Session
     audit(db, v, "voucher_cancel", vch.number, now)
     db.commit()
     raise back("/app/books/daybook", v.t("voucher_cancelled", no=vch.number, rev=r.number))
+
+
+# ---------------- opening balances ----------------
+
+@router.get("/opening")
+def opening_form(request: Request, v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session)):
+    return _opening(request, v, db)
+
+
+def _opening(request, v, db, **kw):
+    from app.engines import stock
+
+    if not books.is_on(v.business):
+        return render(request, "books_off.html", v, tab="more")
+    done = {k: books.has_opening(db, v.business, books.system(db, v.business, k)) for k in ("cash", "bank", "stock")}
+    return render(request, "books_opening.html", v, tab="more", done=done,
+                  stock_value=stock.opening_value(db, v.business), **kw)
+
+
+@router.post("/opening")
+async def opening_save(request: Request, v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
+                       now: datetime = Depends(get_now)):
+    from app.engines import purchases, stock
+
+    form = await request.form()
+
+    def amount(key: str) -> int | None:
+        raw = str(form.get(key, "")).strip()
+        if not raw:
+            return 0
+        neg = raw.startswith("-")
+        paise = parse_amount(raw.lstrip("-"))
+        return None if paise is None else (-paise if neg else paise)
+
+    cash, bank = amount("cash"), amount("bank")
+    if cash is None or bank is None:
+        return _opening(request, v, db, error=v.t("bad_amount"))
+    sv = stock.opening_value(db, v.business) if form.get("stock") else 0
+    try:
+        books.post_opening(db, v.business, cash, bank, sv, v.actor, now)
+        for i in range(5):
+            name = str(form.get(f"s_name{i}", "")).strip()
+            if not name:
+                continue
+            due = amount(f"s_amt{i}")
+            if not due or due < 0:
+                raise purchases.PurchaseError("bad_amount")
+            purchases.opening_due(db, v.business, name, str(form.get(f"s_gstin{i}", "")), due, v.actor, now)
+    except (BooksError, purchases.PurchaseError) as e:
+        db.rollback()
+        key = {"opening_done": "opening_done", "bad_gstin": "bad_gstin"}.get(e.code, "bad_amount")
+        return _opening(request, v, db, error=v.t(key))
+    audit(db, v, "opening_balances", "", now)
+    db.commit()
+    raise back("/app/books/opening", v.t("saved"))

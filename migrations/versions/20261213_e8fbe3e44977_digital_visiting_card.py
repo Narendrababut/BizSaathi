@@ -1,7 +1,7 @@
 """digital visiting card
 
 Revision ID: e8fbe3e44977
-Revises: c9b991ca7493
+Revises: 56afe4b320f5
 Create Date: 2026-12-13 11:17:49.897949
 """
 
@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = 'e8fbe3e44977'
-down_revision = 'c9b991ca7493'
+down_revision = '56afe4b320f5'
 branch_labels = None
 depends_on = None
 

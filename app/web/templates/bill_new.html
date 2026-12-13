@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 {% set rows = rows or [] %}{% set buyer = buyer or {} %}
-<form method="post" action="/app/bills/new" class="card">
+<form method="post" action="/app/bills/new" class="card wideform">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <h2>{{ t('tax_invoice') if taxed else t('new_bill') }}</h2>
   {% for n in notes or [] %}<p class="{{ 'mut small' if loop.first else 'warn small' }}">{{ n }}</p>{% endfor %}
@@ -21,16 +21,20 @@
     <p class="mut small">{{ t('buyer_help') }}</p>
   </details>
   <datalist id="itemlist">{% for it in items %}<option value="{{ it.name }}">{% endfor %}</datalist>
-  <div class="scroll"><table class="items"><tr><th>{{ t('item') }}</th>{% if taxed %}<th>HSN</th>{% endif %}<th>{{ t('qty') }}</th><th>{{ t('unit') }}</th><th>{{ t('rate') }}</th><th>{{ t('discount') }}</th>{% if taxed %}<th>GST %</th>{% endif %}</tr>
-  {% for i in range([[6, rows|length + 2]|max, 30]|min) %}{% set r = rows[i] if i < rows|length else {} %}<tr>
-    <td><input name="item{{ i }}" maxlength="80" list="itemlist" aria-label="{{ t('item') }} {{ i + 1 }}" value="{{ r.name or '' }}"></td>
-    {% if taxed %}<td><input name="hsn{{ i }}" inputmode="numeric" maxlength="8" size="6" aria-label="HSN {{ i + 1 }}" value="{{ r.hsn or '' }}"></td>{% endif %}
-    <td><input name="qty{{ i }}" inputmode="decimal" placeholder="1" size="4" aria-label="{{ t('qty') }} {{ i + 1 }}" value="{{ r.qty or '' }}"></td>
-    <td><input name="unit{{ i }}" maxlength="10" size="4" aria-label="{{ t('unit') }} {{ i + 1 }}" value="{{ r.unit or '' }}"></td>
-    <td><input name="rate{{ i }}" inputmode="decimal" size="7" aria-label="{{ t('rate') }} {{ i + 1 }}" value="{{ r.rate or '' }}"></td>
-    <td><input name="disc{{ i }}" size="5" placeholder="10% / 50" aria-label="{{ t('discount') }} {{ i + 1 }}" value="{{ r.disc or '' }}"></td>
-    {% if taxed %}<td><input name="gst{{ i }}" inputmode="decimal" size="3" placeholder="18" aria-label="GST {{ i + 1 }}" value="{{ r.gst or '' }}"></td>{% endif %}
-  </tr>{% endfor %}
+  {% set known = items|map(attribute='name')|map('lower')|list %}
+  <div class="scroll"><table class="items lines">
+  <colgroup><col class="c-item">{% if taxed %}<col class="c-hsn">{% endif %}<col class="c-qty"><col class="c-unit"><col class="c-rate"><col class="c-disc">{% if taxed %}<col class="c-gst">{% endif %}</colgroup>
+  <thead><tr><th>{{ t('item') }}</th>{% if taxed %}<th>HSN</th>{% endif %}<th class="num">{{ t('qty') }}</th><th>{{ t('unit') }}</th><th class="num">{{ t('rate') }} (₹)</th><th class="num">{{ t('discount') }}</th>{% if taxed %}<th class="num">GST %</th>{% endif %}</tr></thead>
+  <tbody>{% for i in range([[6, rows|length + 2]|max, 30]|min) %}{% set r = rows[i] if i < rows|length else {} %}<tr>
+    <td><input name="item{{ i }}" maxlength="80" list="itemlist" aria-label="{{ t('item') }} {{ i + 1 }}" value="{{ r.name or '' }}">
+      {% if r.name and known %}{% if r.name|lower in known %}<span class="tag">✓ {{ t('pur_in_items') }}</span>{% else %}<span class="tag due">{{ t('not_in_stock') }}</span>{% endif %}{% endif %}</td>
+    {% if taxed %}<td><input name="hsn{{ i }}" inputmode="numeric" maxlength="8" aria-label="HSN {{ i + 1 }}" value="{{ r.hsn or '' }}"></td>{% endif %}
+    <td><input class="num" name="qty{{ i }}" inputmode="decimal" placeholder="1" aria-label="{{ t('qty') }} {{ i + 1 }}" value="{{ r.qty or '' }}"></td>
+    <td><input name="unit{{ i }}" maxlength="10" aria-label="{{ t('unit') }} {{ i + 1 }}" value="{{ r.unit or '' }}"></td>
+    <td><input class="num" name="rate{{ i }}" inputmode="decimal" aria-label="{{ t('rate') }} {{ i + 1 }}" value="{{ r.rate or '' }}"></td>
+    <td><input class="num" name="disc{{ i }}" placeholder="10% / 50" aria-label="{{ t('discount') }} {{ i + 1 }}" value="{{ r.disc or '' }}"></td>
+    {% if taxed %}<td><input class="num" name="gst{{ i }}" inputmode="decimal" placeholder="18" aria-label="GST {{ i + 1 }}" value="{{ r.gst or '' }}"></td>{% endif %}
+  </tr>{% endfor %}</tbody>
   </table></div>
   <p class="mut small">{{ t('items_help_gst') if taxed else t('items_help') }}</p>
   {% if taxed %}<label class="check"><input type="checkbox" name="incl" value="1" {{ 'checked' if (incl if incl is defined else v.business.prices_incl_gst) }}><span>{{ t('rates_incl_gst') }}</span></label>{% endif %}

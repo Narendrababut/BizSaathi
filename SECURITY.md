@@ -26,6 +26,7 @@ model or outside service. `[x]` = in place and tested, `[ ]` = open (owner and p
 | `POST /internal/tick` | `X-Tick-Token`, constant-time compare | disabled if `TICK_TOKEN` unset |
 | `GET /pay/{token}` | 96-bit random token | 404 after 30 days; shows shop name, UPI ID, amount only |
 | `GET /shop/{code}` | none (public by design) | shop name + QR to `PRICE <code>`; no customer data |
+| `GET/POST /card/{code}/...` | none (public by design); 404 unless the owner switched the card on | shop name/tagline/address/hours + the number the owner chose; POST = enquiry form: signed 2-hour form token, honeypot, 5 per IP per 10 min, 100 per shop per day; visitor gets no messages |
 | `GET/POST /login` | mobile or email + password (scrypt); founder also PIN (PBKDF2) and only via verified FOUNDER_WA_ID mobile | 5 wrong passwords → account locked 15 min; 30 failures/15 min per IP; unknown accounts get the same answer and the same hashing work; pre-login CSRF double-submit cookie |
 | `GET/POST /signup`, `POST /verify`, `POST /verify/resend` | 6-digit code by SMS/email (keyed hash, 10 min, 5 tries); account usable only after verification; a retry before verification replaces the password | 3 codes/15 min per target, 10 per IP; says when a verified account exists (accepted trade-off) |
 | `GET/POST /forgot`, `POST /reset` | code to the mobile/email; reset revokes every session of the user; a mobile that owns a WhatsApp shop may create its web account this way | same answer for unknown targets, nothing sent |

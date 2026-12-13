@@ -14,6 +14,8 @@ from app.shop_page import router as shop_router
 from app.web.admin import router as admin_router
 from app.web.auth import router as web_auth_router
 from app.web.books import router as books_router
+from app.web.card import owner_router as card_owner_router
+from app.web.card import router as card_router
 from app.web.catalog import router as catalog_router
 from app.web.imports import router as import_router
 from app.web.pages import router as web_router
@@ -51,9 +53,11 @@ app.include_router(pay_router)
 app.include_router(internal_router)
 app.include_router(billing_router)
 app.include_router(shop_router)
+app.include_router(card_router)
 app.include_router(web_auth_router)
 app.include_router(web_router)
 app.include_router(phone_router)
+app.include_router(card_owner_router)
 app.include_router(catalog_router)
 app.include_router(books_router)
 app.include_router(purchases_router)

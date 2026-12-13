@@ -1,0 +1,12 @@
+<div class="card vcard">
+  {% if b.card_tagline %}<p class="tagline">{{ b.card_tagline }}</p>{% endif %}
+  {% if b.address or b.city %}<p class="small">📍 {{ b.address or '' }}{% if b.address and b.city %}, {% endif %}{{ b.city or '' }}</p>{% endif %}
+  {% if b.card_hours %}<p class="small">🕘 {{ b.card_hours }}</p>{% endif %}
+  {% if phone_display %}<p class="small">📞 {{ phone_display }}</p>{% endif %}
+  <div class="actions">
+    {% if b.card_phone %}<a class="btn" href="tel:+{{ b.card_phone }}">📞 {{ t('card_call') }}</a>
+    <a class="btn" href="{{ wa }}">💬 WhatsApp</a>{% endif %}
+    {% if b.card_map_url %}<a class="btn alt" href="{{ b.card_map_url }}" rel="noopener noreferrer">🧭 {{ t('card_directions') }}</a>{% endif %}
+    <a class="btn alt" href="/card/{{ code }}/contact.vcf">👤 {{ t('card_save_contact') }}</a>
+  </div>
+</div>

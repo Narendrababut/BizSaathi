@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ b.name or t('card_the_shop') }}{% endblock %}
+{% block heading %}{{ b.name or t('card_the_shop') }}{% endblock %}
+{% block content %}
+{% include "_card_head.html" %}
+<div class="card">
+  <h2>{{ t('card_help_q') }}</h2>
+  <ul class="list">
+  {% for n in needs %}<li><a class="row" href="/card/{{ code }}/ask/{{ n }}?lang={{ lang }}">{{ t('card_icon_' + n) }} {{ t('card_need_' + n) }}</a></li>{% endfor %}
+  {% if has_prices and price_link %}<li><a class="row" href="{{ price_link }}">🏷 {{ t('card_price_list') }}</a></li>{% endif %}
+  </ul>
+</div>
+{% include "_card_langs.html" %}
+<p class="center small mut">{{ t('card_powered') }}</p>
+{% endblock %}

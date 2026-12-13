@@ -132,6 +132,10 @@ only the files the task needs.
   words -> layout() (undo tilt, rows, columns) -> doc_reader. bill_photo.read_photo_free() runs before any AI and is
   used only if bill_photo.trusted() (lines add up to the written total; GST totals within ₹1). One photo at a time
   (lock), ~400 MB, 2-3 s. OCR_ENABLED (tests set it false; tests/test_ocr.py turns it on). Not for visiting cards.
+- `app/web/card.py` — digital visiting card: owner /app/card (switch on, public phone, tagline, hours, Maps link; QR
+  SVG/PNG, poster, share); public /card/{code} (Business.code) -> "How can we help you?" (price | order | callback |
+  visit | other) -> questions -> Lead(source=card) + owner alert (strings `card_new_lead`) -> wa.me to the shop with the
+  request typed. No session on the public form: signed form token + honeypot + per-IP/per-shop limits. 404 unless card_on
 - `app/support/agent.py` — support agent: help library in system prompt, tools scoped to the business, tickets,
   ratings; `app/support/help/*.md` — help library (add articles here)
 - `app/whatsapp/` — client (dry-run without token), signature check, webhook
@@ -328,6 +332,9 @@ only the files the task needs.
 - 2026-12-13: Wanted list (founder request): engines/wanted.py + /app/wanted (More page, Home count, Stock link),
   WantedItem table (migration 56afe4b320f5). Telling the customer = wa.me link from the owner's own phone (BizSaathi
   sends nothing). Not yet: WhatsApp command / voice to add to the list, supplier per item, purchase order document.
+- 2026-12-13: Digital visiting card (founder request): /app/card + public /card/{code} with QR, guided questions per
+  need, enquiry + owner alert, vCard, poster, 4 languages. Migration e8fbe3e44977. Help article 16. Not tried on a
+  real phone yet.
 - 2026-12-13: Voice control in the web app (founder request): mic on every page, navigate / search / udhaar + payment
   (confirm screen) / statement / bill (prefilled form) in en/hi/ta/te, Hindi/Tamil/Telugu names matched to Latin names
   by sound (offered, never guessed). NOT TRIED on a real phone (sandbox has no mic): test Chrome on Android on staging.

@@ -269,7 +269,7 @@ only the files the task needs.
 - 2026-12-13: Voice control in the web app (founder request): mic on every page, navigate / search / udhaar + payment
   (confirm screen) / statement / bill (prefilled form) in en/hi/ta/te, Hindi/Tamil/Telugu names matched to Latin names
   by sound (offered, never guessed). NOT TRIED on a real phone (sandbox has no mic): test Chrome on Android on staging.
-  Pre-existing failure: test_week56::test_trial_nudges_once_a_day fails on Sundays (weekly summary; real clock).
+  Fixed test_week56::test_trial_nudges_once_a_day (failed when run in the week of 20 Dec: weekly summary + real clock).
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

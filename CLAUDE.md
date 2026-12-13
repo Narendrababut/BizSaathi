@@ -315,7 +315,7 @@ only the files the task needs.
   "in stock list / new item" tag per read line. Purchase form tick `add_items` (on by default): stock.add_new_items()
   makes Items from new product lines before record(), so the purchase counts in stock. Bill and purchase pages show
   stock.effect(): what the document moved, on hand now, and line names that moved nothing (not in the item list).
-  test_week56::test_trial_nudges_once_a_day fails on Sundays (weekly summary): pre-existing, date-dependent.
+  Fixed a date-dependent test: credit.create_contact(at=) takes the message time (owner.py passes x.now).
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

@@ -259,7 +259,7 @@ def _bal_line(x: Ctx, bal: int) -> str:
 def _ledger(x: Ctx, cmd: C.Ledger, contact):
     hint = ""
     if contact is None:
-        contact = credit.create_contact(x.session, x.b, cmd.name)
+        contact = credit.create_contact(x.session, x.b, cmd.name, at=x.now)
         hint = _new_contact_hint(x, contact)
     credit.add_entry(x.session, x.b, contact, cmd.kind, cmd.amount, cmd.note, at=x.now)
     bal = credit.balance(x.session, contact)
@@ -281,7 +281,7 @@ def _add_contact(x: Ctx, cmd: C.AddContact, contact):
         x.say(x.t("phone_taken", name=other.name))
         return
     if contact is None:
-        contact = credit.create_contact(x.session, x.b, cmd.name, wa_id, "owner_attested")
+        contact = credit.create_contact(x.session, x.b, cmd.name, wa_id, "owner_attested", at=x.now)
         key = "contact_saved"
     else:
         contact.wa_id = wa_id
@@ -300,7 +300,7 @@ def _add_cards(x: Ctx, cards):
         if not wa_id or exists or not name:
             skipped.append(name or phone)
             continue
-        credit.create_contact(x.session, x.b, name, wa_id, "contact_card")
+        credit.create_contact(x.session, x.b, name, wa_id, "contact_card", at=x.now)
         added.append(name)
     msg = x.t("cards_saved", names=", ".join(added)) if added else x.t("cards_none")
     if skipped:
@@ -533,7 +533,7 @@ def _invoice_lines(x: Ctx, cmd: C.Bill) -> list:
 def _bill(x: Ctx, cmd: C.Bill, contact):
     hint = ""
     if contact is None:
-        contact = credit.create_contact(x.session, x.b, cmd.name)
+        contact = credit.create_contact(x.session, x.b, cmd.name, at=x.now)
         hint = _new_contact_hint(x, contact)
     if cmd.order and not (cmd.approved or cmd.paid) and contact.credit_limit_paise and _hold_order(x, cmd, contact):
         return
@@ -574,7 +574,7 @@ def _card_contact(x: Ctx, cmd: C.CardContact, contact):
         found = x.session.scalar(select(Contact).where(Contact.business_id == x.b.id, Contact.name == cmd.name))
     key = "card_updated" if found else "card_saved"
     if found is None:
-        found = credit.create_contact(x.session, x.b, cmd.name)
+        found = credit.create_contact(x.session, x.b, cmd.name, at=x.now)
     if wa_id and not found.wa_id:
         found.wa_id = wa_id
     g = gst.clean_gstin(cmd.gstin)

@@ -24,7 +24,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.dates import to_ist
-from app.engines import books, doc_layout, gst, stock
+from app.engines import books, doc_layout, gst, stock, wanted
 from app.models import Account, Business, PurchaseBill, ReadDoc, Supplier, SupplierItem, Voucher, utcnow
 
 ROUND_LIMIT = 100  # paise: a printed total this close to our exact amount is the supplier's round-off
@@ -212,6 +212,7 @@ def record(session: Session, business: Business, p: PurchaseIn, actor: str = "ow
     session.add(pb)
     session.flush()
     stock.on_purchase(session, business, pb)
+    wanted.on_purchase(session, business, pb)
     return pb
 
 
@@ -241,6 +242,7 @@ def cancel(session: Session, business: Business, pb: PurchaseBill, actor: str = 
     v = books.cancel(session, business, books.get_voucher(session, business, pb.voucher_id), actor, at)
     pb.cancelled_at = at
     stock.reverse(session, business, at, purchase_id=pb.id)
+    wanted.on_purchase_cancel(session, business, pb, at)
     pb.doc_no = f"{pb.doc_no[:30]}~x{pb.id}"  # frees the number for a corrected entry
     session.flush()
     return v

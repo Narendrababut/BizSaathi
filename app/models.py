@@ -240,6 +240,29 @@ class StockMove(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
+class WantedItem(Base):
+    """Wanted list: something a customer asked for that the shop didn't have (or the owner wants to order). Stays
+    open until ordered, arrived (a purchase bill with the same item name marks it, engines/wanted.py), done
+    (customer told) or dropped.
+    asked_by/phone = who to tell when it arrives (typed at the counter; not consent to message them)."""
+
+    __tablename__ = "wanted_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    qty: Mapped[str | None] = mapped_column(String(20))  # decimal as text; empty = not said
+    asked_by: Mapped[str | None] = mapped_column(String(80))
+    phone: Mapped[str | None] = mapped_column(String(15))
+    note: Mapped[str | None] = mapped_column(String(200))
+    item_id: Mapped[int | None] = mapped_column(ForeignKey("items.id"))
+    status: Mapped[str] = mapped_column(String(10), default="open")  # open|ordered|arrived|done|dropped
+    purchase_id: Mapped[int | None] = mapped_column(ForeignKey("purchase_bills.id"))  # the bill it arrived on
+    actor: Mapped[str] = mapped_column(String(40), default="owner")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+
 class Account(Base):
     """A ledger in the chart of accounts (engines/books.py GROUPS). key = system ledger (cash, sales, cgst_out, ...);
     contact_id = the party ledger of a customer/supplier."""

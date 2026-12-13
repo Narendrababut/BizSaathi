@@ -162,7 +162,7 @@ def test_same_supplier_found_by_gstin_and_other_shops_are_separate(db):
 def _web_shop(db):
     b = biz(db)
     b.gstin, b.state_code = sd.BUYER_GSTIN, "33"
-    books.enable(db, b, at=NOW)
+    books.start_for_new_shop(db, b, NOW)
     db.commit()
     return b
 

@@ -64,6 +64,17 @@ p.warn{color:var(--amb);font-weight:600}
 .toast{position:fixed;left:12px;right:12px;bottom:84px;z-index:9;background:var(--ink);color:#fff;padding:10px 14px;border-radius:10px;text-align:center}
 @media (display-mode:standalone){header.top{padding-top:calc(12px + env(safe-area-inset-top))}nav.tabs{padding-bottom:env(safe-area-inset-bottom)}}
 .contact .actions{margin:0}
+/* Bill / purchase line tables: fixed column widths (item name gets the room), scroll sideways on phones */
+.lines{table-layout:fixed;min-width:760px}
+.lines th{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:6px 3px}
+.lines col.c-code{width:96px}.lines col.c-hsn{width:84px}.lines col.c-qty{width:68px}.lines col.c-unit{width:64px}
+.lines col.c-rate{width:96px}.lines col.c-disc{width:88px}.lines col.c-gst{width:64px}
+.lines td{padding:3px 2px;vertical-align:top}.lines input{padding:8px 6px}
+.lines .num,.lines input.num{text-align:right}
+.lines .tag{margin-top:3px;font-size:11px}
+.fields{display:grid;grid-template-columns:1fr;gap:0 12px}
+@media (min-width:640px){.fields{grid-template-columns:1fr 1fr}}
+@media (min-width:900px){main:has(.wideform){max-width:1040px}}
 header.top .mic{font-size:20px;line-height:1;padding:6px 8px;margin-left:8px;border-radius:99px;background:rgba(255,255,255,.18)}
 .voice{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
 .voice[hidden]{display:none}

@@ -3,6 +3,6 @@
 <p><a class="btn block" href="/app/bills/new">+ {{ t('new_bill') }}</a></p>
 <p><a class="btn alt block" href="/app/bills/photo">📷 {{ t('photo_bill_title') }}</a></p>
 <div class="card"><ul class="list">
-{% for b in rows %}<li><span>#{{ b.number }} · {{ names.get(b.contact_id, '') }}<br><span class="mut small">{{ to_ist(b.created_at).strftime('%d %b %Y') }}</span></span><span><span class="amt">{{ inr(b.total_paise) }}</span> <a href="/app/bills/{{ b.id }}.pdf">PDF</a></span></li>{% endfor %}
+{% for b in rows %}<li><span><a href="/app/bills/{{ b.id }}">{{ b.invoice_no or '#' ~ b.number }}</a> · {{ names.get(b.contact_id, '') }}{% if b.cancelled_at %} <span class="tag due">{{ t('cancelled_tag') }}</span>{% endif %}<br><span class="mut small">{{ to_ist(b.created_at).strftime('%d %b %Y') }}</span></span><span><span class="amt">{{ inr(b.total_paise) }}</span> <a href="/app/bills/{{ b.id }}.pdf">PDF</a></span></li>{% endfor %}
 </ul></div>
 {% endblock %}

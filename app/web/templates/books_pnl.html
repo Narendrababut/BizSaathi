@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% macro section(title, lines) %}{% if lines %}<tr><th colspan="2" class="small mut">{{ title }}</th></tr>
+{% for x in lines %}<tr><td>{{ x.name }}</td><td>{{ inr(x.amount) }}</td></tr>{% endfor %}{% endif %}{% endmacro %}
+{% block content %}
+<div class="card">
+  <p class="small"><a href="/app/books">← {{ t('books_title') }}</a></p>
+  <h2>{{ t('pnl_title') }}</h2>
+  <form method="get" class="row2">
+    <label>{{ t('from_date') }} <input type="date" name="start" value="{{ p.start.isoformat() }}"></label>
+    <label>{{ t('to_date') }} <input type="date" name="end" value="{{ p.end.isoformat() }}"></label>
+    <button class="alt">{{ t('show') }}</button>
+  </form>
+  {% if unposted %}<p class="small bad">{{ t('stock_not_opened', amount=inr(unposted)) }} <a href="/app/books/opening">{{ t('opening_title') }}</a></p>{% endif %}
+  <table>
+    {{ section(t('pnl_sales'), p.sales) }}
+    {{ section(t('pnl_direct_income'), p.direct_income) }}
+    <tr><td>{{ t('pnl_closing_stock') }}</td><td>{{ inr(p.closing_stock) }}</td></tr>
+    <tr><td>− {{ t('pnl_opening_stock') }}</td><td>{{ inr(p.opening_stock) }}</td></tr>
+    {{ section('− ' ~ t('pnl_purchases'), p.purchases) }}
+    {{ section('− ' ~ t('pnl_direct_expenses'), p.direct_expenses) }}
+    <tr><th>{{ t('gross_profit') }}</th><th>{{ inr(p.gross_profit) }}</th></tr>
+    {{ section(t('pnl_indirect_income'), p.indirect_income) }}
+    {{ section('− ' ~ t('pnl_indirect_expenses'), p.indirect_expenses) }}
+    <tr><th>{{ t('net_profit') }}</th><th class="{{ 'bad' if p.net_profit < 0 else '' }}">{{ inr(p.net_profit) }}</th></tr>
+  </table>
+  <p class="small mut">{{ t('pnl_help') }}</p>
+</div>
+{% endblock %}

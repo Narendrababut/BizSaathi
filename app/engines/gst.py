@@ -28,6 +28,44 @@ HSN_RX = re.compile(r"^[0-9]{4,8}$")
 MAX_RATE_BP = 4000  # 40%
 
 
+SCHEMES = ("unregistered", "regular", "composition")
+B2C_ADDRESS_LIMIT = 5_000_000  # paise: an unregistered buyer's invoice above Rs 50,000 needs their address
+
+
+def scheme_of(business) -> str:
+    """unregistered | regular | composition. Older shops have no scheme saved: a GSTIN means regular."""
+    s = getattr(business, "gst_scheme", None)
+    if s in SCHEMES and (s == "unregistered" or business.gstin):
+        return s
+    return "regular" if business.gstin else "unregistered"
+
+
+def charges_gst(business) -> bool:
+    """Only a regular GST dealer charges GST on its bills (tax invoice)."""
+    return scheme_of(business) == "regular"
+
+
+def numbered_doc(business) -> bool:
+    """Regular dealers issue tax invoices, composition dealers bills of supply: both numbered per FY."""
+    return scheme_of(business) in ("regular", "composition")
+
+
+def claims_itc(business, supplier_gstin: str | None) -> bool:
+    """Input GST is credit only for a regular dealer buying from a registered supplier; otherwise it is cost."""
+    return charges_gst(business) and bool(clean_gstin(supplier_gstin))
+
+
+def invoice_problem(business, lines: list["LineIn"], buyer: dict, total_paise: int) -> str | None:
+    """Rule 46 checks before a tax invoice is made. Returns a web string key, or None if fine."""
+    if not charges_gst(business):
+        return None
+    if buyer.get("gstin") and any(not x.hsn for x in lines):
+        return "hsn_needed"  # B2B invoices need HSN/SAC on every line
+    if not buyer.get("gstin") and total_paise > B2C_ADDRESS_LIMIT and not buyer.get("address"):
+        return "address_needed"
+    return None
+
+
 def _rhu(value: Decimal) -> int:
     return int(value.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
@@ -91,6 +129,7 @@ class LineIn:
     gst_bp: int = 0
     discount: tuple[str, int] = ("amt", 0)
     code: str = ""  # the supplier's own product / item code (purchase bills)
+    incl: bool = False  # price includes GST (MRP): tax is backed out so the customer pays exactly the price
 
 
 @dataclass
@@ -136,16 +175,31 @@ def compute(lines: list[LineIn], bill_discount: int = 0, intra: bool = True, tax
         taxable = a - s
         rate = x.gst_bp if taxed else 0
         cgst = sgst = igst = 0
-        if rate and intra:
+        price = x.price
+        if x.incl and rate:  # amounts so far include GST: the line total stays exactly what the customer pays
+            paid = taxable
+            taxable = _rhu(Decimal(paid) * 10000 / (10000 + rate))
+            tax = paid - taxable
+            if intra:
+                cgst = tax // 2
+                sgst = tax - cgst
+            else:
+                igst = tax
+            price = _rhu(Decimal(x.price) * 10000 / (10000 + rate))
+            g = _rhu(Decimal(g) * 10000 / (10000 + rate))
+            d, s = g - taxable, 0
+        elif rate and intra:
             cgst = sgst = _rhu(Decimal(taxable) * rate / 20000)
         elif rate:
             igst = _rhu(Decimal(taxable) * rate / 10000)
-        line = {"name": x.name, "hsn": x.hsn, "qty": x.qty, "unit": x.unit, "price_paise": x.price,
+        line = {"name": x.name, "hsn": x.hsn, "qty": x.qty, "unit": x.unit, "price_paise": price,
                 "gross_paise": g, "discount_paise": d + s, "taxable_paise": taxable, "gst_bp": rate,
                 "cgst_paise": cgst, "sgst_paise": sgst, "igst_paise": igst,
                 "total_paise": taxable + cgst + sgst + igst}
         if x.code:
             line["code"] = x.code
+        if x.incl and rate:
+            line["mrp_paise"] = x.price
         t.lines.append(line)
         t.gross += g
         t.discount += d + s

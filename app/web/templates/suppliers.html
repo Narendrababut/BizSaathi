@@ -10,4 +10,12 @@
     {% else %}<li class="mut">{{ t('pur_no_suppliers') }}</li>{% endfor %}
   </ul>
 </div>
+{% if aged %}<div class="card">
+  <h2>{{ t('payables_age') }}</h2>
+  <table>
+    <tr><th>{{ t('pur_supplier') }}</th>{% for k in buckets %}<th>{{ k }}</th>{% endfor %}</tr>
+    {% for p in aged %}<tr><td><a href="/app/suppliers/{{ p.supplier.id }}">{{ p.supplier.name }}</a></td>
+      {% for k in buckets %}<td>{{ inr(p.buckets[k]) if p.buckets[k] else '' }}</td>{% endfor %}</tr>{% endfor %}
+  </table>
+</div>{% endif %}
 {% endblock %}

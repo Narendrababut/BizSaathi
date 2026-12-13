@@ -124,6 +124,10 @@ only the files the task needs.
   and tried first via doc_reader.read(layout_for=); SupplierItem = supplier code/description -> owner's name, HSN,
   unit, GST (purchases.remember/known_items); ReadDoc keeps the text between upload and Save (purged after 2 days).
   A supplier bill whose lines can't be read still opens the form (supplier/no/date filled) so the owner types once
+- `app/engines/wanted.py` — wanted list: WantedItem (customer requests: item, qty, who asked + phone, note; open ->
+  ordered -> arrived -> done, or dropped) + low-stock items not already listed (suggest refill to 2x reorder level);
+  order_lines/share_text = merged list for the supplier (wa.me share). purchases.record marks matching names arrived,
+  purchases.cancel puts them back to ordered. `app/web/wanted.py` — /app/wanted (owner + staff, no money shown)
 - `app/engines/ocr.py` — free OCR of bill photos (RapidOCR = PaddleOCR models on ONNX Runtime, bundled, Apache 2.0):
   words -> layout() (undo tilt, rows, columns) -> doc_reader. bill_photo.read_photo_free() runs before any AI and is
   used only if bill_photo.trusted() (lines add up to the written total; GST totals within ₹1). One photo at a time
@@ -266,6 +270,64 @@ only the files the task needs.
   line (form column, stored in PurchaseBill.lines[].code, AI schema `code`), readers for rows without serial numbers
   and SAP 10/20/30 numbering, "recipient" as a buyer label, Purchases upload always treated as a purchase, layout
   learning + supplier item names (see file map). Migration c9b991ca7493. Not checked on the real Godrej PDF yet.
+- 2026-12-12: Workflow review fixes, PR A (founder: "develop all"; GST is optional): Business.gst_scheme
+  unregistered|regular|composition (gst.scheme_of: None = regular if GSTIN), asked at setup + Settings (regular and
+  composition need a GSTIN). Regular = tax invoice ("Tax payable on reverse charge: No" line); composition = numbered
+  BILL OF SUPPLY without GST (Bill.doc_kind); unregistered = plain bill. Input GST is credit only for a regular dealer
+  buying from a supplier with a GSTIN (gst.claims_itc), else it is cost (PurchaseBill.itc False, Dr Purchase incl.
+  GST). Web bill form refuses B2B lines without HSN and unregistered-buyer bills > Rs 50,000 without address
+  (gst.invoice_problem). Migration 57b40b1e0894. Next PRs: sales cancel/credit notes, payment mode + bill date, GST
+  reports + export, MRP-inclusive + Unicode PDF font, Home/undo, opening balances + stock, P&L/BS.
+- 2026-12-12: Workflow fixes item B: sales bill cancel + credit notes (engines/returns.py, CreditNote table, Bill.
+  cancelled_at/cancel_reason; migration 1f09c3ebca92). Cancel = sales voucher reversed + reversal row on the bill's
+  credit entry, number kept; refused once a credit note exists. Credit note CN/26-27/0001 per FY from the bill's lines
+  (qty back per line, never more than billed minus earlier returns; last return of a line takes the rest of its
+  discount so full returns are exact), voucher credit_note (Dr Sales + Output GST, Cr customer or Cash if refunded),
+  credit-book kind `return` (not counted as collected, not undoable). Undo of a bill's credit marks the bill cancelled.
+  Web /app/bills/{id} (view, Return items, Cancel), /app/credit-notes/{id}.pdf.
+- 2026-12-12: Workflow fixes item C: payment mode on bills (Bill.paid_via cash|upi|bank; UPI/bank -> Bank ledger via
+  bills.books_via) and part-payment at billing (Bill.paid_now_paise = a payment row right after the bill's credit);
+  customer-page payments take a mode; bill date field (bills.date_problem: not ahead, not before the 1st of last month;
+  bill_time = noon IST). Migration be438ebb4911.
+- 2026-12-12: Workflow fixes item D: `app/engines/gst_reports.py` (read-only): sales + purchase registers, GSTR-1
+  (b2b, b2cl > Rs 1 lakh inter-state, b2cs by POS+rate with B2C credit notes netted, cdnr/cdnur, nil, HSN split
+  B2B/B2C, docs incl. cancelled), GSTR-3B (3.1a, 3.1c, 4A5 ITC only itc=True purchases, 4D not claimed, net per head
+  before set-off), composition turnover (CMP-08). Web /app/gst?month= (owner) + /app/gst/{month}.xlsx|json; export.csv
+  now has bills, credit notes, purchases. BizSaathi never files returns. CA review needed.
+- 2026-12-12: Workflow fixes item E: MRP-style prices (LineIn.incl: GST backed out of the typed price, customer pays
+  exactly it; Business.prices_incl_gst default for the bill form checkbox + WhatsApp bills; migration 30158377d456).
+  Bill/credit-note PDFs use bundled Noto fonts + HarfBuzz shaping (uharfbuzz dep): ₹ sign and hi/ta/te names print;
+  bold = static instance of the variable font made once per process in the temp dir (~3-5 s first PDF).
+- 2026-12-12: Workflow fixes item F: Home has New bill first, sales today/month (bills not cancelled less credit
+  notes), money in = payment rows + bills paid in full; walk-in bills (contact_id=walkin -> shared contact
+  credit.CASH_SALE, must be paid, buyer details stay on the bill); Undo on a customer page = credit.undo_last(contact=)
+  with credit.undoable() preview ("Undo: cement ₹500"). Global /app/undo kept.
+- 2026-12-12: Workflow fixes item G: stock (engines/stock.py, StockMove table, migration ecbef8135409): moves only from
+  bills, credit notes, purchases, supplier credit notes and their cancels/undo, for lines whose name matches an active
+  Item (case ignored); opening = Item.opening_stock at purchase rate; weighted average cost (purchase cost incl. GST
+  when no ITC); reorder level in the item form -> low-stock count on Home and /app/stock (+ item ledger
+  /app/stock/{id}). Opening balances page /app/books/opening: cash, bank (negative = overdrawn), opening stock value
+  (system ledger "stock"), up to 5 supplier dues (purchases.opening_due); each account at most once (has_opening).
+- 2026-12-12: Workflow fixes item H: `app/engines/reports.py` (read-only): P&L (periodic stock: closing stock =
+  stock.py valuation, opening = Stock-in-Hand ledger or valuation the day before), balance sheet (closing stock
+  replaces the stock ledger, debtors/creditors one line each, profit since books started; balances by construction),
+  cash/bank book with running balance, supplier ageing FIFO (0-30/31-60/61-90/90+). Web /app/books/pnl,
+  /balance-sheet, /cashbook?acc=cash|bank, ageing on /app/suppliers; GST shops see "make a bill instead" under udhaar.
+  423 tests pass. Not yet: year-end close + carry forward, receivables ageing by bill, report export. CA review needed.
+- 2026-12-12: Founder decisions: (1) an expired plan (read_only) keeps billing, credit book, purchases and books
+  working; only messages to customers stop (that was already how plans.consume worked; help article 09 now says so,
+  test_read_only_still_bills_and_keeps_books). (2) New shops start with the books on (books.start_for_new_shop from
+  WhatsApp onboarding and web create_business); existing shops still switch on from /app/books. 424 tests pass.
+- 2026-12-13: Bill upload page + stock (founder: column widths unclear, how do purchase/sales bills move stock):
+  purchase + sales line tables use fixed column widths (`.lines` colgroup, item name widest, min 760 px, scroll on
+  phones, page up to 1040 px wide on desktop via `.wideform`), supplier fields in two columns, item-name datalist and a
+  "in stock list / new item" tag per read line. Purchase form tick `add_items` (on by default): stock.add_new_items()
+  makes Items from new product lines before record(), so the purchase counts in stock. Bill and purchase pages show
+  stock.effect(): what the document moved, on hand now, and line names that moved nothing (not in the item list).
+  Fixed a date-dependent test: credit.create_contact(at=) takes the message time (owner.py passes x.now).
+- 2026-12-13: Wanted list (founder request): engines/wanted.py + /app/wanted (More page, Home count, Stock link),
+  WantedItem table (migration 56afe4b320f5). Telling the customer = wa.me link from the owner's own phone (BizSaathi
+  sends nothing). Not yet: WhatsApp command / voice to add to the list, supplier per item, purchase order document.
 - 2026-12-13: Voice control in the web app (founder request): mic on every page, navigate / search / udhaar + payment
   (confirm screen) / statement / bill (prefilled form) in en/hi/ta/te, Hindi/Tamil/Telugu names matched to Latin names
   by sound (offered, never guessed). NOT TRIED on a real phone (sandbox has no mic): test Chrome on Android on staging.
@@ -275,8 +337,7 @@ only the files the task needs.
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).
 - Translations in strings.py, packs.py HELP and templates.py are DRAFTS by Claude: native-speaker review before launch.
 - Known gaps: `overdue` (PR #1) shows days as "75d" (English-only; move to strings.py) and the AI interpreter
-  doesn't know `overdue` yet (add action + intent mapping); owner_alert template now ends with fixed text (Meta rejects bodies ending in a variable); bill PDFs print "Rs." (no ₹ glyph
-  in built-in fonts; add a TTF font with Indic scripts in week 4); contact cards from the owner are treated as consent.
+  doesn't know `overdue` yet (add action + intent mapping); owner_alert template now ends with fixed text (Meta rejects bodies ending in a variable); contact cards from the owner are treated as consent.
 - Billing gaps: plan change/cancel is manual by the founder (support ticket); BizSaathi's own subscription invoices are not GST invoices yet; Razorpay plans must
   be created in the dashboard and listed in RAZORPAY_PLANS; live Razorpay not tried (test mode first).
 
@@ -322,8 +383,9 @@ Phase 1 — foundation (tick off in order; tests with each item)
    invoice by email): sales, purchase, receipt, payment, contra, journal, credit/debit note;
    quotation and sales order (non-accounting); invoice PDF (GST format, HSN summary, amount in words, bank/UPI
    QR); send by WhatsApp/email.
-4. [ ] Inventory: stock moves from vouchers, stock summary, item ledger, low-stock alerts, godowns (optional).
-5. [ ] Reports: day book, ledger, trial balance, P&L, balance sheet, cash/bank book, receivables/payables ageing,
+4. [~] Inventory (stock moves from documents, summary, item ledger, low-stock done; godowns not): stock moves from vouchers, stock summary, item ledger, low-stock alerts, godowns (optional).
+5. [~] Reports (day book, ledger, trial balance, P&L, balance sheet, cash/bank book, payables ageing, GSTR-1/3B
+   data + export done; stock valuation on /app/stock; not yet: year close, per-bill receivables): day book, ledger, trial balance, P&L, balance sheet, cash/bank book, receivables/payables ageing,
    stock valuation, GSTR-1 data (B2B/B2CL/B2CS/HSN/docs) + GSTR-3B summary, CSV/Excel/JSON export.
 6. [~] Move-in (customers + opening dues + items from Tally XML / Excel / CSV done; outstanding bills, credit-book
    posting not yet): import masters, opening balances and outstanding bills from Tally (XML export) or Excel;

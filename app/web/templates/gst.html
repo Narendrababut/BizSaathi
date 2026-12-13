@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>🧮 {{ t('gst_title') }}</h2>
+  <p class="mut small">{{ t('gst_help') }}</p>
+  <form method="get" action="/app/gst" class="row">
+    <label for="gmonth">{{ t('gst_month') }}</label><input id="gmonth" name="month" type="month" value="{{ month }}">
+    <button class="small">{{ t('gst_show') }}</button>
+  </form>
+  <p class="small">{{ t('gst_sales_count', n=rep.sales_register|length) }}</p>
+  <p><a class="btn block" href="/app/gst/{{ month }}.xlsx">⬇ {{ t('gst_download_xlsx') }}</a></p>
+  <p class="small"><a href="/app/gst/{{ month }}.json">JSON</a></p>
+</div>
+{% if rep.gstr3b %}{% set g = rep.gstr3b %}
+<div class="card"><h2>GSTR-3B</h2>
+  <div class="scroll"><table>
+    <tr><th></th><th>{{ t('pur_taxable') }}</th><th>IGST</th><th>CGST</th><th>SGST</th></tr>
+    <tr><td>{{ t('gst_outward') }}</td><td>{{ inr(g.outward.taxable_paise) }}</td><td>{{ inr(g.outward.igst_paise) }}</td><td>{{ inr(g.outward.cgst_paise) }}</td><td>{{ inr(g.outward.sgst_paise) }}</td></tr>
+    <tr><td>{{ t('gst_itc') }}</td><td>{{ inr(g.itc.taxable_paise) }}</td><td>{{ inr(g.itc.igst_paise) }}</td><td>{{ inr(g.itc.cgst_paise) }}</td><td>{{ inr(g.itc.sgst_paise) }}</td></tr>
+    <tr><th>{{ t('gst_net') }}</th><th></th><th>{{ inr(g.net.igst_paise) }}</th><th>{{ inr(g.net.cgst_paise) }}</th><th>{{ inr(g.net.sgst_paise) }}</th></tr>
+  </table></div>
+</div>
+<div class="card"><h2>GSTR-1</h2>
+  <p class="small">{{ t('gst_counts', b2b=rep.gstr1.b2b|length, b2cl=rep.gstr1.b2cl|length, b2cs=rep.gstr1.b2cs|length, cdn=(rep.gstr1.cdnr|length) + (rep.gstr1.cdnur|length)) }}</p>
+</div>
+{% elif rep.composition %}
+<div class="card"><h2>CMP-08</h2><p>{{ t('gst_composition') }}: <b>{{ inr(rep.composition.turnover_paise) }}</b></p></div>
+{% else %}
+<div class="card"><p class="mut">{{ t('gst_unregistered') }}</p></div>
+{% endif %}
+{% endblock %}

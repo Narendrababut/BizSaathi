@@ -124,6 +124,10 @@ only the files the task needs.
   and tried first via doc_reader.read(layout_for=); SupplierItem = supplier code/description -> owner's name, HSN,
   unit, GST (purchases.remember/known_items); ReadDoc keeps the text between upload and Save (purged after 2 days).
   A supplier bill whose lines can't be read still opens the form (supplier/no/date filled) so the owner types once
+- `app/engines/wanted.py` — wanted list: WantedItem (customer requests: item, qty, who asked + phone, note; open ->
+  ordered -> arrived -> done, or dropped) + low-stock items not already listed (suggest refill to 2x reorder level);
+  order_lines/share_text = merged list for the supplier (wa.me share). purchases.record marks matching names arrived,
+  purchases.cancel puts them back to ordered. `app/web/wanted.py` — /app/wanted (owner + staff, no money shown)
 - `app/engines/ocr.py` — free OCR of bill photos (RapidOCR = PaddleOCR models on ONNX Runtime, bundled, Apache 2.0):
   words -> layout() (undo tilt, rows, columns) -> doc_reader. bill_photo.read_photo_free() runs before any AI and is
   used only if bill_photo.trusted() (lines add up to the written total; GST totals within ₹1). One photo at a time
@@ -316,6 +320,9 @@ only the files the task needs.
   makes Items from new product lines before record(), so the purchase counts in stock. Bill and purchase pages show
   stock.effect(): what the document moved, on hand now, and line names that moved nothing (not in the item list).
   Fixed a date-dependent test: credit.create_contact(at=) takes the message time (owner.py passes x.now).
+- 2026-12-13: Wanted list (founder request): engines/wanted.py + /app/wanted (More page, Home count, Stock link),
+  WantedItem table (migration 56afe4b320f5). Telling the customer = wa.me link from the owner's own phone (BizSaathi
+  sends nothing). Not yet: WhatsApp command / voice to add to the list, supplier per item, purchase order document.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

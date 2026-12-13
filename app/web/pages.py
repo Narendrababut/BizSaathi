@@ -110,7 +110,9 @@ def dashboard(request: Request, v: Viewer = Depends(shop_viewer), db: Session = 
                                 and to_ist(e.created_at).date() >= month_start)
                            + sum(x.total_paise for x in month_bills if x.paid))
         from app.engines import stock as stock_engine
+        from app.engines import wanted as wanted_engine
         ctx["low_stock"] = sum(1 for r in stock_engine.summary(db, b) if r.low)
+        ctx["to_order"] = wanted_engine.build(db, b).to_order
         ctx.update(sales_today=sum(x.total_paise for x in month_bills if _is_today(x))
                    - sum(n.total_paise for n in month_notes if _is_today(n)),
                    sales_month=sum(x.total_paise for x in month_bills) - sum(n.total_paise for n in month_notes),

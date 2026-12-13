@@ -316,8 +316,8 @@ only the files the task needs.
 - 2026-12-13: Wanted list (founder request): engines/wanted.py + /app/wanted (More page, Home count, Stock link),
   WantedItem table (migration 56afe4b320f5). Telling the customer = wa.me link from the owner's own phone (BizSaathi
   sends nothing). Not yet: WhatsApp command / voice to add to the list, supplier per item, purchase order document.
-  Known flaky: test_week56::test_trial_nudges_once_a_day fails until ~2026-12-20 (real-time contact dates fall in the
-  test's weekly-summary week); not caused by this change.
+  Fixed: WhatsApp-created contacts took the server clock, not the request time (credit.create_contact(at=)), which
+  broke test_week56::test_trial_nudges_once_a_day in the week before its fake date.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

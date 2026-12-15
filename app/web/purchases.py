@@ -53,10 +53,12 @@ def _form(request: Request, v: Viewer, now: datetime, db: Session, **kw):
     kw["margin"] = f"{margin_bp / 100:g}"
     g, mine = gst.clean_gstin(kw.get("s_gstin") or "") or "", purchases.own_state(v.business)
     intra = not g or not mine or g[:2] == mine
-    kw["rows"] = lines.rows_view(kw.get("rows") or [], items, taxed=True,
+    kw["price_mode"] = kw.get("price_mode") if kw.get("price_mode") in ("incl", "mrp") else "excl"
+    incl = kw["price_mode"] != "excl"
+    kw["rows"] = lines.rows_view(kw.get("rows") or [], items, taxed=True, incl=incl,
                                  pricer=pricer if kw.get("kind") != "return" else None, margin_bp=margin_bp, t=v.t,
                                  intra=intra)
-    kw["totals"] = lines.bill_totals(kw["rows"], intra=intra, written=kw.get("written") or "")
+    kw["totals"] = lines.bill_totals(kw["rows"], intra=intra, incl=incl, written=kw.get("written") or "")
     kw["intra"] = intra
     return render(request, "purchase_new.html", v, tab="more", books_on=books.is_on(v.business), taxed=True,
                   item_list=lines.item_data(items, pricer), itc=itc, sell_incl=pricer.incl,
@@ -146,7 +148,7 @@ def _refill(form) -> dict:
                         | ({"choice": str(form.get(f"match{i}", ""))} if f"match{i}" in form else {}))
     return {k: str(form.get(k, "")) for k in ("kind", "s_name", "s_gstin", "s_address", "doc_no", "doc_date",
                                                   "ref_no", "written", "paid_via", "read_id", "add_items",
-                                                  "set_prices", "margin")} | {"rows": rows}
+                                                  "set_prices", "margin", "price_mode")} | {"rows": rows}
 
 
 def _saved_rows(rows: list[dict]) -> list[purchases.SavedRow]:
@@ -190,9 +192,15 @@ async def purchase_save(request: Request, v: Viewer = Depends(owner_post), db: S
 
     form = await request.form()
     again = _refill(form)
-    form, ask = lines.apply_matches(form, stock.item_names(db, v.business))
+    form, ask = lines.apply_matches(form, stock.item_names(db, v.business), MAX_LINES)
     if ask:  # a line looks like an item the shop already has: same item, or a new one? Asked before saving
         return _form(request, v, now, db, error=v.t("match_ask"), **again)
+    mode = str(form.get("price_mode", ""))
+    form["incl"] = "1" if mode in ("incl", "mrp") else ""  # rates typed with GST in them: GST is backed out
+    if mode == "mrp":  # the rate typed is the MRP: keep it as the item's MRP too
+        for i in range(MAX_LINES):
+            if str(form.get(f"rate{i}", "") or "").strip() and not str(form.get(f"mrp{i}", "") or "").strip():
+                form[f"mrp{i}"] = form[f"rate{i}"]
     p = billform.parse(form, db, v.business)
     if p.error:
         return _form(request, v, now, db, error=v.t(p.error), **again)

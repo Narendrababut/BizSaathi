@@ -92,6 +92,10 @@ def rows_view(rows: list[dict], items: list, *, taxed: bool, incl: bool = False,
         r["net"] = format_inr(net.unit) if net else ""
         r["net_tax"] = format_inr(net.unit_tax) if net and taxed and line.gst_bp else ""
         r["calc"] = _calc(line, intra, taxed, t) if line and t is not None else ""
+        r["base"] = r["base_tax"] = ""
+        if line and line.gst_bp and taxed and (line.discount[1] or incl):
+            excl, with_tax = pricing.base_of(line)
+            r["base"], r["base_tax"] = format_inr(excl), format_inr(with_tax)
         if pricer is not None and "sell" not in r and name:
             mrp = parse_amount(str(r.get("mrp") or "").strip()) if r.get("mrp") else None
             target = r["match"].name if r["match"] and r["match"].same else name
@@ -107,10 +111,6 @@ def rows_view(rows: list[dict], items: list, *, taxed: bool, incl: bool = False,
                             "markup": t("sugg_markup", pct=pct)}[s.source]
                     r["sell_note"] = note + (" · " + t("sugg_capped") if s.capped else "")
         bits = [r.get(k) for k in ("code", "hsn", "unit") if r.get(k)]
-        if r.get("gst"):
-            bits.append(f"GST {r['gst']}%")
-        if r.get("mrp"):
-            bits.append(f"MRP ₹{r['mrp']}")
         r["more"] = " · ".join(str(b) for b in bits)
         out.append(r)
     return out

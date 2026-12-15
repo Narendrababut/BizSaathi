@@ -327,7 +327,7 @@ async def bill_create(request: Request, v: Viewer = Depends(shop_post), db: Sess
     from app.web import billform, lines
 
     form = await request.form()
-    data, ask = lines.apply_matches(form, stock.item_names(db, v.business))
+    data, ask = lines.apply_matches(form, stock.item_names(db, v.business), bill_photo.MAX_LINES)
     if ask:  # a line looks like an item the shop already has: the owner says same or new before the bill is made
         return _bill_form(request, v, db, now=now, error=v.t("match_ask"), **_refill(form))
     p = billform.parse(data, db, v.business)

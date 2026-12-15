@@ -366,6 +366,9 @@ only the files the task needs.
   sd.text_tally_invoice, sd.estimate_pages (tests/test_bill_formats.py). Real files checked locally, not in the repo.
   NOT TRIED LIVE: AI on the handwritten bill; OCR merges close rows on curved estimate photos (falls to AI, never wrong).
   WhatsApp photos still one bill per photo.
+- 2026-12-15: Purchase rate types (founder): form select price_mode excl (before GST) | incl (incl. GST) | mrp (MRP,
+  discount on MRP, GST inside; MRP saved from the rate) -> form incl=1 for billform.parse; GST % and MRP now on the line
+  (not under More details); "Before discount: ₹x per unit before GST · ₹y with GST" (pricing.base_of). sw.js v6.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

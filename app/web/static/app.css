@@ -122,6 +122,8 @@ details.more{border-top:1px solid var(--line);margin-top:12px;padding-top:4px}
 details.more>summary{cursor:pointer;color:var(--g);font-weight:600;padding:8px 0}
 .billform button[data-addline]{width:100%}
 .ln-grid.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (min-width:520px){.ln-grid.g5,.ln-grid.g6{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:900px){.ln-grid.g5{grid-template-columns:repeat(5,minmax(0,1fr))}.ln-grid.g6{grid-template-columns:repeat(6,minmax(0,1fr))}}
 .ln-net{margin:6px 0 0;font-weight:600}
 .ln-calc{margin:2px 0 0}.ln-calc:empty{display:none}
 .totals{border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0;background:#fbfcfb}

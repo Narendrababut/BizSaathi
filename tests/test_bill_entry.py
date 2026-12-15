@@ -2,6 +2,7 @@
 MRP, a suggested selling price the owner reviews, less-used fields folded away, and lines that look like an item the
 shop already has are matched to it instead of making a duplicate item."""
 
+import re
 from datetime import date
 
 import supplier_doc as sd
@@ -226,3 +227,49 @@ def test_purchase_form_shows_per_unit_before_and_after_gst_and_bill_totals(web, 
     assert "Discount ₹23,950 (18.05%) · Taxable ₹1,08,750 · CGST ₹9,787.50 · SGST ₹9,787.50 · Line total ₹1,28,325" \
         in html
     assert "Bill totals" in html and "Matches the printed total." in html
+
+
+# ---------------- rates before GST / including GST / MRP less discount ----------------
+
+def _one_line(form: dict, **line) -> dict:
+    form = {k: v for k, v in form.items() if not re.match(r"(item|qty|rate|disc|gst|hsn|unit|code|vname|sell|mrp|"
+                                                           r"match)\d+$", k)}
+    form.pop("written", None)
+    return form | {f"{k}0": v for k, v in line.items()}
+
+
+def test_purchase_form_has_rate_modes_and_shows_rate_before_discount(web, fake_wa, db):
+    _web_shop(db)
+    login(web, fake_wa, OWNER)
+    html = _upload(web, sd.pdf(sd.text_invoice())).text
+    assert "Rates on this bill are" in html and "Before GST (GST added on top)" in html
+    assert "MRP, discount given on MRP" in html and "Rate before GST (₹)" in html
+    assert "Before discount: ₹1,200 per unit before GST · ₹1,416 with GST" in html  # Copper Coil, 10 % off
+    assert 'name="gst0"' in html.split('<details class="ln-more">')[0]  # GST % and MRP shown on the line itself
+    assert 'name="mrp0"' in html.split('<details class="ln-more">')[0]
+
+
+def test_purchase_rates_including_gst(web, fake_wa, db):
+    _web_shop(db)
+    login(web, fake_wa, OWNER)
+    form = _one_line(_form_of(_upload(web, sd.pdf(sd.text_invoice())).text), item="Stabiliser 4kVA", qty="25",
+                     rate="5133", disc="", gst="18", sell="")
+    form["price_mode"] = "incl"
+    assert "Saved in the books" in web.post("/app/purchases", data=form).text
+    pb = db.scalar(select(PurchaseBill))
+    assert (pb.taxable_paise, pb.total_paise) == (10875000, 12832500)  # 25 x 4,350 + GST = 25 x 5,133
+
+
+def test_purchase_mrp_less_discount_keeps_the_mrp(web, fake_wa, db):
+    b = _web_shop(db)
+    login(web, fake_wa, OWNER)
+    form = _one_line(_form_of(_upload(web, sd.pdf(sd.text_invoice())).text), item="Ceiling Fan 1200mm", qty="2",
+                     rate="6000", disc="10%", gst="18", sell="5900")
+    form |= {"price_mode": "mrp", "set_prices": "1"}
+    r = web.post("/app/purchases", data=form)
+    assert "Saved in the books" in r.text
+    pb = db.scalar(select(PurchaseBill))
+    assert pb.total_paise == 1080000  # 2 x (6,000 less 10 %), GST inside
+    db.expire_all()
+    fan = db.scalar(select(Item).where(Item.business_id == b.id, Item.name == "Ceiling Fan 1200mm"))
+    assert (fan.mrp_paise, fan.price_paise) == (600000, 590000)

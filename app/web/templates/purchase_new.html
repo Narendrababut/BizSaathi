@@ -5,8 +5,9 @@
 <form method="post" action="/app/purchases" class="card wideform billform" data-billform data-purchase="1" data-taxed="1" data-incl="{{ '1' if sell_incl else '' }}" data-itc="{{ '1' if itc else '' }}" data-gstshop="{{ '1' if gst_shop else '' }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% if read_id %}<input type="hidden" name="read_id" value="{{ read_id }}">{% endif %}
+  {% if edit_of %}<input type="hidden" name="edit_of" value="{{ edit_of }}">{% endif %}
   {% set bill_type = 'purchase' %}{% include "_bill_type.html" %}
-  <h2>{{ t('pur_return_title') if kind == 'return' else t('pur_new_title') }}</h2>
+  <h2>{{ t('pur_edit_title') if edit_of else (t('pur_return_title') if kind == 'return' else t('pur_new_title')) }}</h2>
   {% for n in notes or [] %}<p class="{{ 'mut small' if loop.first else 'warn small' }}">{{ n }}</p>{% endfor %}
   {% if error %}<p class="warn">{{ error }}</p>{% endif %}
   <p class="small"><a href="/app/purchases/upload">📄 {{ t('fill_from_doc') }}</a></p>
@@ -32,11 +33,12 @@
   {% set purchase = True %}{% set taxed = True %}{% include "_lines.html" %}
   {% if kind != 'return' %}<p class="mut small">{{ t('sell_help') }}</p>{% endif %}
   <label for="written">{{ t('pur_written') }}</label><input id="written" name="written" inputmode="decimal" value="{{ written or '' }}">
-  {% if ask_diff %}<label class="check"><input type="checkbox" name="accept_diff" value="1"><span>{{ t('pur_accept_diff') }}</span></label>{% endif %}
-  <label for="paid_via">{{ t('pur_paid_now') }}</label>
+  {% if ask_diff %}<label class="check"><input type="checkbox" name="accept_diff" value="1"><span>{{ t('pur_accept_diff') }}</span></label>
+  {% elif accept_diff == '1' %}<input type="hidden" name="accept_diff" value="1">{% endif %}
+  {% if not edit_of %}<label for="paid_via">{{ t('pur_paid_now') }}</label>
   <select id="paid_via" name="paid_via"><option value="">{{ t('pur_not_paid') }}</option>
     <option value="cash" {{ 'selected' if paid_via == 'cash' }}>{{ t('pur_cash') }}</option>
-    <option value="bank" {{ 'selected' if paid_via == 'bank' }}>{{ t('pur_bank') }}</option></select>
+    <option value="bank" {{ 'selected' if paid_via == 'bank' }}>{{ t('pur_bank') }}</option></select>{% endif %}
   <details class="more">
     <summary>{{ t('more_options') }}</summary>
     <label class="check"><input type="checkbox" name="add_items" value="1" {{ 'checked' if add_items is not defined or add_items }}><span>{{ t('pur_add_items') }}</span></label>
@@ -46,6 +48,13 @@
     <p class="mut small">{{ t('pur_items_help') }}</p>
     <p class="mut small">{{ t('pur_code_help') }}</p>
   </details>
-  <button class="block">{{ t('pur_save') }}</button>
+  {% if price_confirm %}<div class="confirm-box" id="price-confirm">
+    <b>{{ t('pc_title') }}</b>
+    <table><tr><th>{{ t('item') }}</th><th class="num">{{ t('pc_now') }}</th><th class="num">{{ t('pc_new') }}</th></tr>
+    {% for c in price_confirm %}<tr><td>{{ c.name }}</td><td class="num">{{ c.old or '—' }}</td><td class="num"><b>{{ c.new }}</b></td></tr>{% endfor %}</table>
+    <button class="block" name="confirm_prices" value="1">{{ t('pc_yes') }}</button>
+    <button class="block alt" name="confirm_prices" value="no">{{ t('pc_no') }}</button>
+  </div>
+  {% else %}<button class="block">{{ t('pur_save') }}</button>{% endif %}
 </form>
 {% endblock %}

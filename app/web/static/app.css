@@ -144,4 +144,8 @@ details.more>summary{cursor:pointer;color:var(--g);font-weight:600;padding:8px 0
 .ln-tot label{grid-column:1/-1;font-weight:700;color:var(--g)}
 .ln-tot input{font-size:18px;font-weight:700}
 .ln-tot span{color:var(--g);font-weight:700;align-self:center}
+.confirm-box{margin:12px 0;padding:10px 12px;border:2px solid var(--amb);border-radius:10px;background:#fff8e6}
+.confirm-box table{margin:8px 0}
+.it-cat{margin:14px 0 4px;font-size:16px;color:var(--g)}
+table.items td:first-child{min-width:140px}table.items td,table.items th{vertical-align:top}
 .thumb{width:56px;height:56px;object-fit:cover;border-radius:8px;vertical-align:middle}

@@ -326,7 +326,7 @@ def test_purchase_line_top_fields_and_rate_saved_as_the_items_cost(web, fake_wa,
     db.expire_all()
     item = db.scalar(select(Item).where(Item.business_id == b.id, Item.name == pb.lines[0]["name"]))
     assert (item.cost_paise, item.cost_incl_gst) == (440000, False)  # GST claimed back: cost before GST
-    assert "Cost ₹4,400" in web.get("/app/items").text
+    assert "₹4,400" in web.get("/app/items").text
 
 
 def test_unchanged_purchase_rate_leaves_the_typed_discount():

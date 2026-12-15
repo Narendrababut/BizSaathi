@@ -5,10 +5,10 @@ the purchase form shows it in the "Sell at" box, the owner changes it or keeps i
 the item's price (CLAUDE.md: new or changed prices need the owner's approval).
 
 Suggested selling price, in this order:
-1. last_bill: the price this item was last sold at on a bill (as typed: GST-inclusive when that bill used MRP-style
-   rates), else the item list's own price ("item").
-   If this purchase costs more per unit than the last one, the price goes up by the same proportion ("margin"),
-   so the owner keeps the margin they had.
+1. item: the item list's own sale price, as it is (the owner confirms any change before it is saved).
+   Else last_bill: the price this item was last sold at on a bill (as typed: GST-inclusive when that bill used
+   MRP-style rates); if this purchase costs more per unit than the last one, it goes up by the same proportion
+   ("margin"), so the owner keeps the margin they had.
 2. markup: a new item = cost per unit after discount (+ GST when the shop can't claim it back) + the shop's usual
    margin (median over items with both prices; DEFAULT_MARGIN_BP when fewer than 3 such items).
 Never above the MRP when one is given (MRP always includes GST). Rounded to the rupee.
@@ -147,14 +147,13 @@ class Pricer:
     def suggest(self, name: str, net: Net | None, gst_bp: int, mrp_paise: int | None = None,
                 margin_bp: int | None = None) -> Suggestion | None:
         item = self.items.get(name.strip().lower())
-        base = self.sold.get(name.strip().lower())
-        source = "last_bill"
-        if not base and item is not None and item.price_paise:
-            base, source = item.price_paise, "item"
         cost = self.cost(net) if net else 0
         s = None
-        if base:
-            s = Suggestion(base, source, base)
+        if item is not None and item.price_paise:  # the item list's sale price always comes first (founder)
+            s = Suggestion(item.price_paise, "item", item.price_paise)
+        elif self.sold.get(name.strip().lower()):
+            base = self.sold[name.strip().lower()]
+            s = Suggestion(base, "last_bill", base)
             old = self.costs.get(item.id) if item is not None else None
             if old and cost > old:
                 s = Suggestion(to_rupee(_rhu(Decimal(base) * cost / old)), "margin", base)

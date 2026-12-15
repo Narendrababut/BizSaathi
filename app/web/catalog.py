@@ -7,10 +7,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_session
-from app.engines import gst, matching, places, pricing
+from app.engines import gst, matching, places, pricing, stock
 from app.models import Item
 from app.money import format_inr, parse_amount
-from app.web.deps import Viewer, audit, back, get_now, render, shop_viewer
+from app.web.deps import Viewer, audit, back, get_now, owner_viewer, render, shop_viewer
 from app.web.pages import _contact, owner_post, shop_post
 
 router = APIRouter(prefix="/app", tags=["web-catalog"])
@@ -23,25 +23,54 @@ def _rupees(paise: int | None) -> str:
 
 
 @router.get("/items")
-def item_list(request: Request, q: str = "", v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session)):
-    query = select(Item).where(Item.business_id == v.business.id, Item.active.is_(True))
+def item_list(request: Request, q: str = "", cat: str = "", v: Viewer = Depends(shop_viewer),
+              db: Session = Depends(get_session)):
+    return _items_page(request, v, db, q, cat)
+
+
+@router.get("/items/{item_id}")
+def item_edit(item_id: int, request: Request, v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session)):
+    item = db.get(Item, item_id)
+    if item is None or item.business_id != v.business.id:
+        raise back("/app/items", v.t("not_found"))
+    return _items_page(request, v, db, "", "", edit=item)
+
+
+def _items_page(request: Request, v: Viewer, db: Session, q: str, cat: str, edit: Item | None = None):
+    """The item list as a table grouped by category (filter by category or search name/brand/HSN); the owner also
+    sees cost, margin and stock on hand, and the add / edit form."""
+    everything = list(db.scalars(select(Item).where(Item.business_id == v.business.id, Item.active.is_(True))
+                                 .order_by(Item.name)))
+    categories = sorted({i.category for i in everything if i.category}, key=str.lower)
+    brands = sorted({i.brand for i in everything if i.brand}, key=str.lower)
+    rows = everything
+    if cat == "-":
+        rows = [i for i in rows if not i.category]
+    elif cat:
+        rows = [i for i in rows if (i.category or "").lower() == cat.lower()]
     if q.strip():
-        query = query.where(Item.name.ilike(f"%{q.strip()[:40]}%"))
-    rows = db.scalars(query.order_by(Item.name).limit(300)).all()
-    costs = {}  # owner only: cost price (final purchase rate of the latest purchase) and the margin on it
+        n = q.strip().lower()[:40]
+        rows = [i for i in rows if n in i.name.lower() or n in (i.brand or "").lower() or n in (i.hsn or "")]
+    rows = rows[:300]
+    info = {}
     if v.is_owner:
         incl = pricing.incl_prices(v.business)
+        on_hand = {r.item.id: r.qty for r in stock.summary(db, v.business)}
         for it in rows:
-            if it.cost_paise:
-                text = v.t("item_cost", cost=format_inr(it.cost_paise))
-                m = pricing.margin_of(it.price_paise, it.cost_paise, it.gst_bp, incl)
-                if m is not None:
-                    pct = f"{m.bp / 100:.1f}".rstrip("0").rstrip(".")
-                    text += " · " + v.t("ln_profit" if m.paise >= 0 else "ln_loss", amt=format_inr(abs(m.paise)),
-                                        pct=pct)
-                costs[it.id] = text
+            m = pricing.margin_of(it.price_paise, it.cost_paise, it.gst_bp, incl) if it.cost_paise else None
+            qty = on_hand.get(it.id)
+            info[it.id] = {"cost": format_inr(it.cost_paise) if it.cost_paise else "",
+                           "margin": f"{m.bp / 100:.1f}".rstrip("0").rstrip(".") + "%" if m is not None else "",
+                           "loss": m is not None and m.paise < 0,
+                           "stock": gst.qty_text(qty) if qty is not None else ""}
+    groups: dict[str, list[Item]] = {}
+    for it in rows:
+        groups.setdefault(it.category or "", []).append(it)
+    ordered = sorted(groups.items(), key=lambda g: (g[0] == "", g[0].lower()))
     spots = {p.id: p.name for p in places.places(db, v.business)}
-    return render(request, "items.html", v, tab="more", rows=rows, q=q, rupees=_rupees, costs=costs, spots=spots)
+    return render(request, "items.html", v, tab="more", groups=ordered, count=len(rows), q=q, cat=cat,
+                  categories=categories, brands=brands, info=info, rupees=_rupees, edit=edit, spots=spots,
+                  sale_ex=gst.charges_gst(v.business) and not pricing.incl_prices(v.business))
 
 
 def _qty(raw: str) -> str | None:
@@ -57,7 +86,8 @@ def _qty(raw: str) -> str | None:
 @router.post("/items")
 def item_save(request: Request, item_id: str = Form(""), name: str = Form(""), hsn: str = Form(""),
               unit: str = Form(""), gst_rate: str = Form(""), price: str = Form(""), purchase: str = Form(""),
-              mrp: str = Form(""), opening: str = Form(""), reorder: str = Form(""), v: Viewer = Depends(owner_post),
+              mrp: str = Form(""), opening: str = Form(""), reorder: str = Form(""), category: str = Form(""),
+              brand: str = Form(""), v: Viewer = Depends(owner_post),
               db: Session = Depends(get_session),
               now: datetime = Depends(get_now)):
     name, hsn = " ".join(name.split())[:80], hsn.strip()
@@ -82,6 +112,8 @@ def item_save(request: Request, item_id: str = Form(""), name: str = Form(""), h
     item.price_paise = parse_amount(price) if price.strip() else None
     item.purchase_paise = parse_amount(purchase) if purchase.strip() else None
     item.mrp_paise = parse_amount(mrp) if mrp.strip() else item.mrp_paise
+    item.category = " ".join(category.split())[:60] or None
+    item.brand = " ".join(brand.split())[:60] or None
     item.opening_stock = _qty(opening) or item.opening_stock
     item.reorder_level = _qty(reorder) or item.reorder_level
     audit(db, v, "item", name, now)

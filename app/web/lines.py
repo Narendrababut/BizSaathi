@@ -223,10 +223,11 @@ def item_data(items, pricer: pricing.Pricer | None = None) -> list[dict]:
     for it in items:
         d = {"name": it.name, "hsn": it.hsn or "", "unit": it.unit or "",
              "gst": f"{it.gst_bp / 100:g}" if it.gst_bp else "", "price": "", "cost": "",
-             "mrp": _rupees(it.mrp_paise) if it.mrp_paise else ""}
-        price = (pricer.sold.get(it.name.lower()) if pricer else None) or it.price_paise
+             "mrp": _rupees(it.mrp_paise) if it.mrp_paise else "", "src": ""}
+        price = it.price_paise or (pricer.sold.get(it.name.lower()) if pricer else None)  # item list first
         if price:
             d["price"] = _rupees(price)
+            d["src"] = "item" if it.price_paise else "bill"
         if pricer and pricer.costs.get(it.id):
             d["cost"] = str(pricer.costs[it.id])
         out.append(d)

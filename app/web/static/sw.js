@@ -1,6 +1,6 @@
 // Offline shell only: CSS, JS and icons. Pages with shop or customer data are NEVER cached.
 // Also: files shared in from other apps (held for a moment, deleted as soon as the page reads them) and alerts.
-var CACHE = "bizsaathi-shell-v12";
+var CACHE = "bizsaathi-shell-v13";
 var SHARE = "bizsaathi-share";
 var SHELL = ["/static/web/app.css", "/static/web/app.js", "/static/web/icon-192.png", "/static/web/offline.html"];
 self.addEventListener("install", function (e) {

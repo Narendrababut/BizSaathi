@@ -531,7 +531,7 @@
       var base = it && toPaise(it.price), old = it && parseInt(it.cost || "0", 10);
       if (base) {
         s = base; note = tpl("data-tlast", "price", inr(base));
-        if (old && cost > old) { s = toRupee(Math.round(base * cost / old)); note = tpl("data-tmargin", "price", inr(base)); }
+        if (old && cost > old && it.src !== "item") { s = toRupee(Math.round(base * cost / old)); note = tpl("data-tmargin", "price", inr(base)); }
       } else {
         var m = parseFloat(marginIn && marginIn.value) || 0;
         s = Math.round(cost * (100 + m) / 100);

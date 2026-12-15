@@ -410,6 +410,13 @@ only the files the task needs.
   purchases -> prefilled sales or purchase form, missing rates from the item list (see file map: voice + camera
   drafts). Help articles 06 + 07. sw.js v11. NOT TRIED on a real phone or with live AI (sandbox has no camera, mic or
   Claude key): test on staging with Chrome on Android; check Haiku's counting of goods across video frames.
+- 2026-12-15: Founder asks: (1) edit a saved purchase bill: /app/purchases/{id}/edit -> the form prefilled (edit_of),
+  Save = purchases.edit() = cancel (reversal voucher, stock back, number freed) + record the corrected bill under the
+  same number; never pays again; audit purchase_edited. (2) Sell at starts from Item.price_paise (item list) before the
+  last bill price, and is not raised automatically; Save asks "Confirm the sale prices" (lines whose price would change
+  or new items; confirm_prices=1 saves them, "no" keeps the item list's) before anything is saved. (3) Item.category +
+  Item.brand (migration 297de8a46f3e); /app/items grouped by category with filter + search (name/brand/HSN), owner sees
+  cost / profit % / stock, edit page /app/items/{id}. Tests: tests/test_purchase_edit_items.py.
 - 2026-12-15: Where things are (founder: guide the owner to where stock is kept, from shop video/photos, camera or
   voice): places + item locations, AI tick list from photos or a video (frames cut on the phone), find by name, voice
   (4 languages) and product photo. Migration 154ddb3c6578. Help article 17. sw.js v12. NOT TRIED LIVE: Haiku on real

@@ -149,7 +149,8 @@ def _refill(form) -> dict:
                         | ({"choice": str(form.get(f"match{i}", ""))} if f"match{i}" in form else {}))
     return {k: str(form.get(k, "")) for k in ("kind", "s_name", "s_gstin", "s_address", "doc_no", "doc_date",
                                                   "ref_no", "written", "paid_via", "read_id", "add_items",
-                                                  "set_prices", "margin", "price_mode")} | {"rows": rows}
+                                                  "set_prices", "margin", "price_mode", "edit_of",
+                                                  "accept_diff")} | {"rows": rows}
 
 
 def _saved_rows(rows: list[dict]) -> list[purchases.SavedRow]:
@@ -161,6 +162,32 @@ def _saved_rows(rows: list[dict]) -> list[purchases.SavedRow]:
         name = r.get("choice") or r["name"]
         out.append(purchases.SavedRow(name=" ".join(name.split())[:80], vendor_name=" ".join(r["vname"].split()),
                                       **{k: r[k].strip() for k in ROW_FIELDS[:7]}))
+    return out
+
+
+def _price_changes(db: Session, business, form: dict) -> list[dict]:
+    """The sale prices Save would put on items (new items too, when they are being added), for the owner to confirm
+    first: name, the item list's price now and the new one, both as the form shows them (with GST when charged)."""
+    items = {i.name.lower(): i for i in db.scalars(select(Item).where(Item.business_id == business.id,
+                                                                      Item.active.is_(True)))}
+    adding = form.get("add_items") == "1"
+    out = []
+    for i in range(MAX_LINES):
+        name = " ".join(str(form.get(f"item{i}", "") or "").split())
+        sell_raw = str(form.get(f"sell{i}", "") or "").strip()
+        if not name or not sell_raw or not str(form.get(f"rate{i}", "") or "").strip():
+            continue
+        sell = parse_amount(sell_raw)
+        bp = gst.parse_rate(str(form.get(f"gst{i}", "") or "")) or 0
+        item = items.get(name.lower())
+        if not sell or (item is None and not adding):
+            continue
+        new = pricing.stored_sell(sell, bp, business)
+        if item is not None and item.price_paise and (item.price_paise == new or
+                                                      pricing.shown_sell(item.price_paise, bp, business) == sell):
+            continue  # the item list's price as the form shows it (with GST, rupee-rounded): no change
+        old = pricing.shown_sell(item.price_paise, bp, business) if item is not None and item.price_paise else None
+        out.append({"name": name, "old": format_inr(old) if old else "", "new": format_inr(sell)})
     return out
 
 
@@ -179,8 +206,11 @@ def _save_prices(db: Session, business, form: dict) -> int:
             item.mrp_paise = mrp
         sell_raw = str(form.get(f"sell{i}", "") or "").strip()
         sell = parse_amount(sell_raw) if sell_raw else None
+        bp = gst.parse_rate(str(form.get(f"gst{i}", "") or "")) or 0
+        if sell and item.price_paise and pricing.shown_sell(item.price_paise, bp, business) == sell:
+            sell = None  # the item list's own price, only shown with GST: left as it is
         if sell:  # shown with GST when the shop charges it; kept the way the shop's prices are kept
-            sell = pricing.stored_sell(sell, gst.parse_rate(str(form.get(f"gst{i}", "") or "")) or 0, business)
+            sell = pricing.stored_sell(sell, bp, business)
         if sell and sell != item.price_paise:
             item.price_paise = sell
             n += 1
@@ -222,25 +252,38 @@ async def purchase_save(request: Request, v: Viewer = Depends(owner_post), db: S
                                doc_date=doc_date, lines=p.lines, supplier_gstin=str(form.get("s_gstin", "")).strip(),
                                supplier_address=" ".join(str(form.get("s_address", "")).split()),
                                ref_no=str(form.get("ref_no", "")), written_paise=written)
+    old = None
+    if str(form.get("edit_of", "")).isdigit():  # correcting a saved bill: it is replaced on Save
+        try:
+            old = purchases.get_bill(db, v.business, int(form["edit_of"]))
+        except PurchaseError:
+            return _form(request, v, now, db, error=v.t("not_found"), **again)
     try:
         w = purchases.work_out(v.business, pin.supplier_gstin, pin.lines, written)
         if w.mismatch and form.get("accept_diff") != "1":  # printed total far from ours: owner must look first
             return _form(request, v, now, db, ask_diff=True, error=v.t(
                 "pur_total_diff", written=format_inr(written), ours=format_inr(w.totals.total)), **again)
+        set_prices = kind == "purchase" and form.get("set_prices") == "1" and form.get("confirm_prices") != "no"
+        if set_prices and form.get("confirm_prices") != "1":  # sale prices change only once the owner says so
+            changes = _price_changes(db, v.business, form)
+            if changes:
+                return _form(request, v, now, db, price_confirm=changes, **again)
         added = stock.add_new_items(db, v.business, pin.lines, now) if (
             kind == "purchase" and form.get("add_items") == "1") else []
-        pb = purchases.record(db, v.business, pin, v.actor, now)
-        priced = _save_prices(db, v.business, form) if (kind == "purchase" and form.get("set_prices") == "1") else 0
+        pb = (purchases.edit(db, v.business, old, pin, v.actor, now) if old is not None
+              else purchases.record(db, v.business, pin, v.actor, now))
+        priced = _save_prices(db, v.business, form) if set_prices else 0
         s = purchases.get_supplier(db, v.business, pb.supplier_id)
         learned = purchases.remember(db, v.business, s, _saved_rows(again["rows"]),
                                      purchases.take_text(db, v.business, form.get("read_id")), now)
         via = str(form.get("paid_via", ""))
-        if via in ("cash", "bank") and kind == "purchase":
+        if via in ("cash", "bank") and kind == "purchase" and old is None:  # an edit never pays again
             purchases.pay(db, v.business, s, pb.total_paise, via, v.actor, now, f"bill {pb.doc_no}")
     except PurchaseError as e:
         db.rollback()
         return _form(request, v, now, db, error=_err(v, e), **again)
-    audit(db, v, "purchase_saved", f"{kind} {pb.doc_no} {pb.total_paise}", now)
+    audit(db, v, "purchase_edited" if old is not None else "purchase_saved",
+          f"{kind} {pb.doc_no} {pb.total_paise}" + (f" replaces #{old.id}" if old is not None else ""), now)
     db.commit()
     msg = v.t("pur_saved", total=format_inr(pb.total_paise))
     msg += " " + v.t("pur_items_added", n=len(added)) if added else ""
@@ -264,6 +307,28 @@ def purchase_view(bill_id: int, request: Request, v: Viewer = Depends(owner_view
     moved, untracked = stock.effect(db, v.business, pb.lines, purchase_id=pb.id)
     return render(request, "purchase.html", v, tab="more", pb=pb, s=s, voucher=voucher, doc_no=_shown_no(pb.doc_no),
                   moved=moved, untracked=untracked, qty=gst_qty)
+
+
+@router.get("/purchases/{bill_id}/edit")
+def purchase_edit(bill_id: int, request: Request, v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session),
+                  now: datetime = Depends(get_now)):
+    """The saved bill back in the purchase form. Saving it replaces the bill (purchases.edit)."""
+    try:
+        pb = purchases.get_bill(db, v.business, bill_id)
+    except PurchaseError:
+        raise back("/app/purchases", v.t("not_found")) from None
+    if pb.cancelled_at is not None:
+        raise back(f"/app/purchases/{bill_id}", v.t("pur_edit_cancelled"))
+    s = purchases.get_supplier(db, v.business, pb.supplier_id)
+    rows = [{"name": ln["name"], "qty": str(ln["qty"]), "rate": _rupees(ln["price_paise"]),
+             "disc": _rupees(ln["discount_paise"]) if ln.get("discount_paise") else "",
+             "gst": f"{ln['gst_bp'] / 100:g}" if ln.get("gst_bp") else "", "hsn": ln.get("hsn") or "",
+             "unit": ln.get("unit") or "", "code": ln.get("code") or "", "vname": "", "sell": "", "mrp": ""}
+            for ln in pb.lines]
+    return _form(request, v, now, db, rows=rows, kind=pb.kind, s_name=s.name, s_gstin=s.gstin or "",
+                 s_address=s.address or "", doc_no=_shown_no(pb.doc_no), doc_date=pb.doc_date.isoformat(),
+                 ref_no=pb.ref_no or "", written=_rupees(pb.written_paise) if pb.written_paise else "",
+                 edit_of=str(pb.id), add_items="1", notes=[v.t("pur_editing", no=_shown_no(pb.doc_no))])
 
 
 @router.post("/purchases/{bill_id}/cancel")

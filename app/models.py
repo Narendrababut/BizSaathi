@@ -220,6 +220,8 @@ class Item(Base):
     price_paise: Mapped[int | None] = mapped_column(Integer)  # sale rate before tax
     purchase_paise: Mapped[int | None] = mapped_column(Integer)
     mrp_paise: Mapped[int | None] = mapped_column(Integer)  # printed MRP (GST included), optional; caps suggestions
+    category: Mapped[str | None] = mapped_column(String(60))  # owner's own grouping ("Fans", "Wires"), optional
+    brand: Mapped[str | None] = mapped_column(String(60))
     # final purchase rate per piece on the latest purchase bill (after discounts; with GST when it can't be claimed
     # back, cost_incl_gst): the cost price that margins are worked out on. Set by stock.on_purchase only
     cost_paise: Mapped[int | None] = mapped_column(Integer)

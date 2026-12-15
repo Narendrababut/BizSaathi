@@ -248,6 +248,20 @@ def cancel(session: Session, business: Business, pb: PurchaseBill, actor: str = 
     return v
 
 
+def edit(session: Session, business: Business, old: PurchaseBill, p: PurchaseIn, actor: str = "owner",
+         at: datetime | None = None) -> PurchaseBill:
+    """A saved bill corrected: the old one is cancelled (reversal voucher, stock moved back) and the corrected one
+    saved in its place, the same number allowed again. Vouchers stay append-only; payments to the supplier are
+    separate vouchers and stay as they are."""
+    if old.business_id != business.id:
+        raise PurchaseError("no_bill")
+    if old.cancelled_at is not None:
+        raise PurchaseError("already_cancelled")
+    at = at or utcnow()
+    cancel(session, business, old, actor, at)
+    return record(session, business, p, actor, at)
+
+
 def pay(session: Session, business: Business, supplier: Supplier, amount_paise: int, via: str = "cash",
         actor: str = "owner", at: datetime | None = None, note: str = "") -> Voucher:
     """Money paid to a supplier: Dr Supplier, Cr Cash/Bank."""

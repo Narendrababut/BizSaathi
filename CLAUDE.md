@@ -388,6 +388,13 @@ only the files the task needs.
   discount, MRP, HSN". Sales bill lines unchanged. sw.js v9. Then: editable "Line total incl. GST" (ltot<i>, hidden
   ltot_was<i>, "= qty × rate" beside it): a changed total re-works the discount (pricing.line_for_total; wins over a
   changed rate); the Bill totals box adds the lines up live. sw.js v10.
+- 2026-12-15: Founder asks: (1) edit a saved purchase bill: /app/purchases/{id}/edit -> the form prefilled (edit_of),
+  Save = purchases.edit() = cancel (reversal voucher, stock back, number freed) + record the corrected bill under the
+  same number; never pays again; audit purchase_edited. (2) Sell at starts from Item.price_paise (item list) before the
+  last bill price, and is not raised automatically; Save asks "Confirm the sale prices" (lines whose price would change
+  or new items; confirm_prices=1 saves them, "no" keeps the item list's) before anything is saved. (3) Item.category +
+  Item.brand (migration 297de8a46f3e); /app/items grouped by category with filter + search (name/brand/HSN), owner sees
+  cost / profit % / stock, edit page /app/items/{id}. Tests: tests/test_purchase_edit_items.py.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

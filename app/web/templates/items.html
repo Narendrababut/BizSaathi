@@ -1,29 +1,53 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="card">
-  <h2>📦 {{ t('items_title') }}</h2>
-  <form method="get" action="/app/items"><input name="q" value="{{ q }}" aria-label="{{ t('search') }}" placeholder="{{ t('search') }}"></form>
-  {% if v.is_owner %}<p class="small"><a href="/app/import">⬆ {{ t('import_title') }}</a></p>{% endif %}
-  <ul class="list">
-  {% for it in rows %}<li class="row"><span><b>{{ it.name }}</b><br><span class="mut small">HSN {{ it.hsn or '—' }} · GST {{ '%g' % (it.gst_bp / 100) }}% · {{ it.unit or '' }}</span>{% if costs.get(it.id) %}<br><span class="small pd">{{ costs[it.id] }}</span>{% endif %}</span><span>{{ inr(it.price_paise) if it.price_paise else '' }}{% if it.mrp_paise %}<br><span class="mut small">MRP {{ inr(it.mrp_paise) }}</span>{% endif %}</span></li>
-  {% else %}<li class="mut">{{ t('no_items_yet') }}</li>{% endfor %}
-  </ul>
+<div class="card wideform">
+  <h2>📦 {{ t('items_title') }} <span class="mut small">({{ count }})</span></h2>
+  <form method="get" action="/app/items" class="fields">
+    <div><label for="q">{{ t('it_search') }}</label><input id="q" name="q" value="{{ q }}" placeholder="{{ t('search') }}"></div>
+    <div><label for="cat">{{ t('it_category') }}</label><select id="cat" name="cat">
+      <option value="">{{ t('it_all') }}</option>
+      {% for c in categories %}<option value="{{ c }}" {{ 'selected' if cat|lower == c|lower }}>{{ c }}</option>{% endfor %}
+      <option value="-" {{ 'selected' if cat == '-' }}>{{ t('it_no_category') }}</option></select></div>
+    <div><button class="alt block">{{ t('it_show') }}</button></div>
+  </form>
+  {% if v.is_owner %}<p class="small"><a href="#item-form">➕ {{ t('add_item') }}</a> · <a href="/app/import">⬆ {{ t('import_title') }}</a></p>{% endif %}
+  {% for name, items in groups %}
+  <h3 class="it-cat">{{ name or t('it_no_category') }} <span class="mut small">({{ items|length }})</span></h3>
+  <div class="scroll"><table class="items">
+    <tr><th>{{ t('item') }}</th><th class="num">{{ t('it_sale_ex') if sale_ex else t('it_sale') }}</th>{% if v.is_owner %}<th class="num">{{ t('it_cost') }}</th><th class="num">{{ t('it_margin') }}</th><th class="num">{{ t('it_stock') }}</th><th></th>{% endif %}</tr>
+    {% for it in items %}{% set x = info.get(it.id, {}) %}<tr>
+      <td><b>{{ it.name }}</b><br><span class="mut small">{% if it.brand %}<b>{{ it.brand }}</b> · {% endif %}{% if it.hsn %}HSN {{ it.hsn }} · {% endif %}GST {{ '%g' % (it.gst_bp / 100) }}%{% if it.unit %} · {{ it.unit }}{% endif %}</span></td>
+      <td class="num">{{ inr(it.price_paise) if it.price_paise else '' }}{% if it.mrp_paise %}<br><span class="mut small">MRP {{ inr(it.mrp_paise) }}</span>{% endif %}</td>
+      {% if v.is_owner %}<td class="num">{{ x.cost }}</td><td class="num {{ 'cr' if x.loss else 'pd' }}">{{ x.margin }}</td><td class="num">{{ x.stock }}</td>
+      <td><a href="/app/items/{{ it.id }}#item-form" aria-label="{{ t('it_edit') }} {{ it.name }}">✏️</a></td>{% endif %}
+    </tr>{% endfor %}
+  </table></div>
+  {% else %}<p class="mut">{{ t('no_items_yet') }}</p>{% endfor %}
+  {% if v.is_owner %}<p class="mut small">{{ t('it_cost_help') }}</p>{% endif %}
 </div>
-{% if v.is_owner %}
-<form method="post" action="/app/items" class="card">
+{% if v.is_owner %}{% set e = edit %}
+<form method="post" action="/app/items" class="card wideform" id="item-form">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <h2>➕ {{ t('add_item') }}</h2>
-  <label for="iname">{{ t('item') }}</label><input id="iname" name="name" maxlength="80" required>
-  <label for="ihsn">HSN/SAC</label><input id="ihsn" name="hsn" inputmode="numeric" maxlength="8">
-  <label for="iunit">{{ t('unit') }}</label><input id="iunit" name="unit" maxlength="10" placeholder="pcs / kg / box">
-  <label for="igst">GST %</label><input id="igst" name="gst_rate" inputmode="decimal" placeholder="18">
-  <label for="iprice">{{ t('sale_rate') }}</label><input id="iprice" name="price" inputmode="decimal">
-  <label for="ipur">{{ t('purchase_rate') }}</label><input id="ipur" name="purchase" inputmode="decimal">
-  <label for="imrp">{{ t('ln_mrp') }}</label><input id="imrp" name="mrp" inputmode="decimal">
-  <label for="iopen">{{ t('opening_stock') }}</label><input id="iopen" name="opening" inputmode="decimal">
-  <label for="ireorder">{{ t('reorder_level') }}</label><input id="ireorder" name="reorder" inputmode="decimal">
+  {% if e %}<input type="hidden" name="item_id" value="{{ e.id }}">{% endif %}
+  <h2>{{ ('✏️ ' ~ t('it_edit') ~ ': ' ~ e.name) if e else ('➕ ' ~ t('add_item')) }}</h2>
+  <datalist id="catlist">{% for c in categories %}<option value="{{ c }}">{% endfor %}</datalist>
+  <datalist id="brandlist">{% for b in brands %}<option value="{{ b }}">{% endfor %}</datalist>
+  <div class="fields">
+  <div><label for="iname">{{ t('item') }}</label><input id="iname" name="name" maxlength="80" required value="{{ e.name if e else '' }}"></div>
+  <div><label for="icat">{{ t('it_category') }}</label><input id="icat" name="category" maxlength="60" list="catlist" placeholder="{{ t('it_category_ph') }}" value="{{ e.category or '' if e else '' }}"></div>
+  <div><label for="ibrand">{{ t('it_brand') }}</label><input id="ibrand" name="brand" maxlength="60" list="brandlist" value="{{ e.brand or '' if e else '' }}"></div>
+  <div><label for="ihsn">HSN/SAC</label><input id="ihsn" name="hsn" inputmode="numeric" maxlength="8" value="{{ e.hsn or '' if e else '' }}"></div>
+  <div><label for="iunit">{{ t('unit') }}</label><input id="iunit" name="unit" maxlength="10" placeholder="pcs / kg / box" value="{{ e.unit or '' if e else '' }}"></div>
+  <div><label for="igst">GST %</label><input id="igst" name="gst_rate" inputmode="decimal" placeholder="18" value="{{ ('%g' % (e.gst_bp / 100)) if e else '' }}"></div>
+  <div><label for="iprice">{{ t('sale_rate') }}</label><input id="iprice" name="price" inputmode="decimal" value="{{ rupees(e.price_paise) if e else '' }}"></div>
+  <div><label for="ipur">{{ t('purchase_rate') }}</label><input id="ipur" name="purchase" inputmode="decimal" value="{{ rupees(e.purchase_paise) if e else '' }}"></div>
+  <div><label for="imrp">{{ t('ln_mrp') }}</label><input id="imrp" name="mrp" inputmode="decimal" value="{{ rupees(e.mrp_paise) if e else '' }}"></div>
+  <div><label for="iopen">{{ t('opening_stock') }}</label><input id="iopen" name="opening" inputmode="decimal" value="{{ e.opening_stock or '' if e else '' }}"></div>
+  <div><label for="ireorder">{{ t('reorder_level') }}</label><input id="ireorder" name="reorder" inputmode="decimal" value="{{ e.reorder_level or '' if e else '' }}"></div>
+  </div>
   <p class="mut small">{{ t('item_help') }}</p>
   <button class="block">{{ t('save') }}</button>
+  {% if e %}<p class="small"><a href="/app/items">{{ t('it_cancel_edit') }}</a></p>{% endif %}
 </form>
 {% endif %}
 {% endblock %}

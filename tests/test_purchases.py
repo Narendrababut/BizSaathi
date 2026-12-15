@@ -178,6 +178,7 @@ def _form_of(html):
 
     data = dict(re.findall(r'name="([a-z_0-9]+)"[^>]*value="([^"]*)"', html))
     data["kind"] = re.search(r'<option value="(\w+)" selected', html).group(1)
+    data["confirm_prices"] = "1"  # the owner confirms the sale prices (asked first: test_bill_entry)
     return data
 
 

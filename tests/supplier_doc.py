@@ -331,7 +331,7 @@ def text_small_invoice(buyer: str = BUYER, buyer_gstin: str = BUYER_GSTIN) -> st
 TALLY_SELLER = "KAVERI TOOLS AND CO"
 TALLY_GSTIN = "33AAACN4567K1ZB"
 TALLY_ITEMS = [  # name (first row), more name rows, hsn, qty, rate (paise), discount %
-    ("HD6110 SDS HAMMER DRILL", ["TAPARIA"], "82075000", 10, 8200, 38),
+    ("HD6110 SDS HAMMER DRILL", ["STEELCO"], "82075000", 10, 8200, 38),
     ("HD 6160 SDS HAMMER DRILL", [], "82075000", 10, 9100, 38),
     ("1223 WATER PUMP PLIER", [], "82032000", 2, 39200, 38),
     ("GW12 GEAR WRENCH", ["COMBINATION SPANNER"], "82041110", 10, 25400, 38),
@@ -441,7 +441,7 @@ def _estimate_head(party: str, page: str) -> list[str]:
         _row([(8, "l", "Invoice No. 5150"), (30, "l", "ESTIMATE (Original)"), (52, "l", "Dated 26-Oct-2026")]),
         _row([(30, "l", "INVOICE" + page)]),
         _row([(26, "l", f"Party : {party}")]),
-        _row([(32, "l", "Thiruninravur")]),
+        _row([(32, "l", "Avadi")]),
         _row([(8, "l", "Sl"), (14, "l", "Description of Goods"), (46, "l", "Quantity"), (58, "l", "Rate"),
               (66, "l", "per"), (76, "l", "Amount")]),
     ]

@@ -53,7 +53,7 @@ def test_tally_two_page_invoice_reads_every_line_and_the_footer_gst():
     assert len(names) == len(sd.TALLY_ITEMS)
     assert names[3] == "GW12 GEAR WRENCH COMBINATION SPANNER"  # short row starting under "Sl" + its 2nd row
     assert names[9] == "1735 ANGLE HANDLE" and names[12] == "PACKING FORWARDING"  # "101735", "13PACKING"
-    assert _lines(r)[0] == ("HD6110 SDS HAMMER DRILL TAPARIA", "10", "82.00", "38%", "18")  # "82.00 NOS" split
+    assert _lines(r)[0] == ("HD6110 SDS HAMMER DRILL STEELCO", "10", "82.00", "38%", "18")  # "82.00 NOS" split
     assert r["items"][0]["unit"] == "NOS" and r["items"][0]["code"] == "HD6110"
     assert {i["gst_rate"] for i in r["items"]} == {"18"}  # from "CGST @ 9%" + "SGST @ 9%"
     assert _num(r["total"]) == sd.TALLY_TOTAL  # the "Total ... ī" line, not the HSN summary's tax total

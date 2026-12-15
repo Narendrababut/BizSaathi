@@ -1,0 +1,39 @@
+{# Bill / purchase lines as cards: the fields used on every line first, the rest under "More details".
+   Needs: rows (lines.rows_view), purchase (bool), taxed (bool), item_list (lines.item_data). #}
+<datalist id="itemlist">{% for it in item_list %}<option value="{{ it.name }}" data-hsn="{{ it.hsn }}" data-unit="{{ it.unit }}" data-gst="{{ it.gst }}" data-price="{{ it.price }}" data-mrp="{{ it.mrp }}" data-cost="{{ it.cost }}">{% endfor %}</datalist>
+{% set shown = [[3, rows|length + 2]|max, 30]|min %}
+<div class="lns" data-lines data-tnet="{{ t('ln_net', net='{net}') }}" data-tnettax="{{ t('ln_net_tax', net='{net}') }}" data-tmarkup="{{ t('sugg_markup', pct='{pct}') }}" data-tlast="{{ t('sugg_item', price='{price}') }}" data-tmargin="{{ t('sugg_margin', price='{price}') }}" data-tcap="{{ t('sugg_capped') }}">
+{% for i in range(30) %}{% set r = rows[i] if i < rows|length else {} %}
+<div class="ln" data-ln{% if i >= shown %} hidden{% endif %}>
+  <div class="ln-top">
+    <span class="ln-no" aria-hidden="true">{{ i + 1 }}</span>
+    <input class="ln-name" name="item{{ i }}" maxlength="80" list="itemlist" aria-label="{{ t('item') }} {{ i + 1 }}" placeholder="{{ t('item') }}" value="{{ r.name or '' }}">{% if r.vname %}<input type="hidden" name="vname{{ i }}" value="{{ r.vname }}">{% endif %}
+  </div>
+  {% if r.name %}<p class="ln-tags">{% if r.known %}<span class="tag">✓ {{ t('pur_in_items') }}</span>{% elif not r.match %}<span class="tag due">+ {{ t('pur_new_item') if purchase else t('not_in_stock') }}</span>{% endif %}
+    {% if r.dup %}<span class="tag due">⚠ {{ t('dup_line') }}</span>{% endif %}</p>{% endif %}
+  {% if r.match %}<div class="ln-match"><label for="f-match{{ i }}">🔁 {{ t('match_q') }}</label>
+    <select id="f-match{{ i }}" name="match{{ i }}">
+      <option value="{{ r.match.name }}" {{ 'selected' if r.get('choice', r.match.name) == r.match.name }}>{{ t('match_same', name=r.match.name) }}</option>
+      <option value="" {{ 'selected' if r.get('choice', r.match.name) != r.match.name }}>{{ t('match_new') }}</option></select></div>{% endif %}
+  <div class="ln-grid{{ ' g3' if not (purchase and kind != 'return') }}">
+    <div><label for="f-qty{{ i }}">{{ t('qty') }}</label><input id="f-qty{{ i }}" class="num" name="qty{{ i }}" inputmode="decimal" placeholder="1" value="{{ r.qty or '' }}" data-f="qty"></div>
+    <div><label for="f-rate{{ i }}">{{ t('rate') }}</label><input id="f-rate{{ i }}" class="num" name="rate{{ i }}" inputmode="decimal" value="{{ r.rate or '' }}" data-f="rate"></div>
+    <div><label for="f-disc{{ i }}">{{ t('discount') }}</label><input id="f-disc{{ i }}" class="num" name="disc{{ i }}" placeholder="10% / 50" value="{{ r.disc or '' }}" data-f="disc"></div>
+    {% if purchase and kind != 'return' %}<div class="ln-sell"><label for="f-sell{{ i }}">{{ t('ln_sell_incl') if sell_incl else t('ln_sell') }}</label><input id="f-sell{{ i }}" class="num{{ ' sugg' if r.sell_src }}" name="sell{{ i }}" inputmode="decimal" value="{{ r.sell or '' }}" data-f="sell"></div>{% endif %}
+  </div>
+  <p class="ln-net small mut" data-net>{% if r.net %}{{ t('ln_net', net=r.net) }}{% if r.net_tax %} · {{ t('ln_net_tax', net=r.net_tax) }}{% endif %}{% endif %}</p>
+  {% if purchase and kind != 'return' %}<p class="ln-sugg small mut" data-sugg>{{ r.sell_note or '' }}</p>{% endif %}
+  <details class="ln-more">
+    <summary>{{ t('ln_more') }}<span class="mut" data-more> {{ r.more or '' }}</span></summary>
+    <div class="ln-grid">
+      {% if purchase %}<div><label for="f-code{{ i }}">{{ t('pur_code') }}</label><input id="f-code{{ i }}" name="code{{ i }}" maxlength="40" value="{{ r.code or '' }}"></div>{% endif %}
+      {% if taxed or purchase %}<div><label for="f-hsn{{ i }}">HSN</label><input id="f-hsn{{ i }}" name="hsn{{ i }}" inputmode="numeric" maxlength="8" value="{{ r.hsn or '' }}" data-f="hsn"></div>{% endif %}
+      <div><label for="f-unit{{ i }}">{{ t('unit') }}</label><input id="f-unit{{ i }}" name="unit{{ i }}" maxlength="10" value="{{ r.unit or '' }}" data-f="unit"></div>
+      {% if taxed or purchase %}<div><label for="f-gst{{ i }}">GST %</label><input id="f-gst{{ i }}" class="num" name="gst{{ i }}" inputmode="decimal" placeholder="18" value="{{ r.gst or '' }}" data-f="gst"></div>{% endif %}
+      {% if purchase %}<div><label for="f-mrp{{ i }}">{{ t('ln_mrp') }}</label><input id="f-mrp{{ i }}" class="num" name="mrp{{ i }}" inputmode="decimal" value="{{ r.mrp or '' }}" data-f="mrp"></div>{% endif %}
+    </div>
+  </details>
+</div>
+{% endfor %}
+</div>
+<button type="button" class="alt" data-addline hidden>{{ t('add_line') }}</button>

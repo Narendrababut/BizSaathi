@@ -1,0 +1,163 @@
+"""Per-unit price after discount, and a selling price to suggest for what a purchase bill brings in.
+
+All amounts are integer paise, worked out here in plain code (never by AI). A suggestion is only ever a suggestion:
+the purchase form shows it in the "Sell at" box, the owner changes it or keeps it, and only what they save becomes
+the item's price (CLAUDE.md: new or changed prices need the owner's approval).
+
+Suggested selling price, in this order:
+1. last_bill: the price this item was last sold at on a bill (as typed: GST-inclusive when that bill used MRP-style
+   rates), else the item list's own price ("item").
+   If this purchase costs more per unit than the last one, the price goes up by the same proportion ("margin"),
+   so the owner keeps the margin they had.
+2. markup: a new item = cost per unit after discount (+ GST when the shop can't claim it back) + the shop's usual
+   margin (median over items with both prices; DEFAULT_MARGIN_BP when fewer than 3 such items).
+Never above the MRP when one is given (MRP always includes GST). Rounded to the rupee.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
+from statistics import median
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.engines import gst
+from app.models import Bill, Business, Item, StockMove
+
+DEFAULT_MARGIN_BP = 2000  # 20 %
+MAX_MARGIN_BP = 20000
+RECENT_BILLS = 300
+
+
+def _rhu(v: Decimal) -> int:
+    return int(v.quantize(Decimal(1), ROUND_HALF_UP))
+
+
+def to_rupee(paise: int) -> int:
+    return (paise + 50) // 100 * 100
+
+
+@dataclass
+class Net:
+    unit: int  # per unit after discount, before GST
+    unit_tax: int  # per unit after discount, GST included
+    qty: Decimal
+
+
+def net_of(line: gst.LineIn, intra: bool = True, taxed: bool = True) -> Net | None:
+    """The line's price per unit after its discount (a bill-level discount is not included)."""
+    try:
+        qty = Decimal(line.qty)
+    except ArithmeticError:
+        return None
+    if qty <= 0:
+        return None
+    t = gst.compute([line], intra=intra, taxed=taxed, round_rupee=False).lines[0]
+    return Net(_rhu(Decimal(t["taxable_paise"]) / qty), _rhu(Decimal(t["total_paise"]) / qty), qty)
+
+
+def _ex_gst(paise: int, gst_bp: int) -> int:
+    return _rhu(Decimal(paise) * 10000 / (10000 + gst_bp)) if gst_bp else paise
+
+
+def incl_prices(business: Business) -> bool:
+    """The shop types GST-inclusive (MRP-style) rates on its bills."""
+    return gst.charges_gst(business) and bool(business.prices_incl_gst)
+
+
+def usual_margin_bp(session: Session, business: Business) -> int:
+    """The shop's usual margin over cost, from items that have a sale and a purchase price."""
+    incl = incl_prices(business)
+    margins = []
+    for it in session.scalars(select(Item).where(Item.business_id == business.id, Item.active.is_(True),
+                                                 Item.price_paise.is_not(None), Item.purchase_paise > 0)):
+        sale = _ex_gst(it.price_paise, it.gst_bp) if incl else it.price_paise
+        margins.append((sale - it.purchase_paise) * 10000 // it.purchase_paise)
+    if len(margins) < 3:
+        return DEFAULT_MARGIN_BP
+    return max(0, min(MAX_MARGIN_BP, int(median(margins))))
+
+
+def last_sale_prices(session: Session, business: Business) -> dict[str, int]:
+    """Item name (lower case) -> price on the most recent bill that sold it, as the owner typed it."""
+    out: dict[str, int] = {}
+    for bill in session.scalars(select(Bill).where(Bill.business_id == business.id, Bill.cancelled_at.is_(None))
+                                .order_by(Bill.id.desc()).limit(RECENT_BILLS)):
+        for ln in bill.items or []:
+            name = str(ln.get("name", "")).strip().lower()
+            price = ln.get("mrp_paise") or ln.get("price_paise")
+            if name and price and name not in out:
+                out[name] = int(price)
+    return out
+
+
+def last_costs(session: Session, business: Business) -> dict[int, int]:
+    """Item id -> cost per unit of its latest purchase (as stock values it)."""
+    out: dict[int, int] = {}
+    for m in session.scalars(select(StockMove).where(StockMove.business_id == business.id,
+                                                     StockMove.kind == "purchase", StockMove.cancels_id.is_(None),
+                                                     StockMove.value_paise > 0).order_by(StockMove.id.desc())):
+        if m.item_id not in out:
+            try:
+                q = Decimal(m.qty)
+            except ArithmeticError:
+                continue
+            if q > 0:
+                out[m.item_id] = _rhu(Decimal(m.value_paise) / q)
+    return out
+
+
+@dataclass
+class Suggestion:
+    paise: int
+    source: str  # last_bill | item | margin | markup
+    old_paise: int = 0  # the price it was based on (last_bill / item / margin)
+    capped: bool = False  # brought down to the MRP
+
+
+class Pricer:
+    """Loads what suggestions need once per form."""
+
+    def __init__(self, session: Session, business: Business, itc: bool = True):
+        self.business = business
+        self.itc = itc  # this purchase's GST is input credit (else it is part of the cost)
+        self.incl = incl_prices(business)
+        self.margin_bp = usual_margin_bp(session, business)
+        self.items = {i.name.lower(): i for i in session.scalars(
+            select(Item).where(Item.business_id == business.id, Item.active.is_(True)))}
+        self.sold = last_sale_prices(session, business)
+        self.costs = last_costs(session, business)
+
+    def cost(self, net: Net) -> int:
+        """What one unit costs the shop: after discount, with GST unless it is claimed back."""
+        return net.unit if self.itc else net.unit_tax
+
+    def suggest(self, name: str, net: Net | None, gst_bp: int, mrp_paise: int | None = None,
+                margin_bp: int | None = None) -> Suggestion | None:
+        item = self.items.get(name.strip().lower())
+        base = self.sold.get(name.strip().lower())
+        source = "last_bill"
+        if not base and item is not None and item.price_paise:
+            base, source = item.price_paise, "item"
+        cost = self.cost(net) if net else 0
+        s = None
+        if base:
+            s = Suggestion(base, source, base)
+            old = self.costs.get(item.id) if item is not None else None
+            if old and cost > old:
+                s = Suggestion(to_rupee(_rhu(Decimal(base) * cost / old)), "margin", base)
+        elif cost:
+            m = self.margin_bp if margin_bp is None else margin_bp
+            sell = _rhu(Decimal(cost) * (10000 + m) / 10000)  # before GST
+            if self.incl and gst_bp:
+                sell = _rhu(Decimal(sell) * (10000 + gst_bp) / 10000)
+            s = Suggestion(to_rupee(sell), "markup")
+        if s is None:
+            return None
+        if mrp_paise:
+            cap = mrp_paise if (self.incl or not gst.charges_gst(self.business)) else _ex_gst(mrp_paise, gst_bp)
+            if s.paise > cap:
+                s.paise, s.capped = cap, True
+        return s

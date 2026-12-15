@@ -1,0 +1,115 @@
+"""Line rows for the bill and purchase forms: what each line shows besides what the owner typed.
+
+- known: the name is in the item list (stock will count it); match: an existing item it looks like (ask the owner,
+  engines/matching.py); dup: the same item is on this bill twice.
+- net / net_tax: price per unit after the line's discount, without / with GST (engines/pricing.py).
+- sell + sell_note (purchase bills): the selling price to suggest, when the owner hasn't typed one yet.
+No maths here beyond calling the engines; nothing is saved."""
+
+from __future__ import annotations
+
+from decimal import Decimal, InvalidOperation
+
+from app.engines import gst, matching, pricing
+from app.money import format_inr, parse_amount
+
+
+def _rupees(paise: int) -> str:
+    return f"{paise // 100}" if paise % 100 == 0 else f"{paise // 100}.{paise % 100:02d}"
+
+
+def line_of(r: dict, incl: bool = False) -> gst.LineIn | None:
+    """The row as an engine line, or None while it is incomplete or doesn't parse."""
+    rate = parse_amount(str(r.get("rate") or "").strip())
+    try:
+        qty = Decimal(str(r.get("qty") or "1").strip() or "1")
+    except InvalidOperation:
+        return None
+    disc = gst.parse_discount(str(r.get("disc") or ""))
+    bp = gst.parse_rate(str(r.get("gst") or ""))
+    if not rate or qty <= 0 or disc is None or bp is None:
+        return None
+    return gst.LineIn(str(r.get("name") or ""), gst.qty_text(qty), rate, gst_bp=bp, discount=disc, incl=incl)
+
+
+def decided(form, i: int, name: str, existing: list[str]) -> tuple[str, bool]:
+    """-> (name to use, needs asking). A line that looks like an existing item keeps its name only once the owner
+    said "a new item" (match<i> = ""); "same" (match<i> = the existing name) puts that name on the line."""
+    m = matching.similar(name, existing)
+    if m is None:
+        return name, False
+    key = f"match{i}"
+    if key not in form:
+        return name, True
+    chosen = str(form.get(key, ""))
+    return (chosen, False) if chosen in existing else (name, False)
+
+
+def rows_view(rows: list[dict], items: list, *, taxed: bool, incl: bool = False, pricer: pricing.Pricer | None = None,
+              margin_bp: int | None = None, t=None) -> list[dict]:
+    names = [i.name for i in items]
+    known = {n.lower() for n in names}
+    twice = matching.repeats([str(r.get("name") or "") for r in rows])
+    out = []
+    for n, r in enumerate(rows):
+        r = dict(r)
+        name = str(r.get("name") or "").strip()
+        r["known"] = bool(name) and name.lower() in known
+        r["match"] = matching.similar(name, names) if name and not r["known"] else None
+        r["dup"] = n in twice
+        line = line_of(r, incl)
+        net = pricing.net_of(line, taxed=taxed) if line else None
+        r["net"] = format_inr(net.unit) if net else ""
+        r["net_tax"] = format_inr(net.unit_tax) if net and taxed and line.gst_bp else ""
+        if pricer is not None and "sell" not in r and name:
+            mrp = parse_amount(str(r.get("mrp") or "").strip()) if r.get("mrp") else None
+            target = r["match"].name if r["match"] and r["match"].same else name
+            s = pricer.suggest(target, net, line.gst_bp if line else 0, mrp, margin_bp)
+            if s is not None:
+                r["sell"] = _rupees(s.paise)
+                r["sell_src"] = s.source
+                if t is not None:
+                    pct = f"{(pricer.margin_bp if margin_bp is None else margin_bp) / 100:g}"
+                    note = {"last_bill": t("sugg_last_bill", price=format_inr(s.old_paise)),
+                            "item": t("sugg_item", price=format_inr(s.old_paise)),
+                            "margin": t("sugg_margin", price=format_inr(s.old_paise)),
+                            "markup": t("sugg_markup", pct=pct)}[s.source]
+                    r["sell_note"] = note + (" · " + t("sugg_capped") if s.capped else "")
+        bits = [r.get(k) for k in ("code", "hsn", "unit") if r.get(k)]
+        if r.get("gst"):
+            bits.append(f"GST {r['gst']}%")
+        if r.get("mrp"):
+            bits.append(f"MRP ₹{r['mrp']}")
+        r["more"] = " · ".join(str(b) for b in bits)
+        out.append(r)
+    return out
+
+
+def item_data(items, pricer: pricing.Pricer | None = None) -> list[dict]:
+    """Datalist entries with what the browser needs to fill a line when the owner picks an item."""
+    out = []
+    for it in items:
+        d = {"name": it.name, "hsn": it.hsn or "", "unit": it.unit or "",
+             "gst": f"{it.gst_bp / 100:g}" if it.gst_bp else "", "price": "", "cost": "",
+             "mrp": _rupees(it.mrp_paise) if it.mrp_paise else ""}
+        price = (pricer.sold.get(it.name.lower()) if pricer else None) or it.price_paise
+        if price:
+            d["price"] = _rupees(price)
+        if pricer and pricer.costs.get(it.id):
+            d["cost"] = str(pricer.costs[it.id])
+        out.append(d)
+    return out
+
+
+def apply_matches(form, existing: list[str], max_lines: int = 30) -> tuple[dict, bool]:
+    """The form as a plain dict with each line's item name as the owner decided (decided()), and whether some line
+    still needs asking. Only lines with a rate count: a name alone is an empty row the owner started."""
+    data = {k: form.get(k) for k in form.keys()}
+    ask = False
+    for i in range(max_lines):
+        name = str(data.get(f"item{i}", "") or "").strip()
+        if not name or not str(data.get(f"rate{i}", "") or "").strip():
+            continue
+        data[f"item{i}"], need = decided(form, i, name, existing)
+        ask = ask or need
+    return data, ask

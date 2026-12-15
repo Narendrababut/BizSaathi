@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_session
-from app.engines import gst
+from app.engines import gst, matching
 from app.models import Item
 from app.money import parse_amount
 from app.web.deps import Viewer, audit, back, get_now, render, shop_viewer
@@ -44,7 +44,7 @@ def _qty(raw: str) -> str | None:
 @router.post("/items")
 def item_save(request: Request, item_id: str = Form(""), name: str = Form(""), hsn: str = Form(""),
               unit: str = Form(""), gst_rate: str = Form(""), price: str = Form(""), purchase: str = Form(""),
-              opening: str = Form(""), reorder: str = Form(""), v: Viewer = Depends(owner_post),
+              mrp: str = Form(""), opening: str = Form(""), reorder: str = Form(""), v: Viewer = Depends(owner_post),
               db: Session = Depends(get_session),
               now: datetime = Depends(get_now)):
     name, hsn = " ".join(name.split())[:80], hsn.strip()
@@ -55,6 +55,11 @@ def item_save(request: Request, item_id: str = Form(""), name: str = Form(""), h
     if item is not None and item.business_id != v.business.id:
         raise back("/app/items", v.t("not_found"))
     same = db.scalar(select(Item).where(Item.business_id == v.business.id, Item.name == name))
+    if item is None and same is None:  # "Cylinder 61 KG" when "Cylinder 61kg" exists: don't make a second item
+        others = list(db.scalars(select(Item.name).where(Item.business_id == v.business.id, Item.active.is_(True))))
+        m = matching.similar(name, others)
+        if m is not None and m.same:
+            raise back("/app/items", v.t("item_same", name=m.name))
     if item is None:
         item = same or Item(business_id=v.business.id, name=name, created_at=now)
         db.add(item)
@@ -63,6 +68,7 @@ def item_save(request: Request, item_id: str = Form(""), name: str = Form(""), h
     item.name, item.hsn, item.unit, item.gst_bp, item.active = name, hsn or None, unit.strip()[:10] or None, bp, True
     item.price_paise = parse_amount(price) if price.strip() else None
     item.purchase_paise = parse_amount(purchase) if purchase.strip() else None
+    item.mrp_paise = parse_amount(mrp) if mrp.strip() else item.mrp_paise
     item.opening_stock = _qty(opening) or item.opening_stock
     item.reorder_level = _qty(reorder) or item.reorder_level
     audit(db, v, "item", name, now)

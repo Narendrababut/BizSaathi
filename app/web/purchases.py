@@ -4,16 +4,19 @@ Upload a supplier's PDF/photo (same reader as bills) or type it -> a form with e
 (engines/purchases.py does all maths and checks). Nothing is saved before the owner taps Save."""
 
 from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
 
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.dates import to_ist
 from app.db import get_session
-from app.engines import books, gst, purchases, reports, stock
+from app.engines import books, gst, pricing, purchases, reports, stock
 from app.engines.purchases import PurchaseError
-from app.models import Account
+from app.models import Account, Item
 from app.money import format_inr, parse_amount
+from app.web import lines
 from app.web.deps import Viewer, audit, back, get_now, owner_viewer, render
 from app.web.pages import _doc_page, _rupees, get_bill_ai, gst_qty, owner_post, read_document
 
@@ -29,11 +32,29 @@ def _err(v: Viewer, e: PurchaseError) -> str:
     return v.t(ERRORS.get(e.code, "pur_err"), no=str(e).split(": ", 1)[-1])
 
 
+def _margin_bp(raw: str) -> int | None:
+    try:
+        bp = int(Decimal(str(raw or "").strip().rstrip("%").strip()) * 100)
+    except (InvalidOperation, ValueError):
+        return None
+    return bp if 0 <= bp <= pricing.MAX_MARGIN_BP else None
+
+
 def _form(request: Request, v: Viewer, now: datetime, db: Session, **kw):
     kw.setdefault("kind", "purchase")
     kw.setdefault("doc_date", to_ist(now).date().isoformat())
-    return render(request, "purchase_new.html", v, tab="more", books_on=books.is_on(v.business),
-                  taxed=True, item_names=stock.item_names(db, v.business), **kw)
+    items = list(db.scalars(select(Item).where(Item.business_id == v.business.id, Item.active.is_(True))
+                            .order_by(Item.name)))
+    itc = gst.claims_itc(v.business, kw.get("s_gstin") or "")
+    pricer = pricing.Pricer(db, v.business, itc=itc)
+    margin_bp = _margin_bp(kw.get("margin", "")) if kw.get("margin") else None
+    margin_bp = pricer.margin_bp if margin_bp is None else margin_bp
+    kw["margin"] = f"{margin_bp / 100:g}"
+    kw["rows"] = lines.rows_view(kw.get("rows") or [], items, taxed=True,
+                                 pricer=pricer if kw.get("kind") != "return" else None, margin_bp=margin_bp, t=v.t)
+    return render(request, "purchase_new.html", v, tab="more", books_on=books.is_on(v.business), taxed=True,
+                  item_list=lines.item_data(items, pricer), itc=itc, sell_incl=pricer.incl,
+                  gst_shop=gst.charges_gst(v.business), **kw)
 
 
 def purchase_form_from_draft(request: Request, v: Viewer, now: datetime, d, db: Session) -> object:
@@ -85,20 +106,29 @@ def purchase_new(request: Request, v: Viewer = Depends(owner_viewer), now: datet
 def purchase_upload_form(request: Request, v: Viewer = Depends(owner_viewer), ai=Depends(get_bill_ai),
                          db: Session = Depends(get_session), now: datetime = Depends(get_now)):
     return _doc_page(request, v, db, now, ai, tab="more", action="/app/purchases/upload",
-                     title_key="pur_upload_title", help_key="pur_upload_help")
+                     title_key="pur_upload_title", help_key="pur_upload_help", bill_type="purchase")
 
 
-@router.post("/purchases/upload")
-async def purchase_upload(request: Request, photo: UploadFile | None = File(None), v: Viewer = Depends(owner_post),
-                          db: Session = Depends(get_session), now: datetime = Depends(get_now),
-                          ai=Depends(get_bill_ai)):
-    d = await read_document(photo, v, db, now, ai, "/app/purchases/upload", purchase=True)
+async def read_purchase(request: Request, photo, v: Viewer, db: Session, now: datetime, ai, back_to: str):
+    d = await read_document(photo, v, db, now, ai, back_to, purchase=True)
     audit(db, v, "purchase_read", f"{d.kind}: {len(d.items)} lines read", now)
     db.commit()
     return purchase_form_from_draft(request, v, now, d, db)
 
 
-ROW_FIELDS = ("qty", "rate", "hsn", "unit", "disc", "gst", "code", "vname")
+@router.post("/purchases/upload")
+async def purchase_upload(request: Request, photo: UploadFile | None = File(None), bill_type: str = Form(""),
+                          v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
+                          now: datetime = Depends(get_now), ai=Depends(get_bill_ai)):
+    if bill_type == "sales":  # the owner picked Sales bill on this page: read it as a sale
+        from app.web.pages import sales_form_from_draft
+
+        d = await read_document(photo, v, db, now, ai, "/app/purchases/upload")
+        return sales_form_from_draft(request, v, db, now, d)
+    return await read_purchase(request, photo, v, db, now, ai, "/app/purchases/upload")
+
+
+ROW_FIELDS = ("qty", "rate", "hsn", "unit", "disc", "gst", "code", "vname", "sell", "mrp")
 
 
 def _refill(form) -> dict:
@@ -106,16 +136,45 @@ def _refill(form) -> dict:
     for i in range(30):
         if str(form.get(f"item{i}", "")).strip():
             rows.append({k: str(form.get(f"{k}{i}", "")) for k in ROW_FIELDS}
-                        | {"name": str(form.get(f"item{i}", ""))})
+                        | {"name": str(form.get(f"item{i}", ""))}
+                        | ({"choice": str(form.get(f"match{i}", ""))} if f"match{i}" in form else {}))
     return {k: str(form.get(k, "")) for k in ("kind", "s_name", "s_gstin", "s_address", "doc_no", "doc_date",
-                                                  "ref_no", "written", "paid_via", "read_id",
-                                                  "add_items")} | {"rows": rows}
+                                                  "ref_no", "written", "paid_via", "read_id", "add_items",
+                                                  "set_prices", "margin")} | {"rows": rows}
 
 
 def _saved_rows(rows: list[dict]) -> list[purchases.SavedRow]:
-    return [purchases.SavedRow(name=" ".join(r["name"].split())[:80], vendor_name=" ".join(r["vname"].split()),
-                               **{k: r[k].strip() for k in ("code", "qty", "rate", "hsn", "unit", "disc", "gst")})
-            for r in rows if r["rate"].strip()]
+    """Rows as saved; a line the owner matched to an existing item is remembered under that item's name."""
+    out = []
+    for r in rows:
+        if not r["rate"].strip():
+            continue
+        name = r.get("choice") or r["name"]
+        out.append(purchases.SavedRow(name=" ".join(name.split())[:80], vendor_name=" ".join(r["vname"].split()),
+                                      **{k: r[k].strip() for k in ROW_FIELDS[:7]}))
+    return out
+
+
+def _save_prices(db: Session, business, form: dict) -> int:
+    """The owner's "Sell at" (and MRP) per line onto the item it bought. -> items whose price was set."""
+    items = {i.name.lower(): i for i in db.scalars(select(Item).where(Item.business_id == business.id,
+                                                                      Item.active.is_(True)))}
+    n = 0
+    for i in range(30):
+        item = items.get(" ".join(str(form.get(f"item{i}", "") or "").split()).lower())
+        if item is None or not str(form.get(f"rate{i}", "") or "").strip():
+            continue
+        mrp_raw = str(form.get(f"mrp{i}", "") or "").strip()
+        mrp = parse_amount(mrp_raw) if mrp_raw else None
+        if mrp:
+            item.mrp_paise = mrp
+        sell_raw = str(form.get(f"sell{i}", "") or "").strip()
+        sell = parse_amount(sell_raw) if sell_raw else None
+        if sell and sell != item.price_paise:
+            item.price_paise = sell
+            n += 1
+    db.flush()
+    return n
 
 
 @router.post("/purchases")
@@ -125,6 +184,9 @@ async def purchase_save(request: Request, v: Viewer = Depends(owner_post), db: S
 
     form = await request.form()
     again = _refill(form)
+    form, ask = lines.apply_matches(form, stock.item_names(db, v.business))
+    if ask:  # a line looks like an item the shop already has: same item, or a new one? Asked before saving
+        return _form(request, v, now, db, error=v.t("match_ask"), **again)
     p = billform.parse(form, db, v.business)
     if p.error:
         return _form(request, v, now, db, error=v.t(p.error), **again)
@@ -149,6 +211,7 @@ async def purchase_save(request: Request, v: Viewer = Depends(owner_post), db: S
         added = stock.add_new_items(db, v.business, pin.lines, now) if (
             kind == "purchase" and form.get("add_items") == "1") else []
         pb = purchases.record(db, v.business, pin, v.actor, now)
+        priced = _save_prices(db, v.business, form) if (kind == "purchase" and form.get("set_prices") == "1") else 0
         s = purchases.get_supplier(db, v.business, pb.supplier_id)
         learned = purchases.remember(db, v.business, s, _saved_rows(again["rows"]),
                                      purchases.take_text(db, v.business, form.get("read_id")), now)
@@ -162,6 +225,7 @@ async def purchase_save(request: Request, v: Viewer = Depends(owner_post), db: S
     db.commit()
     msg = v.t("pur_saved", total=format_inr(pb.total_paise))
     msg += " " + v.t("pur_items_added", n=len(added)) if added else ""
+    msg += " " + v.t("pur_prices_saved", n=priced) if priced else ""
     raise back(f"/app/purchases/{pb.id}", msg + (" " + v.t("pur_layout_kept") if learned else ""))
 
 

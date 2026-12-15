@@ -247,4 +247,102 @@
     });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !voiceForm.hidden) { vClose(); } });
   }
+  // ---- Bill / purchase lines: price per unit after discount, item details and a selling price when an item is
+  // picked, "+ Add line". Only shown to help the owner: the server works out every amount again on Save. ----
+  function toPaise(s) {
+    s = String(s || "").replace(/[₹,\s]/g, "").replace(/^rs\.?/i, "");
+    if (!/^\d+(\.\d{1,2})?$/.test(s)) { return null; }
+    var parts = s.split(".");
+    return parseInt(parts[0], 10) * 100 + (parts[1] ? parseInt((parts[1] + "0").slice(0, 2), 10) : 0);
+  }
+  function rupees(p) { return p % 100 ? (p / 100).toFixed(2) : String(p / 100); }
+  function inr(p) {
+    return "₹" + (p / 100).toLocaleString("en-IN", { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 });
+  }
+  function toRupee(p) { return Math.floor((p + 50) / 100) * 100; }
+  document.querySelectorAll("form[data-billform]").forEach(function (form) {
+    var box = form.querySelector("[data-lines]");
+    if (!box) { return; }
+    var purchase = form.getAttribute("data-purchase") === "1";
+    var taxed = form.getAttribute("data-taxed") === "1";
+    var sellIncl = form.getAttribute("data-incl") === "1", itc = form.getAttribute("data-itc") === "1";
+    var gstShop = form.getAttribute("data-gstshop") === "1";
+    var inclBox = form.querySelector("[data-inclbox]"), marginIn = form.querySelector("[data-margin]");
+    var items = {};
+    form.querySelectorAll("#itemlist option").forEach(function (o) { items[o.value.toLowerCase()] = o.dataset; });
+    function tpl(name, key, val) { return (box.getAttribute(name) || "").replace("{" + key + "}", val); }
+    function field(ln, f) { return ln.querySelector("[data-f=" + f + "]"); }
+    function val(ln, f) { var x = field(ln, f); return x ? x.value.trim() : ""; }
+
+    function update(ln, picked) {
+      var name = ln.querySelector(".ln-name").value.trim(), it = items[name.toLowerCase()];
+      if (it && picked) {  // fill what the owner left empty from the item list
+        [["hsn", "hsn"], ["unit", "unit"], ["gst", "gst"], ["mrp", "mrp"]].forEach(function (p) {
+          var x = field(ln, p[0]);
+          if (x && !x.value && it[p[1]]) { x.value = it[p[1]]; }
+        });
+        var rate = field(ln, "rate");
+        if (!purchase && rate && !rate.value && it.price) { rate.value = it.price; }
+      }
+      var more = ln.querySelector("[data-more]");
+      if (more) {
+        var bits = ["hsn", "unit"].map(function (f) { return val(ln, f); }).filter(Boolean);
+        if (val(ln, "gst")) { bits.push("GST " + val(ln, "gst") + "%"); }
+        if (val(ln, "mrp")) { bits.push("MRP ₹" + val(ln, "mrp")); }
+        more.textContent = bits.length ? " " + bits.join(" · ") : "";
+      }
+      var out = ln.querySelector("[data-net]");
+      var qty = parseFloat(val(ln, "qty") || "1"), price = toPaise(val(ln, "rate"));
+      var g = parseFloat(val(ln, "gst") || "0") || 0, d = val(ln, "disc").replace(/[₹,\s]/g, "");
+      if (!taxed) { g = 0; }
+      if (!price || !(qty > 0)) { if (out) { out.textContent = ""; } return; }
+      var gross = qty * price, off = 0;
+      if (/%$/.test(d)) { off = gross * (parseFloat(d) || 0) / 100; } else if (d) { off = toPaise(d) || 0; }
+      var each = Math.max(gross - Math.min(off, gross), 0) / qty, net, withTax;
+      if (!purchase && inclBox && inclBox.checked && g) { withTax = Math.round(each); net = Math.round(each * 100 / (100 + g)); }
+      else { net = Math.round(each); withTax = Math.round(each * (100 + g) / 100); }
+      if (out) {
+        out.textContent = tpl("data-tnet", "net", inr(net)) + (taxed && g ? " · " + tpl("data-tnettax", "net", inr(withTax)) : "");
+      }
+      var sell = field(ln, "sell");
+      if (!purchase || !sell || sell.dataset.touched || form.querySelector("#kind").value === "return") { return; }
+      var cost = itc ? net : withTax, s = null, note = "";
+      var base = it && toPaise(it.price), old = it && parseInt(it.cost || "0", 10);
+      if (base) {
+        s = base; note = tpl("data-tlast", "price", inr(base));
+        if (old && cost > old) { s = toRupee(Math.round(base * cost / old)); note = tpl("data-tmargin", "price", inr(base)); }
+      } else {
+        var m = parseFloat(marginIn && marginIn.value) || 0;
+        s = Math.round(cost * (100 + m) / 100);
+        if (sellIncl && g) { s = Math.round(s * (100 + g) / 100); }
+        s = toRupee(s); note = tpl("data-tmarkup", "pct", m);
+      }
+      var mrp = toPaise(val(ln, "mrp"));
+      if (mrp) {
+        var cap = (sellIncl || !gstShop) ? mrp : Math.round(mrp * 100 / (100 + g));
+        if (s > cap) { s = cap; note += " · " + box.getAttribute("data-tcap"); }
+      }
+      sell.value = rupees(s); sell.classList.add("sugg");
+      var sugg = ln.querySelector("[data-sugg]");
+      if (sugg) { sugg.textContent = note; }
+    }
+    box.addEventListener("input", function (e) {
+      var ln = e.target.closest("[data-ln]");
+      if (!ln) { return; }
+      if (e.target.getAttribute("data-f") === "sell") { e.target.dataset.touched = "1"; e.target.classList.remove("sugg"); return; }
+      update(ln, e.target.classList.contains("ln-name"));
+    });
+    if (inclBox) { inclBox.addEventListener("change", function () { box.querySelectorAll("[data-ln]").forEach(function (ln) { update(ln, false); }); }); }
+    if (marginIn) { marginIn.addEventListener("input", function () { box.querySelectorAll("[data-ln]").forEach(function (ln) { update(ln, false); }); }); }
+    var add = form.querySelector("[data-addline]");
+    if (add) {
+      add.hidden = !box.querySelector("[data-ln][hidden]");
+      add.addEventListener("click", function () {
+        var next = box.querySelector("[data-ln][hidden]");
+        if (next) { next.hidden = false; next.querySelector(".ln-name").focus(); }
+        add.hidden = !box.querySelector("[data-ln][hidden]");
+      });
+    }
+  });
+
 })();

@@ -1,0 +1,187 @@
+"""Bill entry (founder request 2026-12-15): Bill type (purchase / sales), price per unit after discount, optional
+MRP, a suggested selling price the owner reviews, less-used fields folded away, and lines that look like an item the
+shop already has are matched to it instead of making a duplicate item."""
+
+from datetime import date
+
+import supplier_doc as sd
+from conftest import NOW
+from sqlalchemy import select
+from test_flow import OWNER
+from test_gst_scheme import TN, _shop
+from test_purchases import _form_of, _upload, _web_shop
+from test_web import biz, login, page_csrf
+from test_web import web as web  # noqa: F401 - fixture
+
+from app.engines import bills, credit, matching, pricing, purchases, stock
+from app.engines.gst import LineIn
+from app.engines.purchases import PurchaseIn
+from app.models import Item, PurchaseBill
+
+# ---------------- matching ----------------
+
+
+def test_same_item_written_differently():
+    have = ["Empty cylinder 61kg MS R22", "Havells Switch 6A", "Gas Can R134 400g"]
+    assert matching.similar("EMPTY CYLINDER 61 KGS MS R-22", have) == matching.Match(have[0], True)
+    assert matching.similar("Havells 6A switch", have).name == "Havells Switch 6A"
+    assert matching.similar("Gas can R-134 400 gm", have).same
+    close = matching.similar("Empty Cylindr 61kg MS R22", have)  # a typo: asked, not sure
+    assert close.name == have[0] and not close.same
+
+
+def test_different_sizes_or_models_never_match():
+    have = ["Empty cylinder 61kg MS R22", "Havells Switch 6A"]
+    assert matching.similar("Empty cylinder 45kg MS R22", have) is None
+    assert matching.similar("Havells Switch 16A", have) is None
+    assert matching.similar("Fan", have) is None
+    assert matching.similar("havells switch 6a", have) is None  # exactly the item already: nothing to ask
+
+
+def test_same_item_twice_on_one_bill():
+    assert matching.repeats(["Fan 1", "Bulb", "fan-1"]) == {0, 2}
+
+
+# ---------------- pricing ----------------
+
+
+def test_price_per_unit_after_discount():
+    n = pricing.net_of(LineIn("Coil", "5", 120000, gst_bp=1800, discount=("pct", 1000)))
+    assert (n.unit, n.unit_tax) == (108000, 127440)
+    n = pricing.net_of(LineIn("Coil", "4", 10000, gst_bp=1800, discount=("amt", 2000)))  # ₹20 off the line
+    assert n.unit == 9500
+    assert pricing.net_of(LineIn("x", "0", 100)) is None
+
+
+def test_new_item_suggested_at_cost_plus_usual_margin_capped_at_mrp(db):
+    b = _shop(db, "regular")
+    p = pricing.Pricer(db, b)
+    net = pricing.net_of(LineIn("Coil", "5", 120000, gst_bp=1800, discount=("pct", 1000)))
+    s = p.suggest("Copper Coil", net, 1800)
+    assert (s.paise, s.source) == (129600, "markup")  # 1,080 + 20 %
+    capped = p.suggest("Copper Coil", net, 1800, mrp_paise=141600)  # MRP 1,416 incl. GST = 1,200 before GST
+    assert capped.paise == 120000 and capped.capped
+    b.prices_incl_gst = True  # the shop types GST-inclusive prices: suggestion includes GST, MRP is the cap
+    p = pricing.Pricer(db, b)
+    assert p.suggest("Copper Coil", net, 1800).paise == 152900  # 1,296 x 1.18 = 1,529.28
+    assert p.suggest("Copper Coil", net, 1800, mrp_paise=141600).paise == 141600
+
+
+def test_usual_margin_comes_from_the_item_list(db):
+    b = _shop(db, "regular")
+    for n, (sale, cost) in enumerate([(13000, 10000), (2600, 2000), (6500, 5000), (1, None)]):
+        db.add(Item(business_id=b.id, name=f"Item {n}", price_paise=sale, purchase_paise=cost))
+    db.flush()
+    assert pricing.usual_margin_bp(db, b) == 3000
+
+
+def test_known_item_keeps_last_bill_price_and_margin_when_cost_rises(db):
+    b = _shop(db, "regular")
+    stock.add_new_items(db, b, [LineIn("Havells Switch 6A", "20", 4500, "8536", "pcs", 1800)], NOW)
+    purchases.record(db, b, PurchaseIn("purchase", "TN Supplier", "P1", date(2026, 12, 9),
+                                       [LineIn("Havells Switch 6A", "20", 4500, "8536", "pcs", 1800)],
+                                       supplier_gstin=TN), at=NOW)
+    c = credit.create_contact(db, b, "Ramesh")
+    bills.create_invoice(db, b, c, [LineIn("havells switch 6a", "2", 6000, "8536", "pcs", 1800)], paid=False, at=NOW)
+    p = pricing.Pricer(db, b)
+    same = pricing.net_of(LineIn("Havells Switch 6A", "10", 4500, gst_bp=1800))
+    assert (p.suggest("Havells Switch 6A", same, 1800).paise, p.suggest("Havells Switch 6A", same, 1800).source) == (
+        6000, "last_bill")
+    dearer = pricing.net_of(LineIn("Havells Switch 6A", "10", 5400, gst_bp=1800))  # cost up 20 %
+    s = p.suggest("Havells Switch 6A", dearer, 1800)
+    assert (s.paise, s.source, s.old_paise) == (7200, "margin", 6000)
+
+
+# ---------------- web ----------------
+
+
+def test_purchase_form_shows_net_rate_and_suggested_price_then_saves_it(web, fake_wa, db):
+    b = _web_shop(db)
+    login(web, fake_wa, OWNER)
+    html = _upload(web, sd.pdf(sd.text_invoice())).text
+    assert "Purchase bill" in html and "Sales bill" in html  # bill type switch
+    assert "After discount: ₹1,080 per unit · ₹1,274.40 with GST" in html  # Copper Coil: 1,200 less 10 %
+    assert 'name="sell0"' in html and 'value="1296"' in html and "suggested: cost + 20%" in html
+    assert 'name="mrp0"' in html and "MRP (₹, optional)" in html
+    assert '<details class="ln-more">' in html and "Supplier GSTIN, address, reference" in html
+    form = _form_of(html)
+    form["sell1"], form["mrp1"] = "450", "500"
+    r = web.post("/app/purchases", data=form)
+    assert "selling prices saved" in r.text
+    db.expire_all()
+    items = {i.name: i for i in db.scalars(select(Item).where(Item.business_id == b.id))}
+    assert items["Copper Coil 9mm Soft"].price_paise == 129600
+    assert (items["Wall Bracket 40kg Steel"].price_paise, items["Wall Bracket 40kg Steel"].mrp_paise) == (45000, 50000)
+    # the next bill of the same supplier suggests the price the owner saved
+    again = _upload(web, sd.pdf(sd.text_invoice().replace("AC26INV0042", "AC26INV0043"))).text
+    assert "your item list price ₹450" in again
+
+
+def test_purchase_line_like_an_existing_item_is_asked_then_joins_it(web, fake_wa, db):
+    b = _web_shop(db)
+    login(web, fake_wa, OWNER)
+    web.post("/app/items", data={"csrf": page_csrf(web, "/app/items"), "name": "Copper coil 9 mm soft",
+                                 "gst_rate": "18", "price": "1400", "opening": "2"})
+    form = _form_of(_upload(web, sd.pdf(sd.text_invoice())).text)
+    r = web.post("/app/purchases", data=form)
+    assert "look like items you already have" in r.text and 'name="match0"' in r.text
+    assert "Yes, same as “Copper coil 9 mm soft”" in r.text
+    assert db.scalar(select(PurchaseBill)) is None  # nothing saved before the owner answers
+    form["match0"] = "Copper coil 9 mm soft"
+    r = web.post("/app/purchases", data=form)
+    assert "Saved in the books" in r.text
+    db.expire_all()
+    names = [i.name for i in db.scalars(select(Item).where(Item.business_id == b.id))]
+    assert "Copper Coil 9mm Soft" not in names and names.count("Copper coil 9 mm soft") == 1
+    coil = next(r for r in stock.summary(db, b) if r.item.name == "Copper coil 9 mm soft")
+    assert coil.qty == 7  # 2 opening + 5 bought
+
+
+def test_owner_can_keep_a_similar_line_as_a_new_item(web, fake_wa, db):
+    b = _web_shop(db)
+    login(web, fake_wa, OWNER)
+    web.post("/app/items", data={"csrf": page_csrf(web, "/app/items"), "name": "Copper coil 9 mm soft",
+                                 "gst_rate": "18"})
+    form = _form_of(_upload(web, sd.pdf(sd.text_invoice())).text) | {"match0": ""}
+    assert "Saved in the books" in web.post("/app/purchases", data=form).text
+    db.expire_all()
+    names = {i.name for i in db.scalars(select(Item).where(Item.business_id == b.id))}
+    assert {"Copper coil 9 mm soft", "Copper Coil 9mm Soft"} <= names
+
+
+def test_sales_bill_line_like_an_item_is_asked_first(web, fake_wa, db):
+    login(web, fake_wa, OWNER)
+    web.post("/app/items", data={"csrf": page_csrf(web, "/app/items"), "name": "LED Bulb 9W", "gst_rate": "12",
+                                 "price": "120", "opening": "10"})
+    data = {"csrf": page_csrf(web, "/app/bills/new"), "new_name": "Ramesh", "pay": "credit",
+            "item0": "Led bulb 9 watt", "qty0": "2", "rate0": "120"}
+    r = web.post("/app/bills/new", data=data)
+    assert "look like items you already have" in r.text and "LED Bulb 9W" in r.text
+    web.post("/app/bills/new", data=data | {"match0": "LED Bulb 9W"})
+    db.expire_all()
+    row = next(r for r in stock.summary(db, biz(db)) if r.item.name == "LED Bulb 9W")
+    assert row.qty == 8
+
+
+def test_item_list_refuses_the_same_item_twice(web, fake_wa, db):
+    login(web, fake_wa, OWNER)
+    csrf = page_csrf(web, "/app/items")
+    web.post("/app/items", data={"csrf": csrf, "name": "Empty cylinder 61kg MS R22", "gst_rate": "18"})
+    r = web.post("/app/items", data={"csrf": csrf, "name": "EMPTY CYLINDER 61 KG MS R-22", "gst_rate": "18"})
+    assert "You already have this item as “Empty cylinder 61kg MS R22”" in r.text
+    assert len(db.scalars(select(Item)).all()) == 1
+
+
+def test_bill_type_on_the_upload_page_decides_the_form(web, fake_wa, db):
+    _web_shop(db)
+    login(web, fake_wa, OWNER)
+    page = web.get("/app/bills/photo").text
+    assert 'name="bill_type"' in page and "Purchase bill" in page
+    doc = sd.pdf(sd.text_invoice())
+    csrf = page_csrf(web, "/app/bills/photo")
+    r = web.post("/app/bills/photo", data={"csrf": csrf, "bill_type": "purchase"},
+                 files={"photo": ("invoice.pdf", doc, "application/pdf")})
+    assert 'action="/app/purchases"' in r.text
+    r = web.post("/app/purchases/upload", data={"csrf": csrf, "bill_type": "sales"},
+                 files={"photo": ("invoice.pdf", doc, "application/pdf")})
+    assert 'action="/app/bills/new"' in r.text and "You picked Sales bill" in r.text

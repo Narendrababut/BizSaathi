@@ -2,9 +2,10 @@
 {% block content %}
 {% set rows = rows or [] %}
 {% if not books_on %}<div class="card"><p class="warn">{{ t('pur_books_needed') }}</p><p><a href="/app/books">📚 {{ t('books_title') }}</a></p></div>{% endif %}
-<form method="post" action="/app/purchases" class="card wideform">
+<form method="post" action="/app/purchases" class="card wideform billform" data-billform data-purchase="1" data-taxed="1" data-incl="{{ '1' if sell_incl else '' }}" data-itc="{{ '1' if itc else '' }}" data-gstshop="{{ '1' if gst_shop else '' }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% if read_id %}<input type="hidden" name="read_id" value="{{ read_id }}">{% endif %}
+  {% set bill_type = 'purchase' %}{% include "_bill_type.html" %}
   <h2>{{ t('pur_return_title') if kind == 'return' else t('pur_new_title') }}</h2>
   {% for n in notes or [] %}<p class="{{ 'mut small' if loop.first else 'warn small' }}">{{ n }}</p>{% endfor %}
   {% if error %}<p class="warn">{{ error }}</p>{% endif %}
@@ -14,40 +15,35 @@
   <select id="kind" name="kind"><option value="purchase" {{ 'selected' if kind != 'return' }}>{{ t('pur_kind_purchase') }}</option>
     <option value="return" {{ 'selected' if kind == 'return' }}>{{ t('pur_kind_return') }}</option></select></div>
   <div><label for="s_name">{{ t('pur_supplier') }}</label><input id="s_name" name="s_name" maxlength="120" required value="{{ s_name or '' }}"></div>
-  <div><label for="s_gstin">{{ t('pur_supplier_gstin') }}</label><input id="s_gstin" name="s_gstin" maxlength="15" value="{{ s_gstin or '' }}" placeholder="33ABCDE1234F1Z5"></div>
-  <div><label for="s_address">{{ t('address') }}</label><input id="s_address" name="s_address" maxlength="300" value="{{ s_address or '' }}"></div>
   <div><label for="doc_no">{{ t('pur_doc_no') }}</label><input id="doc_no" name="doc_no" maxlength="40" required value="{{ doc_no or '' }}"></div>
   <div><label for="doc_date">{{ t('pur_doc_date') }}</label><input id="doc_date" name="doc_date" type="date" required value="{{ doc_date or '' }}"></div>
-  <div><label for="ref_no">{{ t('pur_ref_no') }}</label><input id="ref_no" name="ref_no" maxlength="40" value="{{ ref_no or '' }}"></div>
   </div>
-  {% set known = (item_names or [])|map('lower')|list %}
-  <datalist id="itemlist">{% for n in item_names or [] %}<option value="{{ n }}">{% endfor %}</datalist>
+  <details class="more">
+    <summary>{{ t('more_supplier') }}{% if s_gstin %}<span class="mut"> · {{ s_gstin }}</span>{% endif %}</summary>
+    <div class="fields">
+    <div><label for="s_gstin">{{ t('pur_supplier_gstin') }}</label><input id="s_gstin" name="s_gstin" maxlength="15" value="{{ s_gstin or '' }}" placeholder="33ABCDE1234F1Z5"></div>
+    <div><label for="s_address">{{ t('address') }}</label><input id="s_address" name="s_address" maxlength="300" value="{{ s_address or '' }}"></div>
+    <div><label for="ref_no">{{ t('pur_ref_no') }}</label><input id="ref_no" name="ref_no" maxlength="40" value="{{ ref_no or '' }}"></div>
+    </div>
+  </details>
   <h3 class="small">{{ t('pur_lines') }}</h3>
-  <div class="scroll"><table class="items lines">
-  <colgroup><col class="c-code"><col class="c-item"><col class="c-hsn"><col class="c-qty"><col class="c-unit"><col class="c-rate"><col class="c-disc"><col class="c-gst"></colgroup>
-  <thead><tr><th>{{ t('pur_code') }}</th><th>{{ t('item') }}</th><th>HSN</th><th class="num">{{ t('qty') }}</th><th>{{ t('unit') }}</th><th class="num">{{ t('rate') }} (₹)</th><th class="num">{{ t('discount') }}</th><th class="num">GST %</th></tr></thead>
-  <tbody>{% for i in range([[6, rows|length + 2]|max, 30]|min) %}{% set r = rows[i] if i < rows|length else {} %}<tr>
-    <td><input name="code{{ i }}" maxlength="40" aria-label="{{ t('pur_code') }} {{ i + 1 }}" value="{{ r.code or '' }}"></td>
-    <td><input name="item{{ i }}" maxlength="80" list="itemlist" aria-label="{{ t('item') }} {{ i + 1 }}" value="{{ r.name or '' }}">{% if r.vname %}<input type="hidden" name="vname{{ i }}" value="{{ r.vname }}">{% endif %}
-      {% if r.name %}{% if r.name|lower in known %}<span class="tag">✓ {{ t('pur_in_items') }}</span>{% else %}<span class="tag due">+ {{ t('pur_new_item') }}</span>{% endif %}{% endif %}</td>
-    <td><input name="hsn{{ i }}" inputmode="numeric" maxlength="8" aria-label="HSN {{ i + 1 }}" value="{{ r.hsn or '' }}"></td>
-    <td><input class="num" name="qty{{ i }}" inputmode="decimal" placeholder="1" aria-label="{{ t('qty') }} {{ i + 1 }}" value="{{ r.qty or '' }}"></td>
-    <td><input name="unit{{ i }}" maxlength="10" aria-label="{{ t('unit') }} {{ i + 1 }}" value="{{ r.unit or '' }}"></td>
-    <td><input class="num" name="rate{{ i }}" inputmode="decimal" aria-label="{{ t('rate') }} {{ i + 1 }}" value="{{ r.rate or '' }}"></td>
-    <td><input class="num" name="disc{{ i }}" placeholder="10% / 50" aria-label="{{ t('discount') }} {{ i + 1 }}" value="{{ r.disc or '' }}"></td>
-    <td><input class="num" name="gst{{ i }}" inputmode="decimal" placeholder="18" aria-label="GST {{ i + 1 }}" value="{{ r.gst or '' }}"></td>
-  </tr>{% endfor %}</tbody>
-  </table></div>
-  <p class="mut small">{{ t('pur_items_help') }}</p>
-  <p class="mut small">{{ t('pur_code_help') }}</p>
-  <label class="check"><input type="checkbox" name="add_items" value="1" {{ 'checked' if add_items is not defined or add_items }}><span>{{ t('pur_add_items') }}</span></label>
-  <p class="mut small">{{ t('pur_stock_help') }}</p>
+  {% set purchase = True %}{% set taxed = True %}{% include "_lines.html" %}
+  {% if kind != 'return' %}<p class="mut small">{{ t('sell_help') }}</p>{% endif %}
   <label for="written">{{ t('pur_written') }}</label><input id="written" name="written" inputmode="decimal" value="{{ written or '' }}">
   {% if ask_diff %}<label class="check"><input type="checkbox" name="accept_diff" value="1"><span>{{ t('pur_accept_diff') }}</span></label>{% endif %}
   <label for="paid_via">{{ t('pur_paid_now') }}</label>
   <select id="paid_via" name="paid_via"><option value="">{{ t('pur_not_paid') }}</option>
     <option value="cash" {{ 'selected' if paid_via == 'cash' }}>{{ t('pur_cash') }}</option>
     <option value="bank" {{ 'selected' if paid_via == 'bank' }}>{{ t('pur_bank') }}</option></select>
+  <details class="more">
+    <summary>{{ t('more_options') }}</summary>
+    <label class="check"><input type="checkbox" name="add_items" value="1" {{ 'checked' if add_items is not defined or add_items }}><span>{{ t('pur_add_items') }}</span></label>
+    <p class="mut small">{{ t('pur_stock_help') }}</p>
+    <label class="check"><input type="checkbox" name="set_prices" value="1" {{ 'checked' if set_prices is not defined or set_prices }}><span>{{ t('pur_set_prices') }}</span></label>
+    <label for="margin">{{ t('pur_margin') }}</label><input id="margin" name="margin" inputmode="decimal" value="{{ margin }}" data-margin>
+    <p class="mut small">{{ t('pur_items_help') }}</p>
+    <p class="mut small">{{ t('pur_code_help') }}</p>
+  </details>
   <button class="block">{{ t('pur_save') }}</button>
 </form>
 {% endblock %}

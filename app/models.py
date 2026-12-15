@@ -219,6 +219,7 @@ class Item(Base):
     gst_bp: Mapped[int] = mapped_column(Integer, default=0)
     price_paise: Mapped[int | None] = mapped_column(Integer)  # sale rate before tax
     purchase_paise: Mapped[int | None] = mapped_column(Integer)
+    mrp_paise: Mapped[int | None] = mapped_column(Integer)  # printed MRP (GST included), optional; caps suggestions
     opening_stock: Mapped[str | None] = mapped_column(String(20))  # qty as text (decimal), until stock books exist
     reorder_level: Mapped[str | None] = mapped_column(String(20))  # qty as text (decimal); low-stock alert below it
     active: Mapped[bool] = mapped_column(default=True)

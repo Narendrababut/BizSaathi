@@ -56,7 +56,7 @@ def test_web_upload_page_layout_and_stock_from_purchase(web, fake_wa, db):
     login(web, fake_wa, OWNER)
     r = _upload(web, sd.pdf(sd.text_invoice()))
     html = r.text
-    assert 'class="items lines"' in html and '<col class="c-item">' in html and 'class="card wideform"' in html
+    assert 'class="ln"' in html and 'class="ln-more"' in html and 'class="card wideform billform"' in html
     assert 'name="add_items" value="1" checked' in html and "new item" in html
     r = web.post("/app/purchases", data=_form_of(html))
     assert "new items added to your item list" in r.text
@@ -88,7 +88,7 @@ def test_web_sales_bill_page_shows_stock_taken_out(web, fake_wa, db):
     web.post("/app/items", data={"csrf": page_csrf(web, "/app/items"), "name": "Bulb", "gst_rate": "12",
                                  "price": "50", "purchase": "30", "opening": "10"})
     form = web.get("/app/bills/new").text
-    assert '<col class="c-item">' in form
+    assert 'class="ln"' in form and "Sales bill" in form
     web.post("/app/bills/new", data={"csrf": page_csrf(web, "/app/bills/new"), "new_name": "Ramesh", "pay": "credit",
                                      "item0": "bulb", "qty0": "4", "rate0": "50", "item1": "Wire", "qty1": "1",
                                      "rate1": "20"})

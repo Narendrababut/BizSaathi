@@ -18,6 +18,7 @@ from app.engines import bills, credit, doc_layout, doc_reader, matching, pricing
 from app.engines.gst import LineIn
 from app.engines.purchases import PurchaseIn
 from app.models import Item, PurchaseBill
+from app.web import lines
 
 # ---------------- matching ----------------
 
@@ -101,7 +102,7 @@ def test_purchase_form_shows_net_rate_and_suggested_price_then_saves_it(web, fak
     login(web, fake_wa, OWNER)
     html = _upload(web, sd.pdf(sd.text_invoice())).text
     assert "Purchase bill" in html and "Sales bill" in html  # bill type switch
-    assert "Per unit after discount: ₹1,080 before GST · ₹1,274.40 after GST" in html  # Copper Coil: 1,200 less 10 %
+    assert "Purchase price per piece: ₹1,274.40 with GST · ₹1,080 before GST" in html  # Copper Coil: 1,200 less 10 %
     assert 'name="sell0"' in html and 'value="1296"' in html and "suggested: cost + 20%" in html
     assert 'name="mrp0"' in html and "MRP (₹, optional)" in html
     assert '<details class="ln-more">' in html and "Supplier GSTIN, address, reference" in html
@@ -222,8 +223,8 @@ def test_purchase_form_shows_per_unit_before_and_after_gst_and_bill_totals(web, 
     _web_shop(db)
     login(web, fake_wa, OWNER)
     html = _upload(web, sd.pdf(sd.text_invoice_4disc())).text
-    assert "Per unit after discount: ₹4,350 before GST · ₹5,133 after GST" in html  # 1,08,750 / 25
-    assert "Per unit after discount: ₹2,300 before GST · ₹2,714 after GST" in html  # 23,000 / 10
+    assert "Purchase price per piece: ₹5,133 with GST · ₹4,350 before GST" in html  # 1,08,750 / 25
+    assert "Purchase price per piece: ₹2,714 with GST · ₹2,300 before GST" in html  # 23,000 / 10
     assert "Discount ₹23,950 (18.05%) · Taxable ₹1,08,750 · CGST ₹9,787.50 · SGST ₹9,787.50 · Line total ₹1,28,325" \
         in html
     assert "Bill totals" in html and "Matches the printed total." in html
@@ -232,8 +233,8 @@ def test_purchase_form_shows_per_unit_before_and_after_gst_and_bill_totals(web, 
 # ---------------- rates before GST / including GST / MRP less discount ----------------
 
 def _one_line(form: dict, **line) -> dict:
-    form = {k: v for k, v in form.items() if not re.match(r"(item|qty|rate|disc|gst|hsn|unit|code|vname|sell|mrp|"
-                                                           r"match)\d+$", k)}
+    fields = r"(item|qty|rate|disc|disc_pct|disc_amt|gst|hsn|unit|code|vname|sell|mrp|match)\d+$"
+    form = {k: v for k, v in form.items() if not re.match(fields, k)}
     form.pop("written", None)
     return form | {f"{k}0": v for k, v in line.items()}
 
@@ -243,7 +244,7 @@ def test_purchase_form_has_rate_modes_and_shows_rate_before_discount(web, fake_w
     login(web, fake_wa, OWNER)
     html = _upload(web, sd.pdf(sd.text_invoice())).text
     assert "Rates on this bill are" in html and "Before GST (GST added on top)" in html
-    assert "MRP, discount given on MRP" in html and "Rate before GST (₹)" in html
+    assert "MRP, discount given on MRP" in html and "Basic rate per piece ₹ (before discount and GST)" in html
     assert "Before discount: ₹1,200 per unit before GST · ₹1,416 with GST" in html  # Copper Coil, 10 % off
     assert 'name="gst0"' in html.split('<details class="ln-more">')[0]  # GST % and MRP shown on the line itself
     assert 'name="mrp0"' in html.split('<details class="ln-more">')[0]
@@ -273,3 +274,16 @@ def test_purchase_mrp_less_discount_keeps_the_mrp(web, fake_wa, db):
     db.expire_all()
     fan = db.scalar(select(Item).where(Item.business_id == b.id, Item.name == "Ceiling Fan 1200mm"))
     assert (fan.mrp_paise, fan.price_paise) == (600000, 590000)
+
+
+def test_discount_has_percent_and_rupee_fields_and_sell_note_names_the_cost(web, fake_wa, db):
+    _web_shop(db)
+    login(web, fake_wa, OWNER)
+    html = _upload(web, sd.pdf(sd.text_invoice_4disc())).text
+    assert 'name="disc_amt0"' in html and 'value="23950.00"' in html  # the bill's rupee discount, as printed
+    assert 'name="disc_pct0"' in html and 'placeholder="18.05"' in html  # the same as a %, greyed
+    assert "Discount %" in html and "Discount ₹ (whole line)" in html
+    assert "cost ₹4,350 before GST (GST credit claimed)" in html  # suggestion says which cost it used
+    # a typed % wins over the rupee amount
+    data = lines.merge_disc({"disc_pct0": "10", "disc_amt0": "500", "disc_amt1": "50"})
+    assert (data["disc0"], data["disc1"]) == ("10%", "50")

@@ -190,7 +190,7 @@ async def purchase_save(request: Request, v: Viewer = Depends(owner_post), db: S
                         now: datetime = Depends(get_now)):
     from app.web import billform
 
-    form = await request.form()
+    form = lines.merge_disc(await request.form(), MAX_LINES)
     again = _refill(form)
     form, ask = lines.apply_matches(form, stock.item_names(db, v.business), MAX_LINES)
     if ask:  # a line looks like an item the shop already has: same item, or a new one? Asked before saving

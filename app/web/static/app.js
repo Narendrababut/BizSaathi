@@ -337,7 +337,8 @@
       }
       var out = ln.querySelector("[data-net]"), baseOut = ln.querySelector("[data-base]");
       var qty = parseFloat(val(ln, "qty") || "1"), price = toPaise(val(ln, "rate"));
-      var g = parseFloat(val(ln, "gst") || "0") || 0, d = val(ln, "disc").replace(/[₹,\s]/g, "");
+      var g = parseFloat(val(ln, "gst") || "0") || 0, dp = val(ln, "dpct").replace(/[%\s]/g, "");
+      var d = dp ? dp + "%" : val(ln, "damt").replace(/[₹,\s]/g, "");
       if (!taxed) { g = 0; }
       if (!price || !(qty > 0)) {
         if (out) { out.textContent = ""; }
@@ -357,7 +358,12 @@
           ? tpl("data-tbase", "excl", inr(bEx)).replace("{incl}", inr(bIn)) : "";
       }
       if (out) {
-        out.textContent = tpl("data-tnet", "net", inr(net)) + (taxed && g ? " · " + tpl("data-tnettax", "net", inr(withTax)) : "");
+        if (purchase) {  // what one piece really cost on this bill
+          out.textContent = taxed && g ? tpl("data-tpaid", "tax", inr(withTax)).replace("{net}", inr(net))
+            : tpl("data-tpaidplain", "net", inr(net));
+        } else {
+          out.textContent = tpl("data-tnet", "net", inr(net)) + (taxed && g ? " · " + tpl("data-tnettax", "net", inr(withTax)) : "");
+        }
       }
       // the line's discount, taxable value, GST and total (as engines/gst.py works them out), then the bill totals
       var grossP = Math.round(gross), offP = Math.min(Math.round(off), grossP), after = grossP - offP;
@@ -367,6 +373,9 @@
         if (intra) { cg = Math.floor((after - taxable) / 2); sg = after - taxable - cg; } else { ig = after - taxable; }
       } else if (g && intra) { cg = sg = Math.round(taxable * g / 200); } else if (g) { ig = Math.round(taxable * g / 100); }
       ln.dataset.calc = [taxable, cg, sg, ig].join(",");
+      var fp = field(ln, "dpct"), fa = field(ln, "damt");  // the discount the other way round, greyed in the empty field
+      if (fp) { fp.placeholder = !dp && offP && grossP ? String(Math.round(offP * 10000 / grossP) / 100) : "%"; }
+      if (fa) { fa.placeholder = dp && offP ? rupees(offP) : "₹"; }
       var calc = ln.querySelector("[data-calc]");
       if (calc) {
         var bits = [];
@@ -396,6 +405,7 @@
         var cap = (sellIncl || !gstShop) ? mrp : Math.round(mrp * 100 / (100 + g));
         if (s > cap) { s = cap; note += " · " + box.getAttribute("data-tcap"); }
       }
+      note += " · " + tpl(itc ? "data-tcostex" : "data-tcostin", "cost", inr(cost));
       sell.value = rupees(s); sell.classList.add("sugg");
       var sugg = ln.querySelector("[data-sugg]");
       if (sugg) { sugg.textContent = note; }

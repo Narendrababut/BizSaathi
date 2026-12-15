@@ -369,6 +369,10 @@ only the files the task needs.
 - 2026-12-15: Purchase rate types (founder): form select price_mode excl (before GST) | incl (incl. GST) | mrp (MRP,
   discount on MRP, GST inside; MRP saved from the rate) -> form incl=1 for billform.parse; GST % and MRP now on the line
   (not under More details); "Before discount: ₹x per unit before GST · ₹y with GST" (pricing.base_of). sw.js v6.
+- 2026-12-15: Line fields (founder: prices in the wrong fields): Discount % (disc_pct<i>) + Discount ₹ whole line
+  (disc_amt<i>) -> lines.merge_disc makes disc<i> (% wins), the other field shows the same discount greyed; rate label
+  "Basic rate per piece (before discount and GST)" = bill's "Basic per Item"; purchase lines show "Purchase price per
+  piece: ₹x with GST · ₹y before GST" (big); sell suggestion says which cost it used (ITC or not). sw.js v7.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

@@ -32,6 +32,28 @@ def line_of(r: dict, incl: bool = False) -> gst.LineIn | None:
     return gst.LineIn(str(r.get("name") or ""), gst.qty_text(qty), rate, gst_bp=bp, discount=disc, incl=incl)
 
 
+def merge_disc(form, max_lines: int = 60) -> dict:
+    """The form as a dict with disc<i> made from the two discount fields: Discount % (disc_pct<i>) wins over
+    Discount ₹ for the whole line (disc_amt<i>). Forms that still post disc<i> keep it."""
+    data = {k: form.get(k) for k in form.keys()}
+    for i in range(max_lines):
+        pct = str(data.get(f"disc_pct{i}", "") or "").strip().rstrip("%").strip()
+        amt = str(data.get(f"disc_amt{i}", "") or "").strip()
+        if pct:
+            data[f"disc{i}"] = pct + "%"
+        elif amt:
+            data[f"disc{i}"] = amt
+        elif f"disc{i}" not in data and (f"disc_pct{i}" in data or f"disc_amt{i}" in data):
+            data[f"disc{i}"] = ""
+    return data
+
+
+def split_disc(raw: str) -> tuple[str, str]:
+    """disc text -> (value for the % field, value for the ₹ field)."""
+    s = str(raw or "").strip()
+    return (s.rstrip("%").strip(), "") if s.endswith("%") else ("", s)
+
+
 def decided(form, i: int, name: str, existing: list[str]) -> tuple[str, bool]:
     """-> (name to use, needs asking). A line that looks like an existing item keeps its name only once the owner
     said "a new item" (match<i> = ""); "same" (match<i> = the existing name) puts that name on the line."""
@@ -92,6 +114,14 @@ def rows_view(rows: list[dict], items: list, *, taxed: bool, incl: bool = False,
         r["net"] = format_inr(net.unit) if net else ""
         r["net_tax"] = format_inr(net.unit_tax) if net and taxed and line.gst_bp else ""
         r["calc"] = _calc(line, intra, taxed, t) if line and t is not None else ""
+        r["disc_pct"], r["disc_amt"] = split_disc(r.get("disc") or "")
+        r["disc_pct_hint"] = r["disc_amt_hint"] = ""
+        if line and line.discount[1]:  # the other field shows the same discount worked out (greyed)
+            c = gst.compute([line], intra=intra, taxed=taxed, round_rupee=False).lines[0]
+            if c["gross_paise"]:
+                pct = (Decimal(c["discount_paise"]) * 100 / c["gross_paise"]).quantize(Decimal("0.01"))
+                r["disc_pct_hint"] = f"{pct.normalize():f}"
+            r["disc_amt_hint"] = _rupees(c["discount_paise"])
         r["base"] = r["base_tax"] = ""
         if line and line.gst_bp and taxed and (line.discount[1] or incl):
             excl, with_tax = pricing.base_of(line)
@@ -109,7 +139,11 @@ def rows_view(rows: list[dict], items: list, *, taxed: bool, incl: bool = False,
                             "item": t("sugg_item", price=format_inr(s.old_paise)),
                             "margin": t("sugg_margin", price=format_inr(s.old_paise)),
                             "markup": t("sugg_markup", pct=pct)}[s.source]
-                    r["sell_note"] = note + (" · " + t("sugg_capped") if s.capped else "")
+                    note += " · " + t("sugg_capped") if s.capped else ""
+                    if net is not None:  # which cost the suggestion stands on
+                        cost = pricer.cost(net)
+                        note += " · " + t("sugg_cost_excl" if pricer.itc else "sugg_cost_incl", cost=format_inr(cost))
+                    r["sell_note"] = note
         bits = [r.get(k) for k in ("code", "hsn", "unit") if r.get(k)]
         r["more"] = " · ".join(str(b) for b in bits)
         out.append(r)

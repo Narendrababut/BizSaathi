@@ -139,3 +139,7 @@ details.more>summary{cursor:pointer;color:var(--g);font-weight:600;padding:8px 0
 .totals td,.totals th{padding:4px}.totals .num{text-align:right}
 .ln-cost.one{grid-template-columns:1fr}
 .ln-more .ln-net,.ln-more .ln-calc,.ln-more .ln-sugg{margin:6px 0 0}
+.ln-tot{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end;gap:2px 8px;margin:8px 0 0;padding:8px 10px;border-radius:8px;background:var(--g2)}
+.ln-tot label{grid-column:1/-1;font-weight:700;color:var(--g)}
+.ln-tot input{font-size:18px;font-weight:700}
+.ln-tot span{color:var(--g);font-weight:700;align-self:center}

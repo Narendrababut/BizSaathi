@@ -105,7 +105,8 @@ def test_purchase_form_shows_net_rate_and_suggested_price_then_saves_it(web, fak
     assert "Purchase price per piece: ₹1,274.40 with GST · ₹1,080 before GST" in html  # Copper Coil: 1,200 less 10 %
     # selling price shown with GST: 1,080 + 20 % = 1,296 before GST, 1,529 with GST (rupee)
     assert 'name="sell0"' in html and 'value="1529"' in html and "suggested: cost + 20%" in html
-    assert "Profit ₹215.76 per piece (20%)" in html and "Total: 5 × ₹1,274.40 = ₹6,372" in html
+    assert "Profit ₹215.76 per piece (20%)" in html and "= 5 × ₹1,274.40" in html
+    assert 'name="ltot0"' in html and 'value="6372"' in html  # line total field
     assert 'name="mrp0"' in html and "MRP (₹, optional)" in html
     assert '<details class="ln-more">' in html and "Supplier GSTIN, address, reference" in html
     form = _form_of(html)
@@ -235,7 +236,7 @@ def test_purchase_form_shows_per_unit_before_and_after_gst_and_bill_totals(web, 
 # ---------------- rates before GST / including GST / MRP less discount ----------------
 
 def _one_line(form: dict, **line) -> dict:
-    fields = r"(item|qty|rate|disc|disc_pct|disc_amt|gst|hsn|unit|code|vname|sell|mrp|match|cost|cost_was)\d+$"
+    fields = r"(item|qty|rate|disc|disc_pct|disc_amt|gst|hsn|unit|code|vname|sell|mrp|match|cost|ltot)(_was)?\d+$"
     form = {k: v for k, v in form.items() if not re.match(fields, k)}
     form.pop("written", None)
     return form | {f"{k}0": v for k, v in line.items()}
@@ -313,7 +314,7 @@ def test_purchase_line_top_fields_and_rate_saved_as_the_items_cost(web, fake_wa,
     html = _upload(web, sd.pdf(sd.text_invoice_4disc())).text
     assert "Purchase rate per piece incl. GST ₹" in html and "Selling price per piece incl. GST ₹" in html
     assert 'name="cost0"' in html and 'value="5133"' in html  # (25 x 5,308 less 23,950) / 25 + 18 % GST
-    assert "Total: 25 × ₹5,133 = ₹1,28,325" in html
+    assert 'name="ltot0"' in html and 'value="128325"' in html and "Line total incl. GST ₹" in html
     assert "Profit ₹" in html and "Rate before discount, discount, MRP, HSN" in html
     form = _form_of(html)
     assert (form["cost0"], form["cost_was0"]) == ("5133", "5133")
@@ -335,3 +336,15 @@ def test_unchanged_purchase_rate_leaves_the_typed_discount():
     assert lines.apply_costs(dict(form, cost_was0=""), incl=False)["disc0"] == "10%"  # same as worked out
     got = lines.apply_costs(dict(form, cost0="1003"), incl=False)  # 850 + 18 %
     assert (got["rate0"], got["disc0"], got["disc_amt0"]) == ("1000", "300", "300")
+
+
+def test_changed_line_total_works_the_discount_back():
+    form = {"item0": "Fan", "qty0": "2", "rate0": "1000", "disc0": "10%", "gst0": "18", "cost0": "1062",
+            "cost_was0": "1062", "ltot0": "2124", "ltot_was0": "2124"}
+    assert lines.apply_costs(dict(form), incl=False)["disc0"] == "10%"  # nothing changed
+    got = lines.apply_costs(dict(form, ltot0="2006"), incl=False)  # 2 x 850 + 18 %
+    assert (got["rate0"], got["disc0"]) == ("1000", "300")
+    got = lines.apply_costs(dict(form, ltot0="2006", cost0="1050"), incl=False)  # the total wins over the rate
+    assert got["disc0"] == "300"
+    godrej = LineIn("Stabiliser 4kVA", "25", 530800, gst_bp=1800, discount=("amt", 2395000))
+    assert pricing.line_for_total(godrej, 12980000) == (530800, 2270000)  # ₹1,29,800 with GST

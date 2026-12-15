@@ -59,13 +59,14 @@ def split_disc(raw: str) -> tuple[str, str]:
 def apply_costs(data: dict, *, incl: bool, taxed: bool = True, max_lines: int = 60) -> dict:
     """A purchase rate per piece incl. GST (cost<i>) the owner changed: the line's discount (or rate) is set so the
     line costs exactly that (pricing.line_for_cost). Runs after merge_disc, so disc<i> is the line's discount.
-    A cost equal to what the form showed (cost_was<i>), or to what the line works out at, changes nothing."""
+    The line total incl. GST (ltot<i>) works the same way and wins when both changed. A value equal to what the
+    form showed (cost_was<i> / ltot_was<i>), or to what the line works out at, changes nothing."""
     for i in range(max_lines):
-        raw = str(data.get(f"cost{i}", "") or "").strip()
-        cost = parse_amount(raw) if raw else None
-        was = str(data.get(f"cost_was{i}", "") or "").strip()
-        if not cost or not str(data.get(f"item{i}", "") or "").strip() or (was and parse_amount(was) == cost):
-            continue  # cost_was<i> = the rate as the form showed it: not changed by the owner, the other fields win
+        if not str(data.get(f"item{i}", "") or "").strip():
+            continue
+        cost, tot = _changed(data, "cost", i), _changed(data, "ltot", i)  # a changed line total wins
+        if not cost and not tot:
+            continue  # *_was<i> = the value as the form showed it: not changed by the owner, the other fields win
         r = {"rate": data.get(f"rate{i}"), "qty": data.get(f"qty{i}"), "disc": data.get(f"disc{i}"),
              "gst": data.get(f"gst{i}"), "name": data.get(f"item{i}")}
         line = line_of(r, incl)
@@ -77,16 +78,27 @@ def apply_costs(data: dict, *, incl: bool, taxed: bool = True, max_lines: int = 
             if line is None:
                 continue
         else:
+            c = gst.compute([line], taxed=taxed, round_rupee=False).lines[0]
             net = pricing.net_of(line, taxed=taxed)
-            if net is not None and cost == net.unit_tax:
-                continue  # unchanged
-        got = pricing.line_for_cost(line, cost, True, taxed)
+            if (c["total_paise"] == tot) if tot else (net is not None and cost == net.unit_tax):
+                continue  # what the line already comes to
+        got = pricing.line_for_total(line, tot, True, taxed) if tot else pricing.line_for_cost(line, cost, True, taxed)
         if got is None:
             continue
         rate, disc = got
         data[f"rate{i}"], data[f"disc{i}"] = _rupees(rate), _rupees(disc) if disc else ""
         data[f"disc_pct{i}"], data[f"disc_amt{i}"] = "", data[f"disc{i}"]
     return data
+
+
+def _changed(data: dict, name: str, i: int) -> int | None:
+    """An amount field the owner changed: its value, else None (empty, or the same as <name>_was<i>)."""
+    raw = str(data.get(f"{name}{i}", "") or "").strip()
+    val = parse_amount(raw) if raw else None
+    was = str(data.get(f"{name}_was{i}", "") or "").strip()
+    if not val or (was and parse_amount(was) == val):
+        return None
+    return val
 
 
 def decided(form, i: int, name: str, existing: list[str]) -> tuple[str, bool]:
@@ -188,10 +200,10 @@ def rows_view(rows: list[dict], items: list, *, taxed: bool, incl: bool = False,
         r["margin"] = r["line_total"] = ""
         if itc is not None and net is not None:
             r["cost"] = _rupees(net.unit_tax)
+            c = gst.compute([line], intra=intra, taxed=taxed, round_rupee=False).lines[0]
+            r["ltot"] = _rupees(c["total_paise"])
             if t is not None:
-                c = gst.compute([line], intra=intra, taxed=taxed, round_rupee=False).lines[0]
-                r["line_total"] = t("ln_line_total", qty=line.qty, rate=format_inr(net.unit_tax),
-                                    total=format_inr(c["total_paise"]))
+                r["line_total"] = t("ln_qty_x_rate", qty=line.qty, rate=format_inr(net.unit_tax))
             basis = pricing.final_rate(net, itc, line.gst_bp, taxed)  # what a piece costs the shop
             sell = parse_amount(str(r.get("sell") or "").strip()) if r.get("sell") else None
             m = pricing.margin_of(sell, basis, line.gst_bp if taxed else 0, sell_tax)

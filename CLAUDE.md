@@ -385,7 +385,9 @@ only the files the task needs.
   piece incl. GST" (pricing.shown_sell / stored_sell: shown with GST when the shop charges GST, kept before GST unless
   prices_incl_gst) + "Profit ₹x per piece (y%)" on the cost the shop bears (final_rate), "Total: qty × rate = total".
   Basic rate, discount %/₹, MRP, code, HSN, unit and the workings sit under the collapsed "Rate before discount,
-  discount, MRP, HSN". Sales bill lines unchanged. sw.js v9.
+  discount, MRP, HSN". Sales bill lines unchanged. sw.js v9. Then: editable "Line total incl. GST" (ltot<i>, hidden
+  ltot_was<i>, "= qty × rate" beside it): a changed total re-works the discount (pricing.line_for_total; wins over a
+  changed rate); the Bill totals box adds the lines up live. sw.js v10.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

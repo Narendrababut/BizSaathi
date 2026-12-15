@@ -331,18 +331,19 @@
       out.textContent = tpl(m < 0 ? "data-tloss" : "data-tmg", "amt", inr(Math.abs(m))).replace("{pct}", pct);
       out.classList.toggle("loss", m < 0);
     }
-    function costTyped(ln) {  // the owner changed the purchase rate (incl. GST): the discount takes the difference (pricing.line_for_cost)
-      var cost = toPaise(val(ln, "cost")), qty = parseFloat(val(ln, "qty") || "1"), price = toPaise(val(ln, "rate"));
+    function costTyped(ln, byTotal) {  // the owner changed the purchase rate or the line total (incl. GST): the
+      // discount takes the difference (pricing.line_for_cost / line_for_total)
+      var cost = toPaise(val(ln, byTotal ? "ltot" : "cost")), qty = parseFloat(val(ln, "qty") || "1"), price = toPaise(val(ln, "rate"));
       var g = taxed ? parseFloat(val(ln, "gst") || "0") || 0 : 0;
       if (!cost || !(qty > 0)) { return; }
-      var total = cost * qty, costIncl = !!g;  // the field is the rate with GST
+      var total = byTotal ? cost : cost * qty, costIncl = !!g;  // the fields are with GST
       if (inclusive() && g && !costIncl) { total = total * (100 + g) / 100; } else if (!inclusive() && costIncl) { total = total * 100 / (100 + g); }
       var after = Math.round(total), gross = price ? Math.round(qty * price) : 0, fp = field(ln, "dpct"), fa = field(ln, "damt");
       if (fp) { fp.value = ""; }
       if (gross && after <= gross) { if (fa) { fa.value = gross - after ? rupees(gross - after) : ""; } }
       else { field(ln, "rate").value = rupees(Math.round(after / qty)); if (fa) { fa.value = ""; } }
     }
-    function update(ln, picked, init, keepCost) {
+    function update(ln, picked, init, keepCost, keepTotal) {
       var name = ln.querySelector(".ln-name").value.trim(), it = items[name.toLowerCase()];
       if (it && picked) {  // fill what the owner left empty from the item list
         [["hsn", "hsn"], ["unit", "unit"], ["gst", "gst"], ["mrp", "mrp"]].forEach(function (p) {
@@ -367,6 +368,7 @@
         if (baseOut) { baseOut.textContent = ""; }
         showMargin(ln, 0, 0);
         var lt0 = ln.querySelector("[data-ltotal]"); if (lt0) { lt0.textContent = ""; }
+        var tf0 = field(ln, "ltot"); if (tf0 && !keepTotal) { tf0.value = ""; }
         var c0 = ln.querySelector("[data-calc]"); if (c0) { c0.textContent = ""; }
         delete ln.dataset.calc; totals(); return;
       }
@@ -400,7 +402,9 @@
       } else if (g && intra) { cg = sg = Math.round(taxable * g / 200); } else if (g) { ig = Math.round(taxable * g / 100); }
       ln.dataset.calc = [taxable, cg, sg, ig].join(",");
       var lt = ln.querySelector("[data-ltotal]");
-      if (lt) { lt.textContent = tpl("data-tltotal", "qty", String(qty)).replace("{rate}", inr(withTax)).replace("{total}", inr(taxable + cg + sg + ig)); }
+      if (lt) { lt.textContent = tpl("data-tltotal", "qty", String(qty)).replace("{rate}", inr(withTax)); }
+      var tf = field(ln, "ltot");
+      if (tf && !keepTotal) { tf.value = rupees(taxable + cg + sg + ig); }
       var fp = field(ln, "dpct"), fa = field(ln, "damt");  // the discount the other way round, greyed in the empty field
       if (fp) { fp.placeholder = !dp && offP && grossP ? String(Math.round(offP * 10000 / grossP) / 100) : "%"; }
       if (fa) { fa.placeholder = dp && offP ? rupees(offP) : "₹"; }
@@ -454,6 +458,7 @@
         showMargin(ln, toPaise(val(ln, "cost")) || 0, g0); return;
       }
       if (f === "cost") { costTyped(ln); update(ln, false, false, true); return; }
+      if (f === "ltot") { costTyped(ln, true); update(ln, false, false, false, true); return; }
       update(ln, e.target.classList.contains("ln-name"));
     });
     if (modeSel) {

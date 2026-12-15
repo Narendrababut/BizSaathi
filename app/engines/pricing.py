@@ -195,8 +195,22 @@ def line_for_cost(line: gst.LineIn, cost: int, cost_incl: bool = True, taxed: bo
         return None
     if qty <= 0 or cost <= 0:
         return None
+    return line_for_total(line, Decimal(cost) * qty, cost_incl, taxed)
+
+
+def line_for_total(line: gst.LineIn, total: Decimal | int, total_incl: bool = True, taxed: bool = True
+                   ) -> tuple[int, int | None] | None:
+    """The owner typed the line's total (with GST when total_incl): the line's (rate, discount ₹) to come to it,
+    as line_for_cost."""
+    try:
+        qty = Decimal(line.qty)
+    except ArithmeticError:
+        return None
+    total = Decimal(total)
+    if qty <= 0 or total <= 0:
+        return None
+    cost_incl = total_incl
     g = line.gst_bp if taxed else 0
-    total = Decimal(cost) * qty
     with_tax = bool(cost_incl and g)
     if line.incl and g and not with_tax:
         total = total * (10000 + g) / 10000

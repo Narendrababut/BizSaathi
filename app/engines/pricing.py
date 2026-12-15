@@ -62,6 +62,13 @@ def _ex_gst(paise: int, gst_bp: int) -> int:
     return _rhu(Decimal(paise) * 10000 / (10000 + gst_bp)) if gst_bp else paise
 
 
+def base_of(line: gst.LineIn) -> tuple[int, int]:
+    """The typed rate per unit before any discount: (before GST, with GST), whichever way it was typed."""
+    if line.incl:
+        return _ex_gst(line.price, line.gst_bp), line.price
+    return line.price, _rhu(Decimal(line.price) * (10000 + line.gst_bp) / 10000)
+
+
 def incl_prices(business: Business) -> bool:
     """The shop types GST-inclusive (MRP-style) rates on its bills."""
     return gst.charges_gst(business) and bool(business.prices_incl_gst)

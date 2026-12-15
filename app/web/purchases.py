@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.ai.bill_photo import MAX_LINES
 from app.dates import to_ist
 from app.db import get_session
 from app.engines import books, gst, pricing, purchases, reports, stock
@@ -50,8 +51,15 @@ def _form(request: Request, v: Viewer, now: datetime, db: Session, **kw):
     margin_bp = _margin_bp(kw.get("margin", "")) if kw.get("margin") else None
     margin_bp = pricer.margin_bp if margin_bp is None else margin_bp
     kw["margin"] = f"{margin_bp / 100:g}"
-    kw["rows"] = lines.rows_view(kw.get("rows") or [], items, taxed=True,
-                                 pricer=pricer if kw.get("kind") != "return" else None, margin_bp=margin_bp, t=v.t)
+    g, mine = gst.clean_gstin(kw.get("s_gstin") or "") or "", purchases.own_state(v.business)
+    intra = not g or not mine or g[:2] == mine
+    kw["price_mode"] = kw.get("price_mode") if kw.get("price_mode") in ("incl", "mrp") else "excl"
+    incl = kw["price_mode"] != "excl"
+    kw["rows"] = lines.rows_view(kw.get("rows") or [], items, taxed=True, incl=incl,
+                                 pricer=pricer if kw.get("kind") != "return" else None, margin_bp=margin_bp, t=v.t,
+                                 intra=intra)
+    kw["totals"] = lines.bill_totals(kw["rows"], intra=intra, incl=incl, written=kw.get("written") or "")
+    kw["intra"] = intra
     return render(request, "purchase_new.html", v, tab="more", books_on=books.is_on(v.business), taxed=True,
                   item_list=lines.item_data(items, pricer), itc=itc, sell_incl=pricer.incl,
                   gst_shop=gst.charges_gst(v.business), **kw)
@@ -117,7 +125,7 @@ async def read_purchase(request: Request, photo, v: Viewer, db: Session, now: da
 
 
 @router.post("/purchases/upload")
-async def purchase_upload(request: Request, photo: UploadFile | None = File(None), bill_type: str = Form(""),
+async def purchase_upload(request: Request, photo: list[UploadFile] | None = File(None), bill_type: str = Form(""),
                           v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
                           now: datetime = Depends(get_now), ai=Depends(get_bill_ai)):
     if bill_type == "sales":  # the owner picked Sales bill on this page: read it as a sale
@@ -133,14 +141,14 @@ ROW_FIELDS = ("qty", "rate", "hsn", "unit", "disc", "gst", "code", "vname", "sel
 
 def _refill(form) -> dict:
     rows = []
-    for i in range(30):
+    for i in range(MAX_LINES):
         if str(form.get(f"item{i}", "")).strip():
             rows.append({k: str(form.get(f"{k}{i}", "")) for k in ROW_FIELDS}
                         | {"name": str(form.get(f"item{i}", ""))}
                         | ({"choice": str(form.get(f"match{i}", ""))} if f"match{i}" in form else {}))
     return {k: str(form.get(k, "")) for k in ("kind", "s_name", "s_gstin", "s_address", "doc_no", "doc_date",
                                                   "ref_no", "written", "paid_via", "read_id", "add_items",
-                                                  "set_prices", "margin")} | {"rows": rows}
+                                                  "set_prices", "margin", "price_mode")} | {"rows": rows}
 
 
 def _saved_rows(rows: list[dict]) -> list[purchases.SavedRow]:
@@ -160,7 +168,7 @@ def _save_prices(db: Session, business, form: dict) -> int:
     items = {i.name.lower(): i for i in db.scalars(select(Item).where(Item.business_id == business.id,
                                                                       Item.active.is_(True)))}
     n = 0
-    for i in range(30):
+    for i in range(MAX_LINES):
         item = items.get(" ".join(str(form.get(f"item{i}", "") or "").split()).lower())
         if item is None or not str(form.get(f"rate{i}", "") or "").strip():
             continue
@@ -184,9 +192,15 @@ async def purchase_save(request: Request, v: Viewer = Depends(owner_post), db: S
 
     form = await request.form()
     again = _refill(form)
-    form, ask = lines.apply_matches(form, stock.item_names(db, v.business))
+    form, ask = lines.apply_matches(form, stock.item_names(db, v.business), MAX_LINES)
     if ask:  # a line looks like an item the shop already has: same item, or a new one? Asked before saving
         return _form(request, v, now, db, error=v.t("match_ask"), **again)
+    mode = str(form.get("price_mode", ""))
+    form["incl"] = "1" if mode in ("incl", "mrp") else ""  # rates typed with GST in them: GST is backed out
+    if mode == "mrp":  # the rate typed is the MRP: keep it as the item's MRP too
+        for i in range(MAX_LINES):
+            if str(form.get(f"rate{i}", "") or "").strip() and not str(form.get(f"mrp{i}", "") or "").strip():
+                form[f"mrp{i}"] = form[f"rate{i}"]
     p = billform.parse(form, db, v.business)
     if p.error:
         return _form(request, v, now, db, error=v.t(p.error), **again)

@@ -306,7 +306,9 @@ def _bill_form(request, v, db, **kw):
                        .order_by(Item.name)).all()
     taxed = gst_engine.charges_gst(v.business)
     incl = kw.get("incl") if "incl" in kw else bool(v.business.prices_incl_gst)
-    kw["rows"] = lines.rows_view(kw.get("rows") or [], items, taxed=taxed, incl=bool(incl) and taxed)
+    kw["rows"] = lines.rows_view(kw.get("rows") or [], items, taxed=taxed, incl=bool(incl) and taxed, t=v.t)
+    kw["totals"] = lines.bill_totals(kw["rows"], taxed=taxed, incl=bool(incl) and taxed)
+    kw["intra"] = True
     return render(request, "bill_new.html", v, tab="more", contacts=contacts, items=items, states=STATES,
                   item_list=lines.item_data(items, pricing.Pricer(db, v.business)),
                   today=to_ist(kw.pop("now", None) or utcnow()).date().isoformat(), taxed=taxed, **kw)
@@ -325,7 +327,7 @@ async def bill_create(request: Request, v: Viewer = Depends(shop_post), db: Sess
     from app.web import billform, lines
 
     form = await request.form()
-    data, ask = lines.apply_matches(form, stock.item_names(db, v.business))
+    data, ask = lines.apply_matches(form, stock.item_names(db, v.business), bill_photo.MAX_LINES)
     if ask:  # a line looks like an item the shop already has: the owner says same or new before the bill is made
         return _bill_form(request, v, db, now=now, error=v.t("match_ask"), **_refill(form))
     p = billform.parse(data, db, v.business)
@@ -431,13 +433,14 @@ def bill_photo_form(request: Request, v: Viewer = Depends(shop_viewer), ai=Depen
     return _doc_page(request, v, db, now, ai, tab="more", action="/app/bills/photo", bill_type="sales")
 
 
-async def read_document(upload: UploadFile | None, v: Viewer, db: Session, now: datetime, ai, back_to: str,
-                        want_card: bool = False, purchase: bool = False):
-    """Upload -> Draft, or raise back(...) with the reason. Digital files (Excel, CSV, Word, text PDF) are read by
-    our own code for free; only photos/scans use the AI, one unit of the plan's monthly bill-reading allowance."""
-    content = None
-    if upload is not None and upload.filename:
-        content = bill_photo.prepare(await upload.read(bill_photo.MAX_BYTES + 1), upload.filename)
+async def read_document(upload: UploadFile | list[UploadFile] | None, v: Viewer, db: Session, now: datetime, ai,
+                        back_to: str, want_card: bool = False, purchase: bool = False):
+    """Upload(s) -> Draft, or raise back(...) with the reason. Several photos = pages of one bill. Digital files
+    (Excel, CSV, Word, text PDF) are read by our own code for free; only photos/scans use the AI, one unit of the
+    plan's monthly bill-reading allowance."""
+    uploads = [u for u in (upload if isinstance(upload, list) else [upload]) if u is not None and u.filename]
+    files = [(await u.read(bill_photo.MAX_BYTES + 1), u.filename) for u in uploads[:bill_photo.MAX_PAGES]]
+    content = bill_photo.prepare_pages(files) if files else None
     if content is None:
         raise back(back_to, v.t("bad_bill_photo"))
     b = v.business
@@ -468,7 +471,7 @@ def _buyer_form(d) -> dict:
 
 
 @router.post("/bills/photo")
-async def bill_photo_read(request: Request, photo: UploadFile | None = File(None), bill_type: str = Form(""),
+async def bill_photo_read(request: Request, photo: list[UploadFile] | None = File(None), bill_type: str = Form(""),
                           v: Viewer = Depends(shop_post), db: Session = Depends(get_session),
                           now: datetime = Depends(get_now), ai=Depends(get_bill_ai)):
     """Read a photo/PDF/spreadsheet into the normal New bill form. Nothing is saved until the owner taps Make bill.

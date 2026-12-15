@@ -75,14 +75,38 @@
   function setFile(input, file) {
     try { var dt = new DataTransfer(); dt.items.add(file); input.files = dt.files; return true; } catch (e) { return false; }
   }
+  function setFiles(input, files) {
+    try { var dt = new DataTransfer(); files.forEach(function (f) { dt.items.add(f); }); input.files = dt.files; return true; }
+    catch (e) { return false; }
+  }
+  function isImage(f) { return /^image\//.test(f.type); }
+  // Several photos = pages of one bill: each pick (or camera shot) adds pages, up to 6; "Start again" clears them.
   document.querySelectorAll("input[type=file][data-shrink]").forEach(function (input) {
+    var kept = [], MAX_PAGES = 6;
+    var count = input.form ? input.form.querySelector("[data-pages-count]") : null;
+    function show() {
+      if (!count) { return; }
+      count.hidden = kept.length < 2;
+      count.textContent = (input.getAttribute("data-pages") || "{n}").replace("{n}", kept.length) + " ";
+      var clear = document.createElement("button");
+      clear.type = "button"; clear.className = "link"; clear.textContent = input.getAttribute("data-pages-clear") || "×";
+      clear.addEventListener("click", function () { kept = []; setFiles(input, []); input.value = ""; show(); });
+      count.appendChild(clear);
+    }
     input.addEventListener("change", function () {
-      var file = input.files && input.files[0];
-      if (!file) { return; }
+      var picked = Array.prototype.slice.call(input.files || []);
+      if (!picked.length) { if (kept.length) { setFiles(input, kept); } return; }  // camera cancelled: keep pages
       var buttons = input.form ? input.form.querySelectorAll("button") : [];
       buttons.forEach(function (x) { x.disabled = true; });
-      shrink(file).then(function (small) { if (small !== file) { setFile(input, small); } })
-        .finally(function () { buttons.forEach(function (x) { x.disabled = false; }); });
+      Promise.all(picked.map(shrink)).then(function (small) {
+        var pages = input.hasAttribute("data-pages") && small.every(isImage) && kept.every(isImage)
+          ? kept.concat(small).slice(0, MAX_PAGES) : small;
+        if (pages.length !== picked.length || pages.some(function (f, i) { return f !== picked[i]; })) {
+          if (!setFiles(input, pages)) { pages = picked; }
+        }
+        kept = input.hasAttribute("data-pages") ? pages : [];
+        show();
+      }).finally(function () { buttons.forEach(function (x) { x.disabled = false; }); });
     });
   });
 
@@ -268,13 +292,35 @@
     var sellIncl = form.getAttribute("data-incl") === "1", itc = form.getAttribute("data-itc") === "1";
     var gstShop = form.getAttribute("data-gstshop") === "1";
     var inclBox = form.querySelector("[data-inclbox]"), marginIn = form.querySelector("[data-margin]");
+    var modeSel = form.querySelector("[data-pricemode]");  // purchase: rates before GST | incl. GST | MRP
+    function inclusive() { return purchase ? !!(modeSel && modeSel.value !== "excl") : !!(inclBox && inclBox.checked); }
     var items = {};
     form.querySelectorAll("#itemlist option").forEach(function (o) { items[o.value.toLowerCase()] = o.dataset; });
     function tpl(name, key, val) { return (box.getAttribute(name) || "").replace("{" + key + "}", val); }
     function field(ln, f) { return ln.querySelector("[data-f=" + f + "]"); }
     function val(ln, f) { var x = field(ln, f); return x ? x.value.trim() : ""; }
 
-    function update(ln, picked) {
+    var intra = box.getAttribute("data-intra") === "1", totBox = form.querySelector("[data-totals]");
+    function totals() {
+      if (!totBox) { return; }
+      var sum = [0, 0, 0, 0], any = false;
+      box.querySelectorAll("[data-ln]").forEach(function (ln) {
+        if (!ln.dataset.calc) { return; }
+        any = true;
+        ln.dataset.calc.split(",").forEach(function (v, i) { sum[i] += parseInt(v, 10); });
+      });
+      totBox.hidden = !any;
+      var vals = { taxable: sum[0], cgst: sum[1], sgst: sum[2], igst: sum[3], total: sum[0] + sum[1] + sum[2] + sum[3] };
+      Object.keys(vals).forEach(function (k) {
+        var cell = totBox.querySelector("[data-tot=" + k + "]");
+        if (cell) { cell.textContent = inr(vals[k]); }
+        var row = totBox.querySelector("[data-row=" + k + "]");
+        if (row) { row.hidden = !vals[k]; }
+      });
+      var note = totBox.querySelector("[data-totnote]");
+      if (note) { note.hidden = true; }  // the printed-total check is the server's, shown again after Save
+    }
+    function update(ln, picked, init) {
       var name = ln.querySelector(".ln-name").value.trim(), it = items[name.toLowerCase()];
       if (it && picked) {  // fill what the owner left empty from the item list
         [["hsn", "hsn"], ["unit", "unit"], ["gst", "gst"], ["mrp", "mrp"]].forEach(function (p) {
@@ -287,23 +333,51 @@
       var more = ln.querySelector("[data-more]");
       if (more) {
         var bits = ["hsn", "unit"].map(function (f) { return val(ln, f); }).filter(Boolean);
-        if (val(ln, "gst")) { bits.push("GST " + val(ln, "gst") + "%"); }
-        if (val(ln, "mrp")) { bits.push("MRP ₹" + val(ln, "mrp")); }
         more.textContent = bits.length ? " " + bits.join(" · ") : "";
       }
-      var out = ln.querySelector("[data-net]");
+      var out = ln.querySelector("[data-net]"), baseOut = ln.querySelector("[data-base]");
       var qty = parseFloat(val(ln, "qty") || "1"), price = toPaise(val(ln, "rate"));
       var g = parseFloat(val(ln, "gst") || "0") || 0, d = val(ln, "disc").replace(/[₹,\s]/g, "");
       if (!taxed) { g = 0; }
-      if (!price || !(qty > 0)) { if (out) { out.textContent = ""; } return; }
+      if (!price || !(qty > 0)) {
+        if (out) { out.textContent = ""; }
+        if (baseOut) { baseOut.textContent = ""; }
+        var c0 = ln.querySelector("[data-calc]"); if (c0) { c0.textContent = ""; }
+        delete ln.dataset.calc; totals(); return;
+      }
       var gross = qty * price, off = 0;
       if (/%$/.test(d)) { off = gross * (parseFloat(d) || 0) / 100; } else if (d) { off = toPaise(d) || 0; }
       var each = Math.max(gross - Math.min(off, gross), 0) / qty, net, withTax;
-      if (!purchase && inclBox && inclBox.checked && g) { withTax = Math.round(each); net = Math.round(each * 100 / (100 + g)); }
+      if (inclusive() && g) { withTax = Math.round(each); net = Math.round(each * 100 / (100 + g)); }
       else { net = Math.round(each); withTax = Math.round(each * (100 + g) / 100); }
+      if (baseOut) {  // the typed rate before any discount, before and with GST
+        var bEx = inclusive() && g ? Math.round(price * 100 / (100 + g)) : price;
+        var bIn = inclusive() && g ? price : Math.round(price * (100 + g) / 100);
+        baseOut.textContent = taxed && g && (off || inclusive())
+          ? tpl("data-tbase", "excl", inr(bEx)).replace("{incl}", inr(bIn)) : "";
+      }
       if (out) {
         out.textContent = tpl("data-tnet", "net", inr(net)) + (taxed && g ? " · " + tpl("data-tnettax", "net", inr(withTax)) : "");
       }
+      // the line's discount, taxable value, GST and total (as engines/gst.py works them out), then the bill totals
+      var grossP = Math.round(gross), offP = Math.min(Math.round(off), grossP), after = grossP - offP;
+      var taxable = after, cg = 0, sg = 0, ig = 0;
+      if (inclusive() && g) {
+        taxable = Math.round(after * 100 / (100 + g));
+        if (intra) { cg = Math.floor((after - taxable) / 2); sg = after - taxable - cg; } else { ig = after - taxable; }
+      } else if (g && intra) { cg = sg = Math.round(taxable * g / 200); } else if (g) { ig = Math.round(taxable * g / 100); }
+      ln.dataset.calc = [taxable, cg, sg, ig].join(",");
+      var calc = ln.querySelector("[data-calc]");
+      if (calc) {
+        var bits = [];
+        if (offP && grossP) { bits.push(tpl("data-tdisc", "amt", inr(offP)).replace("{pct}", String(Math.round(offP * 10000 / grossP) / 100))); }
+        bits.push(tpl("data-ttaxable", "amt", inr(taxable)));
+        if (ig) { bits.push("IGST " + inr(ig)); } else if (cg || sg) { bits.push("CGST " + inr(cg), "SGST " + inr(sg)); }
+        bits.push(tpl("data-ttotal", "amt", inr(taxable + cg + sg + ig)));
+        calc.textContent = bits.join(" · ");
+      }
+      totals();
+      if (init) { return; }
       var sell = field(ln, "sell");
       if (!purchase || !sell || sell.dataset.touched || form.querySelector("#kind").value === "return") { return; }
       var cost = itc ? net : withTax, s = null, note = "";
@@ -317,7 +391,7 @@
         if (sellIncl && g) { s = Math.round(s * (100 + g) / 100); }
         s = toRupee(s); note = tpl("data-tmarkup", "pct", m);
       }
-      var mrp = toPaise(val(ln, "mrp"));
+      var mrp = toPaise(val(ln, "mrp")) || (modeSel && modeSel.value === "mrp" ? price : 0);
       if (mrp) {
         var cap = (sellIncl || !gstShop) ? mrp : Math.round(mrp * 100 / (100 + g));
         if (s > cap) { s = cap; note += " · " + box.getAttribute("data-tcap"); }
@@ -332,8 +406,16 @@
       if (e.target.getAttribute("data-f") === "sell") { e.target.dataset.touched = "1"; e.target.classList.remove("sugg"); return; }
       update(ln, e.target.classList.contains("ln-name"));
     });
+    if (modeSel) {
+      modeSel.addEventListener("change", function () {
+        var label = box.getAttribute("data-rl-" + modeSel.value);
+        box.querySelectorAll("[data-ratelabel]").forEach(function (l) { if (label) { l.textContent = label; } });
+        box.querySelectorAll("[data-ln]").forEach(function (ln) { update(ln, false); });
+      });
+    }
     if (inclBox) { inclBox.addEventListener("change", function () { box.querySelectorAll("[data-ln]").forEach(function (ln) { update(ln, false); }); }); }
     if (marginIn) { marginIn.addEventListener("input", function () { box.querySelectorAll("[data-ln]").forEach(function (ln) { update(ln, false); }); }); }
+    box.querySelectorAll("[data-ln]").forEach(function (ln) { update(ln, false, true); });
     var add = form.querySelector("[data-addline]");
     if (add) {
       add.hidden = !box.querySelector("[data-ln][hidden]");

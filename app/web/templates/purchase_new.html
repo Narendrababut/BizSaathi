@@ -27,6 +27,8 @@
     </div>
   </details>
   <h3 class="small">{{ t('pur_lines') }}</h3>
+  {% set pm = price_mode or 'excl' %}<label for="price_mode">{{ t('pm_label') }}</label>
+  <select id="price_mode" name="price_mode" data-pricemode>{% for m in ('excl', 'incl', 'mrp') %}<option value="{{ m }}" {{ 'selected' if pm == m }}>{{ t('pm_' ~ m) }}</option>{% endfor %}</select>
   {% set purchase = True %}{% set taxed = True %}{% include "_lines.html" %}
   {% if kind != 'return' %}<p class="mut small">{{ t('sell_help') }}</p>{% endif %}
   <label for="written">{{ t('pur_written') }}</label><input id="written" name="written" inputmode="decimal" value="{{ written or '' }}">

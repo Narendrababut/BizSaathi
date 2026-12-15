@@ -2,6 +2,7 @@
 MRP, a suggested selling price the owner reviews, less-used fields folded away, and lines that look like an item the
 shop already has are matched to it instead of making a duplicate item."""
 
+import re
 from datetime import date
 
 import supplier_doc as sd
@@ -13,7 +14,7 @@ from test_purchases import _form_of, _upload, _web_shop
 from test_web import biz, login, page_csrf
 from test_web import web as web  # noqa: F401 - fixture
 
-from app.engines import bills, credit, matching, pricing, purchases, stock
+from app.engines import bills, credit, doc_layout, doc_reader, matching, pricing, purchases, stock
 from app.engines.gst import LineIn
 from app.engines.purchases import PurchaseIn
 from app.models import Item, PurchaseBill
@@ -100,7 +101,7 @@ def test_purchase_form_shows_net_rate_and_suggested_price_then_saves_it(web, fak
     login(web, fake_wa, OWNER)
     html = _upload(web, sd.pdf(sd.text_invoice())).text
     assert "Purchase bill" in html and "Sales bill" in html  # bill type switch
-    assert "After discount: ₹1,080 per unit · ₹1,274.40 with GST" in html  # Copper Coil: 1,200 less 10 %
+    assert "Per unit after discount: ₹1,080 before GST · ₹1,274.40 after GST" in html  # Copper Coil: 1,200 less 10 %
     assert 'name="sell0"' in html and 'value="1296"' in html and "suggested: cost + 20%" in html
     assert 'name="mrp0"' in html and "MRP (₹, optional)" in html
     assert '<details class="ln-more">' in html and "Supplier GSTIN, address, reference" in html
@@ -185,3 +186,90 @@ def test_bill_type_on_the_upload_page_decides_the_form(web, fake_wa, db):
     r = web.post("/app/purchases/upload", data={"csrf": csrf, "bill_type": "sales"},
                  files={"photo": ("invoice.pdf", doc, "application/pdf")})
     assert 'action="/app/bills/new"' in r.text and "You picked Sales bill" in r.text
+
+
+# ---------------- four discount columns, HSN over two rows (founder's supplier, 2026-12-15) ----------------
+
+
+def _read_4disc(layout=None):
+    text = doc_reader.pdf_text(sd.pdf(sd.text_invoice_4disc()))
+    return doc_reader.read(text, "text", sd.BUYER_GSTIN, "", sd.BUYER, layout_for=(lambda g, n: layout) if layout
+                           else None, purchase=True)
+
+
+EXPECTED_4DISC = [("25.00", "5308.00", "23950.00", "90328910"), ("10.00", "3454.80", "11548.00", "90328910"),
+                  ("10.00", "1636.00", "1560.00", "85044040")]
+
+
+def test_four_discount_columns_read_with_total_discount_hsn_and_gst():
+    r = _read_4disc()
+    assert [(i["qty"], i["rate"], i["discount"], i["hsn"]) for i in r["items"]] == EXPECTED_4DISC
+    assert {i["gst_rate"] for i in r["items"]} == {"18"} and r["items"][0]["code"] == "39121041SD00167"
+
+
+def test_layout_learned_from_a_bill_without_discounts_does_not_drop_them():
+    """The same supplier's credit note had no discount and one line: the layout learned from it misses the
+    discount and the HSN printed over two rows. The general reader's lines add up to the printed total, so they win."""
+    cn = sd.text_credit_note()
+    layout = doc_layout.learn(cn, [{"qty": "2", "rate": "350", "name": "Wall Bracket 40kg Steel", "unit": "NOS",
+                                    "gst": "18"}])
+    assert layout is not None
+    r = _read_4disc(layout)
+    assert [(i["qty"], i["rate"], i["discount"], i["hsn"]) for i in r["items"]] == EXPECTED_4DISC
+
+
+def test_purchase_form_shows_per_unit_before_and_after_gst_and_bill_totals(web, fake_wa, db):
+    _web_shop(db)
+    login(web, fake_wa, OWNER)
+    html = _upload(web, sd.pdf(sd.text_invoice_4disc())).text
+    assert "Per unit after discount: ₹4,350 before GST · ₹5,133 after GST" in html  # 1,08,750 / 25
+    assert "Per unit after discount: ₹2,300 before GST · ₹2,714 after GST" in html  # 23,000 / 10
+    assert "Discount ₹23,950 (18.05%) · Taxable ₹1,08,750 · CGST ₹9,787.50 · SGST ₹9,787.50 · Line total ₹1,28,325" \
+        in html
+    assert "Bill totals" in html and "Matches the printed total." in html
+
+
+# ---------------- rates before GST / including GST / MRP less discount ----------------
+
+def _one_line(form: dict, **line) -> dict:
+    form = {k: v for k, v in form.items() if not re.match(r"(item|qty|rate|disc|gst|hsn|unit|code|vname|sell|mrp|"
+                                                           r"match)\d+$", k)}
+    form.pop("written", None)
+    return form | {f"{k}0": v for k, v in line.items()}
+
+
+def test_purchase_form_has_rate_modes_and_shows_rate_before_discount(web, fake_wa, db):
+    _web_shop(db)
+    login(web, fake_wa, OWNER)
+    html = _upload(web, sd.pdf(sd.text_invoice())).text
+    assert "Rates on this bill are" in html and "Before GST (GST added on top)" in html
+    assert "MRP, discount given on MRP" in html and "Rate before GST (₹)" in html
+    assert "Before discount: ₹1,200 per unit before GST · ₹1,416 with GST" in html  # Copper Coil, 10 % off
+    assert 'name="gst0"' in html.split('<details class="ln-more">')[0]  # GST % and MRP shown on the line itself
+    assert 'name="mrp0"' in html.split('<details class="ln-more">')[0]
+
+
+def test_purchase_rates_including_gst(web, fake_wa, db):
+    _web_shop(db)
+    login(web, fake_wa, OWNER)
+    form = _one_line(_form_of(_upload(web, sd.pdf(sd.text_invoice())).text), item="Stabiliser 4kVA", qty="25",
+                     rate="5133", disc="", gst="18", sell="")
+    form["price_mode"] = "incl"
+    assert "Saved in the books" in web.post("/app/purchases", data=form).text
+    pb = db.scalar(select(PurchaseBill))
+    assert (pb.taxable_paise, pb.total_paise) == (10875000, 12832500)  # 25 x 4,350 + GST = 25 x 5,133
+
+
+def test_purchase_mrp_less_discount_keeps_the_mrp(web, fake_wa, db):
+    b = _web_shop(db)
+    login(web, fake_wa, OWNER)
+    form = _one_line(_form_of(_upload(web, sd.pdf(sd.text_invoice())).text), item="Ceiling Fan 1200mm", qty="2",
+                     rate="6000", disc="10%", gst="18", sell="5900")
+    form |= {"price_mode": "mrp", "set_prices": "1"}
+    r = web.post("/app/purchases", data=form)
+    assert "Saved in the books" in r.text
+    pb = db.scalar(select(PurchaseBill))
+    assert pb.total_paise == 1080000  # 2 x (6,000 less 10 %), GST inside
+    db.expire_all()
+    fan = db.scalar(select(Item).where(Item.business_id == b.id, Item.name == "Ceiling Fan 1200mm"))
+    assert (fan.mrp_paise, fan.price_paise) == (600000, 590000)

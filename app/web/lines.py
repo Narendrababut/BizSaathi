@@ -45,8 +45,38 @@ def decided(form, i: int, name: str, existing: list[str]) -> tuple[str, bool]:
     return (chosen, False) if chosen in existing else (name, False)
 
 
+def _calc(line: gst.LineIn, intra: bool, taxed: bool, t) -> str:
+    """Discount, taxable value, CGST/SGST (or IGST) and the line total, as the engine works them out."""
+    c = gst.compute([line], intra=intra, taxed=taxed, round_rupee=False).lines[0]
+    bits = []
+    if c["discount_paise"] and c["gross_paise"]:
+        pct = (Decimal(c["discount_paise"]) * 100 / c["gross_paise"]).quantize(Decimal("0.01"))
+        bits.append(t("ln_disc", amt=format_inr(c["discount_paise"]), pct=f"{pct.normalize():f}"))
+    bits.append(t("ln_taxable", amt=format_inr(c["taxable_paise"])))
+    if c["igst_paise"]:
+        bits.append(f"IGST {format_inr(c['igst_paise'])}")
+    elif c["cgst_paise"] or c["sgst_paise"]:
+        bits += [f"CGST {format_inr(c['cgst_paise'])}", f"SGST {format_inr(c['sgst_paise'])}"]
+    bits.append(t("ln_total", amt=format_inr(c["total_paise"])))
+    return " · ".join(bits)
+
+
+def bill_totals(rows: list[dict], *, intra: bool = True, taxed: bool = True, incl: bool = False,
+                written: str = "") -> dict | None:
+    """Taxable / CGST / SGST / IGST / total of the lines that parse, and whether that is the printed total."""
+    lines = [ln for ln in (line_of(r, incl) for r in rows if str(r.get("name") or "").strip()) if ln]
+    if not lines:
+        return None
+    tt = gst.compute(lines, intra=intra, taxed=taxed, round_rupee=False)
+    w = parse_amount(str(written or "").strip()) if written else None
+    return {"taxable": format_inr(tt.taxable), "cgst": format_inr(tt.cgst) if tt.cgst else "",
+            "sgst": format_inr(tt.sgst) if tt.sgst else "", "igst": format_inr(tt.igst) if tt.igst else "",
+            "total": format_inr(tt.total), "written": format_inr(w) if w else "",
+            "match": w is not None and abs(w - tt.total) <= 100}
+
+
 def rows_view(rows: list[dict], items: list, *, taxed: bool, incl: bool = False, pricer: pricing.Pricer | None = None,
-              margin_bp: int | None = None, t=None) -> list[dict]:
+              margin_bp: int | None = None, t=None, intra: bool = True) -> list[dict]:
     names = [i.name for i in items]
     known = {n.lower() for n in names}
     twice = matching.repeats([str(r.get("name") or "") for r in rows])
@@ -61,6 +91,11 @@ def rows_view(rows: list[dict], items: list, *, taxed: bool, incl: bool = False,
         net = pricing.net_of(line, taxed=taxed) if line else None
         r["net"] = format_inr(net.unit) if net else ""
         r["net_tax"] = format_inr(net.unit_tax) if net and taxed and line.gst_bp else ""
+        r["calc"] = _calc(line, intra, taxed, t) if line and t is not None else ""
+        r["base"] = r["base_tax"] = ""
+        if line and line.gst_bp and taxed and (line.discount[1] or incl):
+            excl, with_tax = pricing.base_of(line)
+            r["base"], r["base_tax"] = format_inr(excl), format_inr(with_tax)
         if pricer is not None and "sell" not in r and name:
             mrp = parse_amount(str(r.get("mrp") or "").strip()) if r.get("mrp") else None
             target = r["match"].name if r["match"] and r["match"].same else name
@@ -76,10 +111,6 @@ def rows_view(rows: list[dict], items: list, *, taxed: bool, incl: bool = False,
                             "markup": t("sugg_markup", pct=pct)}[s.source]
                     r["sell_note"] = note + (" · " + t("sugg_capped") if s.capped else "")
         bits = [r.get(k) for k in ("code", "hsn", "unit") if r.get(k)]
-        if r.get("gst"):
-            bits.append(f"GST {r['gst']}%")
-        if r.get("mrp"):
-            bits.append(f"MRP ₹{r['mrp']}")
         r["more"] = " · ".join(str(b) for b in bits)
         out.append(r)
     return out

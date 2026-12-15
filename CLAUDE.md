@@ -349,6 +349,26 @@ only the files the task needs.
   migration 76dd11e7067e). `engines/matching.py`: same-item keys ("61 KGS" = "61kg", word order, R-22 = R22), close
   names with equal numbers -> form asks "Same as X?" (match<i>) before saving either form; items page refuses a
   same-key duplicate. sw.js cache v3 (cache-first static files).
+- 2026-12-15: Supplier bill with 4 discount columns + HSN over two rows read wrong (founder): a layout learned
+  from the same supplier's credit note (no discount, HSN not found) won over the general reader. doc_reader._pick:
+  general lines win when only they add up to the printed total; else learned lines take empty hsn/discount/gst/
+  unit/code from the general ones when qty+rate agree. Lines show per unit before/after GST, discount (₹ and %),
+  taxable, CGST/SGST or IGST, line total; "Bill totals" box vs printed total (lines.bill_totals; app.js live).
+  Test doc sd.text_invoice_4disc (HEAD_WIDE headings). sw.js cache v4.
+- 2026-12-15: More supplier layouts (founder sent 8 bills): doc_reader._from_grid = one-row tables (Vyapar-style
+  "Taxable Price/ Unit" + DP list price ignored, Tally serial glued to the code "10GWCS12"/"191735", "82.00 NOS" rate+per
+  in one span, short first row under "Sl", headings re-found per page, GST from "CGST @ 9%" / HSN summary); used when
+  the older readers don't add up. ₨ / ī rupee signs, "Invoice No." value on the row under the box, month-name dates
+  ("3-Dec-26"), plain "Total" = the biggest one (not the HSN summary's tax total), "Party :" = buyer. Several photos =
+  pages of one bill (bill_photo.prepare_pages, MAX_PAGES 6; OCR joins pages, AI gets all images in one request = 1
+  doc_ai unit; upload input `multiple`, app.js adds camera shots as pages). AI prompt: handwritten rules (amount-only,
+  2x220, combined parts, per-kg, skip c/f b/f carried totals). Lines per bill 30 -> 60. Test docs: sd.text_small_invoice,
+  sd.text_tally_invoice, sd.estimate_pages (tests/test_bill_formats.py). Real files checked locally, not in the repo.
+  NOT TRIED LIVE: AI on the handwritten bill; OCR merges close rows on curved estimate photos (falls to AI, never wrong).
+  WhatsApp photos still one bill per photo.
+- 2026-12-15: Purchase rate types (founder): form select price_mode excl (before GST) | incl (incl. GST) | mrp (MRP,
+  discount on MRP, GST inside; MRP saved from the rate) -> form incl=1 for billform.parse; GST % and MRP now on the line
+  (not under More details); "Before discount: ₹x per unit before GST · ₹y with GST" (pricing.base_of). sw.js v6.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

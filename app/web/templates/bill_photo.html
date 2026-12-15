@@ -10,8 +10,9 @@
       {% if v.is_owner %}<option value="purchase" {{ 'selected' if bill_type == 'purchase' }}>📦 {{ t('bt_purchase') }}</option>{% endif %}</select>
     <p class="mut small">{{ t('bt_help') }}</p>{% endif %}
     <label for="photo">{{ t('photo_pick') }}</label>
-    <input id="photo" name="photo" type="file" accept="{{ accept }}" required data-shrink{% if ai_on or ocr_on %} data-camera="{{ t('take_photo') }}"{% endif %}>
-    <p class="mut small">{{ t('doc_types') }}</p>
+    <input id="photo" name="photo" type="file" accept="{{ accept }}" required multiple data-shrink data-pages="{{ t('doc_pages_n', n='{n}') }}" data-pages-clear="{{ t('doc_pages_clear') }}"{% if ai_on or ocr_on %} data-camera="{{ t('take_photo') }}"{% endif %}>
+    <p class="small" data-pages-count hidden></p>
+    <p class="mut small">{{ t('doc_types') }} {{ t('doc_pages_help') }}</p>
     <button class="block">{{ t('photo_read_btn') }}</button>
   </form>
   <p class="small">✅ {{ t('doc_free_help') }}</p>

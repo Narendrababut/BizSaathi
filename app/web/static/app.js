@@ -1,5 +1,5 @@
 // No inline scripts (CSP). Every feature here is an extra: the pages work without JavaScript.
-// confirm dialogs · offline shell · install button · camera + photo shrink · share · shared-in files · phone alerts · voice
+// confirm dialogs · offline shell · install button · camera + photo shrink · video -> rack pictures · share · shared-in files · phone alerts · voice
 (function () {
   "use strict";
 
@@ -38,22 +38,60 @@
     installEvent.userChoice.finally(function () { installEvent = null; if (installCard) { installCard.hidden = true; } });
   });
 
-  // ---- Camera button next to photo inputs (input keeps working as a normal file picker) ----
-  document.querySelectorAll("input[type=file][data-camera]").forEach(function (input) {
+  // ---- Camera (and video) buttons next to photo inputs (input keeps working as a normal file picker) ----
+  function captureButton(input, label, type) {
     var b = document.createElement("button");
-    b.type = "button"; b.className = "alt block camera"; b.textContent = input.getAttribute("data-camera");
+    b.type = "button"; b.className = "alt block camera"; b.textContent = label;
     input.parentNode.insertBefore(b, input);
     b.addEventListener("click", function () {
       var accept = input.getAttribute("accept");
       input.setAttribute("capture", "environment");
-      input.setAttribute("accept", "image/*");
+      input.setAttribute("accept", type);
       input.click();
       setTimeout(function () {  // back to "any file" for the next tap
         input.removeAttribute("capture");
         if (accept) { input.setAttribute("accept", accept); } else { input.removeAttribute("accept"); }
       }, 0);
     });
+  }
+  document.querySelectorAll("input[type=file][data-camera]").forEach(function (input) {
+    captureButton(input, input.getAttribute("data-camera"), "image/*");
+    if (input.hasAttribute("data-video")) { captureButton(input, input.getAttribute("data-video"), "video/*"); }
   });
+
+  // ---- A short video of a rack -> 6 still pictures, cut here on the phone: the video itself is never uploaded ----
+  var FRAMES = 6, FRAME_SIDE = 1280;
+  function videoFrames(file) {
+    return new Promise(function (ok) {
+      var url = URL.createObjectURL(file), v = document.createElement("video"), out = [], i = 0;
+      v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = url;
+      function done() { URL.revokeObjectURL(url); ok(out); }
+      function grab() {
+        var scale = Math.min(1, FRAME_SIDE / Math.max(v.videoWidth, v.videoHeight));
+        var c = document.createElement("canvas");
+        c.width = Math.round(v.videoWidth * scale); c.height = Math.round(v.videoHeight * scale);
+        c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+        c.toBlob(function (blob) {
+          if (blob) { out.push(new File([blob], "frame-" + (i + 1) + ".jpg", { type: "image/jpeg" })); }
+          i += 1;
+          if (i < FRAMES) { v.currentTime = v.duration * (i + 0.5) / FRAMES; } else { done(); }
+        }, "image/jpeg", 0.85);
+      }
+      v.addEventListener("seeked", grab);
+      v.addEventListener("error", done);
+      v.addEventListener("loadedmetadata", function () {
+        if (!isFinite(v.duration) || !v.duration || !v.videoWidth) { done(); return; }
+        v.currentTime = v.duration * 0.5 / FRAMES;
+      });
+      setTimeout(done, 30000);  // a phone that can't decode the video: give up, keep what we have
+    });
+  }
+  function expandVideos(input, files) {
+    if (!input.hasAttribute("data-video-frames") || !files.some(isVideo)) { return Promise.resolve(files); }
+    toast(input.getAttribute("data-video-frames"));
+    return Promise.all(files.map(function (f) { return isVideo(f) ? videoFrames(f) : [f]; }))
+      .then(function (parts) { return [].concat.apply([], parts); });
+  }
 
   // ---- Shrink big photos before upload: cheap phones take 8-12 MB photos, slow 4G uploads them ----
   var SHRINK_OVER = 1.5 * 1024 * 1024, MAX_SIDE = 2000;
@@ -80,6 +118,7 @@
     catch (e) { return false; }
   }
   function isImage(f) { return /^image\//.test(f.type); }
+  function isVideo(f) { return /^video\//.test(f.type); }
   // Several photos = pages of one bill: each pick (or camera shot) adds pages, up to 6; "Start again" clears them.
   document.querySelectorAll("input[type=file][data-shrink]").forEach(function (input) {
     var kept = [], MAX_PAGES = 6;
@@ -98,7 +137,7 @@
       if (!picked.length) { if (kept.length) { setFiles(input, kept); } return; }  // camera cancelled: keep pages
       var buttons = input.form ? input.form.querySelectorAll("button") : [];
       buttons.forEach(function (x) { x.disabled = true; });
-      Promise.all(picked.map(shrink)).then(function (small) {
+      expandVideos(input, picked).then(function (files) { return Promise.all(files.map(shrink)); }).then(function (small) {
         var pages = input.hasAttribute("data-pages") && small.every(isImage) && kept.every(isImage)
           ? kept.concat(small).slice(0, MAX_PAGES) : small;
         if (pages.length !== picked.length || pages.some(function (f, i) { return f !== picked[i]; })) {

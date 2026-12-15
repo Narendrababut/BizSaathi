@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_session
-from app.engines import gst, matching, pricing
+from app.engines import gst, matching, places, pricing
 from app.models import Item
 from app.money import format_inr, parse_amount
 from app.web.deps import Viewer, audit, back, get_now, render, shop_viewer
@@ -40,7 +40,8 @@ def item_list(request: Request, q: str = "", v: Viewer = Depends(shop_viewer), d
                     text += " · " + v.t("ln_profit" if m.paise >= 0 else "ln_loss", amt=format_inr(abs(m.paise)),
                                         pct=pct)
                 costs[it.id] = text
-    return render(request, "items.html", v, tab="more", rows=rows, q=q, rupees=_rupees, costs=costs)
+    spots = {p.id: p.name for p in places.places(db, v.business)}
+    return render(request, "items.html", v, tab="more", rows=rows, q=q, rupees=_rupees, costs=costs, spots=spots)
 
 
 def _qty(raw: str) -> str | None:

@@ -1,8 +1,9 @@
 """Voice (or typed) commands for the web app: words -> what to do. Pure: no DB, no AI.
 
-Three kinds of answer:
+Four kinds of answer:
 - page:    open a screen ("open bills", "बिल दिखाओ", "பில்கள்")
 - search:  look for a customer or an item ("search Ramesh", "चीनी खोजो", "ரமேஷ் தேடு")
+- where:   where an item is kept ("where is cement", "cement kahan hai", "சிமெண்ட் எங்கே") -> /app/find
 - command: anything the WhatsApp parser understands (commands.parse), e.g. "Ramesh 500 udhaar".
            The web handler never saves from here: entries go to a confirm screen first (invariant 9).
 Speech in Hindi/Tamil/Telugu comes in that script, so every word list has all four languages."""
@@ -59,6 +60,8 @@ PAGES: dict[str, tuple[str, ...]] = {
                       "సెట్టింగ్స్"),
     "/app/staff": ("staff", "workers", "employees", "स्टाफ", "स्टाफ़", "பணியாளர்கள்", "ஸ்டாஃப்", "సిబ్బంది"),
     "/app/import": ("import", "move in", "tally import", "इम्पोर्ट", "இறக்குமதி", "దిగుమతి"),
+    "/app/places": ("places", "where things are", "racks", "shelves", "locations", "rack list", "जगहें",
+                    "सामान कहाँ रखा है", "रैक", "இடங்கள்", "ரேக்", "అలమారాలు", "స్థలాలు", "ర్యాక్"),
     "/app/more": ("more", "menu", "और", "மேலும்", "మరిన్ని"),
 }
 _PAGE_OF = {name: path for path, names in PAGES.items() for name in names}
@@ -73,9 +76,20 @@ _ITEM_WORDS = ("item", "items", "stock", "product", "products", "saman", "maal",
 _CUSTOMER_WORDS = ("customer", "customers", "grahak", "ग्राहक", "வாடிக்கையாளர்", "కస్టమర్")
 
 
+# "where is X" / "X kahan hai" / "X எங்கே இருக்கு" / "X ఎక్కడ ఉంది": where an item is kept (engines/places.py)
+_WHERE_BEFORE = ("where is the", "where are the", "where is", "where are", "where's", "wheres", "where do we keep",
+                 "where do i find", "where can i find", "where to find", "location of", "find location of")
+_WHERE_AFTER = ("kahan rakha hai", "kaha rakha hai", "kahan rakhe hain", "kahan hai", "kaha hai", "kahan hain",
+                "kaha hain", "kidhar hai", "kahan", "कहाँ रखा है", "कहां रखा है", "कहाँ रखे हैं", "कहां रखे हैं",
+                "कहाँ है", "कहां है", "कहाँ हैं", "कहां हैं", "किधर है", "कहाँ", "कहां", "எங்கே இருக்கிறது",
+                "எங்கே இருக்கு", "எங்க இருக்கு", "எங்கே வைத்திருக்கிறோம்", "எங்கே", "எங்க", "ఎక్కడ ఉంది",
+                "ఎక్కడ ఉన్నాయి", "ఎక్కడ పెట్టాం", "ఎక్కడ")
+_OF = ("ka", "ki", "ke", "का", "की", "के")
+
+
 @dataclass
 class Intent:
-    kind: str  # page | search | command | empty
+    kind: str  # page | search | where | command | empty
     path: str = ""  # page
     query: str = ""  # search
     target: str = ""  # search: "" (customer, then item) | customer | item
@@ -140,6 +154,17 @@ def _search(t: str) -> Intent | None:
     return Intent("search", query=q[:60], target=target) if q else None
 
 
+def _where(t: str) -> Intent | None:
+    q = _strip(t, _WHERE_BEFORE)
+    if q == t:
+        q = _strip(t, _WHERE_AFTER, end=True)
+        if q == t:
+            return None
+    q = _strip(_strip(q, _OF, end=True), _FILL)
+    q = _strip(_strip(q, _ITEM_WORDS, end=True), _FILL, end=True)
+    return Intent("where", query=q[:60]) if q else None
+
+
 # "Ramesh ka hisab" / "रमेश का खाता" / "ரமேஷ் கணக்கு" / "రమేష్ లెక్క" -> that customer's page
 _STATEMENT = re.compile(
     r"(.+?)\s+(?:(?:ka|ki|ke|का|की|के)\s+)?(?:hisab|hisaab|khata|balance|account|statement|हिसाब|खाता|बैलेंस|"
@@ -152,6 +177,8 @@ def understand(text: str, now: datetime) -> Intent:
         return Intent("empty")
     if path := _page(t):
         return Intent("page", path=path)
+    if found := _where(t):
+        return found
     if found := _search(t):
         return found
     if (m := _STATEMENT.fullmatch(t)) and not any(ch.isdigit() for ch in t):

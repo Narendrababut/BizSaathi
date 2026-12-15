@@ -174,6 +174,13 @@ class ClaudeAI:
             return first
         return bill_photo.better(first, second)
 
+    def see_items(self, images: list[bytes], names: list[str], meter: Meter | None = None,
+                  one_product: bool = False) -> list[str]:
+        """Product labels seen in shelf photos / video frames (or one product photo), for engines/places.py."""
+        from app.ai import shelf
+
+        return shelf.see(self, images, names, meter, one_product)
+
     def support(self, system: str, messages: list[dict], tools: list[dict],
                 run_tool: Callable[[str, dict], str], meter: Meter | None = None) -> tuple[str, list[str]]:
         msgs = list(messages)

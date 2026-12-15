@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<form method="post" action="/app/places/{{ p.id }}/items" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>📍 {{ t('place_check_title', name=p.name) }}</h2>
+  <p class="mut small">{{ t('place_check_help') }}</p>
+  {% if matched %}<ul class="list">
+  {% for s in matched %}<li><label class="row"><span><input type="checkbox" name="it" value="{{ s.item.id }}" {{ 'checked' if s.sure and s.item.place_id in (None, p.id) }}> <b>{{ s.item.name }}</b>
+    {% if not s.sure %}<br><span class="mut small">{{ t('place_maybe', label=s.label) }}</span>{% endif %}
+    {% if s.item.place_id and s.item.place_id != p.id %}<br><span class="mut small">{{ t('place_now_at', place=spots.get(s.item.place_id, '?')) }}</span>{% endif %}</span></label></li>
+  {% endfor %}</ul>
+  {% else %}<p>{{ t('place_seen_none') }}</p>{% endif %}
+  {% if unknown %}<p class="small">{{ t('place_not_listed', names=', '.join(unknown)) }}</p>{% endif %}
+  <button class="block">{{ t('save') }}</button>
+</form>
+<p class="small"><a href="/app/places/{{ p.id }}">{{ t('place_add_item') }} →</a></p>
+{% endblock %}

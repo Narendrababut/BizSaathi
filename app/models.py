@@ -226,7 +226,22 @@ class Item(Base):
     cost_incl_gst: Mapped[bool] = mapped_column(default=False, server_default=false())
     opening_stock: Mapped[str | None] = mapped_column(String(20))  # qty as text (decimal), until stock books exist
     reorder_level: Mapped[str | None] = mapped_column(String(20))  # qty as text (decimal); low-stock alert below it
+    place_id: Mapped[int | None] = mapped_column(ForeignKey("shop_places.id"), index=True)  # where it is kept
     active: Mapped[bool] = mapped_column(default=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class ShopPlace(Base):
+    """A place in the shop or godown where stock is kept ("Rack 3 top shelf", "Godown left wall"), with the photo
+    the owner took of it. Items point here (Item.place_id) so anyone can ask "where is X?" (engines/places.py)."""
+
+    __tablename__ = "shop_places"
+    __table_args__ = (UniqueConstraint("business_id", "name"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    name: Mapped[str] = mapped_column(String(60))
+    note: Mapped[str | None] = mapped_column(String(200))  # how to get there: "behind the counter, left"
+    photo_id: Mapped[int | None] = mapped_column(ForeignKey("media_assets.id"))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 

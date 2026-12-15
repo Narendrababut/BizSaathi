@@ -132,6 +132,14 @@ only the files the task needs.
   words -> layout() (undo tilt, rows, columns) -> doc_reader. bill_photo.read_photo_free() runs before any AI and is
   used only if bill_photo.trusted() (lines add up to the written total; GST totals within ₹1). One photo at a time
   (lock), ~400 MB, 2-3 s. OCR_ENABLED (tests set it false; tests/test_ocr.py turns it on). Not for visiting cards.
+- `app/engines/places.py` — where stock is kept: ShopPlace (name, note, photo = MediaAsset kind photo) + Item.place_id
+  (one place per item); match_seen() = labels read from photos -> items (matching.key / similar / all words inside;
+  sure ones pre-ticked), find() = "where is X" (words any order, translit sound match), no AI. `app/ai/shelf.py` —
+  ClaudeAI.see_items(): rack photos / video frames (or one product photo) -> labels on AI_DOC_MODEL (Haiku), item list
+  sent so the AI can name the item; 1 doc_ai unit per read. `app/web/places.py` — /app/places (owner + staff: add,
+  photos -> tick list -> Save, add by name, Not here, delete), /app/places/photo/{token}, /app/find?q= and
+  /app/find/photo. app.js cuts 6 JPEG frames from a video in the browser (input data-video-frames). Voice: "where is
+  X" / "X kahan hai" / "X எங்கே" / "X ఎక్కడ" -> /app/find (engines/voice.py kind `where`)
 - `app/web/card.py` — digital visiting card: owner /app/card (switch on, public phone, tagline, hours, Maps link; QR
   SVG/PNG, poster, share); public /card/{code} (Business.code) -> "How can we help you?" (price | order | callback |
   visit | other) -> questions -> Lead(source=card) + owner alert (strings `card_new_lead`) -> wa.me to the shop with the
@@ -388,6 +396,11 @@ only the files the task needs.
   discount, MRP, HSN". Sales bill lines unchanged. sw.js v9. Then: editable "Line total incl. GST" (ltot<i>, hidden
   ltot_was<i>, "= qty × rate" beside it): a changed total re-works the discount (pricing.line_for_total; wins over a
   changed rate); the Bill totals box adds the lines up live. sw.js v10.
+- 2026-12-15: Where things are (founder: guide the owner to where stock is kept, from shop video/photos, camera or
+  voice): places + item locations, AI tick list from photos or a video (frames cut on the phone), find by name, voice
+  (4 languages) and product photo. Migration 154ddb3c6578. Help article 17. sw.js v11. NOT TRIED LIVE: Haiku on real
+  rack photos (labels often small or turned: may need closer photos), video frame grab on cheap Android phones. Not
+  yet: live camera guidance (point the phone, it says "left rack"), WhatsApp "where is X", godown-wise stock.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

@@ -136,7 +136,7 @@ def test_bad_lines_and_gstin_give_the_form_back(web, fake_wa, db):
 def test_shop_without_gstin_gets_simple_bill_with_discount(web, fake_wa, db):
     login(web, fake_wa, OWNER)
     page = web.get("/app/bills/new").text
-    assert "Tax invoice" not in page and 'name="hsn0"' not in page and 'name="disc0"' in page
+    assert "Tax invoice" not in page and 'name="hsn0"' not in page and 'name="disc_pct0"' in page
     web.post("/app/bills/new", data={"csrf": csrf_of(page), "new_name": "Ravi", "item0": "Rice", "qty0": "2",
                                      "rate0": "60", "disc0": "10", "bill_disc": "5"})
     db.expire_all()

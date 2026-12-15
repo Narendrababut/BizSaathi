@@ -135,7 +135,8 @@ only the files the task needs.
 - `app/web/card.py` — digital visiting card: owner /app/card (switch on, public phone, tagline, hours, Maps link; QR
   SVG/PNG, poster, share); public /card/{code} (Business.code) -> "How can we help you?" (price | order | callback |
   visit | other) -> questions -> Lead(source=card) + owner alert (strings `card_new_lead`) -> wa.me to the shop with the
-  request typed. No session on the public form: signed form token + honeypot + per-IP/per-shop limits. 404 unless card_on
+  request typed (orders -> Business.card_order_phone if set, else card_phone; /card/{code}/wa/order|follow = WhatsApp
+  QR redirect, qr.png?to=order|follow). No session on the public form: signed form token + honeypot + per-IP/per-shop limits. 404 unless card_on
 - `app/support/agent.py` — support agent: help library in system prompt, tools scoped to the business, tickets,
   ratings; `app/support/help/*.md` — help library (add articles here)
 - `app/whatsapp/` — client (dry-run without token), signature check, webhook

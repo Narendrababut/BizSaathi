@@ -7,7 +7,7 @@
   <p>{{ t('card_thanks_body', shop=b.name or t('card_the_shop')) }}</p>
   {% if chat %}<p class="small">{{ t('card_faster') }}</p>
   <a class="btn block" href="{{ chat }}">💬 {{ t('card_wa_now') }}</a>{% endif %}
-  {% if b.card_phone %}<a class="btn alt block" href="tel:+{{ b.card_phone }}">📞 {{ t('card_call') }}</a>{% endif %}
+  {% if call %}<a class="btn alt block" href="tel:+{{ call }}">📞 {{ t('card_call') }}</a>{% endif %}
   {% if need == 'visit' and b.card_map_url %}<a class="btn alt block" href="{{ b.card_map_url }}" rel="noopener noreferrer">🧭 {{ t('card_directions') }}</a>{% endif %}
   {% if need == 'price' and has_prices and price_link %}<a class="btn alt block" href="{{ price_link }}">🏷 {{ t('card_price_list') }}</a>{% endif %}
   <a class="btn alt block" href="/card/{{ code }}/contact.vcf">👤 {{ t('card_save_contact') }}</a>

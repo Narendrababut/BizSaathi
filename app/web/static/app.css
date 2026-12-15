@@ -94,3 +94,30 @@ header.top .mic{font-size:20px;line-height:1;padding:6px 8px;margin-left:8px;bor
 .voice-box select{margin-bottom:4px}
 .mic-big{font-size:18px;padding:16px}
 @media (prefers-reduced-motion:reduce){.voice.on .voice-dot{animation:none}}
+/* bill entry: bill type switch, one card per line (fields wrap on phones), less-used fields folded away */
+.seg{display:flex;gap:4px;background:var(--g2);padding:4px;border-radius:12px;margin:0 0 12px}
+.seg a{flex:1;text-align:center;padding:9px 6px;border-radius:9px;text-decoration:none;font-weight:600;font-size:14px;color:var(--g)}
+.seg a.on{background:var(--g);color:#fff}
+.lns{display:flex;flex-direction:column;gap:10px;margin:6px 0 8px}
+.ln{border:1px solid var(--line);border-radius:10px;padding:10px;background:#fbfcfb}
+.ln-top{display:flex;align-items:center;gap:8px}
+.ln-no{flex:none;width:26px;height:26px;border-radius:99px;background:var(--g2);color:var(--g);font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.ln-name{font-weight:600}
+.ln-tags{margin:4px 0 0 34px;display:flex;flex-wrap:wrap;gap:4px}
+.ln-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}
+@media (min-width:520px){.ln-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (min-width:900px){.ln-more .ln-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.ln-grid label{margin:6px 0 2px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ln input,.ln select{padding:9px 10px}
+.ln input.num{text-align:right}
+.ln input.sugg{background:#fffbea;border-color:#e8d38a}
+.ln-net,.ln-sugg{margin:6px 0 0}
+.ln-net:empty,.ln-sugg:empty{display:none}
+.ln-sugg{color:var(--amb)}
+.ln-more summary{font-size:13px;color:var(--g);cursor:pointer;margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ln-match{background:#fff4d6;border-radius:8px;padding:6px 8px;margin-top:6px}
+.ln-match label{margin:0 0 4px;color:var(--amb);font-weight:600}
+details.more{border-top:1px solid var(--line);margin-top:12px;padding-top:4px}
+details.more>summary{cursor:pointer;color:var(--g);font-weight:600;padding:8px 0}
+.billform button[data-addline]{width:100%}
+.ln-grid.g3{grid-template-columns:repeat(3,minmax(0,1fr))}

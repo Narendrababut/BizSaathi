@@ -339,6 +339,16 @@ only the files the task needs.
   (confirm screen) / statement / bill (prefilled form) in en/hi/ta/te, Hindi/Tamil/Telugu names matched to Latin names
   by sound (offered, never guessed). NOT TRIED on a real phone (sandbox has no mic): test Chrome on Android on staging.
   Fixed test_week56::test_trial_nudges_once_a_day (failed when run in the week of 20 Dec: weekly summary + real clock).
+- 2026-12-15: Bill entry (founder request): Bill type switch (Sales bill | Purchase bill) on both forms and a Bill type
+  select on the upload pages (bill_type=purchase|sales decides the form; a sales pick on a supplier doc is filled as a
+  sale with a note). Lines are cards (`_lines.html`, `app/web/lines.py`): qty/rate/discount (+ "Sell at" on
+  purchases) first, code/HSN/unit/GST/MRP under "More details"; price per unit after discount shown (server + app.js
+  live). `engines/pricing.py`: net per unit, suggested selling price (last sold price / item price, raised by the
+  same proportion when cost rises; new item = cost + usual margin (median of items, default 20%), capped at MRP,
+  rupee-rounded); saved to Item.price_paise only when the owner saves with the tick on. Item.mrp_paise (optional;
+  migration 76dd11e7067e). `engines/matching.py`: same-item keys ("61 KGS" = "61kg", word order, R-22 = R22), close
+  names with equal numbers -> form asks "Same as X?" (match<i>) before saving either form; items page refuses a
+  same-key duplicate. sw.js cache v3 (cache-first static files).
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

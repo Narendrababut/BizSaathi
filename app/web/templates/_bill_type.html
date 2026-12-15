@@ -1,0 +1,5 @@
+{# Bill type switch at the top of the bill / purchase forms and upload pages. Needs: bill_type ('sales'|'purchase'). #}
+<nav class="seg" aria-label="{{ t('bill_type') }}">
+  <a href="{{ sales_href or '/app/bills/new' }}" class="{{ 'on' if bill_type == 'sales' }}"{% if bill_type == 'sales' %} aria-current="page"{% endif %}>🧾 {{ t('bt_sales') }}</a>
+  {% if v.is_owner %}<a href="{{ purchase_href or '/app/purchases/new' }}" class="{{ 'on' if bill_type == 'purchase' }}"{% if bill_type == 'purchase' %} aria-current="page"{% endif %}>📦 {{ t('bt_purchase') }}</a>{% endif %}
+</nav>

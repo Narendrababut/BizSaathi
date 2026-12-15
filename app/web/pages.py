@@ -299,11 +299,17 @@ def _bill_form(request, v, db, **kw):
     from app.models import Item
 
     contacts = db.scalars(select(Contact).where(Contact.business_id == v.business.id).order_by(Contact.name)).all()
+    from app.engines import pricing
+    from app.web import lines
+
     items = db.scalars(select(Item).where(Item.business_id == v.business.id, Item.active.is_(True))
                        .order_by(Item.name)).all()
+    taxed = gst_engine.charges_gst(v.business)
+    incl = kw.get("incl") if "incl" in kw else bool(v.business.prices_incl_gst)
+    kw["rows"] = lines.rows_view(kw.get("rows") or [], items, taxed=taxed, incl=bool(incl) and taxed)
     return render(request, "bill_new.html", v, tab="more", contacts=contacts, items=items, states=STATES,
-                  today=to_ist(kw.pop("now", None) or utcnow()).date().isoformat(),
-                  taxed=gst_engine.charges_gst(v.business), **kw)
+                  item_list=lines.item_data(items, pricing.Pricer(db, v.business)),
+                  today=to_ist(kw.pop("now", None) or utcnow()).date().isoformat(), taxed=taxed, **kw)
 
 
 @router.get("/bills/new")
@@ -315,12 +321,17 @@ def bill_new(request: Request, contact: int | None = None, v: Viewer = Depends(s
 @router.post("/bills/new")
 async def bill_create(request: Request, v: Viewer = Depends(shop_post), db: Session = Depends(get_session),
                       now: datetime = Depends(get_now), wa=Depends(get_wa_client)):
-    from app.web import billform
+    from app.engines import stock
+    from app.web import billform, lines
 
     form = await request.form()
-    p = billform.parse(form, db, v.business)
+    data, ask = lines.apply_matches(form, stock.item_names(db, v.business))
+    if ask:  # a line looks like an item the shop already has: the owner says same or new before the bill is made
+        return _bill_form(request, v, db, now=now, error=v.t("match_ask"), **_refill(form))
+    p = billform.parse(data, db, v.business)
     if p.error:
         return _bill_form(request, v, db, now=now, error=v.t(p.error), **_refill(form))
+    form = data
     contact_id, new_name = str(form.get("contact_id", "")), str(form.get("new_name", "")).strip()
     walkin = contact_id == "walkin"
     if walkin:
@@ -394,7 +405,8 @@ def _refill(form) -> dict:
 
     rows = [{k: str(form.get(f"{k}{i}", "")) for k in ("item", "hsn", "qty", "unit", "rate", "disc", "gst")}
             for i in range(MAX_LINES)]
-    rows = [{"name": r["item"], **r} for r in rows if r["item"]]
+    rows = [{"name": r["item"], **r} | ({"choice": str(form.get(f"match{i}", ""))} if f"match{i}" in form else {})
+            for i, r in enumerate(rows) if r["item"]]
     buyer = {k: str(form.get(f"b_{k}", "")) for k in ("company", "gstin", "address", "state", "email")}
     sel = str(form.get("contact_id", ""))
     return {"rows": rows, "buyer": buyer, "new_name": str(form.get("new_name", "")),
@@ -416,7 +428,7 @@ def _rupees(paise: int) -> str:
 @router.get("/bills/photo")
 def bill_photo_form(request: Request, v: Viewer = Depends(shop_viewer), ai=Depends(get_bill_ai),
                     db: Session = Depends(get_session), now: datetime = Depends(get_now)):
-    return _doc_page(request, v, db, now, ai, tab="more", action="/app/bills/photo")
+    return _doc_page(request, v, db, now, ai, tab="more", action="/app/bills/photo", bill_type="sales")
 
 
 async def read_document(upload: UploadFile | None, v: Viewer, db: Session, now: datetime, ai, back_to: str,
@@ -456,12 +468,20 @@ def _buyer_form(d) -> dict:
 
 
 @router.post("/bills/photo")
-async def bill_photo_read(request: Request, photo: UploadFile | None = File(None), v: Viewer = Depends(shop_post),
-                          db: Session = Depends(get_session), now: datetime = Depends(get_now),
-                          ai=Depends(get_bill_ai)):
-    """Read a photo/PDF/spreadsheet into the normal New bill form. Nothing is saved until the owner taps Make bill."""
+async def bill_photo_read(request: Request, photo: UploadFile | None = File(None), bill_type: str = Form(""),
+                          v: Viewer = Depends(shop_post), db: Session = Depends(get_session),
+                          now: datetime = Depends(get_now), ai=Depends(get_bill_ai)):
+    """Read a photo/PDF/spreadsheet into the normal New bill form. Nothing is saved until the owner taps Make bill.
+    Bill type: purchase = the purchase form (owner only); sales = the bill form even when the document looks like
+    a supplier's (the owner is told); none (older pages) = what the document looks like."""
+    if bill_type == "purchase":
+        if not v.is_owner:
+            raise back("/app/bills/photo", v.t("pur_owner_only", name="?"))
+        from app.web.purchases import read_purchase
+
+        return await read_purchase(request, photo, v, db, now, ai, "/app/bills/photo")
     d = await read_document(photo, v, db, now, ai, "/app/bills/photo")
-    if d.kind in ("purchase", "purchase_return"):  # a supplier's document addressed to this shop
+    if d.kind in ("purchase", "purchase_return") and bill_type != "sales":  # a supplier's document to this shop
         if not v.is_owner:
             raise back("/app/bills/photo", v.t("pur_owner_only", name=d.party or "?"))
         from app.web.purchases import purchase_form_from_draft
@@ -469,9 +489,16 @@ async def bill_photo_read(request: Request, photo: UploadFile | None = File(None
         audit(db, v, "purchase_read", f"{d.kind}: {len(d.items)} lines read", now)
         db.commit()
         return purchase_form_from_draft(request, v, now, d, db)
+    return sales_form_from_draft(request, v, db, now, d)
+
+
+def sales_form_from_draft(request: Request, v: Viewer, db: Session, now: datetime, d):
+    """The New bill form filled from a document read as a sale."""
     if d.kind == "sales_return":
         raise back("/app/bills/photo", v.t("doc_sales_return"))
     notes = [v.t("photo_read") if d.items else v.t("doc_details_only")]
+    if d.kind in ("purchase", "purchase_return"):
+        notes.append(v.t("bt_looks_purchase", name=d.party or "?"))
     if d.total_differs:
         notes.append(v.t("photo_total_diff", written=format_inr(d.written_paise), ours=format_inr(d.total_paise)))
     if d.skipped:
@@ -482,7 +509,7 @@ async def bill_photo_read(request: Request, photo: UploadFile | None = File(None
     audit(db, v, "bill_photo", f"{d.kind}: {len(rows)} lines read", now)
     db.commit()
     return _bill_form(request, v, db, selected=selected, new_name=new_name, rows=rows, paid=d.paid, notes=notes,
-                      buyer=_buyer_form(d))
+                      buyer=_buyer_form(d), now=now)
 
 
 def _match_customer(db: Session, v: Viewer, d) -> tuple[int | None, str]:

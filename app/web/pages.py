@@ -27,6 +27,7 @@ from app.engines import bills, credit, growth, leads, ocr, purchases
 from app.i18n import SUPPORTED
 from app.models import Bill, Contact, Lead, LedgerEntry, PaymentPromise, StaffUser, WebSession, utcnow
 from app.money import format_inr, parse_amount
+from app.web import lines
 from app.web.deps import Viewer, audit, back, csrf_ok, get_now, owner_viewer, render, shop_viewer
 from app.whatsapp.webhook import get_wa_client
 
@@ -434,16 +435,21 @@ def bill_photo_form(request: Request, v: Viewer = Depends(shop_viewer), ai=Depen
 
 
 async def read_document(upload: UploadFile | list[UploadFile] | None, v: Viewer, db: Session, now: datetime, ai,
-                        back_to: str, want_card: bool = False, purchase: bool = False):
+                        back_to: str, want_card: bool = False, purchase: bool = False, source: str = ""):
     """Upload(s) -> Draft, or raise back(...) with the reason. Several photos = pages of one bill. Digital files
     (Excel, CSV, Word, text PDF) are read by our own code for free; only photos/scans use the AI, one unit of the
-    plan's monthly bill-reading allowance."""
+    plan's monthly bill-reading allowance. source "video": the pictures are frames the browser took from a video or
+    the live camera (one scene: a bill or the goods themselves), read by the AI with the shop's item names."""
     uploads = [u for u in (upload if isinstance(upload, list) else [upload]) if u is not None and u.filename]
     files = [(await u.read(bill_photo.MAX_BYTES + 1), u.filename) for u in uploads[:bill_photo.MAX_PAGES]]
     content = bill_photo.prepare_pages(files) if files else None
     if content is None:
         raise back(back_to, v.t("bad_bill_photo"))
     b = v.business
+    if content.kind == "image" and not want_card:
+        content.source = "video" if source == "video" else ""
+        if content.source == "video" or not purchase:  # sales bills / goods: the AI writes the shop's own names
+            content.hints = item_names(db, b)
     d, how = bill_photo.read(content, b.name or "", b.gstin or "", b.owner_wa_id or "", ai,
                              lambda: plans.consume(db, b, "doc_ai", now)[0], plans.meter_for(db, b, now),
                              want_card=want_card, layout_for=purchases.layout_for(db, b), purchase=purchase)
@@ -455,6 +461,13 @@ async def read_document(upload: UploadFile | list[UploadFile] | None, v: Viewer,
     if d is None or d.kind == "not_a_bill" or (d.kind != "card" and not d.items and not d.party):
         raise back(back_to, v.t("photo_unreadable"))
     return d
+
+
+def item_names(db: Session, business) -> list[str]:
+    from app.models import Item
+
+    return list(db.scalars(select(Item.name).where(Item.business_id == business.id, Item.active.is_(True))
+                           .order_by(Item.name).limit(bill_photo.MAX_HINTS)))
 
 
 def _doc_page(request: Request, v: Viewer, db: Session, now: datetime, ai, **ctx):
@@ -472,7 +485,7 @@ def _buyer_form(d) -> dict:
 
 @router.post("/bills/photo")
 async def bill_photo_read(request: Request, photo: list[UploadFile] | None = File(None), bill_type: str = Form(""),
-                          v: Viewer = Depends(shop_post), db: Session = Depends(get_session),
+                          source: str = Form(""), v: Viewer = Depends(shop_post), db: Session = Depends(get_session),
                           now: datetime = Depends(get_now), ai=Depends(get_bill_ai)):
     """Read a photo/PDF/spreadsheet into the normal New bill form. Nothing is saved until the owner taps Make bill.
     Bill type: purchase = the purchase form (owner only); sales = the bill form even when the document looks like
@@ -482,8 +495,8 @@ async def bill_photo_read(request: Request, photo: list[UploadFile] | None = Fil
             raise back("/app/bills/photo", v.t("pur_owner_only", name="?"))
         from app.web.purchases import read_purchase
 
-        return await read_purchase(request, photo, v, db, now, ai, "/app/bills/photo")
-    d = await read_document(photo, v, db, now, ai, "/app/bills/photo")
+        return await read_purchase(request, photo, v, db, now, ai, "/app/bills/photo", source)
+    d = await read_document(photo, v, db, now, ai, "/app/bills/photo", source=source)
     if d.kind in ("purchase", "purchase_return") and bill_type != "sales":  # a supplier's document to this shop
         if not v.is_owner:
             raise back("/app/bills/photo", v.t("pur_owner_only", name=d.party or "?"))
@@ -492,14 +505,17 @@ async def bill_photo_read(request: Request, photo: list[UploadFile] | None = Fil
         audit(db, v, "purchase_read", f"{d.kind}: {len(d.items)} lines read", now)
         db.commit()
         return purchase_form_from_draft(request, v, now, d, db)
-    return sales_form_from_draft(request, v, db, now, d)
+    return sales_form_from_draft(request, v, db, now, d,
+                                 v.t("draft_video") if source == "video" and d.kind != "goods" else "")
 
 
-def sales_form_from_draft(request: Request, v: Viewer, db: Session, now: datetime, d):
-    """The New bill form filled from a document read as a sale."""
+def sales_form_from_draft(request: Request, v: Viewer, db: Session, now: datetime, d, first_note: str = ""):
+    """The New bill form filled from a document read as a sale (or a draft from the camera or from speech:
+    first_note then says where it came from)."""
     if d.kind == "sales_return":
         raise back("/app/bills/photo", v.t("doc_sales_return"))
-    notes = [v.t("photo_read") if d.items else v.t("doc_details_only")]
+    notes = [first_note or (v.t("draft_goods") if d.kind == "goods" else v.t("photo_read") if d.items
+                            else v.t("doc_details_only"))]
     if d.kind in ("purchase", "purchase_return"):
         notes.append(v.t("bt_looks_purchase", name=d.party or "?"))
     if d.total_differs:
@@ -507,12 +523,25 @@ def sales_form_from_draft(request: Request, v: Viewer, db: Session, now: datetim
     if d.skipped:
         notes.append(v.t("photo_skipped", n=d.skipped))
     selected, new_name = _match_customer(db, v, d)
-    rows = [{"name": i["name"], "qty": i["qty"], "rate": _rupees(i["price"]), "hsn": i["hsn"], "unit": i["unit"],
-             "disc": i["disc"], "gst": f"{i['gst_bp'] / 100:g}" if i["gst_bp"] else ""} for i in d.items]
+    rows = draft_rows(d)
+    notes += lines.draft_notes(*lines.fill_from_items(rows, _items(db, v)), v.t)
     audit(db, v, "bill_photo", f"{d.kind}: {len(rows)} lines read", now)
     db.commit()
     return _bill_form(request, v, db, selected=selected, new_name=new_name, rows=rows, paid=d.paid, notes=notes,
                       buyer=_buyer_form(d), now=now)
+
+
+def draft_rows(d) -> list[dict]:
+    """Form rows from a Draft; a line read without a price gets an empty rate (filled from the item list)."""
+    return [{"name": i["name"], "qty": i["qty"], "rate": _rupees(i["price"]) if i["price"] else "", "hsn": i["hsn"],
+             "unit": i["unit"], "disc": i["disc"], "gst": f"{i['gst_bp'] / 100:g}" if i["gst_bp"] else "",
+             "code": i.get("code", ""), "vname": i.get("vname", "")} for i in d.items]
+
+
+def _items(db: Session, v: Viewer) -> list:
+    from app.models import Item
+
+    return list(db.scalars(select(Item).where(Item.business_id == v.business.id, Item.active.is_(True))))
 
 
 def _match_customer(db: Session, v: Viewer, d) -> tuple[int | None, str]:

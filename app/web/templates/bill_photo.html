@@ -5,6 +5,7 @@
   <p class="mut small">{{ t(help_key or 'photo_bill_help') }}</p>
   <form method="post" action="{{ action }}" enctype="multipart/form-data">
     <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="source" value="" data-source>
     {% if bill_type %}<label for="bill_type">{{ t('bill_type') }}</label>
     <select id="bill_type" name="bill_type"><option value="sales" {{ 'selected' if bill_type == 'sales' }}>🧾 {{ t('bt_sales') }}</option>
       {% if v.is_owner %}<option value="purchase" {{ 'selected' if bill_type == 'purchase' }}>📦 {{ t('bt_purchase') }}</option>{% endif %}</select>
@@ -13,9 +14,22 @@
     <input id="photo" name="photo" type="file" accept="{{ accept }}" required multiple data-shrink data-pages="{{ t('doc_pages_n', n='{n}') }}" data-pages-clear="{{ t('doc_pages_clear') }}"{% if ai_on or ocr_on %} data-camera="{{ t('take_photo') }}"{% endif %}>
     <p class="small" data-pages-count hidden></p>
     <p class="mut small">{{ t('doc_types') }} {{ t('doc_pages_help') }}</p>
+    {% if ai_on and bill_type %}<div data-camera-tools data-for="photo" data-no-camera="{{ t('live_no_camera') }}" data-no-video="{{ t('video_unreadable') }}" data-frames="{{ t('video_frames', n='{n}') }}" data-count="{{ t('live_count', n='{n}') }}" hidden>
+      <div class="row2"><button type="button" class="alt" data-live-open>{{ t('live_btn') }}</button><button type="button" class="alt" data-video-pick>{{ t('video_btn') }}</button></div>
+      <input type="file" accept="video/*" capture="environment" data-video-file hidden aria-label="{{ t('video_btn') }}">
+      <div class="live card" data-live-box hidden>
+        <p class="small">{{ t('live_help') }}</p>
+        <video playsinline muted autoplay data-live-video></video>
+        <p class="small" data-live-count role="status" aria-live="polite"></p>
+        <div class="row2"><button type="button" data-live-capture>📸 {{ t('live_capture') }}</button><button type="button" data-live-read>{{ t('live_read') }}</button></div>
+        <button type="button" class="link" data-live-close>{{ t('live_close') }}</button>
+      </div>
+      <p class="mut small">{{ t('video_help') }}</p>
+    </div>{% endif %}
     <button class="block">{{ t('photo_read_btn') }}</button>
   </form>
   <p class="small">✅ {{ t('doc_free_help') }}</p>
+  {% if ai_on and bill_type %}<p class="small"><a href="/app/voice" data-voice-start>🎤</a> {{ t('voice_bill_help') }}</p>{% endif %}
   {% if ocr_on %}<p class="small">🧾 {{ t('doc_photo_free') }}</p>{% endif %}
   {% if ai_on %}<p class="small">📷 {{ t('doc_ai_left', left=ai_left, limit=ai_limit) }}</p>
   {% else %}<p class="small mut">📷 {{ t('doc_ai_off') }}</p>{% endif %}

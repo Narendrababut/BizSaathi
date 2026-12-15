@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>📍 {{ t('places_title') }}</h2>
+  {% include "_find_box.html" %}
+</div>
+{% if seen %}<p class="small">{{ t('find_seen', labels=', '.join(seen)) }}</p>{% endif %}
+{% if error %}<p class="card">{{ error }}</p>{% endif %}
+{% for f in found %}
+<div class="card">
+  <h2>{{ f.item.name }}</h2>
+  {% if f.place %}
+  <p><a href="/app/places/{{ f.place.id }}"><b>📍 {{ f.place.name }}</b></a></p>
+  {% if f.place.note %}<p>{{ f.place.note }}</p>{% endif %}
+  {% if photos.get(f.place.id) %}<div class="preview"><img src="{{ photos[f.place.id] }}" alt="{{ f.place.name }}" loading="lazy"></div>{% endif %}
+  {% else %}<p class="mut">{{ t('find_not_placed') }} · <a href="/app/places">{{ t('find_set_place') }}</a></p>{% endif %}
+</div>
+{% endfor %}
+<p class="small"><a href="/app/places">← {{ t('places_list') }}</a></p>
+{% endblock %}

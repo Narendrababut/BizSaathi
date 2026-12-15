@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <p class="small"><a href="/app/places">← {{ t('places_title') }}</a></p>
+  <h2>📍 {{ p.name }}</h2>
+  {% if p.note %}<p>{{ p.note }}</p>{% endif %}
+  {% if photo %}<div class="preview"><img src="{{ photo }}" alt="{{ p.name }}"></div>{% endif %}
+</div>
+<div class="card">
+  <h2>{{ t('place_items_here') }}</h2>
+  <ul class="list">
+  {% for it in items %}<li class="row"><span><b>{{ it.name }}</b></span>
+    <form method="post" action="/app/places/{{ p.id }}/off"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="item_id" value="{{ it.id }}"><button class="alt small">{{ t('place_off') }}</button></form></li>
+  {% else %}<li class="mut">{{ t('place_empty') }}</li>{% endfor %}
+  </ul>
+  <form method="post" action="/app/places/{{ p.id }}/items">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="aname">{{ t('place_add_item') }}</label>
+    <input id="aname" name="name" list="pitems" maxlength="80" required>
+    <datalist id="pitems">{% for n in names %}<option value="{{ n }}">{% endfor %}</datalist>
+    <button class="block">{{ t('place_add_btn') }}</button>
+  </form>
+</div>
+{% if ai_on %}
+<form method="post" action="/app/places/{{ p.id }}/read" enctype="multipart/form-data" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>📷 {{ t('place_read_again') }}</h2>
+  <input id="rphoto" name="photo" type="file" accept="image/jpeg,image/png,image/webp,video/*" multiple required data-shrink data-video-frames="{{ t('place_video_frames') }}" data-pages="{{ t('doc_pages_n', n='{n}') }}" data-pages-clear="{{ t('doc_pages_clear') }}" data-camera="{{ t('take_photo') }}" data-video="{{ t('take_video') }}" aria-label="{{ t('place_media') }}">
+  <p class="small" data-pages-count hidden></p>
+  <p class="mut small">{{ t('place_media_help') }} {{ t('place_ai_left', left=ai_left) }}</p>
+  <button class="block">{{ t('place_read_btn') }}</button>
+</form>
+{% endif %}
+<form method="post" action="/app/places/{{ p.id }}/remove" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button class="bad block" data-confirm="{{ t('place_delete_q') }}">{{ t('place_delete') }}</button>
+</form>
+{% endblock %}

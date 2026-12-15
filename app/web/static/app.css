@@ -144,3 +144,4 @@ details.more>summary{cursor:pointer;color:var(--g);font-weight:600;padding:8px 0
 .ln-tot label{grid-column:1/-1;font-weight:700;color:var(--g)}
 .ln-tot input{font-size:18px;font-weight:700}
 .ln-tot span{color:var(--g);font-weight:700;align-self:center}
+.thumb{width:56px;height:56px;object-fit:cover;border-radius:8px;vertical-align:middle}

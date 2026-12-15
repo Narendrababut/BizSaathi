@@ -105,6 +105,22 @@ def bill_parts(t: str) -> tuple[str, list[str]] | None:
     return ("order" if first in ("order", "ऑर्डर", "आर्डर", "ஆர்டர்", "ఆర్డర్") else "bill"), words[1:]
 
 
+# "purchase from Sharma Traders cement 10 bags 380" / "शर्मा से 10 बैग सीमेंट खरीदा": a supplier bill to draft
+_PURCHASE = re.compile(
+    r"(?:^|\s)(?:purchase[ds]?|bought|buy from|kharid[aeiī]?|kharida|maal aaya|khareed[aei]?|खरीद[ाीे]?|ख़रीद[ाीे]?|"
+    r"माल आया|வாங்கினேன்|வாங்கினோம்|வாங்கியது|கொள்முதல்|కొన్నాను|కొన్నాం|కొనుగోలు)(?=\s|$)", re.IGNORECASE)
+
+
+def purchase_said(t: str) -> bool:
+    """A purchase (from a supplier) with something bought: a purchase word and at least one more word."""
+    return bool(_PURCHASE.search(t)) and len(t.split()) >= 3
+
+
+def goods_said(t: str) -> bool:
+    """Might be a bill the parser couldn't read ("Ramesh ko 2 cement bag diye"): worth an AI draft."""
+    return any(ch.isdigit() for ch in t) and len(t.split()) >= 3
+
+
 def _strip(t: str, words: tuple[str, ...], end: bool = False) -> str:
     """Drop one of `words` (whole words, longest first) from the start (or end) of t."""
     low = t.lower()

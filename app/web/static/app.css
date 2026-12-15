@@ -62,6 +62,7 @@ p.warn{color:var(--amb);font-weight:600}
 .scroll{overflow-x:auto}
 [hidden]{display:none!important}
 .camera{margin:6px 0}
+.live{margin:8px 0}.live video{width:100%;max-height:60vh;background:#000;border-radius:8px}.live .row2{margin-top:6px}
 .toast{position:fixed;left:12px;right:12px;bottom:84px;z-index:9;background:var(--ink);color:#fff;padding:10px 14px;border-radius:10px;text-align:center}
 @media (display-mode:standalone){header.top{padding-top:calc(12px + env(safe-area-inset-top))}nav.tabs{padding-bottom:env(safe-area-inset-bottom)}}
 .contact .actions{margin:0}

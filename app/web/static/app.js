@@ -55,6 +55,93 @@
     });
   });
 
+  // ---- Video and live camera -> still pictures (frames) put into the photo field as the pages of one bill.
+  // Only pictures are uploaded (a video is far too big for slow 4G); the server is told they came from one video.
+  var FRAMES = 6, FRAME_SIDE = 1600;
+  function frameFile(source, w, h, n) {
+    var scale = Math.min(1, FRAME_SIDE / Math.max(w, h));
+    var c = document.createElement("canvas");
+    c.width = Math.round(w * scale); c.height = Math.round(h * scale);
+    c.getContext("2d").drawImage(source, 0, 0, c.width, c.height);
+    return new Promise(function (ok) { c.toBlob(ok, "image/jpeg", 0.82); }).then(function (blob) {
+      if (!blob) { throw new Error("no frame"); }
+      return new File([blob], "frame-" + n + ".jpg", { type: "image/jpeg" });
+    });
+  }
+  function videoFrames(file) {
+    return new Promise(function (ok, fail) {
+      var url = URL.createObjectURL(file), vid = document.createElement("video"), out = [], i = 0, times = [];
+      var done = function (err) { URL.revokeObjectURL(url); if (err) { fail(err); } else { ok(out); } };
+      vid.muted = true; vid.playsInline = true; vid.preload = "auto";
+      vid.onerror = function () { done(new Error("video")); };
+      vid.onloadedmetadata = function () {
+        var d = vid.duration;
+        if (!isFinite(d) || d <= 0 || !vid.videoWidth) { done(new Error("video")); return; }
+        for (var k = 0; k < FRAMES; k++) { times.push(d * (k + 0.5) / FRAMES); }
+        vid.currentTime = times[0];
+      };
+      vid.onseeked = function () {
+        frameFile(vid, vid.videoWidth, vid.videoHeight, i + 1).then(function (f) {
+          out.push(f); i += 1;
+          if (i < times.length) { vid.currentTime = times[i]; } else { done(); }
+        }).catch(done);
+      };
+      vid.src = url;
+    });
+  }
+  document.querySelectorAll("[data-camera-tools]").forEach(function (box) {
+    var form = box.closest("form"), input = document.getElementById(box.getAttribute("data-for"));
+    var source = form ? form.querySelector("[data-source]") : null;
+    if (!form || !input || !window.HTMLCanvasElement) { return; }
+    box.hidden = false;
+    var say = function (key, n) { toast((box.getAttribute("data-" + key) || "").replace("{n}", n)); };
+    var vfile = box.querySelector("[data-video-file]");
+    box.querySelector("[data-video-pick]").addEventListener("click", function () { vfile.click(); });
+    vfile.addEventListener("change", function () {
+      var f = vfile.files && vfile.files[0];
+      if (!f) { return; }
+      var buttons = form.querySelectorAll("button");
+      buttons.forEach(function (x) { x.disabled = true; });
+      videoFrames(f).then(function (frames) {
+        if (source) { source.value = "video"; }
+        input.bsAddPages(frames, true);
+        say("frames", frames.length);
+      }).catch(function () { say("no-video"); }).finally(function () {
+        buttons.forEach(function (x) { x.disabled = false; }); vfile.value = "";
+      });
+    });
+    var live = box.querySelector("[data-live-box]"), vid = box.querySelector("[data-live-video]");
+    var count = box.querySelector("[data-live-count]"), stream = null, shots = 0;
+    var stop = function () {
+      if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); }
+      stream = null; vid.srcObject = null; live.hidden = true;
+    };
+    var shoot = function () {
+      if (!stream || !vid.videoWidth || shots >= FRAMES) { return Promise.resolve(); }
+      return frameFile(vid, vid.videoWidth, vid.videoHeight, shots + 1).then(function (f) {
+        shots += 1;
+        if (source) { source.value = "video"; }
+        input.bsAddPages([f], shots === 1);
+        count.textContent = (box.getAttribute("data-count") || "{n}").replace("{n}", shots);
+      });
+    };
+    box.querySelector("[data-live-open]").addEventListener("click", function () {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { say("no-camera"); return; }
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false })
+        .then(function (s) { stream = s; shots = 0; count.textContent = ""; vid.srcObject = s; live.hidden = false; })
+        .catch(function () { say("no-camera"); });
+    });
+    box.querySelector("[data-live-capture]").addEventListener("click", function () { shoot(); });
+    box.querySelector("[data-live-read]").addEventListener("click", function () {
+      (shots ? Promise.resolve() : shoot()).then(function () { return input.bsBusy; }).then(function () {
+        stop();
+        if (input.files && input.files.length) { input.required = false; form.submit(); }
+      });
+    });
+    box.querySelector("[data-live-close]").addEventListener("click", stop);
+    window.addEventListener("pagehide", stop);
+  });
+
   // ---- Shrink big photos before upload: cheap phones take 8-12 MB photos, slow 4G uploads them ----
   var SHRINK_OVER = 1.5 * 1024 * 1024, MAX_SIDE = 2000;
   function shrink(file) {
@@ -93,12 +180,17 @@
       clear.addEventListener("click", function () { kept = []; setFiles(input, []); input.value = ""; show(); });
       count.appendChild(clear);
     }
+    // video frames / live camera shots (below): replace = start a new set of pages
+    input.bsAddPages = function (files, replace) {
+      if (replace) { kept = []; }
+      if (setFiles(input, files)) { input.dispatchEvent(new Event("change")); }
+    };
     input.addEventListener("change", function () {
       var picked = Array.prototype.slice.call(input.files || []);
       if (!picked.length) { if (kept.length) { setFiles(input, kept); } return; }  // camera cancelled: keep pages
       var buttons = input.form ? input.form.querySelectorAll("button") : [];
       buttons.forEach(function (x) { x.disabled = true; });
-      Promise.all(picked.map(shrink)).then(function (small) {
+      input.bsBusy = Promise.all(picked.map(shrink)).then(function (small) {
         var pages = input.hasAttribute("data-pages") && small.every(isImage) && kept.every(isImage)
           ? kept.concat(small).slice(0, MAX_PAGES) : small;
         if (pages.length !== picked.length || pages.some(function (f, i) { return f !== picked[i]; })) {

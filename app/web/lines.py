@@ -245,3 +245,36 @@ def apply_matches(form, existing: list[str], max_lines: int = 30) -> tuple[dict,
         data[f"item{i}"], need = decided(form, i, name, existing)
         ask = ask or need
     return data, ask
+
+
+def fill_from_items(rows: list[dict], items, purchase: bool = False) -> tuple[int, int]:
+    """Lines drafted from the camera or from speech often come without a rate: take the item list's sale price
+    (purchase: its purchase rate), and its HSN / unit / GST when the line has none. Only lines without a rate are
+    touched (a rate read from a document stays as read), and names are never changed here: a close name is still
+    asked about on the form ("Same as X?"). Rows change in place; nothing is saved: the owner checks every price.
+    -> (lines whose rate came from the item list, lines still without a rate)."""
+    by_name = {i.name.lower(): i for i in items}
+    names = [i.name for i in items]
+    filled = missing = 0
+    for r in rows:
+        name = str(r.get("name") or "").strip()
+        if not name or str(r.get("rate") or "").strip():
+            continue
+        it = by_name.get(name.lower())
+        if it is None and (m := matching.similar(name, names)) is not None and m.same:
+            it = by_name.get(m.name.lower())
+        price = (it.purchase_paise if purchase else it.price_paise) if it is not None else None
+        if not price:
+            missing += 1
+            continue
+        r["rate"] = _rupees(price)
+        filled += 1
+        for key, value in (("hsn", it.hsn), ("unit", it.unit), ("gst", f"{it.gst_bp / 100:g}" if it.gst_bp else "")):
+            if value and not str(r.get(key) or "").strip():
+                r[key] = value
+    return filled, missing
+
+
+def draft_notes(filled: int, missing: int, t) -> list[str]:
+    return ([t("draft_rates_filled", n=filled)] if filled else []) + (
+        [t("draft_rates_missing", n=missing)] if missing else [])

@@ -1,7 +1,7 @@
 """item category and brand
 
 Revision ID: 297de8a46f3e
-Revises: 342070361e29
+Revises: 6b9da2d04152
 Create Date: 2026-12-15 18:51:04.838850
 """
 
@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = '297de8a46f3e'
-down_revision = '342070361e29'
+down_revision = '6b9da2d04152'
 branch_labels = None
 depends_on = None
 

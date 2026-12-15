@@ -29,7 +29,7 @@ class SecurityHeaders(BaseHTTPMiddleware):
             resp.headers["X-Frame-Options"] = "DENY"
             resp.headers["X-Content-Type-Options"] = "nosniff"
             resp.headers["Referrer-Policy"] = "same-origin"
-            resp.headers["Permissions-Policy"] = "camera=(), microphone=(self), geolocation=()"
+            resp.headers["Permissions-Policy"] = "camera=(self), microphone=(self), geolocation=()"
             if request.url.path.startswith(("/app", "/admin")):
                 resp.headers["Cache-Control"] = "no-store"  # shop data never stays in browser caches
         return resp

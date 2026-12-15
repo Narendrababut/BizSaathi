@@ -274,7 +274,27 @@
     function field(ln, f) { return ln.querySelector("[data-f=" + f + "]"); }
     function val(ln, f) { var x = field(ln, f); return x ? x.value.trim() : ""; }
 
-    function update(ln, picked) {
+    var intra = box.getAttribute("data-intra") === "1", totBox = form.querySelector("[data-totals]");
+    function totals() {
+      if (!totBox) { return; }
+      var sum = [0, 0, 0, 0], any = false;
+      box.querySelectorAll("[data-ln]").forEach(function (ln) {
+        if (!ln.dataset.calc) { return; }
+        any = true;
+        ln.dataset.calc.split(",").forEach(function (v, i) { sum[i] += parseInt(v, 10); });
+      });
+      totBox.hidden = !any;
+      var vals = { taxable: sum[0], cgst: sum[1], sgst: sum[2], igst: sum[3], total: sum[0] + sum[1] + sum[2] + sum[3] };
+      Object.keys(vals).forEach(function (k) {
+        var cell = totBox.querySelector("[data-tot=" + k + "]");
+        if (cell) { cell.textContent = inr(vals[k]); }
+        var row = totBox.querySelector("[data-row=" + k + "]");
+        if (row) { row.hidden = !vals[k]; }
+      });
+      var note = totBox.querySelector("[data-totnote]");
+      if (note) { note.hidden = true; }  // the printed-total check is the server's, shown again after Save
+    }
+    function update(ln, picked, init) {
       var name = ln.querySelector(".ln-name").value.trim(), it = items[name.toLowerCase()];
       if (it && picked) {  // fill what the owner left empty from the item list
         [["hsn", "hsn"], ["unit", "unit"], ["gst", "gst"], ["mrp", "mrp"]].forEach(function (p) {
@@ -295,7 +315,11 @@
       var qty = parseFloat(val(ln, "qty") || "1"), price = toPaise(val(ln, "rate"));
       var g = parseFloat(val(ln, "gst") || "0") || 0, d = val(ln, "disc").replace(/[₹,\s]/g, "");
       if (!taxed) { g = 0; }
-      if (!price || !(qty > 0)) { if (out) { out.textContent = ""; } return; }
+      if (!price || !(qty > 0)) {
+        if (out) { out.textContent = ""; }
+        var c0 = ln.querySelector("[data-calc]"); if (c0) { c0.textContent = ""; }
+        delete ln.dataset.calc; totals(); return;
+      }
       var gross = qty * price, off = 0;
       if (/%$/.test(d)) { off = gross * (parseFloat(d) || 0) / 100; } else if (d) { off = toPaise(d) || 0; }
       var each = Math.max(gross - Math.min(off, gross), 0) / qty, net, withTax;
@@ -304,6 +328,25 @@
       if (out) {
         out.textContent = tpl("data-tnet", "net", inr(net)) + (taxed && g ? " · " + tpl("data-tnettax", "net", inr(withTax)) : "");
       }
+      // the line's discount, taxable value, GST and total (as engines/gst.py works them out), then the bill totals
+      var grossP = Math.round(gross), offP = Math.min(Math.round(off), grossP), after = grossP - offP;
+      var taxable = after, cg = 0, sg = 0, ig = 0;
+      if (!purchase && inclBox && inclBox.checked && g) {
+        taxable = Math.round(after * 100 / (100 + g));
+        if (intra) { cg = Math.floor((after - taxable) / 2); sg = after - taxable - cg; } else { ig = after - taxable; }
+      } else if (g && intra) { cg = sg = Math.round(taxable * g / 200); } else if (g) { ig = Math.round(taxable * g / 100); }
+      ln.dataset.calc = [taxable, cg, sg, ig].join(",");
+      var calc = ln.querySelector("[data-calc]");
+      if (calc) {
+        var bits = [];
+        if (offP && grossP) { bits.push(tpl("data-tdisc", "amt", inr(offP)).replace("{pct}", String(Math.round(offP * 10000 / grossP) / 100))); }
+        bits.push(tpl("data-ttaxable", "amt", inr(taxable)));
+        if (ig) { bits.push("IGST " + inr(ig)); } else if (cg || sg) { bits.push("CGST " + inr(cg), "SGST " + inr(sg)); }
+        bits.push(tpl("data-ttotal", "amt", inr(taxable + cg + sg + ig)));
+        calc.textContent = bits.join(" · ");
+      }
+      totals();
+      if (init) { return; }
       var sell = field(ln, "sell");
       if (!purchase || !sell || sell.dataset.touched || form.querySelector("#kind").value === "return") { return; }
       var cost = itc ? net : withTax, s = null, note = "";
@@ -334,6 +377,7 @@
     });
     if (inclBox) { inclBox.addEventListener("change", function () { box.querySelectorAll("[data-ln]").forEach(function (ln) { update(ln, false); }); }); }
     if (marginIn) { marginIn.addEventListener("input", function () { box.querySelectorAll("[data-ln]").forEach(function (ln) { update(ln, false); }); }); }
+    box.querySelectorAll("[data-ln]").forEach(function (ln) { update(ln, false, true); });
     var add = form.querySelector("[data-addline]");
     if (add) {
       add.hidden = !box.querySelector("[data-ln][hidden]");

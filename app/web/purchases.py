@@ -50,8 +50,13 @@ def _form(request: Request, v: Viewer, now: datetime, db: Session, **kw):
     margin_bp = _margin_bp(kw.get("margin", "")) if kw.get("margin") else None
     margin_bp = pricer.margin_bp if margin_bp is None else margin_bp
     kw["margin"] = f"{margin_bp / 100:g}"
+    g, mine = gst.clean_gstin(kw.get("s_gstin") or "") or "", purchases.own_state(v.business)
+    intra = not g or not mine or g[:2] == mine
     kw["rows"] = lines.rows_view(kw.get("rows") or [], items, taxed=True,
-                                 pricer=pricer if kw.get("kind") != "return" else None, margin_bp=margin_bp, t=v.t)
+                                 pricer=pricer if kw.get("kind") != "return" else None, margin_bp=margin_bp, t=v.t,
+                                 intra=intra)
+    kw["totals"] = lines.bill_totals(kw["rows"], intra=intra, written=kw.get("written") or "")
+    kw["intra"] = intra
     return render(request, "purchase_new.html", v, tab="more", books_on=books.is_on(v.business), taxed=True,
                   item_list=lines.item_data(items, pricer), itc=itc, sell_incl=pricer.incl,
                   gst_shop=gst.charges_gst(v.business), **kw)

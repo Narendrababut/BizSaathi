@@ -394,6 +394,51 @@ def _from_anchors(lines: list[str]) -> list[dict]:
     return []
 
 
+# ---------------- learned layout vs the general readers ----------------
+
+def _line_total(it: dict) -> Decimal | None:
+    """qty x rate - discount + GST of one read line, as printed (None when a number doesn't read)."""
+    qty, rate = _num(it.get("qty") or "1"), _num(it.get("rate") or "")
+    if qty is None or rate is None:
+        return None
+    gross = qty * rate
+    d = str(it.get("discount") or "").strip()
+    off = (gross * (_num(d) or 0) / 100) if d.endswith("%") else (_num(d) or Decimal(0)) if d else Decimal(0)
+    rate_pct = _num(it.get("gst_rate") or "") or Decimal(0)
+    return (gross - off) * (100 + rate_pct) / 100
+
+
+def _adds_up(items: list[dict], written: str) -> bool:
+    """The lines come to the printed total (within Rs 2 for rounding)."""
+    total = _num(written) if written else None
+    if not items or total is None:
+        return False
+    parts = [_line_total(i) for i in items]
+    return None not in parts and abs(sum(parts) - total) <= 2
+
+
+FILL = ("hsn", "discount", "gst_rate", "unit", "code")
+
+
+def _pick(learned: list[dict], general: list[dict], written: str) -> list[dict]:
+    """A layout learned from one document can miss what that document didn't have (no discount on it, an HSN
+    printed over two rows) or misplace a column. The general reader's lines win when only they add up to the
+    printed total; when both read the same quantities and rates, the learned lines take what they left empty."""
+    if not learned:
+        return general
+    if not general:
+        return learned
+    if _adds_up(general, written) and not _adds_up(learned, written):
+        return general
+    same = len(learned) == len(general) and all(
+        _num(a.get("qty")) == _num(b.get("qty")) and _num(a.get("rate")) == _num(b.get("rate"))
+        for a, b in zip(learned, general, strict=True))
+    if same:
+        learned = [a | {k: b[k] for k in FILL if not str(a.get(k) or "").strip() and b.get(k)}
+                   for a, b in zip(learned, general, strict=True)]
+    return learned
+
+
 # ---------------- who is buying, document number, date, total ----------------
 
 def _total(text: str) -> str:
@@ -505,11 +550,12 @@ def read(text: str, kind: str = "text", own_gstin: str = "", own_phone: str = ""
         if ours else ""
     items: list[dict] = []
     learned = False
+    general = _from_table(rows, kind == "csv") or (_from_blocks(text) if kind != "csv" else []) or _from_lines(rows)
     if ours and layout_for is not None and kind != "csv":
         items = doc_layout.apply(text, layout_for(seller, _seller_name(text)))
-        learned = bool(items)
-    items = items or _from_table(rows, kind == "csv") or (_from_blocks(text) if kind != "csv" else []) or \
-        _from_lines(rows)
+        items = _pick(items, general, _total(text))
+        learned = bool(items) and items is not general
+    items = items or general
     head = " ".join(ln.strip() for ln in text.splitlines()[:6]).lower()
     credit_note = "credit note" in head
     if ours and (items or seller):

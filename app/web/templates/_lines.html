@@ -2,7 +2,7 @@
    Needs: rows (lines.rows_view), purchase (bool), taxed (bool), item_list (lines.item_data). #}
 <datalist id="itemlist">{% for it in item_list %}<option value="{{ it.name }}" data-hsn="{{ it.hsn }}" data-unit="{{ it.unit }}" data-gst="{{ it.gst }}" data-price="{{ it.price }}" data-mrp="{{ it.mrp }}" data-cost="{{ it.cost }}">{% endfor %}</datalist>
 {% set shown = [[3, rows|length + 2]|max, 30]|min %}
-<div class="lns" data-lines data-tnet="{{ t('ln_net', net='{net}') }}" data-tnettax="{{ t('ln_net_tax', net='{net}') }}" data-tmarkup="{{ t('sugg_markup', pct='{pct}') }}" data-tlast="{{ t('sugg_item', price='{price}') }}" data-tmargin="{{ t('sugg_margin', price='{price}') }}" data-tcap="{{ t('sugg_capped') }}">
+<div class="lns" data-lines data-tnet="{{ t('ln_net', net='{net}') }}" data-tnettax="{{ t('ln_net_tax', net='{net}') }}" data-tmarkup="{{ t('sugg_markup', pct='{pct}') }}" data-tlast="{{ t('sugg_item', price='{price}') }}" data-tmargin="{{ t('sugg_margin', price='{price}') }}" data-tcap="{{ t('sugg_capped') }}" data-tdisc="{{ t('ln_disc', amt='{amt}', pct='{pct}') }}" data-ttaxable="{{ t('ln_taxable', amt='{amt}') }}" data-ttotal="{{ t('ln_total', amt='{amt}') }}" data-intra="{{ '1' if intra else '' }}">
 {% for i in range(30) %}{% set r = rows[i] if i < rows|length else {} %}
 <div class="ln" data-ln{% if i >= shown %} hidden{% endif %}>
   <div class="ln-top">
@@ -21,7 +21,8 @@
     <div><label for="f-disc{{ i }}">{{ t('discount') }}</label><input id="f-disc{{ i }}" class="num" name="disc{{ i }}" placeholder="10% / 50" value="{{ r.disc or '' }}" data-f="disc"></div>
     {% if purchase and kind != 'return' %}<div class="ln-sell"><label for="f-sell{{ i }}">{{ t('ln_sell_incl') if sell_incl else t('ln_sell') }}</label><input id="f-sell{{ i }}" class="num{{ ' sugg' if r.sell_src }}" name="sell{{ i }}" inputmode="decimal" value="{{ r.sell or '' }}" data-f="sell"></div>{% endif %}
   </div>
-  <p class="ln-net small mut" data-net>{% if r.net %}{{ t('ln_net', net=r.net) }}{% if r.net_tax %} · {{ t('ln_net_tax', net=r.net_tax) }}{% endif %}{% endif %}</p>
+  <p class="ln-net small" data-net>{% if r.net %}{{ t('ln_net', net=r.net) }}{% if r.net_tax %} · {{ t('ln_net_tax', net=r.net_tax) }}{% endif %}{% endif %}</p>
+  <p class="ln-calc small mut" data-calc>{{ r.calc or '' }}</p>
   {% if purchase and kind != 'return' %}<p class="ln-sugg small mut" data-sugg>{{ r.sell_note or '' }}</p>{% endif %}
   <details class="ln-more">
     <summary>{{ t('ln_more') }}<span class="mut" data-more> {{ r.more or '' }}</span></summary>
@@ -37,3 +38,14 @@
 {% endfor %}
 </div>
 <button type="button" class="alt" data-addline hidden>{{ t('add_line') }}</button>
+<div class="totals small" data-totals{% if not totals %} hidden{% endif %}>
+  <b>{{ t('bill_totals') }}</b>
+  <table>
+    <tr><td>{{ t('pur_taxable') }}</td><td class="num" data-tot="taxable">{{ totals.taxable if totals }}</td></tr>
+    <tr data-row="cgst"{% if not (totals and totals.cgst) %} hidden{% endif %}><td>CGST</td><td class="num" data-tot="cgst">{{ totals.cgst if totals }}</td></tr>
+    <tr data-row="sgst"{% if not (totals and totals.sgst) %} hidden{% endif %}><td>SGST</td><td class="num" data-tot="sgst">{{ totals.sgst if totals }}</td></tr>
+    <tr data-row="igst"{% if not (totals and totals.igst) %} hidden{% endif %}><td>IGST</td><td class="num" data-tot="igst">{{ totals.igst if totals }}</td></tr>
+    <tr><th>{{ t('pur_total') }}</th><th class="num" data-tot="total">{{ totals.total if totals }}</th></tr>
+  </table>
+  {% if totals and totals.written %}<p class="{{ 'mut' if totals.match else 'warn' }}" data-totnote>{{ t('bill_totals_match') if totals.match else t('bill_totals_diff', written=totals.written) }}</p>{% endif %}
+</div>

@@ -349,6 +349,12 @@ only the files the task needs.
   migration 76dd11e7067e). `engines/matching.py`: same-item keys ("61 KGS" = "61kg", word order, R-22 = R22), close
   names with equal numbers -> form asks "Same as X?" (match<i>) before saving either form; items page refuses a
   same-key duplicate. sw.js cache v3 (cache-first static files).
+- 2026-12-15: Supplier bill with 4 discount columns + HSN over two rows read wrong (founder): a layout learned
+  from the same supplier's credit note (no discount, HSN not found) won over the general reader. doc_reader._pick:
+  general lines win when only they add up to the printed total; else learned lines take empty hsn/discount/gst/
+  unit/code from the general ones when qty+rate agree. Lines show per unit before/after GST, discount (₹ and %),
+  taxable, CGST/SGST or IGST, line total; "Bill totals" box vs printed total (lines.bill_totals; app.js live).
+  Test doc sd.text_invoice_4disc (HEAD_WIDE headings). sw.js cache v4.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

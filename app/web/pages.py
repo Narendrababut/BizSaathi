@@ -306,7 +306,9 @@ def _bill_form(request, v, db, **kw):
                        .order_by(Item.name)).all()
     taxed = gst_engine.charges_gst(v.business)
     incl = kw.get("incl") if "incl" in kw else bool(v.business.prices_incl_gst)
-    kw["rows"] = lines.rows_view(kw.get("rows") or [], items, taxed=taxed, incl=bool(incl) and taxed)
+    kw["rows"] = lines.rows_view(kw.get("rows") or [], items, taxed=taxed, incl=bool(incl) and taxed, t=v.t)
+    kw["totals"] = lines.bill_totals(kw["rows"], taxed=taxed, incl=bool(incl) and taxed)
+    kw["intra"] = True
     return render(request, "bill_new.html", v, tab="more", contacts=contacts, items=items, states=STATES,
                   item_list=lines.item_data(items, pricing.Pricer(db, v.business)),
                   today=to_ist(kw.pop("now", None) or utcnow()).date().isoformat(), taxed=taxed, **kw)

@@ -191,3 +191,54 @@ def odd_invoice(doc_no: str = "NL/26/0101", date: str = "01-12-2026", items=None
     tail = ["", _row([(4, "l", "Net Amount Payable"), (106, "r", _money(total))]), "",
             "E & O E. Goods once sold will not be taken back."]
     return "\n".join(head + rows + tail), total
+
+
+# ---------------- an invoice with all four discount columns, HSN and sales order wrapped over two rows ----------------
+# Each item: Sr + code + HSN (first 7 digits) + qty + weight + basic rate + Discount1-4 / Total rates on row 1;
+# sales order seq, last HSN digit, No of Pkg, taxable value and total on row 2; description, units and the
+# discount / GST amounts on row 3.
+
+ITEMS_4DISC = [  # code, name, hsn, qty, weight, rate paise, discount4 %, discount paise, gst % half
+    ("39121041SD00167", "VlStb 85-280V 4kVA AL-TD (AT)", "90328910", 25, "322.50", 530800, "18.05%", 2395000),
+    ("39121041SD00155", "VlStb 130-280V 4kVA AL-TD (SI)", "90328910", 10, "80.00", 345480, "33.43%", 1154800),
+    ("39121041SD00130", "Servo Stab 2kVA Wall Mount", "85044040", 10, "27.80", 163600, "9.54%", 156000),
+]
+
+
+HEAD_WIDE = [  # the same headings as another print run of that ERP spaces them (wider columns)
+    '                                                                                                                                        Discount1     Discount2      Discount3       Discount4                              Total                             CGST              SGST',
+    ' Sr          Item Code     /  Alternate Code            Sales Order      HSN         Qty       No of   Total Weight       Basic per        Rate          Rate           Rate             Rate          Discount #      Discount Rate        Taxable           Rate              Rate           Total Amt   (₹)',
+    'No                                                                      Code                    Pkg                      Item   (₹)                                                                                                         Value (₹)',
+    '                      Item Description                  No/Pos/Seq                  UOM                      UOM                          Amt (₹)      Amt (₹)        Amt (₹)          Amt (₹)           Amt (₹)       Total Amt    (₹)                       Amt (₹)           Amt (₹)',
+]
+
+
+def item_4disc(sr: int, code: str, name: str, hsn: str, qty: int, weight: str, rate: int, d4: str,
+               disc: int) -> list[str]:
+    taxable = qty * rate - disc
+    half = taxable * 9 // 100
+    return [
+        _row([(1, "l", str(sr)), (12, "l", code), (56, "l", "HOS288589/"), (71, "l", hsn[:7]),
+              (93, "r", f"{qty}.00"), (117, "r", weight), (133, "r", _money(rate)), (147, "r", "0.00%"),
+              (160, "r", "0.00%"), (177, "r", "0.00%"), (193, "r", d4), (212, "r", "0.00%"), (230, "r", d4),
+              (265, "r", "9.00%"), (283, "r", "9.00%")]),
+        _row([(61, "l", f"{sr + 1}/0"), (75, "l", hsn[7:]), (102, "r", str(qty)), (247, "r", _money(taxable)),
+              (300, "r", _money(taxable + 2 * half))]),
+        _row([(15, "l", name), (88, "l", "ECH"), (115, "l", "KG"), (130, "l", "ECH"), (148, "r", "0.00"),
+              (161, "r", "0.00"), (178, "r", "0.00"), (194, "r", _money(disc)), (213, "r", "0.00"),
+              (231, "r", _money(disc)), (265, "r", _money(half)), (283, "r", _money(half))]),
+        "",
+    ]
+
+
+def text_invoice_4disc() -> str:
+    lines = _header("TAX INVOICE", "10007AP11127301", "12-12-2026", SELLER_GSTIN, [])
+    lines += HEAD_WIDE + [""]
+    for sr, it in enumerate(ITEMS_4DISC, 1):
+        lines += item_4disc(sr, *it)
+    taxable = sum(q * r - d for _, _, _, q, _, r, _, d in ITEMS_4DISC)
+    total = sum((q * r - d) + 2 * ((q * r - d) * 9 // 100) for _, _, _, q, _, r, _, d in ITEMS_4DISC)
+    lines += _footer(_row([(11, "l", "Total"), (101, "r", "45"), (247, "r", _money(taxable)),
+                           (300, "r", _money(total))]), 1)
+    lines.insert(-5, _row([(0, "l", "Net Amount Payable"), (247, "r", _money(taxable)), (300, "r", _money(total))]))
+    return "\n".join(lines)

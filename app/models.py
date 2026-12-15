@@ -220,6 +220,10 @@ class Item(Base):
     price_paise: Mapped[int | None] = mapped_column(Integer)  # sale rate before tax
     purchase_paise: Mapped[int | None] = mapped_column(Integer)
     mrp_paise: Mapped[int | None] = mapped_column(Integer)  # printed MRP (GST included), optional; caps suggestions
+    # final purchase rate per piece on the latest purchase bill (after discounts; with GST when it can't be claimed
+    # back, cost_incl_gst): the cost price that margins are worked out on. Set by stock.on_purchase only
+    cost_paise: Mapped[int | None] = mapped_column(Integer)
+    cost_incl_gst: Mapped[bool] = mapped_column(default=False, server_default=false())
     opening_stock: Mapped[str | None] = mapped_column(String(20))  # qty as text (decimal), until stock books exist
     reorder_level: Mapped[str | None] = mapped_column(String(20))  # qty as text (decimal); low-stock alert below it
     active: Mapped[bool] = mapped_column(default=True)

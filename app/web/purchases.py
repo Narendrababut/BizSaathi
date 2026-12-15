@@ -57,7 +57,7 @@ def _form(request: Request, v: Viewer, now: datetime, db: Session, **kw):
     incl = kw["price_mode"] != "excl"
     kw["rows"] = lines.rows_view(kw.get("rows") or [], items, taxed=True, incl=incl,
                                  pricer=pricer if kw.get("kind") != "return" else None, margin_bp=margin_bp, t=v.t,
-                                 intra=intra)
+                                 intra=intra, itc=itc, sell_incl=pricer.incl)
     kw["totals"] = lines.bill_totals(kw["rows"], intra=intra, incl=incl, written=kw.get("written") or "")
     kw["intra"] = intra
     return render(request, "purchase_new.html", v, tab="more", books_on=books.is_on(v.business), taxed=True,
@@ -136,7 +136,7 @@ async def purchase_upload(request: Request, photo: list[UploadFile] | None = Fil
     return await read_purchase(request, photo, v, db, now, ai, "/app/purchases/upload")
 
 
-ROW_FIELDS = ("qty", "rate", "hsn", "unit", "disc", "gst", "code", "vname", "sell", "mrp")
+ROW_FIELDS = ("qty", "rate", "hsn", "unit", "disc", "gst", "code", "vname", "sell", "mrp", "cost")
 
 
 def _refill(form) -> dict:
@@ -191,16 +191,19 @@ async def purchase_save(request: Request, v: Viewer = Depends(owner_post), db: S
     from app.web import billform
 
     form = lines.merge_disc(await request.form(), MAX_LINES)
-    again = _refill(form)
-    form, ask = lines.apply_matches(form, stock.item_names(db, v.business), MAX_LINES)
-    if ask:  # a line looks like an item the shop already has: same item, or a new one? Asked before saving
-        return _form(request, v, now, db, error=v.t("match_ask"), **again)
     mode = str(form.get("price_mode", ""))
     form["incl"] = "1" if mode in ("incl", "mrp") else ""  # rates typed with GST in them: GST is backed out
     if mode == "mrp":  # the rate typed is the MRP: keep it as the item's MRP too
         for i in range(MAX_LINES):
             if str(form.get(f"rate{i}", "") or "").strip() and not str(form.get(f"mrp{i}", "") or "").strip():
                 form[f"mrp{i}"] = form[f"rate{i}"]
+    # a final purchase rate per piece the owner changed sets that line's discount
+    form = lines.apply_costs(form, itc=gst.claims_itc(v.business, str(form.get("s_gstin", "")).strip()),
+                             incl=form["incl"] == "1", max_lines=MAX_LINES)
+    again = _refill(form)
+    form, ask = lines.apply_matches(form, stock.item_names(db, v.business), MAX_LINES)
+    if ask:  # a line looks like an item the shop already has: same item, or a new one? Asked before saving
+        return _form(request, v, now, db, error=v.t("match_ask"), **again)
     p = billform.parse(form, db, v.business)
     if p.error:
         return _form(request, v, now, db, error=v.t(p.error), **again)

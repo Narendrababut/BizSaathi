@@ -373,6 +373,13 @@ only the files the task needs.
   (disc_amt<i>) -> lines.merge_disc makes disc<i> (% wins), the other field shows the same discount greyed; rate label
   "Basic rate per piece (before discount and GST)" = bill's "Basic per Item"; purchase lines show "Purchase price per
   piece: ₹x with GST · ₹y before GST" (big); sell suggestion says which cost it used (ITC or not). sw.js v7.
+- 2026-12-15: Final purchase rate (founder: "where is the final purchased rate field, how would you calculate margin"):
+  purchase lines have an editable cost<i> "Final purchase rate per piece" (after discount; before GST when the GST is
+  claimed back, else with GST: pricing.final_rate) next to Sell at, and "Margin ₹x per piece (y% on cost)"
+  (pricing.margin_of; GST backed out of a GST-inclusive Sell at). A changed final rate (cost<i> != hidden cost_was<i>)
+  sets the line's discount ₹ (rate kept; above the basic rate it becomes the rate): lines.apply_costs ->
+  pricing.line_for_cost, live in app.js. Saved as Item.cost_paise + cost_incl_gst by stock._move on every purchase
+  (migration 342070361e29); items page shows cost + margin to the owner; usual margin uses cost_paise first. sw.js v8.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

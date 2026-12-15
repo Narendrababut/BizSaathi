@@ -52,6 +52,9 @@ def _move(session: Session, business: Business, lines: list[dict], kind: str, si
                 value += ln.get("cgst_paise", 0) + ln.get("sgst_paise", 0) + ln.get("igst_paise", 0)
         session.add(StockMove(business_id=business.id, item_id=item.id, kind=kind, qty=gst.qty_text(sign * qty),
                               value_paise=sign * value, on=on, created_at=at, **ref))
+        if kind == "purchase" and value > 0:  # the item's cost price = this bill's final purchase rate per piece
+            item.cost_paise = int((Decimal(value) / qty).quantize(Decimal(1), ROUND_HALF_UP))
+            item.cost_incl_gst = cost_with_tax and bool(ln.get("gst_bp"))
     session.flush()
 
 

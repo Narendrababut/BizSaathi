@@ -233,7 +233,7 @@ def test_purchase_form_shows_per_unit_before_and_after_gst_and_bill_totals(web, 
 # ---------------- rates before GST / including GST / MRP less discount ----------------
 
 def _one_line(form: dict, **line) -> dict:
-    fields = r"(item|qty|rate|disc|disc_pct|disc_amt|gst|hsn|unit|code|vname|sell|mrp|match)\d+$"
+    fields = r"(item|qty|rate|disc|disc_pct|disc_amt|gst|hsn|unit|code|vname|sell|mrp|match|cost|cost_was)\d+$"
     form = {k: v for k, v in form.items() if not re.match(fields, k)}
     form.pop("written", None)
     return form | {f"{k}0": v for k, v in line.items()}
@@ -287,3 +287,47 @@ def test_discount_has_percent_and_rupee_fields_and_sell_note_names_the_cost(web,
     # a typed % wins over the rupee amount
     data = lines.merge_disc({"disc_pct0": "10", "disc_amt0": "500", "disc_amt1": "50"})
     assert (data["disc0"], data["disc1"]) == ("10%", "50")
+
+
+def test_final_rate_sets_the_discount_and_margin_is_on_it():
+    godrej = LineIn("Stabiliser 4kVA", "25", 530800, gst_bp=1800, discount=("amt", 2395000))
+    assert pricing.line_for_cost(godrej, 435000, itc=True) == (530800, 2395000)  # 25 x 4,350 before GST
+    assert pricing.line_for_cost(godrej, 440000, itc=True) == (530800, 2270000)  # costs more: less discount
+    assert pricing.line_for_cost(godrej, 513300, itc=False) == (530800, 2395000)  # no GST credit: 5,133 with GST
+    assert pricing.line_for_cost(godrej, 600000, itc=True) == (600000, None)  # above the basic rate: the rate
+    incl = LineIn("Stabiliser 4kVA", "25", 513300, gst_bp=1800, incl=True)
+    assert pricing.line_for_cost(incl, 435000, itc=True) == (513300, None)  # 4,350 + 18 % = 5,133 as typed
+    m = pricing.margin_of(520000, 435000, 1800, sell_incl=False)
+    assert (m.paise, m.bp) == (85000, 1954)
+    assert pricing.margin_of(613600, 435000, 1800, sell_incl=True).paise == 85000  # GST in the price backed out
+    assert pricing.margin_of(400000, 435000, 1800, sell_incl=False).paise == -35000
+    assert pricing.margin_of(None, 435000, 1800, sell_incl=False) is None
+
+
+def test_final_purchase_rate_field_is_saved_as_the_items_cost(web, fake_wa, db):
+    b = _web_shop(db)
+    login(web, fake_wa, OWNER)
+    html = _upload(web, sd.pdf(sd.text_invoice_4disc())).text
+    assert "Final purchase rate per piece ₹ (after discount, before GST)" in html
+    assert 'name="cost0"' in html and 'value="4350"' in html  # 25 x 5,308 less 23,950 = 1,08,750 / 25
+    assert "on cost)" in html  # margin beside Sell at
+    form = _form_of(html)
+    assert (form["cost0"], form["cost_was0"]) == ("4350", "4350")
+    form |= {"cost0": "4400", "add_items": "1", "accept_diff": "1", "doc_date": "2026-12-08"}  # final rate changed
+    r = web.post("/app/purchases", data=form)
+    assert "Saved in the books" in r.text
+    pb = db.scalar(select(PurchaseBill))
+    assert pb.lines[0]["taxable_paise"] == 11000000 and pb.lines[0]["discount_paise"] == 2270000
+    db.expire_all()
+    item = db.scalar(select(Item).where(Item.business_id == b.id, Item.name == pb.lines[0]["name"]))
+    assert (item.cost_paise, item.cost_incl_gst) == (440000, False)
+    assert "Cost ₹4,400" in web.get("/app/items").text
+
+
+def test_unchanged_final_rate_leaves_the_typed_discount():
+    form = {"item0": "Fan", "qty0": "2", "rate0": "1000", "disc0": "10%", "gst0": "18", "cost0": "900",
+            "cost_was0": "900"}
+    assert lines.apply_costs(dict(form, disc0="20%"), itc=True, incl=False)["disc0"] == "20%"  # rate edited, no JS
+    assert lines.apply_costs(dict(form, cost_was0=""), itc=True, incl=False)["disc0"] == "10%"  # same as worked out
+    got = lines.apply_costs(dict(form, cost0="850"), itc=True, incl=False)
+    assert (got["rate0"], got["disc0"], got["disc_amt0"]) == ("1000", "300", "300")

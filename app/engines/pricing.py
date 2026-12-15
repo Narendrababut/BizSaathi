@@ -183,11 +183,12 @@ def final_rate(net: Net, itc: bool, gst_bp: int, taxed: bool = True) -> int:
     return net.unit_tax if cost_is_incl(itc, gst_bp, taxed) else net.unit
 
 
-def line_for_cost(line: gst.LineIn, cost: int, itc: bool, taxed: bool = True) -> tuple[int, int | None] | None:
-    """The owner typed the final purchase rate per piece (after discount): what the line needs to cost exactly that.
-    -> (rate, discount ₹ for the whole line or None for no discount), in the units the rate is typed in (with GST
-    when line.incl). The basic rate stays and the discount takes the difference; a final rate above the basic rate
-    becomes the rate itself. None when the quantity doesn't parse or the cost is not positive."""
+def line_for_cost(line: gst.LineIn, cost: int, cost_incl: bool = True, taxed: bool = True
+                  ) -> tuple[int, int | None] | None:
+    """The owner typed the purchase rate per piece after discount (with GST when cost_incl): what the line needs to
+    cost exactly that. -> (rate, discount ₹ for the whole line or None for no discount), in the units the rate is
+    typed in (with GST when line.incl). The basic rate stays and the discount takes the difference; a rate above the
+    basic rate becomes the rate itself. None when the quantity doesn't parse or the cost is not positive."""
     try:
         qty = Decimal(line.qty)
     except ArithmeticError:
@@ -196,7 +197,7 @@ def line_for_cost(line: gst.LineIn, cost: int, itc: bool, taxed: bool = True) ->
         return None
     g = line.gst_bp if taxed else 0
     total = Decimal(cost) * qty
-    with_tax = cost_is_incl(itc, g, taxed)
+    with_tax = bool(cost_incl and g)
     if line.incl and g and not with_tax:
         total = total * (10000 + g) / 10000
     elif not line.incl and with_tax:
@@ -206,6 +207,25 @@ def line_for_cost(line: gst.LineIn, cost: int, itc: bool, taxed: bool = True) ->
     if gross and after <= gross:
         return line.price, (gross - after) or None
     return _rhu(Decimal(after) / qty), None
+
+
+def ex_gst(paise: int, gst_bp: int) -> int:
+    return _ex_gst(paise, gst_bp)
+
+
+def shown_sell(paise: int, gst_bp: int, business: Business) -> int:
+    """A selling price as the purchase form shows it: with GST whenever the shop charges GST (rupee-rounded)."""
+    if gst.charges_gst(business) and not incl_prices(business) and gst_bp:
+        return to_rupee(_rhu(Decimal(paise) * (10000 + gst_bp) / 10000))
+    return paise
+
+
+def stored_sell(paise: int, gst_bp: int, business: Business) -> int:
+    """The purchase form's selling price (with GST when the shop charges it) as the item keeps it: before GST unless
+    the shop types GST-inclusive prices."""
+    if gst.charges_gst(business) and not incl_prices(business) and gst_bp:
+        return _ex_gst(paise, gst_bp)
+    return paise
 
 
 @dataclass

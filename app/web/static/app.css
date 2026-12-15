@@ -137,3 +137,5 @@ details.more>summary{cursor:pointer;color:var(--g);font-weight:600;padding:8px 0
 .ln-calc{margin:2px 0 0}.ln-calc:empty{display:none}
 .totals{border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0;background:#fbfcfb}
 .totals td,.totals th{padding:4px}.totals .num{text-align:right}
+.ln-cost.one{grid-template-columns:1fr}
+.ln-more .ln-net,.ln-more .ln-calc,.ln-more .ln-sugg{margin:6px 0 0}

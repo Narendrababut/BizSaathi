@@ -56,8 +56,8 @@ def split_disc(raw: str) -> tuple[str, str]:
     return (s.rstrip("%").strip(), "") if s.endswith("%") else ("", s)
 
 
-def apply_costs(data: dict, *, itc: bool, incl: bool, taxed: bool = True, max_lines: int = 60) -> dict:
-    """A final purchase rate per piece (cost<i>) the owner changed: the line's discount (or rate) is set so the
+def apply_costs(data: dict, *, incl: bool, taxed: bool = True, max_lines: int = 60) -> dict:
+    """A purchase rate per piece incl. GST (cost<i>) the owner changed: the line's discount (or rate) is set so the
     line costs exactly that (pricing.line_for_cost). Runs after merge_disc, so disc<i> is the line's discount.
     A cost equal to what the form showed (cost_was<i>), or to what the line works out at, changes nothing."""
     for i in range(max_lines):
@@ -78,9 +78,9 @@ def apply_costs(data: dict, *, itc: bool, incl: bool, taxed: bool = True, max_li
                 continue
         else:
             net = pricing.net_of(line, taxed=taxed)
-            if net is not None and cost == pricing.final_rate(net, itc, line.gst_bp, taxed):
+            if net is not None and cost == net.unit_tax:
                 continue  # unchanged
-        got = pricing.line_for_cost(line, cost, itc, taxed)
+        got = pricing.line_for_cost(line, cost, True, taxed)
         if got is None:
             continue
         rate, disc = got
@@ -134,8 +134,9 @@ def bill_totals(rows: list[dict], *, intra: bool = True, taxed: bool = True, inc
 
 def rows_view(rows: list[dict], items: list, *, taxed: bool, incl: bool = False, pricer: pricing.Pricer | None = None,
               margin_bp: int | None = None, t=None, intra: bool = True, itc: bool | None = None,
-              sell_incl: bool = False) -> list[dict]:
-    """itc: a purchase bill (True when its GST is claimed back): each line gets its final purchase rate (cost)."""
+              sell_tax: bool = False) -> list[dict]:
+    """itc: a purchase bill (True when its GST is claimed back): each line gets its purchase rate per piece with GST
+    (cost), the line total, and the profit on the selling price. sell_tax: selling prices shown with GST."""
     names = [i.name for i in items]
     known = {n.lower() for n in names}
     twice = matching.repeats([str(r.get("name") or "") for r in rows])
@@ -168,7 +169,10 @@ def rows_view(rows: list[dict], items: list, *, taxed: bool, incl: bool = False,
             target = r["match"].name if r["match"] and r["match"].same else name
             s = pricer.suggest(target, net, line.gst_bp if line else 0, mrp, margin_bp)
             if s is not None:
-                r["sell"] = _rupees(s.paise)
+                shown = pricing.shown_sell(s.paise, line.gst_bp if line else 0, pricer.business)
+                if mrp and shown > mrp:
+                    shown = mrp
+                r["sell"] = _rupees(shown)
                 r["sell_src"] = s.source
                 if t is not None:
                     pct = f"{(pricer.margin_bp if margin_bp is None else margin_bp) / 100:g}"
@@ -181,15 +185,19 @@ def rows_view(rows: list[dict], items: list, *, taxed: bool, incl: bool = False,
                         cost = pricer.cost(net)
                         note += " · " + t("sugg_cost_excl" if pricer.itc else "sugg_cost_incl", cost=format_inr(cost))
                     r["sell_note"] = note
-        r["margin"] = ""
+        r["margin"] = r["line_total"] = ""
         if itc is not None and net is not None:
-            cost = pricing.final_rate(net, itc, line.gst_bp, taxed)
-            r["cost"] = _rupees(cost)
+            r["cost"] = _rupees(net.unit_tax)
+            if t is not None:
+                c = gst.compute([line], intra=intra, taxed=taxed, round_rupee=False).lines[0]
+                r["line_total"] = t("ln_line_total", qty=line.qty, rate=format_inr(net.unit_tax),
+                                    total=format_inr(c["total_paise"]))
+            basis = pricing.final_rate(net, itc, line.gst_bp, taxed)  # what a piece costs the shop
             sell = parse_amount(str(r.get("sell") or "").strip()) if r.get("sell") else None
-            m = pricing.margin_of(sell, cost, line.gst_bp if taxed else 0, sell_incl)
+            m = pricing.margin_of(sell, basis, line.gst_bp if taxed else 0, sell_tax)
             if m is not None and t is not None:
                 pct = f"{(Decimal(m.bp) / 100).quantize(Decimal('0.1')).normalize():f}"
-                r["margin"] = t("ln_margin" if m.paise >= 0 else "ln_loss", amt=format_inr(abs(m.paise)), pct=pct)
+                r["margin"] = t("ln_profit" if m.paise >= 0 else "ln_loss", amt=format_inr(abs(m.paise)), pct=pct)
                 r["loss"] = m.paise < 0
         bits = [r.get(k) for k in ("code", "hsn", "unit") if r.get(k)]
         r["more"] = " · ".join(str(b) for b in bits)

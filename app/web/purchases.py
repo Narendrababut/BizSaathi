@@ -57,11 +57,12 @@ def _form(request: Request, v: Viewer, now: datetime, db: Session, **kw):
     incl = kw["price_mode"] != "excl"
     kw["rows"] = lines.rows_view(kw.get("rows") or [], items, taxed=True, incl=incl,
                                  pricer=pricer if kw.get("kind") != "return" else None, margin_bp=margin_bp, t=v.t,
-                                 intra=intra, itc=itc, sell_incl=pricer.incl)
+                                 intra=intra, itc=itc, sell_tax=gst.charges_gst(v.business))
     kw["totals"] = lines.bill_totals(kw["rows"], intra=intra, incl=incl, written=kw.get("written") or "")
     kw["intra"] = intra
     return render(request, "purchase_new.html", v, tab="more", books_on=books.is_on(v.business), taxed=True,
                   item_list=lines.item_data(items, pricer), itc=itc, sell_incl=pricer.incl,
+                  sell_tax=gst.charges_gst(v.business),
                   gst_shop=gst.charges_gst(v.business), **kw)
 
 
@@ -178,6 +179,8 @@ def _save_prices(db: Session, business, form: dict) -> int:
             item.mrp_paise = mrp
         sell_raw = str(form.get(f"sell{i}", "") or "").strip()
         sell = parse_amount(sell_raw) if sell_raw else None
+        if sell:  # shown with GST when the shop charges it; kept the way the shop's prices are kept
+            sell = pricing.stored_sell(sell, gst.parse_rate(str(form.get(f"gst{i}", "") or "")) or 0, business)
         if sell and sell != item.price_paise:
             item.price_paise = sell
             n += 1
@@ -197,9 +200,8 @@ async def purchase_save(request: Request, v: Viewer = Depends(owner_post), db: S
         for i in range(MAX_LINES):
             if str(form.get(f"rate{i}", "") or "").strip() and not str(form.get(f"mrp{i}", "") or "").strip():
                 form[f"mrp{i}"] = form[f"rate{i}"]
-    # a final purchase rate per piece the owner changed sets that line's discount
-    form = lines.apply_costs(form, itc=gst.claims_itc(v.business, str(form.get("s_gstin", "")).strip()),
-                             incl=form["incl"] == "1", max_lines=MAX_LINES)
+    # a purchase rate per piece (incl. GST) the owner changed sets that line's discount
+    form = lines.apply_costs(form, incl=form["incl"] == "1", max_lines=MAX_LINES)
     again = _refill(form)
     form, ask = lines.apply_matches(form, stock.item_names(db, v.business), MAX_LINES)
     if ask:  # a line looks like an item the shop already has: same item, or a new one? Asked before saving

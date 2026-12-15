@@ -37,7 +37,7 @@ def item_list(request: Request, q: str = "", v: Viewer = Depends(shop_viewer), d
                 m = pricing.margin_of(it.price_paise, it.cost_paise, it.gst_bp, incl)
                 if m is not None:
                     pct = f"{m.bp / 100:.1f}".rstrip("0").rstrip(".")
-                    text += " · " + v.t("ln_margin" if m.paise >= 0 else "ln_loss", amt=format_inr(abs(m.paise)),
+                    text += " · " + v.t("ln_profit" if m.paise >= 0 else "ln_loss", amt=format_inr(abs(m.paise)),
                                         pct=pct)
                 costs[it.id] = text
     return render(request, "items.html", v, tab="more", rows=rows, q=q, rupees=_rupees, costs=costs)

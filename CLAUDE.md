@@ -380,6 +380,12 @@ only the files the task needs.
   sets the line's discount ₹ (rate kept; above the basic rate it becomes the rate): lines.apply_costs ->
   pricing.line_for_cost, live in app.js. Saved as Item.cost_paise + cost_incl_gst by stock._move on every purchase
   (migration 342070361e29); items page shows cost + margin to the owner; usual margin uses cost_paise first. sw.js v8.
+- 2026-12-15: Purchase line layout (founder: only six fields on top): item, Qty, GST %, "Purchase rate per piece incl.
+  GST" (cost<i> = net.unit_tax; editing it re-works the discount via line_for_cost(cost_incl=True)), "Selling price per
+  piece incl. GST" (pricing.shown_sell / stored_sell: shown with GST when the shop charges GST, kept before GST unless
+  prices_incl_gst) + "Profit ₹x per piece (y%)" on the cost the shop bears (final_rate), "Total: qty × rate = total".
+  Basic rate, discount %/₹, MRP, code, HSN, unit and the workings sit under the collapsed "Rate before discount,
+  discount, MRP, HSN". Sales bill lines unchanged. sw.js v9.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

@@ -326,16 +326,16 @@
       if (!out) { return; }
       var sell = toPaise(val(ln, "sell"));
       if (!sell || !cost) { out.textContent = ""; return; }
-      var sNet = sellIncl && g ? Math.round(sell * 100 / (100 + g)) : sell, m = sNet - cost;
+      var sNet = gstShop && g ? Math.round(sell * 100 / (100 + g)) : sell, m = sNet - cost;  // shown with GST
       var pct = String(Math.round(m * 1000 / cost) / 10);
       out.textContent = tpl(m < 0 ? "data-tloss" : "data-tmg", "amt", inr(Math.abs(m))).replace("{pct}", pct);
       out.classList.toggle("loss", m < 0);
     }
-    function costTyped(ln) {  // the owner changed the final rate: the discount takes the difference (pricing.line_for_cost)
+    function costTyped(ln) {  // the owner changed the purchase rate (incl. GST): the discount takes the difference (pricing.line_for_cost)
       var cost = toPaise(val(ln, "cost")), qty = parseFloat(val(ln, "qty") || "1"), price = toPaise(val(ln, "rate"));
       var g = taxed ? parseFloat(val(ln, "gst") || "0") || 0 : 0;
       if (!cost || !(qty > 0)) { return; }
-      var total = cost * qty, costIncl = !itc && g;
+      var total = cost * qty, costIncl = !!g;  // the field is the rate with GST
       if (inclusive() && g && !costIncl) { total = total * (100 + g) / 100; } else if (!inclusive() && costIncl) { total = total * 100 / (100 + g); }
       var after = Math.round(total), gross = price ? Math.round(qty * price) : 0, fp = field(ln, "dpct"), fa = field(ln, "damt");
       if (fp) { fp.value = ""; }
@@ -366,6 +366,7 @@
         if (out) { out.textContent = ""; }
         if (baseOut) { baseOut.textContent = ""; }
         showMargin(ln, 0, 0);
+        var lt0 = ln.querySelector("[data-ltotal]"); if (lt0) { lt0.textContent = ""; }
         var c0 = ln.querySelector("[data-calc]"); if (c0) { c0.textContent = ""; }
         delete ln.dataset.calc; totals(); return;
       }
@@ -389,7 +390,7 @@
         }
       }
       var costIn = field(ln, "cost"), cost = finalRate(net, withTax, g);
-      if (costIn && !keepCost) { costIn.value = rupees(cost); }
+      if (costIn && !keepCost) { costIn.value = rupees(withTax); }
       // the line's discount, taxable value, GST and total (as engines/gst.py works them out), then the bill totals
       var grossP = Math.round(gross), offP = Math.min(Math.round(off), grossP), after = grossP - offP;
       var taxable = after, cg = 0, sg = 0, ig = 0;
@@ -398,6 +399,8 @@
         if (intra) { cg = Math.floor((after - taxable) / 2); sg = after - taxable - cg; } else { ig = after - taxable; }
       } else if (g && intra) { cg = sg = Math.round(taxable * g / 200); } else if (g) { ig = Math.round(taxable * g / 100); }
       ln.dataset.calc = [taxable, cg, sg, ig].join(",");
+      var lt = ln.querySelector("[data-ltotal]");
+      if (lt) { lt.textContent = tpl("data-tltotal", "qty", String(qty)).replace("{rate}", inr(withTax)).replace("{total}", inr(taxable + cg + sg + ig)); }
       var fp = field(ln, "dpct"), fa = field(ln, "damt");  // the discount the other way round, greyed in the empty field
       if (fp) { fp.placeholder = !dp && offP && grossP ? String(Math.round(offP * 10000 / grossP) / 100) : "%"; }
       if (fa) { fa.placeholder = dp && offP ? rupees(offP) : "₹"; }
@@ -430,6 +433,10 @@
       if (mrp) {
         var cap = (sellIncl || !gstShop) ? mrp : Math.round(mrp * 100 / (100 + g));
         if (s > cap) { s = cap; note += " · " + box.getAttribute("data-tcap"); }
+      }
+      if (gstShop && !sellIncl && g) {  // the form shows selling prices with GST
+        s = toRupee(Math.round(s * (100 + g) / 100));
+        if (mrp && s > mrp) { s = mrp; }
       }
       note += " · " + tpl(itc ? "data-tcostex" : "data-tcostin", "cost", inr(cost));
       sell.value = rupees(s); sell.classList.add("sugg");

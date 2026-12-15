@@ -75,14 +75,38 @@
   function setFile(input, file) {
     try { var dt = new DataTransfer(); dt.items.add(file); input.files = dt.files; return true; } catch (e) { return false; }
   }
+  function setFiles(input, files) {
+    try { var dt = new DataTransfer(); files.forEach(function (f) { dt.items.add(f); }); input.files = dt.files; return true; }
+    catch (e) { return false; }
+  }
+  function isImage(f) { return /^image\//.test(f.type); }
+  // Several photos = pages of one bill: each pick (or camera shot) adds pages, up to 6; "Start again" clears them.
   document.querySelectorAll("input[type=file][data-shrink]").forEach(function (input) {
+    var kept = [], MAX_PAGES = 6;
+    var count = input.form ? input.form.querySelector("[data-pages-count]") : null;
+    function show() {
+      if (!count) { return; }
+      count.hidden = kept.length < 2;
+      count.textContent = (input.getAttribute("data-pages") || "{n}").replace("{n}", kept.length) + " ";
+      var clear = document.createElement("button");
+      clear.type = "button"; clear.className = "link"; clear.textContent = input.getAttribute("data-pages-clear") || "×";
+      clear.addEventListener("click", function () { kept = []; setFiles(input, []); input.value = ""; show(); });
+      count.appendChild(clear);
+    }
     input.addEventListener("change", function () {
-      var file = input.files && input.files[0];
-      if (!file) { return; }
+      var picked = Array.prototype.slice.call(input.files || []);
+      if (!picked.length) { if (kept.length) { setFiles(input, kept); } return; }  // camera cancelled: keep pages
       var buttons = input.form ? input.form.querySelectorAll("button") : [];
       buttons.forEach(function (x) { x.disabled = true; });
-      shrink(file).then(function (small) { if (small !== file) { setFile(input, small); } })
-        .finally(function () { buttons.forEach(function (x) { x.disabled = false; }); });
+      Promise.all(picked.map(shrink)).then(function (small) {
+        var pages = input.hasAttribute("data-pages") && small.every(isImage) && kept.every(isImage)
+          ? kept.concat(small).slice(0, MAX_PAGES) : small;
+        if (pages.length !== picked.length || pages.some(function (f, i) { return f !== picked[i]; })) {
+          if (!setFiles(input, pages)) { pages = picked; }
+        }
+        kept = input.hasAttribute("data-pages") ? pages : [];
+        show();
+      }).finally(function () { buttons.forEach(function (x) { x.disabled = false; }); });
     });
   });
 

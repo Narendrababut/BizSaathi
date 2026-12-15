@@ -17,7 +17,8 @@ from app.engines import doc_reader, gst, ocr
 from app.engines.credit import normalize_phone
 from app.money import parse_amount
 
-MAX_LINES = 30
+MAX_LINES = 60
+MAX_PAGES = 6  # photos of one bill (page 1, page 2, the back...)
 MAX_BYTES = 12 * 1024 * 1024
 MAX_TEXT = 30_000  # characters of spreadsheet/document text sent to the AI
 ACCEPT = "image/jpeg,image/png,image/webp,application/pdf,.pdf,.xlsx,.docx,.csv,.txt"
@@ -67,6 +68,14 @@ SYSTEM = """You read business documents for a small Indian shop called "{shop}".
 - paid: true only if it clearly says paid / cash received.
 - doc_no: the invoice / credit note number as printed; doc_date: its date as yyyy-mm-dd; ref_no: for a credit
   note, the original invoice number it refers to. Empty strings when not printed.
+- Several pages (photos) are ONE document: one items list in page order; party, doc_no and date from wherever
+  they are printed; total = the final total of the whole bill (usually on the last page).
+- Handwritten bills: a line with only an amount -> qty "1", rate = that amount. "2x220" / "2 @ 220" -> qty "2",
+  rate "220". Several parts on one line ("2x220 + 1x250 = 690") -> one item per part, same name. Weight or length
+  sold by rate ("6 kg x 200/kg", "6kg 1200") -> qty "6", unit "kg", rate "200" if written, else rate "1200" with
+  qty "1". Skip lines that only carry a total from another page or side: "c/f", "b/f", "carried forward",
+  "brought forward", "total of previous page", "old balance", or a bare number at the top or bottom of a page
+  that is the sum of the lines before it.
 - Never invent anything. If a number is unreadable, leave that line out."""
 
 
@@ -77,6 +86,7 @@ class Content:
     data: bytes = b""
     text: str = ""
     table: bool = False  # text is CSV rows (Excel/CSV), not free text
+    pages: list = field(default_factory=list)  # more photos of the same bill after `data` (page 2, 3...)
 
 
 @dataclass
@@ -176,13 +186,31 @@ def prepare(data: bytes, filename: str = "") -> Content | None:
     return None
 
 
+def prepare_pages(files: list[tuple[bytes, str]]) -> Content | None:
+    """One document from one or more uploads: several photos = the pages of one bill (in the order picked).
+    Anything else (a PDF, a spreadsheet) is read on its own: the first usable file."""
+    contents = [c for c in (prepare(data, name) for data, name in files[:MAX_PAGES]) if c is not None]
+    if not contents:
+        return None
+    images = [c for c in contents if c.kind == "image"]
+    if len(images) > 1 and len(images) == len(contents):
+        return Content("image", data=images[0].data, pages=[c.data for c in images[1:]])
+    return contents[0]
+
+
+def _image_block(data: bytes) -> dict:
+    return {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                        "data": base64.b64encode(data).decode()}}
+
+
 def request(content: Content | bytes, shop: str) -> dict:
     """Keyword arguments for ClaudeAI._create (kept here so the prompt and schema live together)."""
     if isinstance(content, bytes):
         content = Content("image", data=content)
+    blocks = []
     if content.kind == "image":
-        block = {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
-                                             "data": base64.b64encode(content.data).decode()}}
+        blocks = [_image_block(content.data)] + [_image_block(p) for p in content.pages]
+        block = blocks[0]
     elif content.kind == "pdf":
         block = {"type": "document", "source": {"type": "base64", "media_type": "application/pdf",
                                                 "data": base64.b64encode(content.data).decode()}}
@@ -192,7 +220,9 @@ def request(content: Content | bytes, shop: str) -> dict:
         "max_tokens": 8000,
         "system": [{"type": "text", "text": SYSTEM.replace("{shop}", shop or "?")}],
         "output_config": {"effort": "medium", "format": {"type": "json_schema", "schema": SCHEMA}},
-        "messages": [{"role": "user", "content": [block, {"type": "text", "text": "Read this document."}]}],
+        "messages": [{"role": "user", "content": (blocks or [block]) + [{"type": "text", "text": (
+            f"These are the {len(blocks)} pages of ONE document, in order. Read it." if len(blocks) > 1
+            else "Read this document.")}]}],
     }
 
 
@@ -307,7 +337,7 @@ def read_photo_free(content: Content, own_gstin: str = "", own_phone: str = "", 
     """Photo -> OCR on our server -> the same reader as text PDFs. None unless the result is trusted()."""
     if content.kind != "image" or not ocr.available():
         return None
-    text = ocr.read_text(content.data)
+    text = "\n\n".join(t for t in (ocr.read_text(p) for p in [content.data, *content.pages]) if t)
     raw = doc_reader.read(text, "text", own_gstin, own_phone, own_name) if text else None
     if not raw or not raw["items"]:
         return None

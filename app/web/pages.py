@@ -433,13 +433,14 @@ def bill_photo_form(request: Request, v: Viewer = Depends(shop_viewer), ai=Depen
     return _doc_page(request, v, db, now, ai, tab="more", action="/app/bills/photo", bill_type="sales")
 
 
-async def read_document(upload: UploadFile | None, v: Viewer, db: Session, now: datetime, ai, back_to: str,
-                        want_card: bool = False, purchase: bool = False):
-    """Upload -> Draft, or raise back(...) with the reason. Digital files (Excel, CSV, Word, text PDF) are read by
-    our own code for free; only photos/scans use the AI, one unit of the plan's monthly bill-reading allowance."""
-    content = None
-    if upload is not None and upload.filename:
-        content = bill_photo.prepare(await upload.read(bill_photo.MAX_BYTES + 1), upload.filename)
+async def read_document(upload: UploadFile | list[UploadFile] | None, v: Viewer, db: Session, now: datetime, ai,
+                        back_to: str, want_card: bool = False, purchase: bool = False):
+    """Upload(s) -> Draft, or raise back(...) with the reason. Several photos = pages of one bill. Digital files
+    (Excel, CSV, Word, text PDF) are read by our own code for free; only photos/scans use the AI, one unit of the
+    plan's monthly bill-reading allowance."""
+    uploads = [u for u in (upload if isinstance(upload, list) else [upload]) if u is not None and u.filename]
+    files = [(await u.read(bill_photo.MAX_BYTES + 1), u.filename) for u in uploads[:bill_photo.MAX_PAGES]]
+    content = bill_photo.prepare_pages(files) if files else None
     if content is None:
         raise back(back_to, v.t("bad_bill_photo"))
     b = v.business
@@ -470,7 +471,7 @@ def _buyer_form(d) -> dict:
 
 
 @router.post("/bills/photo")
-async def bill_photo_read(request: Request, photo: UploadFile | None = File(None), bill_type: str = Form(""),
+async def bill_photo_read(request: Request, photo: list[UploadFile] | None = File(None), bill_type: str = Form(""),
                           v: Viewer = Depends(shop_post), db: Session = Depends(get_session),
                           now: datetime = Depends(get_now), ai=Depends(get_bill_ai)):
     """Read a photo/PDF/spreadsheet into the normal New bill form. Nothing is saved until the owner taps Make bill.

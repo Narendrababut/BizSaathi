@@ -1,9 +1,9 @@
 {# Bill / purchase lines as cards: the fields used on every line first, the rest under "More details".
    Needs: rows (lines.rows_view), purchase (bool), taxed (bool), item_list (lines.item_data). #}
 <datalist id="itemlist">{% for it in item_list %}<option value="{{ it.name }}" data-hsn="{{ it.hsn }}" data-unit="{{ it.unit }}" data-gst="{{ it.gst }}" data-price="{{ it.price }}" data-mrp="{{ it.mrp }}" data-cost="{{ it.cost }}">{% endfor %}</datalist>
-{% set shown = [[3, rows|length + 2]|max, 30]|min %}
+{% set slots = [[rows|length + 5, 30]|max, 60]|min %}{% set shown = [[3, rows|length + 2]|max, slots]|min %}
 <div class="lns" data-lines data-tnet="{{ t('ln_net', net='{net}') }}" data-tnettax="{{ t('ln_net_tax', net='{net}') }}" data-tmarkup="{{ t('sugg_markup', pct='{pct}') }}" data-tlast="{{ t('sugg_item', price='{price}') }}" data-tmargin="{{ t('sugg_margin', price='{price}') }}" data-tcap="{{ t('sugg_capped') }}" data-tdisc="{{ t('ln_disc', amt='{amt}', pct='{pct}') }}" data-ttaxable="{{ t('ln_taxable', amt='{amt}') }}" data-ttotal="{{ t('ln_total', amt='{amt}') }}" data-intra="{{ '1' if intra else '' }}">
-{% for i in range(30) %}{% set r = rows[i] if i < rows|length else {} %}
+{% for i in range(slots) %}{% set r = rows[i] if i < rows|length else {} %}
 <div class="ln" data-ln{% if i >= shown %} hidden{% endif %}>
   <div class="ln-top">
     <span class="ln-no" aria-hidden="true">{{ i + 1 }}</span>

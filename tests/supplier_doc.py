@@ -242,3 +242,225 @@ def text_invoice_4disc() -> str:
                            (300, "r", _money(total))]), 1)
     lines.insert(-5, _row([(0, "l", "Net Amount Payable"), (247, "r", _money(taxable)), (300, "r", _money(total))]))
     return "\n".join(lines)
+
+
+# ---------------- small billing software (Vyapar-style): one row per item, rupee sign "₨" ----------------
+# Columns: #, Item name (code first, name wraps), HSN/SAC, DP (list price), Qty, "Taxable Price/ Unit" (heading over
+# two rows), GST %, Amount (incl. GST). Bill To = our shop. Amounts print without ".00".
+
+def _inr(paise: int, sign: str = "", short: bool = True) -> str:
+    """Indian grouping: 1,23,456.50 ("1,530" when whole and short)."""
+    r, p = divmod(abs(paise), 100)
+    s = str(r)
+    head, tail = s[:-3], s[-3:]
+    while len(head) > 2:
+        tail = head[-2:] + "," + tail
+        head = head[:-2]
+    s = (head + "," + tail) if head else tail
+    if p or not short:
+        s += f".{p:02d}" if (p % 10 or not short) else f".{p // 10}"
+    return (sign + " " if sign else "") + s
+
+
+SMALL_SELLER = "VELAN HARDWARES"
+SMALL_GSTIN = "33AAPFU0939F1Z2"
+SMALL_ITEMS = [  # code + name, second name row, hsn, list price (rupees), qty, taxable rate per unit (paise)
+    ("VD20668 Brushless Cordless", "Impact Drill", "84672100", 8100, 1, 514831),
+    ("RH9028 Rotary Hammer 26mm", "", "84678990", 6300, 3, 400424),
+    ("SI0160 Soldering Iron 70W", "", "85151100", 510, 4, 32415),
+    ("SC0204 Spring Clamp 4\"", "", "82057000", 65, 8, 4131),
+    ("QC0312 3 Pcs hose quick", "connectors set", "74122012", 180, 5, 11441),
+    ("GC03 Glass Cutter", "", "82034090", 225, 2, 14301),
+]
+
+
+def _small_amount(qty: int, rate: int) -> int:
+    return (qty * rate * 118 + 50) // 100
+
+
+SMALL_TOTAL = sum(_small_amount(q, r) for *_, q, r in SMALL_ITEMS)
+
+
+def text_small_invoice(buyer: str = BUYER, buyer_gstin: str = BUYER_GSTIN) -> str:
+    rows = [
+        _row([(93, "l", SMALL_SELLER)]),
+        _row([(94, "l", "12, Market Road, Chennai 600 003.")]),
+        _row([(84, "l", f"GSTIN: {SMALL_GSTIN}, State: 33-Tamil Nadu")]),
+        "",
+        _row([(58, "l", "Tax Invoice")]),
+        "",
+        _row([(0, "l", "Bill To"), (44, "l", "Ship To"), (116, "l", "Invoice Details")]),
+        _row([(0, "l", buyer + ","), (44, "l", "Same as billing"), (117, "l", "Invoice No. : 31207")]),
+        _row([(0, "l", "No 4, Main Street, Chennai"), (118, "l", "Date : 14-11-2026")]),
+        _row([(0, "l", f"GSTIN : {buyer_gstin}")]),
+        "",
+        _row([(0, "l", "#"), (6, "l", "Item name"), (50, "l", "HSN/ SAC"), (72, "l", "DP"), (80, "l", "Qty"),
+              (91, "l", "Taxable"), (111, "l", "GST"), (123, "l", "Amount")]),
+        _row([(87, "l", "Price/ Unit")]),
+        "",
+    ]
+    for n, (name, name2, hsn, dp, qty, rate) in enumerate(SMALL_ITEMS, 1):
+        rows.append(_row([(0, "l", str(n)), (6, "l", name), (50, "l", hsn), (73, "r", _inr(dp * 100, "₨")),
+                          (83, "r", str(qty)), (98, "r", _inr(rate, "₨")), (114, "r", "18%"),
+                          (131, "r", _inr(_small_amount(qty, rate), "₨"))]))
+        if name2:
+            rows.append(_row([(6, "l", name2)]))
+        rows.append("")
+    taxable = sum(q * r for *_, q, r in SMALL_ITEMS)
+    rows += [
+        _row([(6, "l", "Total"), (83, "r", str(sum(q for *_, q, _r in SMALL_ITEMS))),
+              (131, "r", _inr(SMALL_TOTAL, "₨"))]),
+        "",
+        _row([(0, "l", "Tax type"), (28, "l", "Taxable"), (46, "l", "Rate"), (56, "l", "Tax amount"),
+              (74, "l", "Amounts")]),
+        _row([(74, "l", "Sub Total"), (131, "r", _inr(SMALL_TOTAL, "₨"))]),
+        _row([(0, "l", "SGST"), (24, "l", _inr(taxable, "₨")), (44, "l", "9%"), (56, "l", _inr(taxable * 9 // 100, "₨")),
+              (74, "l", "Total"), (131, "r", _inr(SMALL_TOTAL, "₨"))]),
+        _row([(0, "l", "CGST"), (24, "l", _inr(taxable, "₨")), (44, "l", "9%"), (56, "l", _inr(taxable * 9 // 100, "₨"))]),
+        "",
+        "Invoice Amount In Words",
+        "Some Rupees only",
+    ]
+    return "\n".join(rows)
+
+
+# ---------------- Tally print (proforma / tax invoice): boxed header, serial glued to the code ----------------
+# "Invoice No." / "Dated" boxes with the values on the next row, "10 NOS" and "82.00 NOS" (rate + per printed
+# together), discount %, GST only in the footer ("CGST @ 9%") and the HSN summary, two pages, rupee sign "ī".
+
+TALLY_SELLER = "KAVERI TOOLS AND CO"
+TALLY_GSTIN = "33AAACN4567K1ZB"
+TALLY_ITEMS = [  # name (first row), more name rows, hsn, qty, rate (paise), discount %
+    ("HD6110 SDS HAMMER DRILL", ["TAPARIA"], "82075000", 10, 8200, 38),
+    ("HD 6160 SDS HAMMER DRILL", [], "82075000", 10, 9100, 38),
+    ("1223 WATER PUMP PLIER", [], "82032000", 2, 39200, 38),
+    ("GW12 GEAR WRENCH", ["COMBINATION SPANNER"], "82041110", 10, 25400, 38),
+    ("DE 14X15 D/E SPANNER", [], "82041110", 20, 4200, 38),
+    ("SR36MM SINGLE OPEN END", ["SPANNER"], "82041110", 2, 26800, 38),
+    ("CW0314 CROSS RIM WRENCH", [], "82041110", 2, 30400, 38),
+    ("CH450 GMS CLAW HAMMER", [], "82052000", 2, 42200, 38),
+    ("BP HAMMER 500GMS", [], "82052000", 2, 36700, 38),
+    ("1735 ANGLE HANDLE", [], "82042000", 4, 27900, 38),  # serial 10 glued: "101735 ANGLE HANDLE"
+    ("1736 ANGLE HANDLE", [], "82042000", 2, 38800, 38),
+    ("TRY SQUARE 10\"", [], "82055990", 2, 75000, 40),
+    ("PACKING FORWARDING", [], "82032000", 2, 5000, 0),
+]
+TALLY_PAGE1 = 9  # items on page 1
+
+
+def _tally_amount(qty: int, rate: int, disc: int) -> int:
+    return (qty * rate * (100 - disc) + 50) // 100
+
+
+TALLY_TAXABLE = sum(_tally_amount(q, r, d) for _, _, _, q, r, d in TALLY_ITEMS)
+TALLY_TAX = (TALLY_TAXABLE * 9 + 50) // 100  # each of CGST and SGST
+TALLY_TOTAL = (TALLY_TAXABLE + 2 * TALLY_TAX + 50) // 100 * 100  # rounded to the rupee
+
+
+def _tally_head(title: str, buyer: str, buyer_gstin: str, page: str) -> list[str]:
+    return [
+        _row([(50, "l", title + page)]),
+        _row([(18, "l", TALLY_SELLER), (66, "l", "Invoice No."), (97, "l", "Dated")]),
+        _row([(18, "l", "OLD NO 10, NEW NO 21, BAZAAR STREET,"), (66, "l", "11122026KT-1"), (97, "l", "11-Dec-26")]),
+        _row([(18, "l", "CHENNAI 600001. TAMILNADU"), (66, "l", "Delivery Note"), (97, "l", "Mode/Terms of Payment")]),
+        _row([(18, "l", f"GSTIN/UIN: {TALLY_GSTIN}"), (66, "l", "Reference No. & Date."), (97, "l", "Other References")]),
+        _row([(18, "l", "Buyer (Bill to)"), (66, "l", "Buyer’s Order No."), (97, "l", "Dated")]),
+        _row([(18, "l", buyer)]),
+        _row([(18, "l", f"GSTIN/UIN       : {buyer_gstin}")]),
+        "",
+        _row([(0, "l", "Sl"), (15, "l", "Description of Goods"), (53, "l", "HSN/SAC"), (68, "l", "Quantity"),
+              (85, "l", "Rate"), (96, "l", "per"), (101, "l", "Disc. %"), (116, "l", "Amount")]),
+        "No.",
+        "",
+    ]
+
+
+def _tally_item(n: int, name: str, more: list[str], hsn: str, qty: int, rate: int, disc: int) -> list[str]:
+    first = f"{n} {name}" if n < 10 else f"{n}{name}"  # Tally leaves no space after a two-digit serial
+    rows = [_row([(0, "l", first), (52, "l", hsn), (77, "r", f"{qty} NOS"), (98, "r", f"{_money(rate)} NOS")]
+                 + ([(108, "r", f"{disc} %")] if disc else [])
+                 + [(129, "r", _inr(_tally_amount(qty, rate, disc), short=False))])]
+    return rows + [_row([(2, "l", m)]) for m in more]
+
+
+def text_tally_invoice(buyer: str = BUYER, buyer_gstin: str = BUYER_GSTIN, title: str = "TAX INVOICE") -> str:
+    rows = _tally_head(title, buyer, buyer_gstin, "")
+    for n, it in enumerate(TALLY_ITEMS[:TALLY_PAGE1], 1):
+        rows += _tally_item(n, *it)
+    rows += [_row([(118, "l", "continued to page number 2")]), "\f"]
+    rows += _tally_head(title, buyer, buyer_gstin, " (Page 2)")
+    for n, it in enumerate(TALLY_ITEMS[TALLY_PAGE1:], TALLY_PAGE1 + 1):
+        rows += _tally_item(n, *it)
+    rows += [
+        _row([(130, "r", _inr(TALLY_TAXABLE, short=False))]),
+        "",
+        _row([(39, "l", "SGST @ 9%"), (102, "l", "9 %"), (130, "r", _inr(TALLY_TAX, short=False))]),
+        _row([(39, "l", "CGST @ 9%"), (102, "l", "9 %"), (130, "r", _inr(TALLY_TAX, short=False))]),
+        _row([(35, "l", "ROUNDED OFF"), (130, "r", _money(TALLY_TOTAL - TALLY_TAXABLE - 2 * TALLY_TAX))]),
+        _row([(50, "l", "Total"), (76, "l", f"{sum(q for _, _, _, q, _, _ in TALLY_ITEMS)} NOS"),
+              (130, "r", "ī " + _inr(TALLY_TOTAL, short=False))]),
+        _row([(0, "l", "Amount Chargeable (in words)"), (130, "r", "E. & O.E")]),
+        "",
+        _row([(19, "l", "HSN/SAC"), (51, "l", "Taxable"), (75, "l", "CGST"), (100, "l", "SGST/UTGST"), (127, "l", "Total")]),
+        _row([(51, "l", "Value"), (70, "l", "Rate"), (80, "l", "Amount"), (96, "l", "Rate"), (106, "l", "Amount"),
+              (125, "l", "Tax Amount")]),
+    ]
+    by_hsn: dict[str, int] = {}
+    for _, _, hsn, q, r, d in TALLY_ITEMS:
+        by_hsn[hsn] = by_hsn.get(hsn, 0) + _tally_amount(q, r, d)
+    for hsn, taxable in by_hsn.items():
+        tax = (taxable * 9 + 50) // 100
+        rows.append(_row([(0, "l", hsn), (62, "r", _inr(taxable, short=False)), (70, "l", "9%"),
+                          (88, "r", _inr(tax, short=False)), (96, "l", "9%"), (114, "r", _inr(tax, short=False)),
+                          (133, "r", _inr(2 * tax, short=False))]))
+    rows += [
+        _row([(45, "l", "Total"), (62, "r", _inr(TALLY_TAXABLE, short=False)), (88, "r", _inr(TALLY_TAX, short=False)),
+              (114, "r", _inr(TALLY_TAX, short=False)), (133, "r", _inr(2 * TALLY_TAX, short=False))]),
+        "Tax Amount (in words)  :   Indian Rupees Some Amount Only",
+    ]
+    return "\n".join(rows)
+
+
+# ---------------- printed estimate without GST, two pages (as two photos come out of OCR) ----------------
+# "ESTIMATE INVOICE", "Party : <our shop>", no seller name, Quantity "10 NOS" / "1 pkt", Rate, per, Amount;
+# page 1 ends "continued ...", the total is only on page 2.
+
+ESTIMATE_ITEMS = [  # name, qty, unit, rate (rupees)
+    ("5\" Marble Cutting Blade", 10, "NOS", 100), ("4\" Marble Cutting Blade", 10, "NOS", 70),
+    ("26mm Hammer Drill Machine", 5, "NOS", 2100), ("5\" Velcro Pad", 5, "NOS", 50),
+    ("7\" Woolen Pad", 5, "NOS", 250), ("8mm Nut Runner", 1, "pkt", 225),
+    ("6\" Golden Core Star", 2, "pkt", 525), ("64mm Hole Saw", 1, "NOS", 350),
+    ("Granite Core Bit 40mm", 2, "NOS", 480),
+]
+ESTIMATE_PAGE1 = 6
+ESTIMATE_TOTAL = sum(q * r for _, q, _, r in ESTIMATE_ITEMS) * 100  # paise
+
+
+def _estimate_head(party: str, page: str) -> list[str]:
+    return [
+        _row([(8, "l", "Invoice No. 5150"), (30, "l", "ESTIMATE (Original)"), (52, "l", "Dated 26-Oct-2026")]),
+        _row([(30, "l", "INVOICE" + page)]),
+        _row([(26, "l", f"Party : {party}")]),
+        _row([(32, "l", "Thiruninravur")]),
+        _row([(8, "l", "Sl"), (14, "l", "Description of Goods"), (46, "l", "Quantity"), (58, "l", "Rate"),
+              (66, "l", "per"), (76, "l", "Amount")]),
+    ]
+
+
+def _estimate_row(n: int, name: str, qty: int, unit: str, rate: int) -> str:
+    return _row([(8, "l", str(n)), (14, "l", name), (53, "r", f"{qty} {unit}"), (63, "r", f"{rate:,}.00"),
+                 (66, "l", unit), (82, "r", f"{qty * rate:,}.00")])
+
+
+def estimate_pages(party: str = BUYER) -> list[str]:
+    """Each page's text, as OCR gives it for one photo."""
+    p1 = _estimate_head(party, "")
+    for n, it in enumerate(ESTIMATE_ITEMS[:ESTIMATE_PAGE1], 1):
+        p1.append(_estimate_row(n, *it))
+    p1.append(_row([(55, "l", "continued ...")]))
+    p2 = _estimate_head(party, "(Page 2)")
+    for n, it in enumerate(ESTIMATE_ITEMS[ESTIMATE_PAGE1:], ESTIMATE_PAGE1 + 1):
+        p2.append(_estimate_row(n, *it))
+    p2 += ["", _row([(32, "l", "Total"), (82, "r", f"{ESTIMATE_TOTAL // 100:,}.00"), (84, "l", "E.&O.E")]),
+           _row([(9, "l", "Amount Chargeable (in words)")]), _row([(58, "l", "for ESTIMATE")])]
+    return ["\n".join(p1), "\n".join(p2)]

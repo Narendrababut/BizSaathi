@@ -48,8 +48,9 @@ NOT_A_NAME = re.compile(r"(?i)^(gstin|gst|code|id|no\b|name\s*:|p\.?\s*o\b|phone
                         r"details|place)")
 # Words that mark the buyer's part of a document ("Details of Receiver (Billed To)", "Customer GSTIN").
 BUYER_RX = re.compile(r"(?i)\b(bill(?:ed)?\s*to|buyer|receiver|consignee|ship(?:ped)?\s*to|sold\s*to|customer|"
-                      r"(?<!for )recipient|purchaser)\b")
-TITLE_RX = re.compile(r"(?i)^(tax\s*invoice|invoice|bill\s*of\s*supply|credit\s*note|debit\s*note|cash\s*memo|"
+                      r"(?<!for )recipient|purchaser|party\s*(?:name)?\s*:)")
+TITLE_RX = re.compile(r"(?i)^(proforma\s*invoice|tax\s*invoice|invoice|bill\s*of\s*supply|credit\s*note|debit\s*note|"
+                      r"cash\s*memo|"
                       r"estimate|quotation|original|duplicate|triplicate|retail\s*invoice|sales\s*invoice)\b")
 DOC_NO_RX = re.compile(r"(?i)\b(?:invoice|inv|bill|credit\s*note|debit\s*note|document|voucher)\s*(?:no|number|#)"
                        r"\.?\s*[:\-]?\s*([A-Z0-9][A-Z0-9/\-]{2,24})")
@@ -65,9 +66,12 @@ def _key(cell: str) -> str:
     return re.sub(r"[\s.()\[\]/_:-]+", "", str(cell or "").lower())
 
 
+CURRENCY = re.compile(r"(?i)^\s*(?:rs\.?|inr|[₹₨ī])\s*")
+
+
 def _num(text: str) -> Decimal | None:
     try:
-        return Decimal(str(text).replace(",", "").replace("₹", "").replace("Rs.", "").replace("Rs", "").strip())
+        return Decimal(CURRENCY.sub("", str(text)).replace(",", "").replace("₹", "").replace("₨", "").strip())
     except (InvalidOperation, ValueError):
         return None
 
@@ -103,7 +107,7 @@ def _header(row: list[Cell]) -> dict[str, float] | None:
 
 
 def _money(text: str) -> str:
-    return re.sub(r"^(?:rs\.?|inr|₹)\s*", "", text.strip(), flags=re.I)
+    return CURRENCY.sub("", text.strip()).replace(",", "")
 
 
 def _code(text: str) -> str:
@@ -394,6 +398,182 @@ def _from_anchors(lines: list[str]) -> list[dict]:
     return []
 
 
+# ---------------- one-row tables (Tally, Vyapar, most billing software) ----------------
+# A heading row (plus a second heading row under it: "No.", "Price/ Unit"), then per item one row with its numbers
+# and maybe more rows with the rest of its description. Columns are found from the heading on every page (each
+# page can place them differently). The serial number may be glued to the code ("10GWCS12" = item 10, GWCS12).
+
+GRID_STOP = re.compile(r"(?i)^\s*(sub\s*-?\s*total|total|grand\s*total|net\s*amount|amount\s*chargeable|"
+                       r"tax\s*type|(c|s|i|ut)gst\b|round(ed)?\s*off|continued|less\b|add\b)")
+GRID_ROLE_WORDS = re.compile(r"(?i)\b(qty|quantity|rate|price|hsn|sac|disc|discount|description|particulars|item|"
+                             r"amount|amt|taxable|gst|per|uom|unit|mrp)\b")
+TAX_AT = re.compile(r"(?i)\b(cgst|sgst|igst|utgst)\b[^%\n]{0,12}?(\d{1,2}(?:\.\d{1,2})?)\s*%")
+HSN_RATE = re.compile(r"^\s*(\d{4,8})\s+[\d,]+\.\d{2}\s+(\d{1,2}(?:\.\d{1,2})?)\s*%")
+
+
+def _grid_role(label: str) -> str | None:
+    lab = " ".join(label.lower().split())
+    if re.fullmatch(r"(sl|sr|s)\.?\s*(no\.?)?|#|no\.?", lab):
+        return "serial"
+    if re.search(r"taxable", lab) and re.search(r"price|unit|rate", lab):
+        return "rate"  # "Taxable Price/ Unit": the rate before GST
+    if re.fullmatch(r"(dp|mrp|list\s*price)", lab):
+        return None  # a list price before the trade discount: the taxable rate is the one to copy
+    if re.fullmatch(r"per|uom|unit", lab):
+        return "unit"
+    if re.search(r"\bgst\b|tax\s*%|rate\s*of\s*tax", lab) and not re.search(r"amt|amount", lab):
+        return "gst"
+    return _role(lab)
+
+
+def _grid_header(lines: list[str], n: int) -> tuple[list[list], dict[int, str]] | None:
+    ln = lines[n]
+    if len(GRID_ROLE_WORDS.findall(ln)) < 3 or re.search(r"\d{3,}", ln):
+        return None
+    heads = [ln]
+    if n + 1 < len(lines) and not re.search(r"\d", lines[n + 1]) and len(_spans(lines[n + 1])) <= 4:
+        heads.append(lines[n + 1])  # "No." / "Price/ Unit" under the heading
+    cols = _columns(heads)
+    roles = {}
+    for i, c in enumerate(cols):
+        role = _grid_role(c[2])
+        if role and role not in roles.values():
+            roles[i] = role
+    if "name" not in roles.values() or "qty" not in roles.values() or not {"rate", "total"} & set(roles.values()):
+        return None
+    return cols, roles
+
+
+def _bill_gst(text: str) -> tuple[str, dict[str, str]]:
+    """GST printed once for the bill ("CGST @ 9%", HSN summary rows) when the lines carry none:
+    -> (one rate for every line or "", rate per HSN)."""
+    per_hsn = {}
+    for ln in text.splitlines():
+        m = HSN_RATE.match(ln)
+        if m:
+            per_hsn[m.group(1)] = m.group(2)
+    rates: dict[str, set] = {}
+    for kind, r in TAX_AT.findall(text):
+        rates.setdefault(kind.lower(), set()).add(Decimal(r))
+    one = ""
+    if rates.get("igst") and len(rates["igst"]) == 1 and not rates.get("cgst"):
+        one = format(next(iter(rates["igst"])).normalize(), "f")
+    elif rates.get("cgst") and len(rates["cgst"]) == 1 and rates.get("sgst") == rates["cgst"]:
+        one = format((2 * next(iter(rates["cgst"]))).normalize(), "f")
+    if not per_hsn and not one:
+        return "", {}
+    if per_hsn and set(per_hsn) and len({r for r in per_hsn.values()}) >= 1:
+        # the summary's column is CGST (half) when the bill is split CGST/SGST
+        half = bool(rates.get("cgst")) or "cgst" in text.lower()
+        per_hsn = {h: format((Decimal(r) * (2 if half else 1)).normalize(), "f") for h, r in per_hsn.items()}
+    return one, per_hsn
+
+
+def _grid_item(cells: dict[str, list[str]], serial: int) -> dict | None:
+    # a short "4 GW12 GEAR WRENCH" starting under "Sl" is still the description
+    names = [v for v in cells.get("serial", []) + cells.get("name", []) if re.search(r"[A-Za-zऀ-ൿ]", v)]
+    if not names:
+        return None
+    name = " ".join(names)
+    if serial:  # "10GWCS12", and for two-digit serials "191735" (item 19, code 1735)
+        glued = r"|(?=\d{3})" if serial >= 10 else ""
+        name = re.sub(rf"^\s*0*{serial}(?:[.)]\s*|\s+|(?=[A-Za-z]){glued})", "", name)
+    qty_cell = " ".join(cells.get("qty", []))
+    q = re.search(r"\d[\d,]*(?:\.\d+)?", qty_cell)
+    rate_cell = " ".join(cells.get("rate", []))
+    unit_cell = " ".join(cells.get("unit", []))
+    if not re.search(r"\d", rate_cell) and re.match(r"\s*[\d,]+\.\d+\s", unit_cell + " "):
+        # "82.00 NOS" printed across the Rate and per columns
+        rate_cell, unit_cell = unit_cell.split()[0], " ".join(unit_cell.split()[1:])
+    r = re.search(r"\d[\d,]*(?:\.\d+)?", CURRENCY.sub("", rate_cell))
+    amount = _money(" ".join(cells.get("total", [])).split(" ")[0] if cells.get("total") else "")
+    if not q:
+        return None
+    qty = q.group(0).replace(",", "")
+    rate = r.group(0).replace(",", "") if r else ""
+    if not rate and amount and _num(amount):
+        rate, qty = amount, "1"
+    if not rate or not _num(rate) or not _num(qty):
+        return None
+    unit = unit_cell or re.sub(r"[\d.,\s]", "", qty_cell) or re.sub(r"[\d.,\s₹₨]", "", rate_cell)
+    disc = "".join(cells.get("disc", [])).replace(" ", "")
+    gst_cell = "".join(cells.get("gst", [])).replace(" ", "")
+    g = re.search(r"\d+(?:\.\d+)?", gst_cell)
+    hsn = re.sub(r"\D", "", "".join(cells.get("hsn", [])))[:8]
+    code = next((v for v in cells.get("code", []) if CODE_RX.match(v)), "")
+    if not code:  # "HDC6110 SDS HAMMERING DRILL": the first word, when it has letters and digits
+        first = name.split(" ", 1)[0]
+        if CODE_RX.match(first) and re.search(r"[A-Za-z]", first) and " " in name:
+            code = first
+    it = _item(name[:80], qty, rate, hsn=hsn if gst.HSN_RX.match(hsn) else "", unit=unit[:10],
+               disc=disc if disc and _num(disc.rstrip("%")) is not None and _num(disc.rstrip("%")) > 0 else "",
+               gst_rate=g.group(0) if g else "", code=code)
+    if amount and _num(amount) is not None:
+        it["amount"] = amount
+    return it
+
+
+def _from_grid(text: str) -> list[dict]:
+    lines = [ln for ln in text.expandtabs(8).splitlines()[:MAX_ROWS] if ln.strip()]
+    items: list[dict] = []
+    head = None
+    cur: dict[str, list[str]] | None = None
+    serial = 0
+    for n, ln in enumerate(lines):
+        found = _grid_header(lines, n)
+        if found:
+            if cur:
+                items.append(_grid_item(cur, serial))
+            head, cur = found, None
+            continue
+        if head is None:
+            continue
+        if GRID_STOP.match(ln) or PAGE_JUNK.search(ln):
+            if cur:
+                items.append(_grid_item(cur, serial))
+            cur = None
+            if GRID_STOP.match(ln) and items and not re.search(r"(?i)continued", ln):
+                head = None  # the totals: wait for the next page's heading (if any)
+            continue
+        cols, roles = head
+        cells = _cells([ln], cols, roles)
+        numbers = [v for k in ("qty", "rate", "total") for v in cells.get(k, []) if re.search(r"\d", v)]
+        if cells.get("qty") and re.search(r"\d", " ".join(cells["qty"])) and len(numbers) >= 2:
+            if cur:
+                items.append(_grid_item(cur, serial))
+            serial = sum(1 for i in items if i) + 1
+            cur = cells
+        elif cur is not None and (cells.get("name") or cells.get("serial")) and not numbers \
+                and not SKIP_WORDS.search(ln):
+            # the rest of the description
+            cur.setdefault("name", []).extend(cells.get("serial", []) + cells.get("name", []))
+        elif cur is not None and numbers:
+            items.append(_grid_item(cur, serial))
+            cur = None
+    if cur:
+        items.append(_grid_item(cur, serial))
+    items = [i for i in items if i]
+    if items and not any(i["gst_rate"] for i in items):
+        one, per_hsn = _bill_gst(text)
+        for i in items:
+            i["gst_rate"] = per_hsn.get(i["hsn"], one)
+    return items
+
+
+def _consistent(it: dict) -> bool:
+    """The printed line amount is qty x rate less discount (with or without the line's GST)."""
+    amount = _num(it.get("amount") or "")
+    if amount is None:
+        return False
+    qty, rate = _num(it.get("qty") or "1") or 0, _num(it.get("rate") or "") or 0
+    gross = qty * rate
+    d = str(it.get("discount") or "").strip()
+    off = gross * (_num(d.rstrip("%")) or 0) / 100 if d.endswith("%") else (_num(d) or 0) if d else 0
+    net = gross - off
+    g = _num(it.get("gst_rate") or "") or 0
+    return min(abs(net - amount), abs(net * (100 + g) / 100 - amount)) <= Decimal("1.0")
+
+
 # ---------------- learned layout vs the general readers ----------------
 
 def _line_total(it: dict) -> Decimal | None:
@@ -403,7 +583,10 @@ def _line_total(it: dict) -> Decimal | None:
         return None
     gross = qty * rate
     d = str(it.get("discount") or "").strip()
-    off = (gross * (_num(d) or 0) / 100) if d.endswith("%") else (_num(d) or Decimal(0)) if d else Decimal(0)
+    if d.endswith("%"):
+        off = gross * (_num(d.rstrip("% ")) or 0) / 100
+    else:
+        off = (_num(d) or Decimal(0)) if d else Decimal(0)
     rate_pct = _num(it.get("gst_rate") or "") or Decimal(0)
     return (gross - off) * (100 + rate_pct) / 100
 
@@ -418,6 +601,23 @@ def _adds_up(items: list[dict], written: str) -> bool:
 
 
 FILL = ("hsn", "discount", "gst_rate", "unit", "code")
+
+
+def _general(rows, text: str, kind: str) -> list[dict]:
+    """The general readers in order; a one-row table reading (_from_grid) replaces their answer when it adds up
+    to the printed total and theirs doesn't, or when its lines each agree with their printed amounts."""
+    first = _from_table(rows, kind == "csv") or (_from_blocks(text) if kind != "csv" else []) or _from_lines(rows)
+    if kind == "csv":
+        return first
+    written = _total(text)
+    if first and _adds_up(first, written):
+        return first
+    grid = _from_grid(text)
+    if not grid:
+        return first
+    if _adds_up(grid, written) or not first or (all(_consistent(i) for i in grid) and len(grid) >= len(first)):
+        return grid
+    return first
 
 
 def _pick(learned: list[dict], general: list[dict], written: str) -> list[dict]:
@@ -444,13 +644,13 @@ def _pick(learned: list[dict], general: list[dict], written: str) -> list[dict]:
 def _total(text: str) -> str:
     """The amount on the strongest 'total' line (Net amount payable > Grand total > Total), last number on it."""
     lines = text.splitlines()
-    for rx in TOTAL_WORDS:
+    for level, rx in enumerate(TOTAL_WORDS):
         found = ""
         for ln in lines:
             if rx.search(ln) and not re.search(r"(?i)in\s*words", ln):
-                nums = MONEY_RX.findall(ln.replace("₹", " ").replace("Rs.", " "))
-                if nums:
-                    found = nums[-1]
+                nums = MONEY_RX.findall(re.sub(r"₹|₨|Rs\.|(?<=\s)ī(?=\s)", " ", ln))
+                if nums and (level < 2 or not found or (_num(nums[-1]) or 0) > (_num(found) or 0)):
+                    found = nums[-1]  # plain "Total" lines: the biggest (not the HSN summary's tax total)
         if found:
             return found
     return ""
@@ -476,9 +676,52 @@ def _own_is_buyer(text: str, own_gstin: str, own_name: str) -> bool:
 
 def _seller_name(text: str) -> str:
     for ln in text.splitlines()[:8]:
+        if BUYER_RX.match(ln.strip()):
+            break  # the buyer's block starts: the seller's name, if any, was above it
         first = (re.split(r"\s{2,}|\t", ln.strip()) or [""])[0].strip(" ,:")
-        if first and not TITLE_RX.match(first) and re.search(r"[A-Za-z]{3}", first) and not GSTIN_RX.search(first):
+        if first and not TITLE_RX.match(first) and re.search(r"[A-Za-z]{3}", first) and not GSTIN_RX.search(first) \
+                and not BUYER_RX.search(first) and not DOC_NO_RX.search(first) \
+                and not re.match(r"(?i)(estimate|quotation|original|duplicate|page)\b", first):
             return first[:120]
+    return ""
+
+
+MONTHS = {m: i + 1 for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct",
+                                          "nov", "dec"))}
+DATE_WORD_RX = re.compile(r"(?i)\b(\d{1,2})[\s\-/.]*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s\-/.,]*"
+                          r"(\d{2,4})\b")
+DATE_ANY_RX = re.compile(r"\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})\b")
+LABEL_WORDS = re.compile(r"(?i)^(dated?|no\.?|number|delivery|mode|buyer|reference|other)\b")
+
+
+def _ymd(d: int, mth: int, y: int) -> str:
+    y = y + 2000 if y < 100 else y
+    if 1 <= d <= 31 and 1 <= mth <= 12 and 2000 <= y <= 2100:
+        return f"{y:04d}-{mth:02d}-{d:02d}"
+    return ""
+
+
+def _date_in(s: str) -> str:
+    m = DATE_ANY_RX.search(s)
+    if m and _ymd(*(int(x) for x in m.groups())):
+        return _ymd(*(int(x) for x in m.groups()))
+    m = DATE_WORD_RX.search(s)
+    return _ymd(int(m.group(1)), MONTHS[m.group(2).lower()[:3]], int(m.group(3))) if m else ""
+
+
+def _below(text: str, label: re.Pattern) -> str:
+    """Boxed headers (Tally): the label on one line, its value right under it in the same column."""
+    lines = text.expandtabs(8).splitlines()[:40]
+    for i, ln in enumerate(lines):
+        m = label.search(ln)
+        if not m:
+            continue
+        for nxt in lines[i + 1:i + 3]:
+            for sm in re.finditer(r"\S+(?: \S+)*", nxt):
+                if sm.start() <= m.start() + 3 and sm.end() > m.start():
+                    return sm.group(0).split("  ")[0].strip()
+            if nxt.strip():
+                break
     return ""
 
 
@@ -486,16 +729,28 @@ def _meta(text: str) -> dict:
     out = {"doc_no": "", "doc_date": "", "ref_no": ""}
     for m in DOC_NO_RX.finditer(text):
         if not re.search(r"(?i)original\s*$", text[max(0, m.start() - 12):m.start()]):
-            out["doc_no"] = m.group(1)
+            if not LABEL_WORDS.match(m.group(1)):
+                out["doc_no"] = m.group(1)
             break
+    if not out["doc_no"]:
+        v = _below(text, re.compile(r"(?i)\b(?:invoice|bill|estimate|voucher)\s*no\b"))
+        if re.fullmatch(r"[A-Z0-9][A-Z0-9/\-]{0,24}", v or ""):
+            out["doc_no"] = v
     for m in DATE_RX.finditer(text):
         if re.search(r"(?i)original\s*(invoice\s*)?$", text[max(0, m.start() - 20):m.start()]):
             continue
-        d, mth, y = (int(x) for x in m.groups())
-        y = y + 2000 if y < 100 else y
-        if 1 <= d <= 31 and 1 <= mth <= 12 and 2000 <= y <= 2100:
-            out["doc_date"] = f"{y:04d}-{mth:02d}-{d:02d}"
+        out["doc_date"] = _ymd(*(int(x) for x in m.groups()))
+        if out["doc_date"]:
             break
+    if not out["doc_date"]:
+        for m in re.finditer(r"(?i)\bdated?\b\s*[:\-]?\s*(.{0,14})", text):
+            if re.search(r"(?i)original\s*(invoice\s*)?$", text[max(0, m.start() - 20):m.start()]):
+                continue
+            out["doc_date"] = _date_in(m.group(1))
+            if out["doc_date"]:
+                break
+    if not out["doc_date"]:
+        out["doc_date"] = _date_in(_below(text, re.compile(r"(?i)\bdated?\b")))
     m = REF_RX.search(text)
     out["ref_no"] = m.group(1) if m else ""
     return out
@@ -550,7 +805,7 @@ def read(text: str, kind: str = "text", own_gstin: str = "", own_phone: str = ""
         if ours else ""
     items: list[dict] = []
     learned = False
-    general = _from_table(rows, kind == "csv") or (_from_blocks(text) if kind != "csv" else []) or _from_lines(rows)
+    general = _general(rows, text, kind)
     if ours and layout_for is not None and kind != "csv":
         items = doc_layout.apply(text, layout_for(seller, _seller_name(text)))
         items = _pick(items, general, _total(text))
@@ -567,7 +822,7 @@ def read(text: str, kind: str = "text", own_gstin: str = "", own_phone: str = ""
         doc_kind = ("sales_return" if credit_note else "sales") if items else "card"
     if not items and not (party["phone"] or party["email"] or party["gstin"]):
         return None
-    return {"kind": doc_kind, "party": party, "items": items[:30], "total": _total(text), "paid": False,
+    return {"kind": doc_kind, "party": party, "items": items[:60], "total": _total(text), "paid": False,
             "learned": learned, **_meta(text)}
 
 

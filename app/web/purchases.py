@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.ai.bill_photo import MAX_LINES
 from app.dates import to_ist
 from app.db import get_session
 from app.engines import books, gst, pricing, purchases, reports, stock
@@ -122,7 +123,7 @@ async def read_purchase(request: Request, photo, v: Viewer, db: Session, now: da
 
 
 @router.post("/purchases/upload")
-async def purchase_upload(request: Request, photo: UploadFile | None = File(None), bill_type: str = Form(""),
+async def purchase_upload(request: Request, photo: list[UploadFile] | None = File(None), bill_type: str = Form(""),
                           v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
                           now: datetime = Depends(get_now), ai=Depends(get_bill_ai)):
     if bill_type == "sales":  # the owner picked Sales bill on this page: read it as a sale
@@ -138,7 +139,7 @@ ROW_FIELDS = ("qty", "rate", "hsn", "unit", "disc", "gst", "code", "vname", "sel
 
 def _refill(form) -> dict:
     rows = []
-    for i in range(30):
+    for i in range(MAX_LINES):
         if str(form.get(f"item{i}", "")).strip():
             rows.append({k: str(form.get(f"{k}{i}", "")) for k in ROW_FIELDS}
                         | {"name": str(form.get(f"item{i}", ""))}
@@ -165,7 +166,7 @@ def _save_prices(db: Session, business, form: dict) -> int:
     items = {i.name.lower(): i for i in db.scalars(select(Item).where(Item.business_id == business.id,
                                                                       Item.active.is_(True)))}
     n = 0
-    for i in range(30):
+    for i in range(MAX_LINES):
         item = items.get(" ".join(str(form.get(f"item{i}", "") or "").split()).lower())
         if item is None or not str(form.get(f"rate{i}", "") or "").strip():
             continue

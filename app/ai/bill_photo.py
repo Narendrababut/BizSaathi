@@ -3,7 +3,8 @@ customer's purchase order or enquiry, a supplier's bill, a visiting card. The AI
 code parses every number (money.py / engines/gst.py) and computes every total. The owner checks and saves.
 kind: sales (the shop's own bill) | order (a customer's PO/enquiry/quotation request: becomes our invoice) |
 purchase (a supplier's bill to the shop) | card (visiting card / letterhead: customer details only) |
-unclear | not_a_bill."""
+goods (no document: a photo / video frames of the products themselves, or what the owner SAID: lines may come without
+a rate, our code fills the rate from the item list) | unclear | not_a_bill."""
 
 import base64
 import csv
@@ -21,14 +22,16 @@ MAX_LINES = 60
 MAX_PAGES = 6  # photos of one bill (page 1, page 2, the back...)
 MAX_BYTES = 12 * 1024 * 1024
 MAX_TEXT = 30_000  # characters of spreadsheet/document text sent to the AI
+MAX_HINTS = 300  # item names sent with goods photos / video frames / speech, so the AI uses the shop's own names
+VIDEO_FRAMES = 6  # frames the browser takes from a video or the live camera (same cap as pages)
 ACCEPT = "image/jpeg,image/png,image/webp,application/pdf,.pdf,.xlsx,.docx,.csv,.txt"
 
 _TEXT = {"type": "string"}
 SCHEMA = {
     "type": "object",
     "properties": {
-        "kind": {"type": "string", "enum": ["sales", "order", "purchase", "purchase_return", "card", "unclear",
-                                            "not_a_bill"]},
+        "kind": {"type": "string", "enum": ["sales", "order", "purchase", "purchase_return", "card", "goods",
+                                            "unclear", "not_a_bill"]},
         "party": {"type": "object", "properties": {k: _TEXT for k in (
             "name", "company", "phone", "email", "gstin", "address")},
             "required": ["name", "company", "phone", "email", "gstin", "address"], "additionalProperties": False},
@@ -76,7 +79,44 @@ SYSTEM = """You read business documents for a small Indian shop called "{shop}".
   qty "1". Skip lines that only carry a total from another page or side: "c/f", "b/f", "carried forward",
   "brought forward", "total of previous page", "old balance", or a bare number at the top or bottom of a page
   that is the sum of the lines before it.
+- "goods" = there is no document at all: the photo shows the products themselves (on a counter, a shelf, in a
+  carton or a delivery). items: one per different product you can clearly see; name = the product as a shop would
+  write it (brand, type, size: "Asian Paints Apex 4L", "Havells MCB 32A"); qty = how many you can count (count
+  each piece once); unit as it would be sold; rate only if a price tag or MRP is readable, else empty; code, hsn,
+  discount, gst_rate empty. If you are not sure what a product is, leave it out.
 - Never invent anything. If a number is unreadable, leave that line out."""
+
+VIDEO_NOTE = """These are {n} frames, in order, from ONE short video the shop owner took by pointing the phone
+camera at {what}. The same thing appears in several frames: read it ONCE (never count the same piece, line or
+page twice because it is in two frames). If the frames show a document, read the document; if they only show
+products, kind is "goods"."""
+
+SPOKEN_SYSTEM = """You turn what the owner of a small Indian shop called "{shop}" SAID into a draft bill. It is a
+speech-to-text transcript: English, Hindi, Tamil or Telugu, native script or Hinglish, with recognition errors.
+You COPY, you never calculate.
+- kind: "sales" when they sold / are billing a customer ("bill Ramesh...", "Ramesh ko diya", "becha", "sold");
+  "purchase" when they bought from a supplier ("purchase from...", "kharida", "maal aaya", "வாங்கினேன்",
+  "కొన్నాను", "bought"); "unclear" if you can't tell; "not_a_bill" if it is not about goods at all.
+- party: the customer (sales) or supplier (purchase): name = person, company = firm, phone digits if said. Empty
+  strings for anything not said. Never put a product in party.
+- items: one per product said, in order. name = the product (translate the product's name to how it is written
+  in the shop's item list below when it clearly is one of them; else write it in English letters as said); qty as
+  said ("1" if none); unit if said; rate = the price of ONE unit as said, digits only, EMPTY if no price was said
+  (our code takes the price from the item list). "2 into 45", "2 x 45", "2 ka 45 each" -> qty "2", rate "45".
+  If they say a line amount ("cement 10 bags 3800 total"), put qty "10" and rate empty: never divide.
+  discount as said ("10%"), gst_rate if said, else empty; code, hsn empty.
+- total: only if they said a grand total; paid: true only if they said it is paid / cash received.
+- doc_no, doc_date, ref_no: the supplier's bill number and date only if said (date as yyyy-mm-dd), else empty.
+- Numbers: copy them exactly as said, in digits ("500", "1.5", "2k", "1.5 lakh"). Never add, multiply, divide or
+  convert anything."""
+
+
+def _hint_block(content: "Content") -> list[dict]:
+    if not content.hints:
+        return []
+    names = "\n".join(content.hints[:MAX_HINTS])
+    return [{"type": "text", "text": "The shop's item list (use these exact names for products that clearly are one "
+                                     "of them):\n<items>\n" + names + "\n</items>"}]
 
 
 @dataclass
@@ -87,6 +127,8 @@ class Content:
     text: str = ""
     table: bool = False  # text is CSV rows (Excel/CSV), not free text
     pages: list = field(default_factory=list)  # more photos of the same bill after `data` (page 2, 3...)
+    source: str = ""  # "" = photos/files | video = frames of one video or the live camera | voice = spoken text
+    hints: list = field(default_factory=list)  # the shop's item names (goods, video, voice only)
 
 
 @dataclass
@@ -108,7 +150,7 @@ class Draft:
     @property
     def total_differs(self) -> bool:
         """Only for documents without tax details (tax is added by our invoice maths, not compared here)."""
-        if self.written_paise is None or any(i["gst_bp"] for i in self.items):
+        if self.written_paise is None or any(i["gst_bp"] or not i["price"] for i in self.items):
             return False
         return self.written_paise != self.total_paise
 
@@ -203,10 +245,26 @@ def _image_block(data: bytes) -> dict:
                                         "data": base64.b64encode(data).decode()}}
 
 
+def spoken(text: str, hints: list[str] | None = None) -> Content:
+    """What the owner said (voice), for ClaudeAI.read_bill: the answer has the same shape as a document's."""
+    return Content("text", text=" ".join(str(text or "").split())[:2000], source="voice", hints=list(hints or []))
+
+
+def rate_later(content: Content) -> bool:
+    return content.source in ("video", "voice")
+
+
 def request(content: Content | bytes, shop: str) -> dict:
     """Keyword arguments for ClaudeAI._create (kept here so the prompt and schema live together)."""
     if isinstance(content, bytes):
         content = Content("image", data=content)
+    shop = shop or "?"
+    out = {"max_tokens": 8000,
+           "output_config": {"effort": "medium", "format": {"type": "json_schema", "schema": SCHEMA}}}
+    if content.source == "voice":
+        return out | {"system": [{"type": "text", "text": SPOKEN_SYSTEM.replace("{shop}", shop)}],
+                      "messages": [{"role": "user", "content": _hint_block(content) + [{"type": "text", "text": (
+                          "<said>\n" + content.text[:2000] + "\n</said>\nMake the draft.")}]}]}
     blocks = []
     if content.kind == "image":
         blocks = [_image_block(content.data)] + [_image_block(p) for p in content.pages]
@@ -216,13 +274,17 @@ def request(content: Content | bytes, shop: str) -> dict:
                                                 "data": base64.b64encode(content.data).decode()}}
     else:
         block = {"type": "text", "text": "<document>\n" + content.text + "\n</document>"}
-    return {
-        "max_tokens": 8000,
-        "system": [{"type": "text", "text": SYSTEM.replace("{shop}", shop or "?")}],
-        "output_config": {"effort": "medium", "format": {"type": "json_schema", "schema": SCHEMA}},
-        "messages": [{"role": "user", "content": (blocks or [block]) + [{"type": "text", "text": (
-            f"These are the {len(blocks)} pages of ONE document, in order. Read it." if len(blocks) > 1
-            else "Read this document.")}]}],
+    if content.source == "video" and blocks:
+        ask = VIDEO_NOTE.replace("{n}", str(len(blocks))).replace(
+            "{what}", "a bill or the goods (it may be either)") + " Read it."
+    elif len(blocks) > 1:
+        ask = f"These are the {len(blocks)} pages of ONE document, in order. Read it."
+    else:
+        ask = "Read this document."
+    return out | {
+        "system": [{"type": "text", "text": SYSTEM.replace("{shop}", shop)}],
+        "messages": [{"role": "user", "content": (blocks or [block]) + _hint_block(content)
+                      + [{"type": "text", "text": ask}]}],
     }
 
 
@@ -240,7 +302,12 @@ def _clean(s) -> str:
     return " ".join(str(s or "").split())
 
 
-def to_draft(raw: dict) -> Draft:
+RATE_LATER = ("goods", "sales", "purchase", "order")  # kinds whose lines may come without a rate (see to_draft)
+
+
+def to_draft(raw: dict, rate_later: bool = False) -> Draft:
+    """rate_later: goods photos / video / speech, where a line without a price is still a line (rate filled from the
+    item list later). From a document, a line without a readable rate is skipped as before."""
     party = raw.get("party") or {}
     if isinstance(party, str):  # older answers: party was just a name
         party = {"name": party}
@@ -263,7 +330,10 @@ def to_draft(raw: dict) -> Draft:
         bp = gst.parse_rate(str(it.get("gst_rate") or ""))
         disc = _clean(it.get("discount"))
         hsn = re.sub(r"\D", "", str(it.get("hsn") or ""))
-        if not iname or qty is None or not price:
+        no_rate = not str(it.get("rate") or "").strip()
+        if not price and no_rate and (rate_later or d.kind == "goods") and d.kind in RATE_LATER and iname and qty:
+            price = 0  # no price seen or said: the rate comes from the item list (or the owner types it)
+        elif not iname or qty is None or not price:
             d.skipped += 1
             continue
         if gst.parse_discount(disc) is None:
@@ -272,7 +342,7 @@ def to_draft(raw: dict) -> Draft:
                         "unit": _clean(it.get("unit"))[:10], "gst_bp": bp or 0, "disc": disc, "code": code,
                         "vname": iname})
     lines = [gst.LineIn(i["name"], i["qty"], i["price"], discount=gst.parse_discount(i["disc"]) or ("amt", 0))
-             for i in d.items]
+             for i in d.items if i["price"]]
     d.total_paise = gst.compute(lines, taxed=False).total if lines else 0
     written = str(raw.get("total") or "").strip()
     d.written_paise = parse_amount(written) if written else None
@@ -280,10 +350,10 @@ def to_draft(raw: dict) -> Draft:
 
 
 
-def _problems(raw: dict) -> int:
+def _problems(raw: dict, rate_later: bool = False) -> int:
     """How wrong an AI answer looks (0 = fine). Used to decide on a second read by the stronger model."""
     try:
-        d = to_draft(raw)
+        d = to_draft(raw, rate_later)
     except Exception:  # noqa: BLE001 - malformed answer
         return 100
     if d.kind == "card":
@@ -293,13 +363,13 @@ def _problems(raw: dict) -> int:
     return d.skipped + (10 if d.total_differs else 0)
 
 
-def doubtful(raw: dict) -> bool:
-    return _problems(raw) > 0
+def doubtful(raw: dict, rate_later: bool = False) -> bool:
+    return _problems(raw, rate_later) > 0
 
 
-def better(first: dict, second: dict) -> dict:
+def better(first: dict, second: dict, rate_later: bool = False) -> dict:
     """The stronger model's answer unless it is clearly worse than the first one."""
-    return first if _problems(first) < _problems(second) else second
+    return first if _problems(first, rate_later) < _problems(second, rate_later) else second
 
 
 
@@ -367,7 +437,7 @@ def read(content: Content, shop: str, own_gstin: str, own_phone: str, ai, allow_
         d.text = text
         return d, "free"
 
-    if not want_card:
+    if not want_card and content.source != "video":  # video frames repeat the same lines: OCR would add them twice
         d = read_photo_free(content, own_gstin, own_phone, shop)
         if d is not None:
             return d, "free"
@@ -381,6 +451,6 @@ def read(content: Content, shop: str, own_gstin: str, own_phone: str, ai, allow_
         answer = None
     if not answer or (bare is not None and not answer.get("items")):
         return fallback("failed")
-    d = to_draft(answer)
+    d = to_draft(answer, rate_later=rate_later(content))
     d.text = text
     return d, "ai"

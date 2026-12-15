@@ -1,7 +1,7 @@
 """shop places for stock
 
 Revision ID: 154ddb3c6578
-Revises: 342070361e29
+Revises: 6b9da2d04152
 Create Date: 2026-12-15 18:49:32.141071
 """
 
@@ -11,7 +11,7 @@ from alembic import op
 import app.models
 
 revision = '154ddb3c6578'
-down_revision = '342070361e29'
+down_revision = '6b9da2d04152'
 branch_labels = None
 depends_on = None
 

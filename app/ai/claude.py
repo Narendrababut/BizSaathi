@@ -159,6 +159,7 @@ class ClaudeAI:
             except (StopIteration, ValueError) as e:
                 raise AIError("unreadable answer") from e
 
+        later = bill_photo.rate_later(content) if isinstance(content, bill_photo.Content) else False
         retry = self.doc_retry_model if self.doc_retry_model != self.doc_model else ""
         try:
             first = once(self.doc_model)
@@ -166,13 +167,13 @@ class ClaudeAI:
             if not retry:
                 raise
             return once(retry)
-        if not retry or not bill_photo.doubtful(first):
+        if not retry or not bill_photo.doubtful(first, later):
             return first
         try:
             second = once(retry)
         except AIError:
             return first
-        return bill_photo.better(first, second)
+        return bill_photo.better(first, second, later)
 
     def see_items(self, images: list[bytes], names: list[str], meter: Meter | None = None,
                   one_product: bool = False) -> list[str]:

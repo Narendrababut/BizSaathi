@@ -7,7 +7,8 @@
   <h2>{{ t('card_scan') }}</h2>
   <img class="qr" src="/card/{{ code }}/qr.svg" alt="QR" width="280" height="280">
   <p class="small">{{ t('card_scan_help') }}</p>
-  {% if phone_display %}<p>📞 {{ phone_display }}</p>{% endif %}
+  {% if two %}<p>📞 {{ t('card_for_follow') }}: {{ phone_display }}<br>🛒 {{ t('card_for_order') }}: {{ order_display }}</p>
+  {% elif phone_display %}<p>📞 {{ phone_display }}</p>{% endif %}
   {% if b.address or b.city %}<p class="small">📍 {{ b.address or '' }}{% if b.address and b.city %}, {% endif %}{{ b.city or '' }}</p>{% endif %}
   <p class="small mut">{{ self_url }}</p>
 </div>

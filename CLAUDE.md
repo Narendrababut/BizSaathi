@@ -143,7 +143,8 @@ only the files the task needs.
 - `app/web/card.py` — digital visiting card: owner /app/card (switch on, public phone, tagline, hours, Maps link; QR
   SVG/PNG, poster, share); public /card/{code} (Business.code) -> "How can we help you?" (price | order | callback |
   visit | other) -> questions -> Lead(source=card) + owner alert (strings `card_new_lead`) -> wa.me to the shop with the
-  request typed. No session on the public form: signed form token + honeypot + per-IP/per-shop limits. 404 unless card_on
+  request typed (orders -> Business.card_order_phone if set, else card_phone; /card/{code}/wa/order|follow = WhatsApp
+  QR redirect, qr.png?to=order|follow). No session on the public form: signed form token + honeypot + per-IP/per-shop limits. 404 unless card_on
 - `app/support/agent.py` — support agent: help library in system prompt, tools scoped to the business, tickets,
   ratings; `app/support/help/*.md` — help library (add articles here)
 - `app/whatsapp/` — client (dry-run without token), signature check, webhook
@@ -151,7 +152,16 @@ only the files the task needs.
   localStorage) -> POST /app/voice (`app/web/voice.py`). `app/engines/voice.py` (pure) = page names / search words in
   4 languages, else `commands.parse`. Never saves: Ledger -> confirm screen posting the normal entry form, Bill ->
   prefilled New bill form, name not sure -> pick list. `app/translit.py` = cross-script name skeletons ("रमेश" ~
-  "Ramesh") used only to SUGGEST customers. Permissions-Policy allows microphone=(self). No AI fallback yet
+  "Ramesh") used only to SUGGEST customers. Permissions-Policy allows microphone=(self) and camera=(self).
+  AI fallback (web/voice._ai_draft): a purchase word (voice.purchase_said: purchase/bought/kharida/खरीदा/வாங்கினேன்/
+  కొన్నాను) or a spoken bill our parser can't read (no price, Unknown with digits) -> ClaudeAI.read_bill(
+  bill_photo.spoken(text, item names)) = SPOKEN_SYSTEM prompt, same Draft shape -> purchase form (owner) or New bill
+  form; 1 `ai` unit; to_draft(rate_later=True) keeps lines without a rate; lines.fill_from_items takes missing rates
+  (sale price / purchase rate), HSN, unit, GST from the item list (exact name or same matching key, name unchanged)
+- Camera drafts: bill_photo.html "Live camera" (getUserMedia, Capture -> frame) and "Record a video" (6 frames taken
+  in the browser, never the video itself) -> photo input pages + hidden source=video -> Content.source "video" (no
+  OCR: frames repeat lines; VIDEO_NOTE prompt "read each thing ONCE") + Content.hints = item names; AI kind "goods" =
+  products seen, no document (rates from the item list). 1 doc_ai unit for all frames. Only shown when AI is on
 
 ## Invariants (never break)
 1. Money is integer paise, computed only in plain code (`money.py`, `engines/`). AI never calculates amounts.
@@ -396,9 +406,13 @@ only the files the task needs.
   discount, MRP, HSN". Sales bill lines unchanged. sw.js v9. Then: editable "Line total incl. GST" (ltot<i>, hidden
   ltot_was<i>, "= qty × rate" beside it): a changed total re-works the discount (pricing.line_for_total; wins over a
   changed rate); the Bill totals box adds the lines up live. sw.js v10.
+- 2026-12-15: Draft bills from camera or voice (founder): live camera / video frames / goods photos and spoken bills or
+  purchases -> prefilled sales or purchase form, missing rates from the item list (see file map: voice + camera
+  drafts). Help articles 06 + 07. sw.js v11. NOT TRIED on a real phone or with live AI (sandbox has no camera, mic or
+  Claude key): test on staging with Chrome on Android; check Haiku's counting of goods across video frames.
 - 2026-12-15: Where things are (founder: guide the owner to where stock is kept, from shop video/photos, camera or
   voice): places + item locations, AI tick list from photos or a video (frames cut on the phone), find by name, voice
-  (4 languages) and product photo. Migration 154ddb3c6578. Help article 17. sw.js v11. NOT TRIED LIVE: Haiku on real
+  (4 languages) and product photo. Migration 154ddb3c6578. Help article 17. sw.js v12. NOT TRIED LIVE: Haiku on real
   rack photos (labels often small or turned: may need closer photos), video frame grab on cheap Android phones. Not
   yet: live camera guidance (point the phone, it says "left rack"), WhatsApp "where is X", godown-wise stock.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`

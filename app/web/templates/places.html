@@ -19,7 +19,7 @@
   <label for="pname">{{ t('place_name') }}</label><input id="pname" name="name" maxlength="60" required>
   <label for="pnote">{{ t('place_note') }}</label><input id="pnote" name="note" maxlength="200">
   <label for="pphoto">{{ t('place_media') }}</label>
-  <input id="pphoto" name="photo" type="file" accept="image/jpeg,image/png,image/webp,video/*" multiple data-shrink data-video-frames="{{ t('video_frames') }}" data-pages="{{ t('doc_pages_n', n='{n}') }}" data-pages-clear="{{ t('doc_pages_clear') }}" data-camera="{{ t('take_photo') }}" data-video="{{ t('take_video') }}">
+  <input id="pphoto" name="photo" type="file" accept="image/jpeg,image/png,image/webp,video/*" multiple data-shrink data-video-frames="{{ t('place_video_frames') }}" data-pages="{{ t('doc_pages_n', n='{n}') }}" data-pages-clear="{{ t('doc_pages_clear') }}" data-camera="{{ t('take_photo') }}" data-video="{{ t('take_video') }}">
   <p class="small" data-pages-count hidden></p>
   <p class="mut small">{{ t('place_media_help') }}</p>
   <p class="mut small">{{ t('place_ai_left', left=ai_left) if ai_on else t('place_ai_off') }}</p>

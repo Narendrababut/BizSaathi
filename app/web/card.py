@@ -70,10 +70,23 @@ def _display(wa_id: str | None) -> str:
     return f"+91 {wa_id[2:7]} {wa_id[7:]}" if wa_id and len(wa_id) == 12 else ""
 
 
-def wa_chat(b: Business, text: str = "") -> str:
-    if not b.card_phone:
+WHO = ("order", "follow")  # which WhatsApp number: orders, or enquiries/follow-up
+
+
+def number_for(b: Business, who: str = "follow") -> str | None:
+    """Orders go to the order number when the owner set one; everything else to the follow-up number."""
+    return (b.card_order_phone or b.card_phone) if who == "order" else (b.card_phone or b.card_order_phone)
+
+
+def wa_chat(b: Business, text: str = "", who: str = "follow") -> str:
+    number = number_for(b, who)
+    if not number:
         return ""
-    return f"https://wa.me/{b.card_phone}" + (f"?text={quote(text)}" if text else "")
+    return f"https://wa.me/{number}" + (f"?text={quote(text)}" if text else "")
+
+
+def two_numbers(b: Business) -> bool:
+    return bool(b.card_phone and b.card_order_phone and b.card_phone != b.card_order_phone)
 
 
 def form_token(code: str, now: float | None = None) -> str:
@@ -116,7 +129,9 @@ def _client_ip(request: Request) -> str | None:
 
 def _ctx(b: Business, lang: str) -> dict:
     code = b.code or ""
-    return {"b": b, "code": code, "phone_display": _display(b.card_phone), "wa": wa_chat(b),
+    return {"b": b, "code": code, "phone_display": _display(number_for(b)), "wa": wa_chat(b),
+            "wa_order": wa_chat(b, who="order"), "two": two_numbers(b),
+            "order_display": _display(number_for(b, "order")), "call": number_for(b) or "",
             "self_url": card_url(code), "has_prices": bool(b.price_list), "price_link": pricelist.wa_link(code)}
 
 
@@ -213,7 +228,8 @@ def card_submit(code: str, need: str, request: Request, lang: str = Form("en"), 
                                                what=owner_line))
     db.commit()
     shop = b.name or wt("card_the_shop", lang)
-    chat = wa_chat(b, wt("card_wa_text", lang, shop=shop, name=f["name"], what=summary(need, f, lang)))
+    chat = wa_chat(b, wt("card_wa_text", lang, shop=shop, name=f["name"], what=summary(need, f, lang)),
+                   who="order" if need == "order" else "follow")
     return render(request, "card_done.html", None, lang=lang, visitor=f["name"], chat=chat, need=need, **_ctx(b, lang))
 
 
@@ -226,8 +242,10 @@ def card_vcf(code: str, db: Session = Depends(get_session)):
     b = _shop(db, code)
     name = _vcard_escape(b.name or "Shop")
     lines = ["BEGIN:VCARD", "VERSION:3.0", f"FN:{name}", f"ORG:{name}"]
-    if b.card_phone:
-        lines.append(f"TEL;TYPE=CELL,VOICE:+{b.card_phone}")
+    if number_for(b):
+        lines.append(f"TEL;TYPE=CELL,VOICE:+{number_for(b)}")
+    if two_numbers(b):
+        lines.append(f"TEL;TYPE=CELL:+{b.card_order_phone}")
     if b.address or b.city:
         lines.append(f"ADR;TYPE=WORK:;;{_vcard_escape(b.address or '')};{_vcard_escape(b.city or '')};;;India")
     if b.card_tagline:
@@ -238,21 +256,41 @@ def card_vcf(code: str, db: Session = Depends(get_session)):
                     headers={"Content-Disposition": f'attachment; filename="{safe}.vcf"'})
 
 
+def qr_target(code: str, to: str | None) -> str:
+    """What a QR opens: the card itself (asks the customer what they need), or straight into WhatsApp with the
+    order or follow-up person. The WhatsApp QRs go through /card/{code}/wa/{who}, so a printed QR keeps working
+    when the owner changes a number."""
+    return f"{card_url(code)}/wa/{to}" if to in WHO else card_url(code)
+
+
+@router.get("/card/{code}/wa/{who}")
+def card_wa(code: str, who: str, lang: str | None = None, db: Session = Depends(get_session)):
+    """Scanned WhatsApp QR: open a chat with the right person, a greeting already typed."""
+    from fastapi.responses import RedirectResponse
+
+    b = _shop(db, code)
+    if who not in WHO:
+        raise HTTPException(404)
+    lang = _lang(b, lang)
+    link = wa_chat(b, wt(f"card_wa_hello_{who}", lang, shop=b.name or wt("card_the_shop", lang)), who=who)
+    return RedirectResponse(link or f"/card/{b.code}", status_code=303)
+
+
 @router.get("/card/{code}/qr.{ext}")
-def card_qr(code: str, ext: str, db: Session = Depends(get_session)):
+def card_qr(code: str, ext: str, to: str | None = None, db: Session = Depends(get_session)):
     import io
 
     b = _shop(db, code)
-    if ext not in ("svg", "png"):
+    if ext not in ("svg", "png") or (to is not None and to not in WHO):
         raise HTTPException(404)
     buf = io.BytesIO()
-    qr = segno.make(card_url(b.code), error="m")
+    qr = segno.make(qr_target(b.code, to), error="m")
     if ext == "svg":
         qr.save(buf, kind="svg", scale=8, border=2)
         return Response(buf.getvalue(), media_type="image/svg+xml")
     qr.save(buf, kind="png", scale=16, border=2)
     return Response(buf.getvalue(), media_type="image/png",
-                    headers={"Content-Disposition": f'attachment; filename="card-qr-{b.code}.png"'})
+                    headers={"Content-Disposition": f'attachment; filename="card-qr-{to or "card"}-{b.code}.png"'})
 
 
 @router.get("/card/{code}/poster")
@@ -271,8 +309,12 @@ def card_owner(request: Request, v: Viewer = Depends(shop_viewer), db: Session =
     db.commit()
     phone = b.card_phone or b.owner_wa_id
     qr = segno.make(card_url(code), error="m").svg_inline(scale=6, border=2)
-    return render(request, "card_owner.html", v, tab="more", code=code, url=card_url(code), qr=qr,
-                  phone10=phone[2:] if phone and len(phone) == 12 else "")
+    whos = WHO if two_numbers(b) else ("follow",) if number_for(b) else ()  # one number: one WhatsApp QR
+    wa_qrs = [(who, segno.make(qr_target(code, who), error="m").svg_inline(scale=4, border=2), qr_target(code, who))
+              for who in whos]
+    return render(request, "card_owner.html", v, tab="more", code=code, url=card_url(code), qr=qr, wa_qrs=wa_qrs,
+                  phone10=phone[2:] if phone and len(phone) == 12 else "",
+                  order10=b.card_order_phone[2:] if b.card_order_phone else "")
 
 
 async def _owner_post(v: Viewer = Depends(csrf_ok)) -> Viewer:
@@ -280,18 +322,21 @@ async def _owner_post(v: Viewer = Depends(csrf_ok)) -> Viewer:
 
 
 @owner_router.post("/card")
-def card_owner_save(on: str = Form(""), phone: str = Form(""), tagline: str = Form(""), hours: str = Form(""),
+def card_owner_save(on: str = Form(""), phone: str = Form(""), order_phone: str = Form(""), tagline: str = Form(""),
+                    hours: str = Form(""),
                     map_url: str = Form(""), v: Viewer = Depends(_owner_post), db: Session = Depends(get_session),
                     now: datetime = Depends(get_now)):
     b = v.business
     wa_id = credit.normalize_phone(phone) if phone.strip() else None
-    if phone.strip() and not wa_id:
+    order_id = credit.normalize_phone(order_phone) if order_phone.strip() else None
+    if (phone.strip() and not wa_id) or (order_phone.strip() and not order_id):
         raise back("/app/card", v.t("bad_phone"))
     map_url = map_url.strip()
     if map_url and not MAP_RX.match(map_url):
         raise back("/app/card", v.t("card_bad_map"))
     b.card_phone, b.card_tagline, b.card_hours = wa_id, _clean(tagline, 120) or None, _clean(hours, 80) or None
     b.card_map_url = map_url[:300] or None
+    b.card_order_phone = order_id if order_id != wa_id else None
     b.card_on = bool(on)
     pricelist.ensure_code(db, b)
     audit(db, v, "card_save", "on" if b.card_on else "off", now)

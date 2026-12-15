@@ -88,7 +88,8 @@ class Business(Base):
     books_from: Mapped[date | None] = mapped_column(Date)  # accounting switched on (engines/books.py); None = off
     # digital visiting card (app/web/card.py): public page /card/{code}, off until the owner switches it on
     card_on: Mapped[bool] = mapped_column(default=False, server_default=false())
-    card_phone: Mapped[str | None] = mapped_column(String(20))  # public call/WhatsApp number (91XXXXXXXXXX)
+    card_phone: Mapped[str | None] = mapped_column(String(20))  # public call/WhatsApp number (91XXXXXXXXXX): follow-up
+    card_order_phone: Mapped[str | None] = mapped_column(String(20))  # WhatsApp for orders; None = card_phone
     card_tagline: Mapped[str | None] = mapped_column(String(120))  # "Electricals & hardware since 1998"
     card_hours: Mapped[str | None] = mapped_column(String(80))  # "Mon-Sat 9 am - 8 pm"
     card_map_url: Mapped[str | None] = mapped_column(String(300))  # Google Maps link for directions

@@ -1,7 +1,10 @@
 """Voice control: the 🎤 button in the header (app.js) sends what the owner said here; typing works too.
 Nothing is saved from this page. Entries open a confirm screen whose Yes posts to the normal entry form; bills open
 the normal New bill form filled in; everything else just opens a page (invariant 9: voice changes need a Yes).
-Every lookup is scoped to v.business.id (invariant 2)."""
+Every lookup is scoped to v.business.id (invariant 2).
+When our own parser can't read a spoken bill, or the owner speaks a purchase ("purchase from Sharma Traders cement
+10 bags 380"), the AI (AI_DOC_MODEL, Haiku) copies the customer/supplier and lines into the same draft shape as a bill
+photo; our code parses every number and takes missing rates from the item list. One `ai` unit of the plan."""
 
 import re
 from datetime import datetime
@@ -10,6 +13,8 @@ from fastapi import APIRouter, Depends, Form, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.ai import bill_photo
+from app.billing import plans
 from app.bot import commands as C
 from app.db import get_session
 from app.engines import credit, voice
@@ -17,7 +22,7 @@ from app.models import Contact, Item
 from app.money import format_inr
 from app.translit import is_latin, sounds_like
 from app.web.deps import Viewer, back, get_now, render, shop_viewer
-from app.web.pages import _bill_form, _rupees, shop_post
+from app.web.pages import _bill_form, _rupees, get_bill_ai, item_names, sales_form_from_draft, shop_post
 
 router = APIRouter(prefix="/app", tags=["web-voice"])
 SPEECH_LANG = {"en": "en-IN", "hi": "hi-IN", "ta": "ta-IN", "te": "te-IN"}
@@ -30,7 +35,7 @@ def voice_page(request: Request, v: Viewer = Depends(shop_viewer)):
 
 @router.post("/voice")
 def voice_do(request: Request, text: str = Form(""), v: Viewer = Depends(shop_post),
-             db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+             db: Session = Depends(get_session), now: datetime = Depends(get_now), ai=Depends(get_bill_ai)):
     heard = voice._clean(text)
     intent = voice.understand(heard, now)
     if intent.kind == "empty":
@@ -43,12 +48,52 @@ def voice_do(request: Request, text: str = Form(""), v: Viewer = Depends(shop_po
         raise back(f"/app/find?q={quote(intent.query)}")
     if intent.kind == "search":
         return _search(request, v, db, intent, heard)
+    if voice.purchase_said(heard):
+        return _ai_draft(request, v, db, ai, heard, now, "purchase") or _not_understood(request, v, heard)
     if parts := voice.bill_parts(heard):
-        return _spoken_bill(request, v, db, parts, heard, now)
+        return _spoken_bill(request, v, db, parts, heard, now, ai)
+    if isinstance(intent.cmd, C.Unknown) and voice.goods_said(heard):
+        if (page := _ai_draft(request, v, db, ai, heard, now)) is not None:
+            return page
     return _command(request, v, db, intent.cmd, heard)
 
 
-def _spoken_bill(request, v, db, parts, heard: str, now: datetime):
+def _ai_draft(request, v, db, ai, heard: str, now: datetime, want: str = ""):
+    """What the owner said -> the New bill form or the purchase form, filled in (nothing saved). None when the AI is
+    off or found no bill in it (the caller then answers as before)."""
+    if ai is None:
+        return None
+    if want == "purchase" and not v.is_owner:
+        return _not_understood(request, v, heard, "pur_owner_only", name="?")
+    b = v.business
+    allowed, _ = plans.consume(db, b, "ai", now)
+    if not allowed:
+        db.commit()
+        return _not_understood(request, v, heard, "voice_ai_limit")
+    try:
+        raw = ai.read_bill(bill_photo.spoken(heard, item_names(db, b)), b.name or "", meter=plans.meter_for(db, b, now))
+    except Exception:  # noqa: BLE001 - AI down or refused: same as not understood
+        raw = None
+    db.commit()  # keep the usage count and cost
+    if not raw:
+        return None
+    d = bill_photo.to_draft(raw, rate_later=True)
+    kind = "purchase" if want == "purchase" or d.kind in bill_photo.PURCHASE_KINDS else d.kind
+    if not d.items or kind not in ("sales", "order", "goods", "purchase"):
+        return None
+    note = v.t("voice_check_bill", heard=heard)
+    if kind == "purchase":
+        if not v.is_owner:
+            return _not_understood(request, v, heard, "pur_owner_only", name=d.party or "?")
+        from app.web.purchases import purchase_form_from_draft
+
+        d.kind = "purchase"
+        return purchase_form_from_draft(request, v, now, d, db, first_note=note)
+    d.kind = "sales"
+    return sales_form_from_draft(request, v, db, now, d, first_note=note)
+
+
+def _spoken_bill(request, v, db, parts, heard: str, now: datetime, ai=None):
     """'bill Ramesh Kumar sugar 2 x 45 rice 1 x 60': the longest run of first words that is a customer's name is
     the customer; the rest are the lines. No known name -> the first word is the (new) customer's name."""
     word, words = parts
@@ -63,6 +108,9 @@ def _spoken_bill(request, v, db, parts, heard: str, now: datetime):
     rest = re.sub(r"(\d)\s+(?!(?:x|kg|g|gm|l|ltr|pc|pcs|nos|rs|rupees?|paid|cash)\b)(?=[^\d\s])", r"\1, ", rest,
                   flags=re.IGNORECASE)  # "sugar 2 x 45 rice 1 x 60" -> "..45, rice.."
     cmd = C.parse(f"{word} {name}: {rest}", now)
+    if not (isinstance(cmd, C.Bill) and cmd.items):  # "bill Ramesh 2 cement bags": no price said -> AI draft
+        if (page := _ai_draft(request, v, db, ai, heard, now)) is not None:
+            return page
     return _bill(request, v, db, cmd if isinstance(cmd, C.Bill) else C.Bill(name), heard)
 
 

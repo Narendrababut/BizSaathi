@@ -61,7 +61,7 @@ def test_owner_turns_card_on_and_gets_qr(web, fake_wa, db):  # noqa: F811
     page = web.get(f"/card/{b.code}")
     assert page.status_code == 200 and "Sri Lakshmi Stores" in page.text
     assert "How can we help you?" in page.text and "tel:+919800000001" in page.text
-    assert "https://wa.me/919800000001" in page.text and "maps.app.goo.gl/abc123" in page.text
+    assert f"/card/{b.code}/wa/follow" in page.text and "maps.app.goo.gl/abc123" in page.text
     assert "script-src 'self'" in page.headers["content-security-policy"]
     for need in card.NEEDS:
         assert f"/card/{b.code}/ask/{need}" in page.text
@@ -197,3 +197,44 @@ def test_staff_sees_card_but_cannot_change_it(web, fake_wa, db):  # noqa: F811
     assert page.status_code == 200 and "<svg" in page.text and 'action="/app/card"' not in page.text
     assert web.post("/app/card", data={"on": "", "csrf": page_csrf(web)}).status_code == 403
     assert biz(db).card_on
+
+
+def test_two_numbers_orders_and_follow_up(web, fake_wa, db):  # noqa: F811
+    switch_on(web, fake_wa, order_phone="97000 00009")
+    b = biz(db)
+    assert b.card_phone == "919800000001" and b.card_order_phone == "919700000009"
+    owner_page = web.get("/app/card").text
+    assert "QR codes that open WhatsApp" in owner_page and owner_page.count("<svg") == 3  # card + order + follow-up
+    web.cookies.clear()
+    page = web.get(f"/card/{b.code}").text
+    assert "WhatsApp to order" in page and "WhatsApp for enquiries" in page and "+91 97000 00009" in page
+    # the WhatsApp QRs open a chat with the right person straight away
+    r = web.get(f"/card/{b.code}/wa/order", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].startswith("https://wa.me/919700000009?text=")
+    r = web.get(f"/card/{b.code}/wa/follow?lang=hi", follow_redirects=False)
+    assert r.headers["location"].startswith("https://wa.me/919800000001?text=")
+    assert web.get(f"/card/{b.code}/wa/boss").status_code == 404
+    assert web.get(f"/card/{b.code}/qr.png?to=order").content.startswith(b"\x89PNG")
+    assert web.get(f"/card/{b.code}/qr.png?to=boss").status_code == 404
+    assert card.qr_target(b.code, "order").endswith(f"/card/{b.code}/wa/order")
+    # an order goes to the order number, a price question to the follow-up number
+    r = ask(web, b.code, "order", items="10 switches", name="Ravi", phone="9833333333")
+    assert "https://wa.me/919700000009?text=" in r.text
+    r = ask(web, b.code, "price", product="Cement", name="Anita", phone="9822222222")
+    assert "https://wa.me/919800000001?text=" in r.text
+    vcf = web.get(f"/card/{b.code}/contact.vcf").text
+    assert "+919800000001" in vcf and "+919700000009" in vcf
+
+
+def test_one_number_serves_both(web, fake_wa, db):  # noqa: F811
+    switch_on(web, fake_wa, order_phone="98000 00001")  # same as the follow-up number
+    b = biz(db)
+    assert b.card_order_phone is None
+    assert web.get("/app/card").text.count("<svg") == 2  # card + one WhatsApp QR
+    r = web.get(f"/card/{b.code}/wa/order", follow_redirects=False)
+    assert r.headers["location"].startswith("https://wa.me/919800000001")
+    web.cookies.clear()
+    assert "WhatsApp to order" not in web.get(f"/card/{b.code}").text
+    csrf_page = login(web, fake_wa, OWNER) and page_csrf(web, "/app/card")
+    r = web.post("/app/card", data={"on": "1", "phone": "9800000001", "order_phone": "123", "csrf": csrf_page})
+    assert "10-digit" in r.text

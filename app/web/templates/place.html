@@ -25,7 +25,7 @@
 <form method="post" action="/app/places/{{ p.id }}/read" enctype="multipart/form-data" class="card">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <h2>📷 {{ t('place_read_again') }}</h2>
-  <input id="rphoto" name="photo" type="file" accept="image/jpeg,image/png,image/webp,video/*" multiple required data-shrink data-video-frames="{{ t('video_frames') }}" data-pages="{{ t('doc_pages_n', n='{n}') }}" data-pages-clear="{{ t('doc_pages_clear') }}" data-camera="{{ t('take_photo') }}" data-video="{{ t('take_video') }}" aria-label="{{ t('place_media') }}">
+  <input id="rphoto" name="photo" type="file" accept="image/jpeg,image/png,image/webp,video/*" multiple required data-shrink data-video-frames="{{ t('place_video_frames') }}" data-pages="{{ t('doc_pages_n', n='{n}') }}" data-pages-clear="{{ t('doc_pages_clear') }}" data-camera="{{ t('take_photo') }}" data-video="{{ t('take_video') }}" aria-label="{{ t('place_media') }}">
   <p class="small" data-pages-count hidden></p>
   <p class="mut small">{{ t('place_media_help') }} {{ t('place_ai_left', left=ai_left) }}</p>
   <button class="block">{{ t('place_read_btn') }}</button>

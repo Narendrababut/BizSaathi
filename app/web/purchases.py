@@ -66,11 +66,12 @@ def _form(request: Request, v: Viewer, now: datetime, db: Session, **kw):
                   gst_shop=gst.charges_gst(v.business), **kw)
 
 
-def purchase_form_from_draft(request: Request, v: Viewer, now: datetime, d, db: Session) -> object:
+def purchase_form_from_draft(request: Request, v: Viewer, now: datetime, d, db: Session,
+                             first_note: str = "") -> object:
     """The filled-in purchase form for a Draft read from a supplier's document. Lines get the owner's own names
     for this supplier's products (learned from earlier bills); the text is kept so its layout can be learned."""
-    notes = [v.t("pur_read")]
-    if d.kind not in KIND_OF_DRAFT:
+    notes = [first_note or (v.t("draft_goods") if d.kind == "goods" else v.t("pur_read"))]
+    if d.kind not in KIND_OF_DRAFT and d.kind != "goods":
         notes.append(v.t("pur_who_unknown"))
     supplier = d.details if d.kind in KIND_OF_DRAFT else {}
     known = purchases.find_supplier(db, v.business, supplier.get("company") or supplier.get("name") or "",
@@ -86,9 +87,11 @@ def purchase_form_from_draft(request: Request, v: Viewer, now: datetime, d, db: 
         notes.append(v.t("photo_skipped", n=d.skipped))
     read_id = purchases.keep_text(db, v.business, d.text) if d.kind in KIND_OF_DRAFT else None
     db.commit()
-    rows = [{"name": i["name"], "qty": i["qty"], "rate": _rupees(i["price"]), "hsn": i["hsn"], "unit": i["unit"],
-             "disc": i["disc"], "gst": f"{i['gst_bp'] / 100:g}" if i["gst_bp"] else "", "code": i.get("code", ""),
-             "vname": i.get("vname", "")} for i in d.items]
+    from app.web.pages import draft_rows
+
+    rows = draft_rows(d)
+    notes += lines.draft_notes(*lines.fill_from_items(rows, db.scalars(select(Item).where(
+        Item.business_id == v.business.id, Item.active.is_(True))).all(), purchase=True), v.t)
     return _form(request, v, now, db, kind=KIND_OF_DRAFT.get(d.kind, "purchase"), notes=notes, rows=rows,
                  read_id=read_id or "",
                  s_name=(supplier.get("company") or supplier.get("name") or "") if supplier else "",
@@ -118,8 +121,9 @@ def purchase_upload_form(request: Request, v: Viewer = Depends(owner_viewer), ai
                      title_key="pur_upload_title", help_key="pur_upload_help", bill_type="purchase")
 
 
-async def read_purchase(request: Request, photo, v: Viewer, db: Session, now: datetime, ai, back_to: str):
-    d = await read_document(photo, v, db, now, ai, back_to, purchase=True)
+async def read_purchase(request: Request, photo, v: Viewer, db: Session, now: datetime, ai, back_to: str,
+                        source: str = ""):
+    d = await read_document(photo, v, db, now, ai, back_to, purchase=True, source=source)
     audit(db, v, "purchase_read", f"{d.kind}: {len(d.items)} lines read", now)
     db.commit()
     return purchase_form_from_draft(request, v, now, d, db)
@@ -127,14 +131,14 @@ async def read_purchase(request: Request, photo, v: Viewer, db: Session, now: da
 
 @router.post("/purchases/upload")
 async def purchase_upload(request: Request, photo: list[UploadFile] | None = File(None), bill_type: str = Form(""),
-                          v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
+                          source: str = Form(""), v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
                           now: datetime = Depends(get_now), ai=Depends(get_bill_ai)):
     if bill_type == "sales":  # the owner picked Sales bill on this page: read it as a sale
         from app.web.pages import sales_form_from_draft
 
-        d = await read_document(photo, v, db, now, ai, "/app/purchases/upload")
+        d = await read_document(photo, v, db, now, ai, "/app/purchases/upload", source=source)
         return sales_form_from_draft(request, v, db, now, d)
-    return await read_purchase(request, photo, v, db, now, ai, "/app/purchases/upload")
+    return await read_purchase(request, photo, v, db, now, ai, "/app/purchases/upload", source)
 
 
 ROW_FIELDS = ("qty", "rate", "hsn", "unit", "disc", "gst", "code", "vname", "sell", "mrp", "cost")

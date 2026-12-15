@@ -14,11 +14,22 @@
   </div>
   {% else %}<p class="warn">{{ t('card_is_off') }}</p>{% endif %}
 </div>
+{% if v.business.card_on and wa_qrs %}
+<div class="card">
+  <h2>💬 {{ t('card_wa_qrs') }}</h2>
+  <p class="mut small">{{ t('card_wa_qrs_help') }}</p>
+  {% for who, svg, link in wa_qrs %}
+  <div class="center"><p><b>{{ t('card_wa_' + who) if wa_qrs|length > 1 else 'WhatsApp' }}</b></p>{{ svg|safe }}
+  <p><a class="btn alt small" href="/card/{{ code }}/qr.png?to={{ who }}">⬇ {{ t('card_qr_png') }}</a></p></div>
+  {% endfor %}
+</div>
+{% endif %}
 {% if v.is_owner %}
 <form method="post" action="/app/card" class="card">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <label class="check"><input type="checkbox" name="on" value="1"{% if v.business.card_on %} checked{% endif %}> {{ t('card_on') }}</label>
   <label for="cphone">{{ t('card_phone') }}</label><input id="cphone" name="phone" inputmode="numeric" maxlength="20" value="{{ phone10 }}">
+  <label for="corder">{{ t('card_order_phone') }}</label><input id="corder" name="order_phone" inputmode="numeric" maxlength="20" value="{{ order10 }}">
   <p class="mut small">{{ t('card_phone_help') }}</p>
   <label for="ctag">{{ t('card_tagline') }}</label><input id="ctag" name="tagline" maxlength="120" value="{{ v.business.card_tagline or '' }}" placeholder="{{ t('card_tagline_eg') }}">
   <label for="chours">{{ t('card_hours') }}</label><input id="chours" name="hours" maxlength="80" value="{{ v.business.card_hours or '' }}" placeholder="{{ t('card_hours_eg') }}">

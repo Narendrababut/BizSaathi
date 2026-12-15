@@ -5,7 +5,7 @@
   <form method="get" action="/app/items"><input name="q" value="{{ q }}" aria-label="{{ t('search') }}" placeholder="{{ t('search') }}"></form>
   {% if v.is_owner %}<p class="small"><a href="/app/import">⬆ {{ t('import_title') }}</a></p>{% endif %}
   <ul class="list">
-  {% for it in rows %}<li class="row"><span><b>{{ it.name }}</b><br><span class="mut small">HSN {{ it.hsn or '—' }} · GST {{ '%g' % (it.gst_bp / 100) }}% · {{ it.unit or '' }}</span></span><span>{{ inr(it.price_paise) if it.price_paise else '' }}{% if it.mrp_paise %}<br><span class="mut small">MRP {{ inr(it.mrp_paise) }}</span>{% endif %}</span></li>
+  {% for it in rows %}<li class="row"><span><b>{{ it.name }}</b><br><span class="mut small">HSN {{ it.hsn or '—' }} · GST {{ '%g' % (it.gst_bp / 100) }}% · {{ it.unit or '' }}</span>{% if costs.get(it.id) %}<br><span class="small pd">{{ costs[it.id] }}</span>{% endif %}</span><span>{{ inr(it.price_paise) if it.price_paise else '' }}{% if it.mrp_paise %}<br><span class="mut small">MRP {{ inr(it.mrp_paise) }}</span>{% endif %}</span></li>
   {% else %}<li class="mut">{{ t('no_items_yet') }}</li>{% endfor %}
   </ul>
 </div>

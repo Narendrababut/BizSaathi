@@ -320,7 +320,30 @@
       var note = totBox.querySelector("[data-totnote]");
       if (note) { note.hidden = true; }  // the printed-total check is the server's, shown again after Save
     }
-    function update(ln, picked, init) {
+    function finalRate(net, withTax, g) { return itc || !g ? net : withTax; }  // what one piece costs the shop
+    function showMargin(ln, cost, g) {  // Sell at less the final purchase rate, per piece
+      var out = ln.querySelector("[data-lmargin]");
+      if (!out) { return; }
+      var sell = toPaise(val(ln, "sell"));
+      if (!sell || !cost) { out.textContent = ""; return; }
+      var sNet = gstShop && g ? Math.round(sell * 100 / (100 + g)) : sell, m = sNet - cost;  // shown with GST
+      var pct = String(Math.round(m * 1000 / cost) / 10);
+      out.textContent = tpl(m < 0 ? "data-tloss" : "data-tmg", "amt", inr(Math.abs(m))).replace("{pct}", pct);
+      out.classList.toggle("loss", m < 0);
+    }
+    function costTyped(ln, byTotal) {  // the owner changed the purchase rate or the line total (incl. GST): the
+      // discount takes the difference (pricing.line_for_cost / line_for_total)
+      var cost = toPaise(val(ln, byTotal ? "ltot" : "cost")), qty = parseFloat(val(ln, "qty") || "1"), price = toPaise(val(ln, "rate"));
+      var g = taxed ? parseFloat(val(ln, "gst") || "0") || 0 : 0;
+      if (!cost || !(qty > 0)) { return; }
+      var total = byTotal ? cost : cost * qty, costIncl = !!g;  // the fields are with GST
+      if (inclusive() && g && !costIncl) { total = total * (100 + g) / 100; } else if (!inclusive() && costIncl) { total = total * 100 / (100 + g); }
+      var after = Math.round(total), gross = price ? Math.round(qty * price) : 0, fp = field(ln, "dpct"), fa = field(ln, "damt");
+      if (fp) { fp.value = ""; }
+      if (gross && after <= gross) { if (fa) { fa.value = gross - after ? rupees(gross - after) : ""; } }
+      else { field(ln, "rate").value = rupees(Math.round(after / qty)); if (fa) { fa.value = ""; } }
+    }
+    function update(ln, picked, init, keepCost, keepTotal) {
       var name = ln.querySelector(".ln-name").value.trim(), it = items[name.toLowerCase()];
       if (it && picked) {  // fill what the owner left empty from the item list
         [["hsn", "hsn"], ["unit", "unit"], ["gst", "gst"], ["mrp", "mrp"]].forEach(function (p) {
@@ -343,6 +366,9 @@
       if (!price || !(qty > 0)) {
         if (out) { out.textContent = ""; }
         if (baseOut) { baseOut.textContent = ""; }
+        showMargin(ln, 0, 0);
+        var lt0 = ln.querySelector("[data-ltotal]"); if (lt0) { lt0.textContent = ""; }
+        var tf0 = field(ln, "ltot"); if (tf0 && !keepTotal) { tf0.value = ""; }
         var c0 = ln.querySelector("[data-calc]"); if (c0) { c0.textContent = ""; }
         delete ln.dataset.calc; totals(); return;
       }
@@ -365,6 +391,8 @@
           out.textContent = tpl("data-tnet", "net", inr(net)) + (taxed && g ? " · " + tpl("data-tnettax", "net", inr(withTax)) : "");
         }
       }
+      var costIn = field(ln, "cost"), cost = finalRate(net, withTax, g);
+      if (costIn && !keepCost) { costIn.value = rupees(withTax); }
       // the line's discount, taxable value, GST and total (as engines/gst.py works them out), then the bill totals
       var grossP = Math.round(gross), offP = Math.min(Math.round(off), grossP), after = grossP - offP;
       var taxable = after, cg = 0, sg = 0, ig = 0;
@@ -373,6 +401,10 @@
         if (intra) { cg = Math.floor((after - taxable) / 2); sg = after - taxable - cg; } else { ig = after - taxable; }
       } else if (g && intra) { cg = sg = Math.round(taxable * g / 200); } else if (g) { ig = Math.round(taxable * g / 100); }
       ln.dataset.calc = [taxable, cg, sg, ig].join(",");
+      var lt = ln.querySelector("[data-ltotal]");
+      if (lt) { lt.textContent = tpl("data-tltotal", "qty", String(qty)).replace("{rate}", inr(withTax)); }
+      var tf = field(ln, "ltot");
+      if (tf && !keepTotal) { tf.value = rupees(taxable + cg + sg + ig); }
       var fp = field(ln, "dpct"), fa = field(ln, "damt");  // the discount the other way round, greyed in the empty field
       if (fp) { fp.placeholder = !dp && offP && grossP ? String(Math.round(offP * 10000 / grossP) / 100) : "%"; }
       if (fa) { fa.placeholder = dp && offP ? rupees(offP) : "₹"; }
@@ -386,10 +418,11 @@
         calc.textContent = bits.join(" · ");
       }
       totals();
+      showMargin(ln, cost, g);
       if (init) { return; }
       var sell = field(ln, "sell");
       if (!purchase || !sell || sell.dataset.touched || form.querySelector("#kind").value === "return") { return; }
-      var cost = itc ? net : withTax, s = null, note = "";
+      var s = null, note = "";
       var base = it && toPaise(it.price), old = it && parseInt(it.cost || "0", 10);
       if (base) {
         s = base; note = tpl("data-tlast", "price", inr(base));
@@ -405,15 +438,27 @@
         var cap = (sellIncl || !gstShop) ? mrp : Math.round(mrp * 100 / (100 + g));
         if (s > cap) { s = cap; note += " · " + box.getAttribute("data-tcap"); }
       }
+      if (gstShop && !sellIncl && g) {  // the form shows selling prices with GST
+        s = toRupee(Math.round(s * (100 + g) / 100));
+        if (mrp && s > mrp) { s = mrp; }
+      }
       note += " · " + tpl(itc ? "data-tcostex" : "data-tcostin", "cost", inr(cost));
       sell.value = rupees(s); sell.classList.add("sugg");
       var sugg = ln.querySelector("[data-sugg]");
       if (sugg) { sugg.textContent = note; }
+      showMargin(ln, cost, g);
     }
     box.addEventListener("input", function (e) {
       var ln = e.target.closest("[data-ln]");
       if (!ln) { return; }
-      if (e.target.getAttribute("data-f") === "sell") { e.target.dataset.touched = "1"; e.target.classList.remove("sugg"); return; }
+      var f = e.target.getAttribute("data-f");
+      if (f === "sell") {
+        e.target.dataset.touched = "1"; e.target.classList.remove("sugg");
+        var g0 = taxed ? parseFloat(val(ln, "gst") || "0") || 0 : 0;
+        showMargin(ln, toPaise(val(ln, "cost")) || 0, g0); return;
+      }
+      if (f === "cost") { costTyped(ln); update(ln, false, false, true); return; }
+      if (f === "ltot") { costTyped(ln, true); update(ln, false, false, false, true); return; }
       update(ln, e.target.classList.contains("ln-name"));
     });
     if (modeSel) {

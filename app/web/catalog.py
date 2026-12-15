@@ -7,9 +7,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_session
-from app.engines import gst, matching
+from app.engines import gst, matching, pricing
 from app.models import Item
-from app.money import parse_amount
+from app.money import format_inr, parse_amount
 from app.web.deps import Viewer, audit, back, get_now, render, shop_viewer
 from app.web.pages import _contact, owner_post, shop_post
 
@@ -28,7 +28,19 @@ def item_list(request: Request, q: str = "", v: Viewer = Depends(shop_viewer), d
     if q.strip():
         query = query.where(Item.name.ilike(f"%{q.strip()[:40]}%"))
     rows = db.scalars(query.order_by(Item.name).limit(300)).all()
-    return render(request, "items.html", v, tab="more", rows=rows, q=q, rupees=_rupees)
+    costs = {}  # owner only: cost price (final purchase rate of the latest purchase) and the margin on it
+    if v.is_owner:
+        incl = pricing.incl_prices(v.business)
+        for it in rows:
+            if it.cost_paise:
+                text = v.t("item_cost", cost=format_inr(it.cost_paise))
+                m = pricing.margin_of(it.price_paise, it.cost_paise, it.gst_bp, incl)
+                if m is not None:
+                    pct = f"{m.bp / 100:.1f}".rstrip("0").rstrip(".")
+                    text += " · " + v.t("ln_profit" if m.paise >= 0 else "ln_loss", amt=format_inr(abs(m.paise)),
+                                        pct=pct)
+                costs[it.id] = text
+    return render(request, "items.html", v, tab="more", rows=rows, q=q, rupees=_rupees, costs=costs)
 
 
 def _qty(raw: str) -> str | None:

@@ -42,6 +42,10 @@ def voice_do(request: Request, text: str = Form(""), v: Viewer = Depends(shop_po
         return render(request, "voice.html", v, tab="more", heard="")
     if intent.kind == "page":
         raise back(intent.path)
+    if intent.kind == "where":
+        from urllib.parse import quote
+
+        raise back(f"/app/find?q={quote(intent.query)}")
     if intent.kind == "search":
         return _search(request, v, db, intent, heard)
     if voice.purchase_said(heard):

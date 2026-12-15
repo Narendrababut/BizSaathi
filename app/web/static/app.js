@@ -1,5 +1,5 @@
 // No inline scripts (CSP). Every feature here is an extra: the pages work without JavaScript.
-// confirm dialogs · offline shell · install button · camera + photo shrink · share · shared-in files · phone alerts · voice
+// confirm dialogs · offline shell · install button · camera + photo shrink · video -> rack pictures · share · shared-in files · phone alerts · voice
 (function () {
   "use strict";
 
@@ -38,21 +38,25 @@
     installEvent.userChoice.finally(function () { installEvent = null; if (installCard) { installCard.hidden = true; } });
   });
 
-  // ---- Camera button next to photo inputs (input keeps working as a normal file picker) ----
-  document.querySelectorAll("input[type=file][data-camera]").forEach(function (input) {
+  // ---- Camera (and video) buttons next to photo inputs (input keeps working as a normal file picker) ----
+  function captureButton(input, label, type) {
     var b = document.createElement("button");
-    b.type = "button"; b.className = "alt block camera"; b.textContent = input.getAttribute("data-camera");
+    b.type = "button"; b.className = "alt block camera"; b.textContent = label;
     input.parentNode.insertBefore(b, input);
     b.addEventListener("click", function () {
       var accept = input.getAttribute("accept");
       input.setAttribute("capture", "environment");
-      input.setAttribute("accept", "image/*");
+      input.setAttribute("accept", type);
       input.click();
       setTimeout(function () {  // back to "any file" for the next tap
         input.removeAttribute("capture");
         if (accept) { input.setAttribute("accept", accept); } else { input.removeAttribute("accept"); }
       }, 0);
     });
+  }
+  document.querySelectorAll("input[type=file][data-camera]").forEach(function (input) {
+    captureButton(input, input.getAttribute("data-camera"), "image/*");
+    if (input.hasAttribute("data-video")) { captureButton(input, input.getAttribute("data-video"), "video/*"); }
   });
 
   // ---- Video and live camera -> still pictures (frames) put into the photo field as the pages of one bill.
@@ -141,6 +145,14 @@
     box.querySelector("[data-live-close]").addEventListener("click", stop);
     window.addEventListener("pagehide", stop);
   });
+  // Places page: a video picked in the photo field itself -> its frames (same as the video button on bill pages)
+  function expandVideos(input, files) {
+    if (!input.hasAttribute("data-video-frames") || !files.some(isVideo)) { return Promise.resolve(files); }
+    toast(input.getAttribute("data-video-frames"));
+    return Promise.all(files.map(function (f) {
+      return isVideo(f) ? videoFrames(f).catch(function () { return []; }) : [f];
+    })).then(function (parts) { return [].concat.apply([], parts); });
+  }
 
   // ---- Shrink big photos before upload: cheap phones take 8-12 MB photos, slow 4G uploads them ----
   var SHRINK_OVER = 1.5 * 1024 * 1024, MAX_SIDE = 2000;
@@ -167,6 +179,7 @@
     catch (e) { return false; }
   }
   function isImage(f) { return /^image\//.test(f.type); }
+  function isVideo(f) { return /^video\//.test(f.type); }
   // Several photos = pages of one bill: each pick (or camera shot) adds pages, up to 6; "Start again" clears them.
   document.querySelectorAll("input[type=file][data-shrink]").forEach(function (input) {
     var kept = [], MAX_PAGES = 6;
@@ -190,7 +203,7 @@
       if (!picked.length) { if (kept.length) { setFiles(input, kept); } return; }  // camera cancelled: keep pages
       var buttons = input.form ? input.form.querySelectorAll("button") : [];
       buttons.forEach(function (x) { x.disabled = true; });
-      input.bsBusy = Promise.all(picked.map(shrink)).then(function (small) {
+      input.bsBusy = expandVideos(input, picked).then(function (files) { return Promise.all(files.map(shrink)); }).then(function (small) {
         var pages = input.hasAttribute("data-pages") && small.every(isImage) && kept.every(isImage)
           ? kept.concat(small).slice(0, MAX_PAGES) : small;
         if (pages.length !== picked.length || pages.some(function (f, i) { return f !== picked[i]; })) {

@@ -10,13 +10,14 @@
       <option value="-" {{ 'selected' if cat == '-' }}>{{ t('it_no_category') }}</option></select></div>
     <div><button class="alt block">{{ t('it_show') }}</button></div>
   </form>
+  <p class="small"><a href="/app/places">📍 {{ t('places_title') }}</a></p>
   {% if v.is_owner %}<p class="small"><a href="#item-form">➕ {{ t('add_item') }}</a> · <a href="/app/import">⬆ {{ t('import_title') }}</a></p>{% endif %}
   {% for name, items in groups %}
   <h3 class="it-cat">{{ name or t('it_no_category') }} <span class="mut small">({{ items|length }})</span></h3>
   <div class="scroll"><table class="items">
     <tr><th>{{ t('item') }}</th><th class="num">{{ t('it_sale_ex') if sale_ex else t('it_sale') }}</th>{% if v.is_owner %}<th class="num">{{ t('it_cost') }}</th><th class="num">{{ t('it_margin') }}</th><th class="num">{{ t('it_stock') }}</th><th></th>{% endif %}</tr>
     {% for it in items %}{% set x = info.get(it.id, {}) %}<tr>
-      <td><b>{{ it.name }}</b><br><span class="mut small">{% if it.brand %}<b>{{ it.brand }}</b> · {% endif %}{% if it.hsn %}HSN {{ it.hsn }} · {% endif %}GST {{ '%g' % (it.gst_bp / 100) }}%{% if it.unit %} · {{ it.unit }}{% endif %}</span></td>
+      <td><b>{{ it.name }}</b><br><span class="mut small">{% if it.brand %}<b>{{ it.brand }}</b> · {% endif %}{% if it.hsn %}HSN {{ it.hsn }} · {% endif %}GST {{ '%g' % (it.gst_bp / 100) }}%{% if it.unit %} · {{ it.unit }}{% endif %}{% if spots.get(it.place_id) %} · <a href="/app/places/{{ it.place_id }}">📍 {{ spots[it.place_id] }}</a>{% endif %}</span></td>
       <td class="num">{{ inr(it.price_paise) if it.price_paise else '' }}{% if it.mrp_paise %}<br><span class="mut small">MRP {{ inr(it.mrp_paise) }}</span>{% endif %}</td>
       {% if v.is_owner %}<td class="num">{{ x.cost }}</td><td class="num {{ 'cr' if x.loss else 'pd' }}">{{ x.margin }}</td><td class="num">{{ x.stock }}</td>
       <td><a href="/app/items/{{ it.id }}#item-form" aria-label="{{ t('it_edit') }} {{ it.name }}">✏️</a></td>{% endif %}

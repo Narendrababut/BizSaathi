@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_session
-from app.engines import gst, matching, pricing, stock
+from app.engines import gst, matching, places, pricing, stock
 from app.models import Item
 from app.money import format_inr, parse_amount
 from app.web.deps import Viewer, audit, back, get_now, owner_viewer, render, shop_viewer
@@ -67,8 +67,9 @@ def _items_page(request: Request, v: Viewer, db: Session, q: str, cat: str, edit
     for it in rows:
         groups.setdefault(it.category or "", []).append(it)
     ordered = sorted(groups.items(), key=lambda g: (g[0] == "", g[0].lower()))
+    spots = {p.id: p.name for p in places.places(db, v.business)}
     return render(request, "items.html", v, tab="more", groups=ordered, count=len(rows), q=q, cat=cat,
-                  categories=categories, brands=brands, info=info, rupees=_rupees, edit=edit,
+                  categories=categories, brands=brands, info=info, rupees=_rupees, edit=edit, spots=spots,
                   sale_ex=gst.charges_gst(v.business) and not pricing.incl_prices(v.business))
 
 

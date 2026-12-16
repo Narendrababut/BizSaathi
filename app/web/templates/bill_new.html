@@ -1,25 +1,26 @@
 {% extends "base.html" %}
-{% set back_to = ('/app/customers/' ~ selected) if (selected and selected is number) else '/app/bills' %}
+{% set back_to = ('/app/bills/' ~ edit.id) if edit else (('/app/customers/' ~ selected) if (selected and selected is number) else '/app/bills') %}
 {% from "_cancel.html" import cancel with context %}
 {% block content %}
 {% set rows = rows or [] %}{% set buyer = buyer or {} %}
-{% if snap_on %}<form method="post" action="/app/bills/snap" enctype="multipart/form-data" class="card wideform" id="snap">
+{% if snap_on and not edit %}<form method="post" action="/app/bills/snap" enctype="multipart/form-data" class="card wideform" id="snap">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <h2>📷 {{ t('snap_title') }}</h2>
   <p class="mut small">{{ t('snap_help') }}</p>
   <input id="snapphoto" name="photo" type="file" accept="image/jpeg,image/png,image/webp,video/*" multiple required data-shrink data-video-frames="{{ t('place_video_frames') }}" data-pages="{{ t('doc_pages_n', n='{n}') }}" data-pages-clear="{{ t('doc_pages_clear') }}" data-camera="{{ t('take_photo') }}" data-video="{{ t('take_video') }}" aria-label="{{ t('snap_title') }}">
   <button class="alt block">{{ t('snap_go') }}</button>
 </form>{% endif %}
-<form method="post" action="/app/bills/new" class="card wideform billform" data-billform data-taxed="{{ '1' if taxed else '' }}">
+<form method="post" action="{{ ('/app/bills/' ~ edit.id ~ '/edit') if edit else '/app/bills/new' }}" class="card wideform billform" data-billform data-taxed="{{ '1' if taxed else '' }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  {% set bill_type = 'sales' %}{% include "_bill_type.html" %}
-  <h2>{{ t('tax_invoice') if taxed else t('new_bill') }}</h2>
+  {% if not edit %}{% set bill_type = 'sales' %}{% include "_bill_type.html" %}{% endif %}
+  <h2>{% if edit %}✏️ {{ t('bill_edit_title') }}{% else %}{{ t('tax_invoice') if taxed else t('new_bill') }}{% endif %}</h2>
   {% for n in notes or [] %}<p class="{{ 'mut small' if loop.first else 'warn small' }}">{{ n }}</p>{% endfor %}
-  <p class="small"><a href="/app/bills/photo">📄 {{ t('fill_from_doc') }}</a>{% if not v.business.gstin and v.is_owner %} · <a href="/app/settings">{{ t('add_gstin_hint') }}</a>{% endif %}</p>
-  <label for="contact_id">{{ t('customer') }}</label>
+  {% if not edit %}<p class="small"><a href="/app/bills/photo">📄 {{ t('fill_from_doc') }}</a>{% if not v.business.gstin and v.is_owner %} · <a href="/app/settings">{{ t('add_gstin_hint') }}</a>{% endif %}</p>{% endif %}
+  {% if edit %}<p><b>{{ t('customer') }}:</b> {{ edit_contact.name }}<input type="hidden" name="contact_id" value="{{ edit_contact.id }}"></p>
+  {% else %}<label for="contact_id">{{ t('customer') }}</label>
   <select id="contact_id" name="contact_id"><option value="">—</option><option value="walkin" {{ 'selected' if selected == 'walkin' }}>🚶 {{ t('walkin') }}</option>
   {% for c in contacts %}<option value="{{ c.id }}" {{ 'selected' if selected == c.id }}>{{ c.name }}{% if c.company %} ({{ c.company }}){% endif %}</option>{% endfor %}</select>
-  <input name="new_name" aria-label="{{ t('new_customer_name') }}" placeholder="{{ t('new_customer_name') }}" maxlength="120" value="{{ new_name or '' }}">
+  <input name="new_name" aria-label="{{ t('new_customer_name') }}" placeholder="{{ t('new_customer_name') }}" maxlength="120" value="{{ new_name or '' }}">{% endif %}
   <details {{ 'open' if buyer.gstin or buyer.company or buyer.address }}>
     <summary>{{ t('buyer_details') }}</summary>
     <label for="b_company">{{ t('company') }}</label><input id="b_company" name="b_company" maxlength="120" value="{{ buyer.company or '' }}">
@@ -36,13 +37,15 @@
   <details class="more" {{ 'open' if bill_disc or (bill_date and bill_date != today) }}>
     <summary>{{ t('more_options') }}<span class="mut"> · {{ t('bill_discount') }}, {{ t('bill_date') }}</span></summary>
     <label for="bill_disc">{{ t('bill_discount') }}</label><input id="bill_disc" name="bill_disc" inputmode="decimal" value="{{ bill_disc or '' }}" placeholder="0">
-    <label for="bdate">{{ t('bill_date') }}</label><input id="bdate" name="bill_date" type="date" value="{{ bill_date or today }}" max="{{ today }}">
+    {% if not edit %}<label for="bdate">{{ t('bill_date') }}</label><input id="bdate" name="bill_date" type="date" value="{{ bill_date or today }}" max="{{ today }}">{% endif %}
   </details>
-  <label for="bpay">{{ t('pay_mode') }}</label>
+  {% if edit %}<p class="mut small">{{ t('bill_edit_help') }}</p>
+  {% else %}<label for="bpay">{{ t('pay_mode') }}</label>
   <select id="bpay" name="pay">{% for key in ('credit', 'cash', 'upi', 'bank') %}<option value="{{ key }}" {{ 'selected' if (pay or ('cash' if paid else 'credit')) == key }}>{{ t('pay_' + key) }}</option>{% endfor %}</select>
   <label for="bpaid">{{ t('paid_amount') }}</label><input id="bpaid" name="paid_amount" inputmode="decimal" value="{{ paid_amount or '' }}">
-  <label class="check"><input type="checkbox" name="send" value="1" checked><span>WhatsApp ✔</span></label>
-  <button class="block">{{ t('make_bill') }}</button>
+  {% endif %}
+  <label class="check"><input type="checkbox" name="send" value="1" {{ '' if edit else 'checked' }}><span>{{ t('bill_edit_send') if edit else 'WhatsApp ✔' }}</span></label>
+  <button class="block">{{ t('bill_edit_save') if edit else t('make_bill') }}</button>
   {{ cancel() }}
 </form>
 {% endblock %}

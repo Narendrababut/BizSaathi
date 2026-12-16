@@ -383,8 +383,15 @@ def post_opening(session: Session, business: Business, cash: int = 0, bank: int 
 
 
 def _bill_voucher(session: Session, bill_id: int) -> Voucher | None:
+    """The bill's sales voucher that still stands (an edited bill has older, cancelled ones too)."""
+    reversed_ids = select(Voucher.reverses_id).where(Voucher.reverses_id.is_not(None))
     return session.scalar(select(Voucher).where(Voucher.bill_id == bill_id, Voucher.reverses_id.is_(None),
-                                                Voucher.vtype == "sales"))
+                                                Voucher.vtype == "sales", Voucher.id.not_in(reversed_ids))
+                          .order_by(Voucher.id.desc()).limit(1))
+
+
+def bill_voucher(session: Session, bill_id: int) -> Voucher | None:
+    return _bill_voucher(session, bill_id)
 
 
 def on_bill(session: Session, business: Business, contact: Contact, bill: Bill, at: datetime,

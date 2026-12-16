@@ -19,8 +19,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.dates import to_ist
-from app.engines import books, credit, gst, stock
-from app.models import Account, Bill, Business, Contact, CreditNote, LedgerEntry, Voucher, utcnow
+from app.engines import bills, books, credit, gst, stock
+from app.models import Account, Bill, Business, Contact, CreditNote, LedgerEntry, utcnow
 
 
 class ReturnError(Exception):
@@ -61,21 +61,62 @@ def cancel_bill(session: Session, business: Business, bill: Bill, actor: str = "
     _get(session, business, bill)
     if notes_of(session, bill):
         raise ReturnError("has_returns")
-    v = session.scalar(select(Voucher).where(Voucher.business_id == business.id, Voucher.bill_id == bill.id,
-                                             Voucher.vtype == "sales", Voucher.reverses_id.is_(None)))
-    if v is not None and not books.is_cancelled(session, v):
-        books.cancel(session, business, v, actor, at, f"{label(bill)} cancelled")
+    _undo_effects(session, business, bill, actor, at, f"{label(bill)} cancelled")
+    bill.cancelled_at, bill.cancel_reason = at, (reason or "").strip()[:200] or None
+    session.flush()
+    return bill
+
+
+def _undo_effects(session: Session, business: Business, bill: Bill, actor: str, at: datetime, text: str) -> None:
+    """Take back what the bill did: its sales voucher is reversed, its credit-book row gets a reversal row and its
+    stock moves get their opposites. Payments taken for it are separate rows and stay."""
+    v = books.bill_voucher(session, bill.id)
+    if v is not None and v.business_id == business.id:
+        books.cancel(session, business, v, actor, at, text)
     reversed_ids = select(LedgerEntry.reverses_id).where(LedgerEntry.business_id == business.id,
                                                          LedgerEntry.reverses_id.is_not(None))
-    entry = session.scalar(select(LedgerEntry).where(
-        LedgerEntry.business_id == business.id, LedgerEntry.bill_id == bill.id, LedgerEntry.kind == "credit",
-        LedgerEntry.id.not_in(reversed_ids)))
-    if entry is not None:
+    for entry in session.scalars(select(LedgerEntry).where(
+            LedgerEntry.business_id == business.id, LedgerEntry.bill_id == bill.id, LedgerEntry.kind == "credit",
+            LedgerEntry.id.not_in(reversed_ids))).all():
         session.add(LedgerEntry(business_id=business.id, contact_id=entry.contact_id, kind="reversal",
-                                amount_paise=-entry.amount_paise, note=f"{label(bill)} cancelled",
-                                reverses_id=entry.id, created_at=at))
-    bill.cancelled_at, bill.cancel_reason = at, (reason or "").strip()[:200] or None
+                                amount_paise=-entry.amount_paise, note=text[:200], reverses_id=entry.id,
+                                created_at=at))
     stock.reverse(session, business, at, bill_id=bill.id)
+    session.flush()
+
+
+def edit_bill(session: Session, business: Business, bill: Bill, lines: list[gst.LineIn], bill_discount: int = 0,
+              buyer: dict | None = None, actor: str = "owner", at: datetime | None = None) -> Bill:
+    """A saved sales bill corrected (a line removed, a quantity or rate changed): it keeps its number and date.
+    What the old lines did is taken back (_undo_effects, dated the bill's own day so that month's sales and GST
+    stay right), then the new lines are posted the way bills.create_invoice posts them. A bill paid in full stays
+    paid in full (the new total); on a credit bill, what the customer owes follows the new total, and money already
+    taken for it stays as paid. A bill with credit notes can't be edited (the notes point at its lines)."""
+    at = at or utcnow()
+    _get(session, business, bill)
+    if notes_of(session, bill):
+        raise ReturnError("has_returns")
+    if not lines:
+        raise ReturnError("no_lines")
+    contact = session.get(Contact, bill.contact_id)
+    day = bill.created_at
+    _undo_effects(session, business, bill, actor, day, f"{label(bill)} edited")
+    buyer = {k: v for k, v in (buyer or {}).items() if v} | {"name": contact.name}
+    numbered = bill.invoice_no is not None
+    pos = bills.place_of_supply(business, buyer) if numbered else None
+    t = gst.compute(lines, bill_discount, intra=(pos is None or pos == business.state_code),
+                    taxed=_taxed(bill), round_rupee=True if numbered else None)
+    bill.items, bill.total_paise, bill.discount_paise, bill.taxable_paise = t.lines, t.total, t.discount, t.taxable
+    bill.cgst_paise, bill.sgst_paise, bill.igst_paise, bill.round_off_paise = t.cgst, t.sgst, t.igst, t.round_off
+    bill.buyer = buyer
+    if numbered:
+        bill.place_of_supply = pos
+    session.flush()
+    books.on_bill(session, business, contact, bill, day, actor)
+    stock.on_bill(session, business, bill)
+    if not bill.paid and bill.total_paise > 0:
+        note = f"Invoice {bill.invoice_no}" if bill.invoice_no else f"Bill #{bill.number}"
+        credit.add_entry(session, business, contact, "credit", bill.total_paise, note, bill_id=bill.id, at=day)
     session.flush()
     return bill
 

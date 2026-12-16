@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% set back_to = '/app' %}
+{% from "_cancel.html" import cancel with context %}
 {% block content %}
 <div class="card" id="share-in" data-none="{{ t('share_in_none') }}">
   <h2>📥 {{ t('share_in_title') }}</h2>
@@ -24,6 +26,7 @@
       <button class="alt block">{{ t('share_in_import') }}</button>
     </form>
     {% endif %}
+    {{ cancel() }}
   </div>
 </div>
 {% endblock %}

@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% set back_to = '/app/suppliers' %}
+{% from "_cancel.html" import cancel with context %}
 {% block content %}
 <div class="card">
   <p class="small"><a href="/app/suppliers">← {{ t('suppliers') }}</a></p>
@@ -16,6 +18,7 @@
   <select id="via" name="via"><option value="cash">{{ t('pur_cash') }}</option><option value="bank">{{ t('pur_bank') }}</option></select>
   <label for="note">{{ t('note') }}</label><input id="note" name="note" maxlength="80">
   <button class="block" data-confirm="{{ t('pur_pay_confirm') }}">{{ t('pur_pay_btn') }}</button>
+  {{ cancel(reset=True) }}
 </form>
 {% endif %}
 <div class="card">

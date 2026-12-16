@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% set back_to = ('/login?lang=' ~ lang) if step in ('verify', 'forgot', 'reset') else none %}
 {% block content %}
 <div class="login">
   <div class="card">
@@ -58,6 +59,7 @@
       <input id="ident" name="ident" autocomplete="username" value="{{ ident or '' }}" required>
       <button class="block">{{ t('send_code') }}</button>
     </form>
+    <a class="btn alt block" href="/login?lang={{ lang }}">{{ t('cancel') }}</a>
     {% elif step == 'reset' %}
     <h2>{{ t('forgot_title') }}</h2>
     <form method="post" action="/reset">
@@ -71,6 +73,7 @@
       <p class="mut small">{{ t('pw_help') }}</p>
       <button class="block">{{ t('reset_btn') }}</button>
     </form>
+    <a class="btn alt block" href="/login?lang={{ lang }}">{{ t('cancel') }}</a>
     {% endif %}
     {% if google and step in ('login', 'signup') %}
     <p class="mut small center">{{ t('or') }}</p>

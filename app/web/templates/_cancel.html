@@ -1,0 +1,13 @@
+{# Cancel beside a form's main button. Import with context:
+   {% from "_cancel.html" import cancel with context %}
+   cancel()            -> link back to the page's back_to (same place as the header ← Back)
+   cancel('/app/x')    -> link to that page
+   cancel(reset=True)  -> for a form on a list page: clears what was typed and stays here
+   app.js asks "Discard changes?" first when something was typed (and on a form re-shown after Save, which
+   was not saved yet). #}
+{% macro cancel(href=None, reset=False, dirty=None) -%}
+{%- set dirty = (request.method == 'POST') if dirty is none else dirty -%}
+{%- if dirty %}<span data-dirty hidden></span>{% endif -%}
+{%- if reset %}<button type="reset" class="alt block" data-cancel>{{ t('clear') }}</button>
+{%- else %}<a class="btn alt block" href="{{ href or back_to or '/app' }}" data-cancel>{{ t('cancel') }}</a>{% endif -%}
+{%- endmacro %}

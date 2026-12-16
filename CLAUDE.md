@@ -429,6 +429,11 @@ only the files the task needs.
   or profit (item list price offered again); a cancelled/edited purchase left Item.cost_paise and pricing.last_costs
   at the cancelled bill's rate (stock._reset_costs, stock.cancelled_ids); items added from an MRP/incl purchase kept
   the GST-inclusive MRP as purchase_paise (now the rate before GST).
+- 2026-12-16: Cancel / Back on every form (founder: "only Save purchase is there"): each page below the tabs sets
+  `{% set back_to = ... %}` -> header ← Back (base.html); data-entry forms call `cancel()` from `_cancel.html` (link to
+  back_to, or `cancel(reset=True)` = Clear for forms on list pages). app.js asks "Discard changes?" (strings unsaved_q)
+  on Cancel / Back / leaving when the form was typed in or was shown again after a POST (`data-dirty`: error, filled
+  from an upload). Tests: tests/test_cancel_back.py. sw.js v14.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

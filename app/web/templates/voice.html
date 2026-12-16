@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% set back_to = '/app' %}
 {% block heading %}{{ t('voice_title') }}{% endblock %}
 {% block content %}
 {% if heard %}<p class="mut">{{ t('voice_heard', heard=heard) }}</p>{% endif %}

@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% set back_to = '/app/places/' ~ p.id %}
+{% from "_cancel.html" import cancel with context %}
 {% block content %}
 <form method="post" action="/app/places/{{ p.id }}/items" class="card">
   <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -12,6 +14,7 @@
   {% else %}<p>{{ t('place_seen_none') }}</p>{% endif %}
   {% if unknown %}<p class="small">{{ t('place_not_listed', names=', '.join(unknown)) }}</p>{% endif %}
   <button class="block">{{ t('save') }}</button>
+  {{ cancel() }}
 </form>
 <p class="small"><a href="/app/places/{{ p.id }}">{{ t('place_add_item') }} →</a></p>
 {% endblock %}

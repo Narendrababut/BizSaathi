@@ -10,8 +10,9 @@
 <link rel="icon" href="/static/web/icon-192.png">
 <script src="/static/web/app.js" defer></script>
 </head>
-<body>
+<body data-unsaved="{{ t('unsaved_q') }}">
 <header class="top">
+  {% if back_to %}<a href="{{ back_to }}" class="back" data-back aria-label="{{ t('back') }}" title="{{ t('back') }}">←</a>{% endif %}
   <h1>{% block heading %}{{ v.business.name if v and v.business else t('app_name') }}{% endblock %}</h1>
   {% block topright %}{% endblock %}
   {% if v and v.role in ('owner', 'staff') %}<a href="/app/voice" class="mic" data-voice-start aria-label="{{ t('voice_mic') }}" title="{{ t('voice_mic') }}">🎤</a>{% endif %}

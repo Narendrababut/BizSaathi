@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% set back_to = '/card/' ~ code ~ '?lang=' ~ lang %}
+{% from "_cancel.html" import cancel with context %}
 {% block title %}{{ b.name or t('card_the_shop') }}{% endblock %}
 {% block heading %}{{ b.name or t('card_the_shop') }}{% endblock %}
 {% block content %}
@@ -34,6 +36,7 @@
   <label for="cphone">{{ t('card_q_phone') }}</label><input id="cphone" name="phone" required inputmode="tel" autocomplete="tel" maxlength="20" value="{{ f.phone or '' }}">
   <p class="mut small">{{ t('card_consent', shop=b.name or t('card_the_shop')) }}</p>
   <button class="block">{{ t('card_send') }}</button>
+  {{ cancel() }}
 </form>
 <p class="center"><a href="/card/{{ code }}?lang={{ lang }}">← {{ t('card_back') }}</a></p>
 {% endblock %}

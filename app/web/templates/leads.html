@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_cancel.html" import cancel with context %}
 {% block content %}
 <div class="card">
 {% if rows %}<ul class="list">
@@ -19,5 +20,6 @@
   <label for="lnote">{{ t('what_want') }}</label><input id="lnote" name="note" maxlength="300">
   <label for="lfollow">{{ t('follow_on') }}</label><input id="lfollow" type="date" name="follow" value="{{ tomorrow }}">
   <button class="block">{{ t('save') }}</button>
+  {{ cancel(reset=True) }}
 </form>
 {% endblock %}

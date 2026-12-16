@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% set back_to = {'/app/purchases/upload': '/app/purchases', '/app/customers/scan': '/app/customers'}.get(action, '/app/bills') %}
+{% from "_cancel.html" import cancel with context %}
 {% block content %}
 <div class="card">
   <h2>{{ t(title_key or 'photo_bill_title') }}</h2>
@@ -27,6 +29,7 @@
       <p class="mut small">{{ t('video_help') }}</p>
     </div>{% endif %}
     <button class="block">{{ t('photo_read_btn') }}</button>
+    {{ cancel() }}
   </form>
   <p class="small">✅ {{ t('doc_free_help') }}</p>
   {% if ai_on and bill_type %}<p class="small"><a href="/app/voice" data-voice-start>🎤</a> {{ t('voice_bill_help') }}</p>{% endif %}

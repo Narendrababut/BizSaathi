@@ -587,4 +587,28 @@
     }
   });
 
+  // Cancel / Back: a form with a Cancel button (or data-guard) remembers when something was typed; then Cancel,
+  // the header ← Back and leaving the page ask before the typed text is lost. Save clears the warning.
+  var guarded = function (f) { return f && f.tagName === "FORM" && (f.hasAttribute("data-guard") || !!f.querySelector("[data-cancel]")); };
+  var dirty = [], leaving = false;
+  var mark = function (f) { if (guarded(f) && dirty.indexOf(f) < 0) { dirty.push(f); } };
+  document.querySelectorAll("form [data-dirty]").forEach(function (m) { mark(m.closest("form")); });
+  ["input", "change"].forEach(function (ev) {
+    document.addEventListener(ev, function (e) { if (e.target && e.target.form) { mark(e.target.form); } });
+  });
+  document.addEventListener("submit", function () { leaving = true; });
+  var unsaved = function () { return document.body.getAttribute("data-unsaved") || "Discard changes?"; };
+  document.addEventListener("click", function (e) {
+    var c = e.target.closest("[data-cancel], [data-back]");
+    if (!c) { return; }
+    var form = c.closest("form"), mine = form ? (dirty.indexOf(form) >= 0 ? [form] : []) : dirty;
+    if (c.hasAttribute("data-back")) { mine = dirty; }
+    if (mine.length && !window.confirm(unsaved())) { e.preventDefault(); return; }
+    if (c.type === "reset") { dirty = dirty.filter(function (f) { return f !== form; }); } else { leaving = true; }
+  });
+  window.addEventListener("beforeunload", function (e) {
+    if (!leaving && dirty.length) { e.preventDefault(); e.returnValue = ""; }
+  });
+  window.addEventListener("pageshow", function () { leaving = false; });
+
 })();

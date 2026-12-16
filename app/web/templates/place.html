@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% set back_to = '/app/places' %}
+{% from "_cancel.html" import cancel with context %}
 {% block content %}
 <div class="card">
   <p class="small"><a href="/app/places">← {{ t('places_title') }}</a></p>
@@ -19,6 +21,7 @@
     <input id="aname" name="name" list="pitems" maxlength="80" required>
     <datalist id="pitems">{% for n in names %}<option value="{{ n }}">{% endfor %}</datalist>
     <button class="block">{{ t('place_add_btn') }}</button>
+    {{ cancel(reset=True) }}
   </form>
 </div>
 {% if ai_on %}
@@ -29,6 +32,7 @@
   <p class="small" data-pages-count hidden></p>
   <p class="mut small">{{ t('place_media_help') }} {{ t('place_ai_left', left=ai_left) }}</p>
   <button class="block">{{ t('place_read_btn') }}</button>
+  {{ cancel(reset=True) }}
 </form>
 {% endif %}
 <form method="post" action="/app/places/{{ p.id }}/remove" class="card">

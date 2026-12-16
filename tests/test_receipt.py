@@ -212,3 +212,14 @@ def test_item_detail_lines_are_indented(web, db):
     p = _print(b, c, bill, 58)
     qty = [t for t in p.texts if "x 420.00" in t][0]
     assert qty.startswith("  2 bag x 420.00") and qty.endswith("840.00") and len(qty) == 32
+
+
+def test_bill_saved_card_has_one_tap_print(web, fake_wa, db):
+    login(web, fake_wa, OWNER)
+    b = biz(db)
+    _, bill = _plain_bill(db, b)
+    db.commit()
+    made = web.get(f"/app/bills/{bill.id}?made=1").text
+    assert "data-print-proxy" in made and made.index("data-print-proxy") < made.index("data-receipt=")
+    later = web.get(f"/app/bills/{bill.id}").text
+    assert 'href="#receipt"' in later and "data-print-proxy" not in later

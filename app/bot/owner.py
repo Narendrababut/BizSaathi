@@ -53,7 +53,7 @@ class Ctx:
 
 
 def handle(session: Session, ob: Outbox, business: Business, inbound, now: datetime, ai: AI | None = None) -> None:
-    x = Ctx(session, ob, business, now, ai)
+    x = Ctx(session, ob, business, now, ai if business.ai_on else None)  # the shop's own AI switch (Settings)
     if inbound.reply_id:
         _button(x, inbound.reply_id)
         return

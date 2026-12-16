@@ -10,7 +10,6 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.ai.claude import AIError, write_offer
-from app.ai.claude import get_ai as _get_ai
 from app.billing import plans
 from app.bot import offers, sending
 from app.bot.outbox import Outbox
@@ -21,7 +20,7 @@ from app.i18n import SUPPORTED
 from app.models import Bill, Lead, LedgerEntry, MediaAsset, Promotion, SocialAccount
 from app.promote import media, social
 from app.web import security
-from app.web.deps import Viewer, audit, back, get_now, owner_viewer, render
+from app.web.deps import Viewer, audit, back, get_now, owner_viewer, render, shop_ai_client, viewer
 from app.web.pages import confirm_page, owner_post
 from app.whatsapp.webhook import get_wa_client
 
@@ -35,9 +34,9 @@ def _only(db: Session, v: Viewer, now: datetime, aud: str) -> set[int] | None:
     return None if days is None else {c.id for c in growth.lapsed(db, v.business, now, days)}
 
 
-def get_ai():
-    """Overridden in tests."""
-    return _get_ai()
+def get_ai(v: Viewer = Depends(viewer)):
+    """None unless the server has AI and this shop switched it on (Settings). Overridden in tests."""
+    return shop_ai_client(v)
 
 
 def _promo(db: Session, v: Viewer, promo_id: int) -> Promotion:

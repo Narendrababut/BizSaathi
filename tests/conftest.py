@@ -10,6 +10,7 @@ os.environ["RAZORPAY_WEBHOOK_SECRET"] = "rzp-test-secret"
 os.environ["RAZORPAY_KEY_ID"] = ""
 os.environ["ITEM_IMAGES_ENABLED"] = "false"  # no web lookups in tests
 os.environ["OCR_ENABLED"] = "false"  # slow; tests/test_ocr.py switches it on
+os.environ["AI_SHOP_DEFAULT"] = "true"  # shops in tests start with their AI switch on (tests/test_shop_ai.py: off)
 
 from datetime import UTC, datetime  # noqa: E402
 

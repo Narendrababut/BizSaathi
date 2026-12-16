@@ -43,6 +43,19 @@ class UTCDateTime(TypeDecorator):
         return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
 
+def _shop_ai_default() -> bool:
+    from app.config import get_settings
+
+    return bool(get_settings().ai_shop_default)
+
+
+def shop_ai(business: "Business | None") -> bool:
+    """AI features may run for this shop: the server has AI and the shop switched it on."""
+    from app.config import get_settings
+
+    return bool(business is not None and business.ai_on and get_settings().ai_enabled)
+
+
 class Business(Base):
     """One customer account (tenant). The owner signs up from their own WhatsApp number."""
 
@@ -79,6 +92,10 @@ class Business(Base):
     # unregistered = plain bills, GST paid on purchases is part of the cost (engines/gst.scheme_of)
     gst_scheme: Mapped[str | None] = mapped_column(String(12))
     prices_incl_gst: Mapped[bool] = mapped_column(default=False, server_default=false())  # MRP-style rates
+    # The shop's own AI switch (Settings): assistant, AI reading of photos, camera/voice drafts, rack photos, offer
+    # text, AI reading of WhatsApp messages. Only matters when the server has AI (AI_ENABLED). New shops start with
+    # AI_SHOP_DEFAULT (off unless set); see shop_ai().
+    ai_on: Mapped[bool] = mapped_column(default=lambda: _shop_ai_default(), server_default=false())
     legal_name: Mapped[str | None] = mapped_column(String(120))
     gstin: Mapped[str | None] = mapped_column(String(15))
     state_code: Mapped[str | None] = mapped_column(String(2))  # 33 = Tamil Nadu (from the GSTIN when set)

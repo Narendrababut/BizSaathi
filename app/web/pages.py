@@ -13,7 +13,6 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.ai import bill_photo
-from app.ai.claude import get_ai as _get_ai
 from app.billing import plans
 from app.billing import service as billing
 from app.billing.costs import WA_PAISE
@@ -27,10 +26,21 @@ from app.dates import IST, ist_today, to_ist
 from app.db import get_session
 from app.engines import bills, credit, growth, leads, ocr, purchases
 from app.i18n import SUPPORTED
-from app.models import Bill, Contact, Lead, LedgerEntry, PaymentPromise, StaffUser, WebSession, utcnow
+from app.models import Bill, Contact, Lead, LedgerEntry, PaymentPromise, StaffUser, WebSession, shop_ai, utcnow
 from app.money import format_inr, parse_amount
 from app.web import lines
-from app.web.deps import Viewer, audit, back, csrf_ok, get_now, owner_viewer, render, shop_viewer
+from app.web.deps import (
+    Viewer,
+    audit,
+    back,
+    csrf_ok,
+    get_now,
+    owner_viewer,
+    render,
+    shop_ai_client,
+    shop_viewer,
+    viewer,
+)
 from app.whatsapp.webhook import get_wa_client
 
 router = APIRouter(prefix="/app", tags=["web"])
@@ -326,7 +336,7 @@ def _bill_form(request, v, db, **kw):
                   item_list=lines.item_data(items, pricing.Pricer(db, v.business), lots, v.t, photos, convs),
                   conv_of={by_id[i]: c for i, c in convs.items()},
                   lot_opts=lot_opts, photo_of={by_id[i]: u for i, u in photos.items()},
-                  snap_on=get_settings().ai_enabled,
+                  snap_on=shop_ai(v.business),
                   today=to_ist(kw.pop("now", None) or utcnow()).date().isoformat(), taxed=taxed, **kw)
 
 
@@ -435,9 +445,9 @@ def _refill(form) -> dict:
             "bill_date": str(form.get("bill_date", "")), "incl": bool(form.get("incl"))}
 
 
-def get_bill_ai():
-    """Overridden in tests."""
-    return _get_ai()
+def get_bill_ai(v: Viewer = Depends(viewer)):
+    """None unless the server has AI and this shop switched it on (Settings). Overridden in tests."""
+    return shop_ai_client(v)
 
 
 def _rupees(paise: int) -> str:
@@ -903,7 +913,6 @@ def stock_item(request: Request, item_id: int, v: Viewer = Depends(owner_viewer)
 
 @router.get("/pricelist")
 def price_list(request: Request, v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session)):
-    from app.config import get_settings
 
     code = pricelist.ensure_code(db, v.business)
     db.commit()
@@ -1010,7 +1019,6 @@ def lead_close(lead_id: int, status: str = Form(...), v: Viewer = Depends(shop_p
 @router.get("/more")
 def more(request: Request, v: Viewer = Depends(shop_viewer)):
     from app.bot import push
-    from app.config import get_settings
 
     vapid = get_settings().vapid_public_key if v.is_owner and push.enabled() else ""
     return render(request, "more.html", v, tab="more", vapid=vapid)
@@ -1057,7 +1065,8 @@ def plan_topup(counter: str = Form(...), v: Viewer = Depends(owner_post), db: Se
 def _settings(request, v, **kw):
     from app.engines.gst import STATES, scheme_of
 
-    return render(request, "settings.html", v, tab="more", states=STATES, scheme=scheme_of(v.business), **kw)
+    return render(request, "settings.html", v, tab="more", states=STATES, scheme=scheme_of(v.business),
+                  ai_server=get_settings().ai_enabled, **kw)
 
 
 @router.get("/settings")
@@ -1071,7 +1080,7 @@ def settings_save(request: Request, name: str = Form(""), city: str = Form(""), 
                   thanks_on: str = Form(""), legal_name: str = Form(""), gstin: str = Form(""),
                   address: str = Form(""), state: str = Form(""), invoice_prefix: str = Form(""),
                   bank_details: str = Form(""), gst_scheme: str = Form(""), prices_incl_gst: str = Form(""),
-                  v: Viewer = Depends(owner_post),
+                  ai_on: str = Form(""), ai_shown: str = Form(""), v: Viewer = Depends(owner_post),
                   db: Session = Depends(get_session), now: datetime = Depends(get_now)):
     from app.engines import gst
 
@@ -1089,6 +1098,9 @@ def settings_save(request: Request, name: str = Form(""), city: str = Form(""), 
         return _settings(request, v, error=v.t("gstin_needed"))
     b.gst_scheme, b.gstin, b.legal_name = scheme, g, legal_name.strip()[:120] or None
     b.prices_incl_gst = bool(prices_incl_gst)
+    if ai_shown and bool(ai_on) != bool(b.ai_on):  # the switch is only on the page when the server has AI
+        b.ai_on = bool(ai_on)
+        audit(db, v, "ai_on" if b.ai_on else "ai_off", "", now)
     b.state_code = g[:2] if g else (state if state in gst.STATES else None)
     b.address = " ".join(address.split())[:300] or None
     b.invoice_prefix = re.sub(r"[^A-Z0-9]", "", invoice_prefix.upper())[:5] or None

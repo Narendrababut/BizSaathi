@@ -6,10 +6,11 @@
 <div class="card">
   <h2>🔢 {{ t('count_title') }}</h2>
   <p class="mut small">{{ t('count_help') }}</p>
-  <form method="get" action="/app/stock/count" class="row2">
+  <form method="get" action="/app/stock/count">
     <input name="q" value="{{ q }}" placeholder="{{ t('count_search') }}" aria-label="{{ t('count_search') }}">
+    <div class="row2">
     {% if cats %}<select name="cat" aria-label="{{ t('count_cat') }}"><option value="">{{ t('count_all_cats') }}</option>{% for c in cats %}<option value="{{ c }}" {{ 'selected' if c == cat }}>{{ c }}</option>{% endfor %}</select>{% endif %}
-    <button class="alt">{{ t('count_show') }}</button>
+    <button class="alt">{{ t('count_show') }}</button></div>
   </form>
   <form method="post" action="/app/stock/count" data-countform>
     <input type="hidden" name="csrf" value="{{ csrf }}">

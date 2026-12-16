@@ -19,7 +19,7 @@
   {% set pm = price_mode or 'excl' %}{% if purchase %}
   <div class="ln-grid g2">
     <div><label for="f-qty{{ i }}">{{ t('qty') }}</label><input id="f-qty{{ i }}" class="num" name="qty{{ i }}" inputmode="decimal" placeholder="1" value="{{ r.qty or '' }}" data-f="qty"></div>
-    <div><label for="f-gst{{ i }}">GST %</label><input id="f-gst{{ i }}" class="num" name="gst{{ i }}" inputmode="decimal" placeholder="18" value="{{ r.gst or '' }}" data-f="gst"></div>
+    <div><label for="f-gst{{ i }}">GST %</label><input id="f-gst{{ i }}" class="num" name="gst{{ i }}" inputmode="decimal" placeholder="0" value="{{ r.gst or '' }}" data-f="gst"></div>
   </div>
   <div class="ln-cost{{ ' one' if kind == 'return' }}">
     <div><label for="f-cost{{ i }}">{{ t('cost_f_tax') }}</label><input id="f-cost{{ i }}" class="num" name="cost{{ i }}" inputmode="decimal" value="{{ r.cost or '' }}" data-f="cost" aria-describedby="cost-help">{% if r.cost %}<input type="hidden" name="cost_was{{ i }}" value="{{ r.cost }}">{% endif %}</div>
@@ -68,7 +68,7 @@
     <div><label for="f-rate{{ i }}">{{ t('rate') }}</label><input id="f-rate{{ i }}" class="num" name="rate{{ i }}" inputmode="decimal" value="{{ r.rate or '' }}" data-f="rate"></div>
     <div><label for="f-dp{{ i }}">{{ t('disc_pct_f') }}</label><input id="f-dp{{ i }}" class="num" name="disc_pct{{ i }}" inputmode="decimal" placeholder="{{ r.disc_pct_hint or '%' }}" value="{{ r.disc_pct or '' }}" data-f="dpct"></div>
     <div><label for="f-da{{ i }}">{{ t('disc_amt_f') }}</label><input id="f-da{{ i }}" class="num" name="disc_amt{{ i }}" inputmode="decimal" placeholder="{{ r.disc_amt_hint or '₹' }}" value="{{ r.disc_amt or '' }}" data-f="damt"></div>
-    {% if taxed %}<div><label for="f-gst{{ i }}">GST %</label><input id="f-gst{{ i }}" class="num" name="gst{{ i }}" inputmode="decimal" placeholder="18" value="{{ r.gst or '' }}" data-f="gst"></div>{% endif %}
+    {% if taxed %}<div><label for="f-gst{{ i }}">GST %</label><input id="f-gst{{ i }}" class="num" name="gst{{ i }}" inputmode="decimal" placeholder="0" value="{{ r.gst or '' }}" data-f="gst"></div>{% endif %}
   </div>
   <p class="ln-net small mut" data-base>{{ t('ln_base', excl=r.base, incl=r.base_tax) if r.base else '' }}</p>
   <p class="ln-net small" data-net>{% if r.net %}{{ t('ln_net', net=r.net) }}{% if r.net_tax %} · {{ t('ln_net_tax', net=r.net_tax) }}{% endif %}{% endif %}</p>

@@ -331,12 +331,16 @@ def fill_from_items(rows: list[dict], items, purchase: bool = False) -> tuple[in
         if it is None and (m := matching.similar(name, names)) is not None and m.same:
             it = by_name.get(m.name.lower())
         price = (it.purchase_paise if purchase else it.price_paise) if it is not None else None
+        conv = units.of(it) if it is not None and not purchase and r.get("sunit") == units.ALT else None
+        if conv is not None:  # said per kg: the price of a kg, not of the whole cylinder
+            price = it.alt_price_paise or units.per_alt(price, conv.per)
         if not price:
             missing += 1
             continue
         r["rate"] = _rupees(price)
         filled += 1
-        for key, value in (("hsn", it.hsn), ("unit", it.unit), ("gst", f"{it.gst_bp / 100:g}" if it.gst_bp else "")):
+        unit = conv.unit if conv is not None else it.unit
+        for key, value in (("hsn", it.hsn), ("unit", unit), ("gst", f"{it.gst_bp / 100:g}" if it.gst_bp else "")):
             if value and not str(r.get(key) or "").strip():
                 r[key] = value
     return filled, missing

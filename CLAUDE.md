@@ -498,6 +498,17 @@ only the files the task needs.
   mic, live transcript, keeps listening through pauses (stops 2.5 s after the last word), "I understood" card with
   editable words + Yes (page opens go on by themselves after 1.3 s), round 🎤 button on every page. sw.js v20.
   Tests: tests/test_voice_items.py. NOT TRIED on a real phone mic (checked in headless Chrome with a fake recogniser).
+- 2026-12-16: Full test pass at phone size (412 px, headless Chrome, on Postgres 16 migrated from 297de8a46f3e with
+  data; AI paths with a scripted stand-in client): sign-up, setup, every page, purchases, sales bills (per kg), edit,
+  returns, customers, suppliers, books, GST, card, voice, assistant, staff, import. Fixed (tests/test_e2e_pass.py): a
+  return of goods sold per kg put whole cylinders back in stock (returns.credit_note keeps the line's per); the live
+  profit on a new purchase form ignored the supplier GSTIN typed later (app.js re-works ITC on s_gstin input); GST %
+  hint "18" on blank boxes that mean 0 % (now "0"); a tap on a suggested Sell at price added digits to it (select on
+  focus); Books buttons, P&L/cash book filters and day book scrolled sideways (.row2 wraps, day book li.stack); web
+  reminders said "*upi ...*" bot commands (pages._why -> Settings / Plan); voice "gas 5 kg" = 5 cylinders (now kg,
+  spoken.Line.said_unit -> sunit alt + kg price), "2 cement bag" made a line "bag", "R32" was split into "R" + 32;
+  assistant prices didn't say "before GST"; purchase vouchers could be cancelled from the day book (stock left as it
+  was); staff saw Import on More and raw {"detail"} pages (403 on /app HTML pages -> Home with the message). sw.js v22.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

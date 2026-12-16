@@ -238,8 +238,18 @@ def customer_remind(contact_id: int, v: Viewer = Depends(shop_post), db: Session
     res = send_payment_reminder(db, Outbox(db, wa, now), v.business, c, now)
     audit(db, v, "remind", f"{c.name}: {res}", now)
     db.commit()
-    msg = {"sent": v.t("reminder_sent"), "scheduled": v.t("reminder_scheduled")}.get(res) or reason_text(res, c, v.lang)
+    msg = {"sent": v.t("reminder_sent"), "scheduled": v.t("reminder_scheduled")}.get(res) or _why(res, c, v)
     raise back(f"/app/customers/{c.id}", msg)
+
+
+WEB_REASONS = {"no_upi": "web_no_upi", "no_number": "web_no_number", "limit_reached": "web_limit_reached"}
+
+
+def _why(reason: str, c, v: Viewer) -> str:
+    """Why nothing went to the customer. The WhatsApp texts name bot commands (*upi ...*, *add ...*, *buy 100*):
+    on the web the owner is pointed at the page that fixes it instead."""
+    key = WEB_REASONS.get(reason)
+    return v.t(key, name=(c.name or "?").split()[0]) if key else reason_text(reason, c, v.lang)
 
 
 @router.post("/customers/{contact_id}/reorder")
@@ -421,7 +431,7 @@ async def bill_create(request: Request, v: Viewer = Depends(shop_post), db: Sess
             msg += v.t("bill_sent_web")
             usage_notice(db, ob, v.business, notice, now)
         else:
-            msg += " " + reason_text(status, c, v.lang)
+            msg += " " + _why(status, c, v)
     audit(db, v, "bill", f"{label} {c.name} {format_inr(bill.total_paise)}", now)
     db.commit()
     raise back(f"/app/bills/{bill.id}" if walkin else f"/app/customers/{c.id}", msg)
@@ -792,7 +802,7 @@ async def bill_edit_save(request: Request, bill_id: int, v: Viewer = Depends(own
             msg += v.t("bill_sent_web")
             usage_notice(db, ob, v.business, notice, now)
         else:
-            msg += " " + reason_text(status, c, v.lang)
+            msg += " " + _why(status, c, v)
     audit(db, v, "bill_edited", f"{label} {c.name} {format_inr(was)} -> {format_inr(bill.total_paise)}", now)
     db.commit()
     raise back(f"/app/bills/{bill_id}", msg)

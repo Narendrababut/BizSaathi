@@ -93,6 +93,15 @@ def ledger(request: Request, account_id: int, v: Viewer = Depends(owner_viewer),
                   group=books.GROUPS[acc.group][0])
 
 
+def _purchase_vouchers(db: Session, v: Viewer, ids: list[int]) -> set[int]:
+    """Vouchers posted by a saved purchase bill / supplier credit note: cancelled or edited on the purchase page
+    (purchases.cancel also takes the stock back out and frees the bill number), never from the day book."""
+    from app.models import PurchaseBill
+
+    return set(db.scalars(select(PurchaseBill.voucher_id).where(PurchaseBill.business_id == v.business.id,
+                                                                PurchaseBill.voucher_id.in_(ids))))
+
+
 @router.get("/daybook")
 def daybook(request: Request, v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session)):
     _need_on(v)
@@ -100,8 +109,10 @@ def daybook(request: Request, v: Viewer = Depends(owner_viewer), db: Session = D
     names = {a.id: a.name for a in db.scalars(select(Account).where(Account.business_id == v.business.id))}
     cancelled = set(db.scalars(select(Voucher.reverses_id).where(
         Voucher.business_id == v.business.id, Voucher.reverses_id.in_([x.id for x in vs]))))
+    from_purchase = _purchase_vouchers(db, v, [x.id for x in vs])
     rows = [(x, [(names[ln.account_id], ln.amount_paise) for ln in books.lines_of(db, x)]) for x in vs]
     return render(request, "books_daybook.html", v, tab="more", rows=rows, cancelled=cancelled,
+                  from_purchase=from_purchase,
                   labels={k: lbl for k, (_, lbl) in books.VTYPES.items()})
 
 
@@ -217,9 +228,11 @@ def voucher_cancel(voucher_id: int, v: Viewer = Depends(owner_post), db: Session
         vch = books.get_voucher(db, v.business, voucher_id)
         if vch.bill_id or vch.ledger_entry_id or vch.vtype == "opening":
             raise BooksError("linked")  # bills/credit-book rows are undone where they were made
+        if _purchase_vouchers(db, v, [vch.id]):
+            raise BooksError("purchase")  # else the stock and the purchase bill would stay as if it still stood
         r = books.cancel(db, v.business, vch, v.actor, now)
     except BooksError as e:
-        msg = v.t("books_err_linked") if e.code == "linked" else _err(v, e)
+        msg = {"linked": v.t("books_err_linked"), "purchase": v.t("books_err_purchase")}.get(e.code) or _err(v, e)
         raise back("/app/books/daybook", msg) from None
     audit(db, v, "voucher_cancel", vch.number, now)
     db.commit()

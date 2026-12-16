@@ -19,7 +19,7 @@ from app.ai import bill_photo
 from app.billing import plans
 from app.bot import commands as C
 from app.db import get_session
-from app.engines import credit, spoken, voice
+from app.engines import credit, spoken, units, voice
 from app.models import Contact, Item
 from app.money import format_inr
 from app.translit import is_latin, sounds_like
@@ -226,8 +226,12 @@ def _bill_plan(c, sp: spoken.Spoken, ai_on: bool) -> Plan:
     return Plan("bill", contact=c, lines=sp.lines)
 
 
+MEASURES = {"kg", "g", "l", "ml", "m", "ft", "ton", "quintal"}
+
+
 def _line_text(ln) -> str:
-    unit = f" {ln.unit}" if ln.unit else ""
+    said = getattr(ln, "said_unit", "") if getattr(ln, "said_unit", "") in MEASURES else ""
+    unit = f" {ln.unit or said}" if ln.unit or said else ""  # "5 kg × Gas 40kg cylinder", not "10 bag × Cement bag"
     rate = f" @ ₹{ln.rate}" if ln.rate else ""
     return f"{ln.qty}{unit} × {ln.name}{rate}"
 
@@ -305,11 +309,22 @@ def _rows(lines) -> list[dict]:
             for ln in lines]
 
 
+def _said_alt(said: str, conv) -> bool:
+    """"gas 5 kg" for a cylinder sold per kg: the said unit is the item's second unit (spoken "l" = units "ltr")."""
+    said = {"l": "ltr"}.get(said, said)
+    return bool(said) and conv is not None and units.UNIT_WORDS.get(conv.unit, conv.unit) == said
+
+
 def _goods_bill(request, v, db, p: Plan, heard: str, now: datetime):
     """The New bill form with what was said (nothing saved). Rates not said come from the item list."""
     rows = _rows(p.lines)
+    items = _items(db, v)
+    by_name = {i.name.lower(): i for i in items}
+    for r, ln in zip(rows, p.lines, strict=True):
+        if ln.item and _said_alt(getattr(ln, "said_unit", ""), units.of(by_name.get(ln.item.lower()))):
+            r["sunit"] = units.ALT
     notes = [v.t("voice_check_bill", heard=heard)]
-    notes += lines.draft_notes(*lines.fill_from_items(rows, _items(db, v)), v.t)
+    notes += lines.draft_notes(*lines.fill_from_items(rows, items), v.t)
     return _bill_form(request, v, db, selected=p.contact.id if p.contact is not None else None,
                       new_name=p.name if p.contact is None else "", rows=rows, notes=notes, now=now)
 

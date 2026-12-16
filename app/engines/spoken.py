@@ -86,6 +86,7 @@ class Line:
     unit: str = ""  # as said ("kg", "bag"), short form
     rate: str = ""  # rupees as said, "" when not said
     item: str = ""  # the matched item's name ("" = not in the item list)
+    said_unit: str = ""  # the unit said, kept for an item too ("gas 5 kg" = 5 kg of a cylinder, not 5 cylinders)
     counted: bool = False  # a quantity was said (not the "1" put in for a name alone)
 
 
@@ -135,7 +136,8 @@ def match_item(words: list[str], names: list[str]) -> str:
         return same[0]
     if is_latin(said):
         letters = [w for w in sw if not w[0].isdigit()]
-        if not letters or all(len(w) < 3 for w in letters):
+        code = any(re.search(r"[A-Za-z]", w) and re.search(r"\d", w) for w in said.split())  # R32, M10
+        if not code and (not letters or all(len(w) < 3 for w in letters)):
             return ""
         inside = [n for n in names if set(sw) <= set(_words_of(n))]
         return inside[0] if len(inside) == 1 else ""
@@ -167,7 +169,9 @@ def _tokens(text: str) -> list[str]:
     t = normalize_digits(text or "")
     t = re.sub(r"(?<=\d),(?=\d{3}\b)", "", t)  # 1,250 -> 1250
     t = re.sub(r"(\d)(?=[^\d\s.,])", r"\1 ", t)  # 2kg -> 2 kg, 45rs -> 45 rs
-    t = re.sub(r"(?<=[^\d\s.,₹])(?=\d)", " ", t)  # x45 -> x 45, ₹45 stays
+    t = re.sub(r"(?<![^\s])([A-Za-z]{1,3})(?=\d+\b)", lambda m: m.group(1) if m.group(1).lower() not in RATE_BEFORE
+               else m.group(1) + " ", t)  # model codes stay whole (R32, M10); x45 / rs45 -> x 45 / rs 45
+    t = re.sub(r"(?<=[^\d\s.,₹A-Za-z])(?=\d)", " ", t)  # other scripts glued to a number, ₹45 stays
     t = re.sub(r"₹\s*", "₹ ", t)
     t = re.sub(r"([,;&])", r" \1 ", t)
     t = re.sub(r"(?<!\d)\.|\.(?!\d)", " ", t)  # sentence dots, keep 2.5
@@ -270,6 +274,9 @@ def parse(text: str, names: list[str] | None = None) -> Spoken:
             continue
         if kind == "name":
             said, item = e
+            if not item and said.lower() in UNITS and cur is not None and cur.qty and not cur.unit:
+                cur.unit = UNITS[said.lower()]  # "2 cement bag": the unit said after the name, not an item "bag"
+                continue
             if cur is not None and (cur.qty or cur.item or item):
                 push()
             if cur is None:
@@ -301,6 +308,7 @@ def parse(text: str, names: list[str] | None = None) -> Spoken:
     for ln in lines[:MAX_LINES]:
         ln.counted = bool(ln.qty)
         ln.qty = ln.qty or "1"
+        ln.said_unit = ln.unit
         if ln.item:
             ln.unit = ""  # the item list knows its unit
         out.append(ln)

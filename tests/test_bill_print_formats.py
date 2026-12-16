@@ -152,3 +152,13 @@ def test_make_bill_and_save_purchase_stay_on_screen(web, fake_wa, db):
     db.commit()
     pur = web.get("/app/purchases/new").text
     assert "data-savebar" in pur
+
+
+def test_gst_bill_shows_the_shop_city_when_no_address_is_set(db):
+    """Phone pass 2026-12-17: the A4/A5 tax invoice had no place for the shop at all when Settings had a city but
+    no address (the simple bill and receipts showed the city)."""
+    b, c, bill = _gst_bill(db)
+    b.address, b.city = None, "Madurai"
+    assert "Madurai" in _text(bills.render_pdf(b, c, bill, size="a4", style="gst"))
+    b.address = "12 Main Road, Madurai"
+    assert "12 Main Road" in _text(bills.render_pdf(b, c, bill, size="a4", style="gst"))

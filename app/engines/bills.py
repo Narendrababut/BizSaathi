@@ -338,7 +338,7 @@ def render_credit_note(business: Business, contact: Contact, bill: Bill, cn) -> 
     pdf.set_font("Helvetica", "B", 12)
     pdf.cell(0, 7, _latin(business.legal_name or business.name or ""), new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "", 9)
-    for line in (business.address, f"GSTIN: {business.gstin}" if business.gstin else ""):
+    for line in (business.address or business.city, f"GSTIN: {business.gstin}" if business.gstin else ""):
         if line:
             pdf.cell(0, 5, _latin(line), new_x="LMARGIN", new_y="NEXT")
     pdf.ln(2)
@@ -415,7 +415,7 @@ def render_gst_pdf(business: Business, contact: Contact, bill: Bill, created: da
     pdf.set_font("Helvetica", "B", 12)
     pdf.cell(0, 7, _latin(business.legal_name or business.name or ""), new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "", 9)
-    for line in (business.address, f"GSTIN: {business.gstin}",
+    for line in (business.address or business.city, f"GSTIN: {business.gstin}",  # Rule 46: supplier's address
                  f"State: {gst.STATES.get(business.state_code or '', '')} ({business.state_code})"):
         if line:
             pdf.cell(0, 5, _latin(line), new_x="LMARGIN", new_y="NEXT")

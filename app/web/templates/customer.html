@@ -4,8 +4,11 @@
 {% block heading %}{{ c.name }}{% endblock %}
 {% block content %}
 <div class="card">
+  {% if balance < 0 %}<span class="mut">{{ t('cust_advance') }}</span>
+  <div class="big pd">{{ inr(-balance) }}</div>
+  <p class="mut small">{{ t('cust_advance_help') }}</p>{% else %}
   <span class="mut">{{ t('balance') }}</span>
-  <div class="big {{ 'cr' if balance > 0 else 'pd' }}">{{ inr(balance) }}</div>
+  <div class="big {{ 'cr' if balance > 0 else 'pd' }}">{{ inr(balance) }}</div>{% endif %}
   <p class="small mut">{% if c.can_message %}✅ {{ t('messages_ok') }}{% else %}⚪ {{ t('messages_no') }}{% endif %}</p>
   <div class="actions">
     {% if balance > 0 %}<form method="post" action="/app/customers/{{ c.id }}/remind" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button>📩 {{ t('send_reminder') }}</button></form>{% endif %}

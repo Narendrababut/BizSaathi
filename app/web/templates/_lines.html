@@ -1,8 +1,8 @@
 {# Bill / purchase lines as cards: the fields used on every line first, the rest under "More details".
    Needs: rows (lines.rows_view), purchase (bool), taxed (bool), item_list (lines.item_data). #}
-<datalist id="itemlist">{% for it in item_list %}<option value="{{ it.name }}" data-hsn="{{ it.hsn }}" data-unit="{{ it.unit }}" data-gst="{{ it.gst }}" data-price="{{ it.price }}" data-mrp="{{ it.mrp }}" data-cost="{{ it.cost }}" data-src="{{ it.src }}">{% endfor %}</datalist>
+<datalist id="itemlist">{% for it in item_list %}<option value="{{ it.name }}" data-hsn="{{ it.hsn }}" data-unit="{{ it.unit }}" data-gst="{{ it.gst }}" data-price="{{ it.price }}" data-mrp="{{ it.mrp }}" data-cost="{{ it.cost }}" data-src="{{ it.src }}"{% if it.lots %} data-lots="{{ it.lots }}"{% endif %}{% if it.photo %} data-photo="{{ it.photo }}"{% endif %}{% if it.alt %} data-alt="{{ it.alt }}" data-per="{{ it.per }}" data-altprice="{{ it.altprice }}" data-usual="{{ it.usual }}" data-base="{{ it.base }}"{% endif %}>{% endfor %}</datalist>
 {% set slots = [[rows|length + 5, 30]|max, 60]|min %}{% set shown = [[3, rows|length + 2]|max, slots]|min %}
-<div class="lns" data-lines data-tnet="{{ t('ln_net', net='{net}') }}" data-tpaid="{{ t('ln_paid', tax='{tax}', net='{net}') }}" data-tpaidplain="{{ t('ln_paid_plain', net='{net}') }}" data-tbase="{{ t('ln_base', excl='{excl}', incl='{incl}') }}" data-tcostin="{{ t('sugg_cost_incl', cost='{cost}') }}" data-tcostex="{{ t('sugg_cost_excl', cost='{cost}') }}" data-tmg="{{ t('ln_profit', amt='{amt}', pct='{pct}') }}" data-tltotal="{{ t('ln_qty_x_rate', qty='{qty}', rate='{rate}') }}" data-tloss="{{ t('ln_loss', amt='{amt}', pct='{pct}') }}" data-rl-excl="{{ t('rate_excl') }}" data-rl-incl="{{ t('rate_incl') }}" data-rl-mrp="{{ t('rate_mrp') }}" data-tnettax="{{ t('ln_net_tax', net='{net}') }}" data-tmarkup="{{ t('sugg_markup', pct='{pct}') }}" data-tlast="{{ t('sugg_item', price='{price}') }}" data-tmargin="{{ t('sugg_margin', price='{price}') }}" data-tcap="{{ t('sugg_capped') }}" data-tdisc="{{ t('ln_disc', amt='{amt}', pct='{pct}') }}" data-ttaxable="{{ t('ln_taxable', amt='{amt}') }}" data-ttotal="{{ t('ln_total', amt='{amt}') }}" data-intra="{{ '1' if intra else '' }}">
+<div class="lns" data-lines data-tnet="{{ t('ln_net', net='{net}') }}" data-tpaid="{{ t('ln_paid', tax='{tax}', net='{net}') }}" data-tpaidplain="{{ t('ln_paid_plain', net='{net}') }}" data-tbase="{{ t('ln_base', excl='{excl}', incl='{incl}') }}" data-tcostin="{{ t('sugg_cost_incl', cost='{cost}') }}" data-tcostex="{{ t('sugg_cost_excl', cost='{cost}') }}" data-tmg="{{ t('ln_profit', amt='{amt}', pct='{pct}') }}" data-tltotal="{{ t('ln_qty_x_rate', qty='{qty}', rate='{rate}') }}" data-tloss="{{ t('ln_loss', amt='{amt}', pct='{pct}') }}" data-rl-excl="{{ t('rate_excl') }}" data-rl-incl="{{ t('rate_incl') }}" data-rl-mrp="{{ t('rate_mrp') }}" data-tnettax="{{ t('ln_net_tax', net='{net}') }}" data-tmarkup="{{ t('sugg_markup', pct='{pct}') }}" data-tlast="{{ t('sugg_item', price='{price}') }}" data-tmargin="{{ t('sugg_margin', price='{price}') }}" data-tcap="{{ t('sugg_capped') }}" data-tdisc="{{ t('ln_disc', amt='{amt}', pct='{pct}') }}" data-ttaxable="{{ t('ln_taxable', amt='{amt}') }}" data-ttotal="{{ t('ln_total', amt='{amt}') }}" data-intra="{{ '1' if intra else '' }}" data-tmgalt="{{ t('ln_profit_alt', amt='{amt}', pct='{pct}', unit='{unit}', cost='{cost}') }}" data-tlossalt="{{ t('ln_loss_alt', amt='{amt}', pct='{pct}', unit='{unit}', cost='{cost}') }}" data-tperalt="{{ t('ln_looks_alt', unit='{unit}') }}">
 {% for i in range(slots) %}{% set r = rows[i] if i < rows|length else {} %}
 <div class="ln" data-ln{% if i >= shown %} hidden{% endif %}>
   <div class="ln-top">
@@ -24,7 +24,12 @@
     <div><label for="f-cost{{ i }}">{{ t('cost_f_tax') }}</label><input id="f-cost{{ i }}" class="num" name="cost{{ i }}" inputmode="decimal" value="{{ r.cost or '' }}" data-f="cost" aria-describedby="cost-help">{% if r.cost %}<input type="hidden" name="cost_was{{ i }}" value="{{ r.cost }}">{% endif %}</div>
     {% if kind != 'return' %}<div><label for="f-sell{{ i }}">{{ t('sell_f_tax') if sell_tax else t('sell_f') }}</label><input id="f-sell{{ i }}" class="num{{ ' sugg' if r.sell_src }}" name="sell{{ i }}" inputmode="decimal" value="{{ r.sell or '' }}" data-f="sell"></div>{% endif %}
   </div>
-  {% if kind != 'return' %}<p class="ln-margin{{ ' loss' if r.loss }}" data-lmargin>{{ r.margin or '' }}</p>{% endif %}
+  {% if kind != 'return' %}<p class="ln-margin{{ ' loss' if r.loss }}" data-lmargin>{{ r.margin or '' }}</p>
+  <div class="ln-alt" data-altbox data-per="{{ r.alt_per or '' }}" data-unit="{{ r.alt_unit or '' }}"{% if not r.alt_unit %} hidden{% endif %}>
+    <label for="f-sella{{ i }}" data-altlabel data-tpl="{{ t('sell_alt_f_tax' if sell_tax else 'sell_alt_f', unit='{unit}') }}">{{ t('sell_alt_f_tax' if sell_tax else 'sell_alt_f', unit=r.alt_unit or 'kg') }}</label>
+    <input id="f-sella{{ i }}" class="num" name="sella{{ i }}" inputmode="decimal" value="{{ r.sella or '' }}" data-f="sella">
+    <p class="ln-margin{{ ' loss' if r.loss_alt }}" data-lmargin-alt>{{ r.margin_alt or '' }}</p>
+  </div>{% endif %}
   <div class="ln-tot"><label for="f-ltot{{ i }}">{{ t('ltot_f') }}</label><input id="f-ltot{{ i }}" class="num" name="ltot{{ i }}" inputmode="decimal" value="{{ r.ltot or '' }}" data-f="ltot">{% if r.ltot %}<input type="hidden" name="ltot_was{{ i }}" value="{{ r.ltot }}">{% endif %}<span class="small" data-ltotal>{{ r.line_total or '' }}</span></div>
   <details class="ln-more">
     <summary>{{ t('ln_more_pur') }}<span class="mut" data-more> {{ r.more or '' }}</span></summary>
@@ -43,6 +48,19 @@
     {% if kind != 'return' %}<p class="ln-sugg small mut" data-sugg>{{ r.sell_note or '' }}</p>{% endif %}
   </details>
   {% else %}
+  {% set lo = lot_opts.get((r.name or '')|lower) if lot_opts else None %}{% set ph = photo_of.get((r.name or '')|lower) if photo_of else '' %}
+  <div class="ln-lot" data-lotbox{% if not lo and not ph %} hidden{% endif %}>
+    <img class="ln-photo" data-lphoto alt="" src="{{ ph or '' }}"{% if not ph %} hidden{% endif %} width="56" height="56">
+    <div data-lotpick{% if not lo %} hidden{% endif %}><label for="f-batch{{ i }}">{{ t('lot_pick') }}</label>
+    <select id="f-batch{{ i }}" name="batch{{ i }}" data-f="batch"><option value="">{{ t('lot_auto') }}</option>{% for o in lo or [] %}<option value="{{ o.key }}" data-sell="{{ o.sell }}" data-sella="{{ o.sella }}" {{ 'selected' if r.batch == o.key }}>{{ o.label }}</option>{% endfor %}</select></div>
+  </div>
+  {% set cv = conv_of.get((r.name or '')|lower) if conv_of else None %}{% set su = r.sunit or ('alt' if cv and cv.usual == 'alt' else 'base') %}
+  <div class="ln-unit" data-unitbox{% if not cv %} hidden{% endif %} data-tuhint="{{ t('unit_hint', qty='{qty}', base='{base}') }}" data-tu-alt="{{ t('unit_usual_alt', unit='{unit}', base='{base}') }}" data-tu-base="{{ t('unit_usual_base', unit='{unit}', base='{base}') }}" data-tu-both="{{ t('unit_usual_both', unit='{unit}', base='{base}') }}">
+    <label for="f-sunit{{ i }}">{{ t('unit_sell_per') }}</label>
+    <select id="f-sunit{{ i }}" name="sunit{{ i }}" data-f="sunit"><option value="base" {{ 'selected' if su != 'alt' }}>{{ cv.base if cv else '' }}</option><option value="alt" {{ 'selected' if su == 'alt' }}>{{ cv.unit if cv else '' }}</option></select>
+    <span class="small mut" data-uhint>{% if cv and cv.usual %}{{ t('unit_usual_' ~ cv.usual, unit=cv.unit, base=cv.base) }}{% endif %}</span>
+    <span class="small" data-uconv></span>
+  </div>
   <div class="ln-grid g{{ 5 if taxed else 4 }}">
     <div><label for="f-qty{{ i }}">{{ t('qty') }}</label><input id="f-qty{{ i }}" class="num" name="qty{{ i }}" inputmode="decimal" placeholder="1" value="{{ r.qty or '' }}" data-f="qty"></div>
     <div><label for="f-rate{{ i }}">{{ t('rate') }}</label><input id="f-rate{{ i }}" class="num" name="rate{{ i }}" inputmode="decimal" value="{{ r.rate or '' }}" data-f="rate"></div>

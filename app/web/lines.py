@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
 
-from app.engines import gst, matching, pricing
+from app.engines import gst, matching, pricing, units
 from app.money import format_inr, parse_amount
 
 
@@ -144,6 +144,15 @@ def bill_totals(rows: list[dict], *, intra: bool = True, taxed: bool = True, inc
             "match": w is not None and abs(w - tt.total) <= 100}
 
 
+def _conv(name: str, r: dict, by_name: dict):
+    """A purchase line's second selling unit: the item's, else the size in the name ("R32 40Kg" -> kg, 40)."""
+    item = by_name.get(name.lower()) or (by_name.get(r["match"].name.lower()) if r.get("match") else None)
+    if item is not None:
+        return units.of(item)
+    g = units.guess(name, str(r.get("unit") or ""))
+    return units.Conv(g[0], g[1], str(r.get("unit") or "") or "pcs") if g else None
+
+
 def rows_view(rows: list[dict], items: list, *, taxed: bool, incl: bool = False, pricer: pricing.Pricer | None = None,
               margin_bp: int | None = None, t=None, intra: bool = True, itc: bool | None = None,
               sell_tax: bool = False) -> list[dict]:
@@ -151,6 +160,7 @@ def rows_view(rows: list[dict], items: list, *, taxed: bool, incl: bool = False,
     (cost), the line total, and the profit on the selling price. sell_tax: selling prices shown with GST."""
     names = [i.name for i in items]
     known = {n.lower() for n in names}
+    by_name = {i.name.lower(): i for i in items}
     twice = matching.repeats([str(r.get("name") or "") for r in rows])
     out = []
     for n, r in enumerate(rows):
@@ -206,19 +216,68 @@ def rows_view(rows: list[dict], items: list, *, taxed: bool, incl: bool = False,
                 r["line_total"] = t("ln_qty_x_rate", qty=line.qty, rate=format_inr(net.unit_tax))
             basis = pricing.final_rate(net, itc, line.gst_bp, taxed)  # what a piece costs the shop
             sell = parse_amount(str(r.get("sell") or "").strip()) if r.get("sell") else None
-            m = pricing.margin_of(sell, basis, line.gst_bp if taxed else 0, sell_tax)
+            conv = _conv(name, r, by_name)
+            g = line.gst_bp if taxed else 0
+            r["alt_unit"], r["alt_per"] = (conv.unit, gst.qty_text(conv.per)) if conv else ("", "")
+            if conv is not None and sell and not r.get("sella") and units.looks_per_alt(sell, net.unit_tax, conv.per):
+                r["sella"], r["sell"], sell = r["sell"], "", None  # typed per kg in the per-cylinder field
+            m = pricing.margin_of(sell, basis, g, sell_tax)
             if m is not None and t is not None:
                 pct = f"{(Decimal(m.bp) / 100).quantize(Decimal('0.1')).normalize():f}"
                 r["margin"] = t("ln_profit" if m.paise >= 0 else "ln_loss", amt=format_inr(abs(m.paise)), pct=pct)
                 r["loss"] = m.paise < 0
+            sella = parse_amount(str(r.get("sella") or "").strip()) if conv and r.get("sella") else None
+            ma = pricing.margin_of(sella, units.per_alt(basis, conv.per), g, sell_tax) if sella else None
+            if ma is not None and t is not None:
+                pct = f"{(Decimal(ma.bp) / 100).quantize(Decimal('0.1')).normalize():f}"
+                r["margin_alt"] = t("ln_profit_alt" if ma.paise >= 0 else "ln_loss_alt", amt=format_inr(abs(ma.paise)),
+                                    pct=pct, unit=conv.unit,
+                                    cost=format_inr(units.per_alt(basis, conv.per) or 0))
+                r["loss_alt"] = ma.paise < 0
         bits = [r.get(k) for k in ("code", "hsn", "unit") if r.get(k)]
         r["more"] = " · ".join(str(b) for b in bits)
         out.append(r)
     return out
 
 
-def item_data(items, pricer: pricing.Pricer | None = None) -> list[dict]:
-    """Datalist entries with what the browser needs to fill a line when the owner picks an item."""
+def lot_options(lots, t) -> list[dict]:
+    """A sales line's choice of price batch: key (form value), label, sale price (rupees, as the item list keeps
+    it)."""
+    out = []
+    for lot in lots:
+        qty = gst.qty_text(lot.qty)
+        if lot.batch is None:
+            label = t("lot_old", qty=qty)
+        else:
+            label = t("lot_label", cost=format_inr(lot.cost_paise or 0), qty=qty,
+                      on=lot.batch.first_on.strftime("%d %b"))
+        if lot.sell_paise:
+            label += " · " + t("lot_sell", price=format_inr(lot.sell_paise))
+        alt = lot.batch.sell_alt_paise if lot.batch is not None else None
+        out.append({"key": lot.key, "label": label, "sell": _rupees(lot.sell_paise) if lot.sell_paise else "",
+                    "sella": _rupees(alt) if alt else ""})
+    return out
+
+
+def unit_data(items, usual: dict[int, str]) -> dict[int, dict]:
+    """Item id -> its second selling unit for the forms: unit, per, base, sale price per unit, usual way of selling."""
+    out = {}
+    for it in items:
+        c = units.of(it)
+        if c is None:
+            continue
+        price = it.alt_price_paise or (units.per_alt(it.price_paise, c.per) if it.price_paise else None)
+        out[it.id] = {"unit": c.unit, "per": gst.qty_text(c.per), "base": c.base,
+                      "price": _rupees(price) if price else "", "usual": usual.get(it.id, "")}
+    return out
+
+
+def item_data(items, pricer: pricing.Pricer | None = None, lots: dict | None = None, t=None,
+              photos: dict | None = None, convs: dict | None = None) -> list[dict]:
+    """Datalist entries with what the browser needs to fill a line when the owner picks an item; on the sales bill
+    also the item's price batches (when its stock is at more than one purchase price) and its picture."""
+    import json
+
     out = []
     for it in items:
         d = {"name": it.name, "hsn": it.hsn or "", "unit": it.unit or "",
@@ -230,6 +289,11 @@ def item_data(items, pricer: pricing.Pricer | None = None) -> list[dict]:
             d["src"] = "item" if it.price_paise else "bill"
         if pricer and pricer.costs.get(it.id):
             d["cost"] = str(pricer.costs[it.id])
+        d["lots"] = json.dumps(lot_options(lots[it.id], t), ensure_ascii=False) if lots and it.id in lots and t else ""
+        d["photo"] = (photos or {}).get(it.id, "")
+        cv = (convs or {}).get(it.id)
+        d["alt"], d["per"], d["altprice"], d["usual"], d["base"] = (
+            (cv["unit"], cv["per"], cv["price"], cv["usual"], cv["base"]) if cv else ("", "", "", "", ""))
         out.append(d)
     return out
 

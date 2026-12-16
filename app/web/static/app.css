@@ -150,3 +150,13 @@ details.more>summary{cursor:pointer;color:var(--g);font-weight:600;padding:8px 0
 .it-cat{margin:14px 0 4px;font-size:16px;color:var(--g)}
 table.items td:first-child{min-width:140px}table.items td,table.items th{vertical-align:top}
 .thumb{width:56px;height:56px;object-fit:cover;border-radius:8px;vertical-align:middle}
+.ln-lot{display:flex;gap:10px;align-items:flex-end;margin:6px 0}
+.ln-lot>div{flex:1}
+.ln-lot[hidden],.ln-lot>[hidden]{display:none}
+.ln-photo,.item-photo{border-radius:6px;object-fit:cover;border:1px solid #ddd;background:#fafafa}
+.item-photo{width:160px;height:160px}
+.lots td,.lots th{padding:4px 6px}
+.ln-unit{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:6px 0}
+.ln-unit select{width:auto;min-width:90px}
+.ln-alt{margin:6px 0;padding:6px 10px;border-left:3px solid #0a7a4f}
+.ln-alt[hidden],.ln-unit[hidden]{display:none}

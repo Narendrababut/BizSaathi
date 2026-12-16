@@ -140,6 +140,8 @@ only the files the task needs.
   photos -> tick list -> Save, add by name, Not here, delete), /app/places/photo/{token}, /app/find?q= and
   /app/find/photo. app.js cuts 6 JPEG frames from a video in the browser (input data-video-frames). Voice: "where is
   X" / "X kahan hai" / "X எங்கே" / "X ఎక్కడ" -> /app/find (engines/voice.py kind `where`)
+- `app/engines/item_images.py` — item pictures from the web by name (job `item_images` after a purchase; see State
+  2026-12-16); price batches live in `engines/stock.py` (StockBatch, lots(), lots_for_sale(), set_batch_prices())
 - `app/web/card.py` — digital visiting card: owner /app/card (switch on, public phone, tagline, hours, Maps link; QR
   SVG/PNG, poster, share); public /card/{code} (Business.code) -> "How can we help you?" (price | order | callback |
   visit | other) -> questions -> Lead(source=card) + owner alert (strings `card_new_lead`) -> wa.me to the shop with the
@@ -434,6 +436,26 @@ only the files the task needs.
   back_to, or `cancel(reset=True)` = Clear for forms on list pages). app.js asks "Discard changes?" (strings unsaved_q)
   on Cancel / Back / leaving when the form was typed in or was shown again after a POST (`data-dirty`: error, filled
   from an upload). Tests: tests/test_cancel_back.py. sw.js v14.
+- 2026-12-16: Purchase lines -> item master + price batches (founder): every purchase line becomes/links an Item on
+  Save (no add_items tick any more). StockBatch (item + final purchase rate per piece + cost_incl_gst, sell_paise,
+  first_on) + StockMove.batch_id (migration 3cfaa380e666): same rate = same batch; sale takes the bill line's
+  batch_id (LineIn.batch, form batch<i>; "0" = opening/older stock) else oldest first (unbatched, then batches by
+  date; split moves; overflow to the newest); customer returns go back to the bill's batch, supplier returns leave the
+  same-rate batch; cancels copy batch_id. Purchase line Sell at -> its batch's sell_paise (stock.set_batch_prices);
+  /app/items/{id} shows batches + edits their sale price; sales form "Sell from" select (data-lots on the datalist,
+  app.js fills the rate). Item pictures: Item.photo_id/photo_src, engines/item_images.py (Brave Image Search with
+  BRAVE_SEARCH_KEY else Openverse; https + public-IP + 4 MB + re-encode guards), job `item_images` queued on purchase
+  Save, owner can upload or ask "another picture"; /app/items/photo/{token}. Sale by photo/video: POST /app/bills/snap
+  (shelf.see_items + places.match_seen -> New bill form). deps.back keeps #fragments after the message. sw.js v15.
+  NOT TRIED LIVE: Openverse/Brave from DigitalOcean, picture quality for Indian hardware names.
+- 2026-12-16: Second selling unit (founder: R32 40 kg cylinder bought per cylinder, sold per kg / whole / both; per-kg
+  price showed a false 97% loss): `engines/units.py` (guess() from the name's size, of() = Item.alt_unit/alt_per or
+  the guess unless alt_unit "-", to_base, per_alt, looks_per_alt, usual() = per kg | whole | both from the shop's last
+  300 bills). Item.alt_unit/alt_per/alt_price_paise + StockBatch.sell_alt_paise (migration 2c5ff1d1d712). Purchase
+  line: "Selling price per kg" (sella<i>) with profit on cost/per; a per-kg price typed in Sell at moves there
+  (purchases._alt_prices_typed, lines.rows_view, app.js looksPerAlt). Sales line: "Sell per" select sunit<i>
+  base|alt (default = usual), rate from the batch/item price per unit, bill line unit=alt + per -> stock._move divides
+  the qty (LineIn.per). Items/stock pages show "= 100 kg". sw.js v16.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

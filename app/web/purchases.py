@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.ai.bill_photo import MAX_LINES
 from app.dates import to_ist
 from app.db import get_session
-from app.engines import books, gst, pricing, purchases, reports, stock
+from app.engines import books, gst, item_images, pricing, purchases, reports, stock, units
 from app.engines.purchases import PurchaseError
 from app.models import Account, Item
 from app.money import format_inr, line_total, parse_amount
@@ -61,7 +61,8 @@ def _form(request: Request, v: Viewer, now: datetime, db: Session, **kw):
     kw["totals"] = lines.bill_totals(kw["rows"], intra=intra, incl=incl, written=kw.get("written") or "")
     kw["intra"] = intra
     return render(request, "purchase_new.html", v, tab="more", books_on=books.is_on(v.business), taxed=True,
-                  item_list=lines.item_data(items, pricer), itc=itc, sell_incl=pricer.incl,
+                  item_list=lines.item_data(items, pricer, convs=lines.unit_data(items, {})), itc=itc,
+                  sell_incl=pricer.incl,
                   sell_tax=gst.charges_gst(v.business),
                   gst_shop=gst.charges_gst(v.business), **kw)
 
@@ -141,7 +142,7 @@ async def purchase_upload(request: Request, photo: list[UploadFile] | None = Fil
     return await read_purchase(request, photo, v, db, now, ai, "/app/purchases/upload", source)
 
 
-ROW_FIELDS = ("qty", "rate", "hsn", "unit", "disc", "gst", "code", "vname", "sell", "mrp", "cost")
+ROW_FIELDS = ("qty", "rate", "hsn", "unit", "disc", "gst", "code", "vname", "sell", "mrp", "cost", "sella")
 
 
 def _refill(form) -> dict:
@@ -222,12 +223,78 @@ def _save_prices(db: Session, business, form: dict) -> int:
     return n
 
 
+def _alt_prices_typed(db: Session, business, form: dict) -> None:
+    """A price per kg typed in the per-cylinder Sell at field (far below the cost, sensible per kg) moves to the
+    line's "Selling price per kg" field, so it is neither a loss nor the cylinder's price."""
+    items = {i.name.lower(): i for i in db.scalars(select(Item).where(Item.business_id == business.id))}
+    for i in range(MAX_LINES):
+        name = " ".join(str(form.get(f"item{i}", "") or "").split())
+        sell = parse_amount(str(form.get(f"sell{i}", "") or "").strip() or "0")
+        cost = parse_amount(str(form.get(f"cost{i}", "") or "").strip() or "0")
+        if not cost:  # no purchase rate field sent: the basic rate, with GST as the field would show it
+            cost = parse_amount(str(form.get(f"rate{i}", "") or "").strip() or "0") or 0
+            bp = gst.parse_rate(str(form.get(f"gst{i}", "") or "")) or 0
+            cost = cost if form.get("incl") == "1" else cost * (10000 + bp) // 10000
+        if not name or not sell or not cost or str(form.get(f"sella{i}", "") or "").strip():
+            continue
+        conv = _conv_for(items.get(name.lower()), name, str(form.get(f"unit{i}", "") or ""))
+        if conv is not None and units.looks_per_alt(sell, cost, conv.per):
+            form[f"sella{i}"], form[f"sell{i}"] = form[f"sell{i}"], ""
+
+
+def _conv_for(item, name: str, unit: str):
+    if item is not None:
+        return units.of(item)
+    g = units.guess(name, unit)
+    return units.Conv(g[0], g[1], unit or "pcs") if g else None
+
+
+def _save_alt_units(db: Session, business, form: dict, set_prices: bool) -> dict[str, int]:
+    """Each line's second selling unit onto its item (from the name when the item has none yet) and, when the
+    owner keeps prices, its price per kg. -> item name lowercased -> price per kg as stored, for the batches."""
+    items = {i.name.lower(): i for i in db.scalars(select(Item).where(Item.business_id == business.id,
+                                                                      Item.active.is_(True)))}
+    out = {}
+    for i in range(MAX_LINES):
+        item = items.get(" ".join(str(form.get(f"item{i}", "") or "").split()).lower())
+        if item is None or not str(form.get(f"rate{i}", "") or "").strip():
+            continue
+        conv = units.of(item)
+        if conv is None:
+            continue
+        if not item.alt_unit:  # the size in the name, kept on the item
+            item.alt_unit, item.alt_per = conv.unit, gst.qty_text(conv.per)
+        raw = str(form.get(f"sella{i}", "") or "").strip()
+        price = parse_amount(raw) if raw else None
+        if price:
+            stored = pricing.stored_sell(price, gst.parse_rate(str(form.get(f"gst{i}", "") or "")) or 0, business)
+            out[item.name.lower()] = stored
+            if set_prices:
+                item.alt_price_paise = stored
+    db.flush()
+    return out
+
+
+def _batch_sells(business, form: dict) -> dict[str, int]:
+    """Sell at per line (item name lowercased -> price stored like Item.price_paise), for the price batches."""
+    out = {}
+    for i in range(MAX_LINES):
+        name = " ".join(str(form.get(f"item{i}", "") or "").split()).lower()
+        sell_raw = str(form.get(f"sell{i}", "") or "").strip()
+        sell = parse_amount(sell_raw) if name and sell_raw else None
+        if sell:
+            out[name] = pricing.stored_sell(sell, gst.parse_rate(str(form.get(f"gst{i}", "") or "")) or 0, business)
+    return out
+
+
 @router.post("/purchases")
 async def purchase_save(request: Request, v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
                         now: datetime = Depends(get_now)):
     from app.web import billform
 
     form = lines.merge_disc(await request.form(), MAX_LINES)
+    if form.get("kind") != "return":  # every purchase line is an item of the item list (new ones are added)
+        form["add_items"] = "1"
     mode = str(form.get("price_mode", ""))
     form["incl"] = "1" if mode in ("incl", "mrp") else ""  # rates typed with GST in them: GST is backed out
     if mode == "mrp":  # the rate typed is the MRP: keep it as the item's MRP too
@@ -236,6 +303,7 @@ async def purchase_save(request: Request, v: Viewer = Depends(owner_post), db: S
                 form[f"mrp{i}"] = form[f"rate{i}"]
     # a purchase rate per piece (incl. GST) the owner changed sets that line's discount
     form = lines.apply_costs(form, incl=form["incl"] == "1", max_lines=MAX_LINES)
+    _alt_prices_typed(db, v.business, form)
     again = _refill(form)
     form, ask = lines.apply_matches(form, stock.item_names(db, v.business), MAX_LINES)
     if ask:  # a line looks like an item the shop already has: same item, or a new one? Asked before saving
@@ -277,6 +345,9 @@ async def purchase_save(request: Request, v: Viewer = Depends(owner_post), db: S
         pb = (purchases.edit(db, v.business, old, pin, v.actor, now) if old is not None
               else purchases.record(db, v.business, pin, v.actor, now))
         priced = _save_prices(db, v.business, form) if set_prices else 0
+        if kind == "purchase":  # each line's Sell at is the sale price of the price batch it filled
+            alts = _save_alt_units(db, v.business, form, set_prices)
+            stock.set_batch_prices(db, v.business, pb.id, _batch_sells(v.business, form), alts)
         s = purchases.get_supplier(db, v.business, pb.supplier_id)
         learned = purchases.remember(db, v.business, s, _saved_rows(again["rows"]),
                                      purchases.take_text(db, v.business, form.get("read_id")), now)
@@ -286,6 +357,8 @@ async def purchase_save(request: Request, v: Viewer = Depends(owner_post), db: S
     except PurchaseError as e:
         db.rollback()
         return _form(request, v, now, db, error=_err(v, e), **again)
+    if kind == "purchase":  # items without a picture get one from the web, after Save (scheduler job)
+        item_images.ask_later(db, v.business, stock.batch_items(db, v.business, pb.id), now)
     audit(db, v, "purchase_edited" if old is not None else "purchase_saved",
           f"{kind} {pb.doc_no} {pb.total_paise}" + (f" replaces #{old.id}" if old is not None else ""), now)
     db.commit()

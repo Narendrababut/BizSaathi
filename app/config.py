@@ -30,6 +30,11 @@ class Settings(BaseSettings):
     # or lines that don't add up to the written total) the retry model reads it again. Empty retry = no second try.
     # Free OCR of bill photos on our own server (app/engines/ocr.py) before any AI. False = photos go straight to AI.
     ocr_enabled: bool = True
+    # Pictures for items: found on the web from the item's name when a purchase brings an item in without one
+    # (engines/item_images.py). Brave Image Search when BRAVE_SEARCH_KEY is set (product photos), else Openverse
+    # (free, no key, openly licensed photos: fewer product shots). False = never look.
+    item_images_enabled: bool = True
+    brave_search_key: str = ""
     ai_doc_model: str = "claude-haiku-5-5"
     ai_doc_retry_model: str = "claude-sonnet-5-5"
     usd_inr: float = 86.0  # for cost tracking only

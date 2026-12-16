@@ -130,7 +130,8 @@ def _flash(request: Request) -> str | None:
 
 def back(to: str, msg: str | None = None) -> HTTPException:
     """Redirect after a POST (post-redirect-get), with an optional one-line message shown on the next page."""
+    to, hash_, frag = to.partition("#")  # the message goes before a #part, which the browser keeps to itself
     sep = "&" if "?" in to else "?"
     if not msg:
-        return _redirect(to)
-    return _redirect(f"{to}{sep}msg={quote(msg)}&s={security.keyed_hash('flash:' + msg)[:20]}")
+        return _redirect(to + hash_ + frag)
+    return _redirect(f"{to}{sep}msg={quote(msg)}&s={security.keyed_hash('flash:' + msg)[:20]}{hash_}{frag}")

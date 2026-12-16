@@ -11,4 +11,10 @@
 - A supplier's *credit note* (goods returned, discount after billing) reduces what you owe them.
 - *Suppliers* shows what you owe each one. On a supplier's page, *Record a payment* notes money you paid (cash or bank/UPI). BizSaathi never sends money itself.
 - On WhatsApp, a supplier's bill is not saved: you get a link to upload it in the web app, where you can check every line.
-- Stock quantities from purchases come later with inventory.
+- Every purchase line is kept in your item list: Save adds new items there and puts the quantities into stock. Pick your own name from the list when it is an item you already have.
+- *Price batches*: buy the same item again at a different purchase rate and it is kept as its own batch, with its own quantity and sale price (the line's *Selling price*). See and change them on the item's page (*More → Items → ✏️ → Stock by purchase price*).
+- On a sales bill, an item with stock at more than one purchase price shows *Sell from (purchase price)*: pick the batch (its sale price fills the rate), or leave *Oldest stock first*.
+- Items without a picture get one from the web by their name after you save the purchase. On the item's page you can ask for *Another picture from the web* or take your own photo.
+- At the counter, *Which item is this? Photo or video* on the New bill page recognises the items from your item list and puts them on the bill (needs AI; counts against the monthly bill-reading allowance).
+- *Second selling unit*: an item bought per cylinder (or drum, roll, bag) and sold per kg (or litre, metre) too. A name with its size ("R32 40Kg", "Paint 20 L", "Wire 90 m") gets it by itself; set or change it on the item's page (*Also sold per*, *How many in one*, *Sale price per second unit*). On the purchase line, *Selling price per kg* has its own profit, worked out on the cost per kg (cost of one cylinder / 40). A price per kg typed in the per-cylinder field is noticed and kept as the price per kg, so it never shows a false loss.
+- On a sales bill, *Sell per* picks the cylinder or kg for that line; the rate follows. It starts in the way you usually sell that item (learned from your own bills: per kg, whole, or both). 10 kg sold takes 0.25 cylinder out of stock; stock shows both (2.5 = 100 kg).

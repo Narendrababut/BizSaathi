@@ -249,3 +249,40 @@ async def find_photo(request: Request, photo: list[UploadFile] | None = File(Non
     q = (labels or [""])[0]
     return _results(request, v, db, q, found, seen=labels,
                     error=v.t("find_none", q=q) if not found else "")
+
+
+# ---------------- sales bill: which item is this? ----------------
+
+@router.post("/bills/snap")
+async def bill_snap(request: Request, photo: list[UploadFile] | None = File(None), v: Viewer = Depends(shop_post),
+                    db: Session = Depends(get_session), now: datetime = Depends(get_now), ai=Depends(get_place_ai)):
+    """At the counter: a photo (or a short video, cut into frames on the phone) of what the customer is buying ->
+    the New bill form with those items from the item list (their price and price batches), nothing saved. Labels
+    that are not in the item list are only shown."""
+    from app.web.pages import _bill_form
+
+    images = await _photos(photo)
+    if not images:
+        raise back("/app/bills/new", v.t("place_bad_photo"))
+    labels, problem = _see(db, v, now, ai, images, one_product=len(images) == 1)
+    if problem:
+        raise back("/app/bills/new", _problem(db, v, now, problem))
+    items = list(db.scalars(select(Item).where(Item.business_id == v.business.id, Item.active.is_(True))))
+    rows, unknown, unsure = [], [], []
+    for s in places.match_seen(labels or [], items):
+        if s.item is None:
+            unknown.append(s.label)
+            continue
+        price = s.item.price_paise
+        rows.append({"name": s.item.name, "qty": "1",
+                     "rate": f"{price // 100}" + (f".{price % 100:02d}" if price % 100 else "") if price else ""})
+        if not s.sure:
+            unsure.append(s.item.name)
+    audit(db, v, "bill_snap", ", ".join(labels or [])[:300], now)
+    db.commit()
+    notes = [v.t("snap_found", n=len(rows)) if rows else v.t("snap_none")]
+    if unsure:
+        notes.append(v.t("snap_check", names=", ".join(unsure)))
+    if unknown:
+        notes.append(v.t("snap_unknown", names=", ".join(unknown[:10])))
+    return _bill_form(request, v, db, now=now, rows=rows, notes=notes)

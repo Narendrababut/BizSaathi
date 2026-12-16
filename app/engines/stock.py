@@ -7,6 +7,10 @@
   cost = the line's taxable value, plus its GST when no input credit was taken.
 - On hand = opening + all moves. Closing stock value = on hand x average cost (used by the P&L / balance sheet).
 - Cancelling a document adds the opposite moves (append-only).
+- Price batches (StockBatch): every purchase line goes into the item's batch at that final purchase rate per piece
+  (a new rate = a new batch), so the same item bought at two prices is two lines of stock with their own qty and
+  sale price. A sale takes the batch the bill line names (batch_id, picked on the bill), else the oldest stock
+  first: opening / pre-batch stock, then batches by date. Qty left per batch = sum of its moves.
 """
 
 from __future__ import annotations
@@ -19,8 +23,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.dates import to_ist
-from app.engines import gst
-from app.models import Bill, Business, Item, PurchaseBill, StockMove, utcnow
+from app.engines import gst, units
+from app.models import Bill, Business, Item, PurchaseBill, StockBatch, StockMove, utcnow
 
 BUY = ("purchase", "purchase_return")
 
@@ -41,24 +45,126 @@ def _items(session: Session, business: Business) -> dict[str, Item]:
                                                                           Item.active.is_(True)))}
 
 
+OLD_STOCK = "0"  # bill line batch_id for opening stock / stock from before batches
+
+
+def _per_piece(value: int, qty: Decimal) -> int:
+    return int((Decimal(value) / qty).quantize(Decimal(1), ROUND_HALF_UP))
+
+
+def _batch_for(session: Session, business: Business, item: Item, cost: int, incl: bool, on: date,
+               at: datetime) -> StockBatch:
+    """The item's batch at this purchase rate per piece; a new one for a new rate."""
+    b = session.scalar(select(StockBatch).where(StockBatch.business_id == business.id, StockBatch.item_id == item.id,
+                                                StockBatch.cost_paise == cost, StockBatch.cost_incl_gst == incl))
+    if b is None:
+        b = StockBatch(business_id=business.id, item_id=item.id, cost_paise=cost, cost_incl_gst=incl, first_on=on,
+                       created_at=at)
+        session.add(b)
+        session.flush()
+    elif on < b.first_on:
+        b.first_on = on
+    return b
+
+
+def left_by_batch(session: Session, business: Business, item: Item) -> dict[int | None, Decimal]:
+    """Qty on hand per batch of the item; key None = opening stock and stock moved before batches existed."""
+    out: dict[int | None, Decimal] = {None: dec(item.opening_stock)}
+    for b_id, qty in session.execute(select(StockMove.batch_id, StockMove.qty).where(
+            StockMove.business_id == business.id, StockMove.item_id == item.id)):
+        out[b_id] = out.get(b_id, Decimal(0)) + dec(qty)
+    return out
+
+
+def _oldest_first(session: Session, business: Business, item: Item) -> list[StockBatch]:
+    return list(session.scalars(select(StockBatch).where(StockBatch.business_id == business.id,
+                                                         StockBatch.item_id == item.id)
+                                .order_by(StockBatch.first_on, StockBatch.id)))
+
+
+def _take(session: Session, business: Business, item: Item, qty: Decimal, chosen) -> list[tuple[int | None, Decimal]]:
+    """Where a sale of qty comes from: the batch picked on the bill, else oldest stock first. More than is on hand:
+    the rest from the newest batch (stock goes below zero there, as it would without batches)."""
+    batches = _oldest_first(session, business, item)
+    ids = {b.id for b in batches}
+    if str(chosen) == OLD_STOCK:
+        return [(None, qty)]
+    if str(chosen or "").isdigit() and int(chosen) in ids:
+        return [(int(chosen), qty)]
+    left = left_by_batch(session, business, item)
+    out: list[tuple[int | None, Decimal]] = []
+    rest = qty
+    for b_id in [None] + [b.id for b in batches]:
+        have = left.get(b_id, Decimal(0))
+        if rest <= 0 or have <= 0:
+            continue
+        part = min(have, rest)
+        out.append((b_id, part))
+        rest -= part
+    if rest > 0:
+        last = batches[-1].id if batches else None
+        if out and out[-1][0] == last:
+            out[-1] = (last, out[-1][1] + rest)
+        else:
+            out.append((last, rest))
+    return out
+
+
+def _returned_to(session: Session, business: Business, item: Item, bill_id: int | None) -> int | None:
+    """A customer return goes back into the batch the bill sold it from (the last one, if several)."""
+    if bill_id is None:
+        return None
+    return session.scalar(select(StockMove.batch_id).where(
+        StockMove.business_id == business.id, StockMove.bill_id == bill_id, StockMove.item_id == item.id,
+        StockMove.kind == "sale", StockMove.cancels_id.is_(None)).order_by(StockMove.id.desc()).limit(1))
+
+
+def _supplier_return_from(session: Session, business: Business, item: Item, cost: int, incl: bool) -> int | None:
+    """Goods sent back to the supplier leave the batch bought at the same rate, else the newest batch with stock."""
+    b = session.scalar(select(StockBatch.id).where(StockBatch.business_id == business.id,
+                                                   StockBatch.item_id == item.id, StockBatch.cost_paise == cost,
+                                                   StockBatch.cost_incl_gst == incl))
+    if b is not None:
+        return b
+    left = left_by_batch(session, business, item)
+    for batch in reversed(_oldest_first(session, business, item)):
+        if left.get(batch.id, Decimal(0)) > 0:
+            return batch.id
+    return None
+
+
 def _move(session: Session, business: Business, lines: list[dict], kind: str, sign: int, on: date, at: datetime,
-          cost_with_tax: bool = False, **ref) -> None:
+          cost_with_tax: bool = False, from_bill: int | None = None, **ref) -> None:
     items = _items(session, business)
     for ln in lines:
         item = items.get(str(ln.get("name", "")).lower())
         qty = dec(ln.get("qty"))
         if item is None or qty <= 0:
             continue
+        if ln.get("per") and kind not in BUY:  # sold in the second unit (10 kg of a 40 kg cylinder = 0.25)
+            qty = units.to_base(qty, ln["per"])
         value = 0
         if kind in BUY:
             value = ln.get("taxable_paise", 0)
             if cost_with_tax:
                 value += ln.get("cgst_paise", 0) + ln.get("sgst_paise", 0) + ln.get("igst_paise", 0)
-        session.add(StockMove(business_id=business.id, item_id=item.id, kind=kind, qty=gst.qty_text(sign * qty),
-                              value_paise=sign * value, on=on, created_at=at, **ref))
+        incl = cost_with_tax and bool(ln.get("gst_bp"))
+        parts: list[tuple[int | None, Decimal]] = [(None, qty)]
+        if kind == "purchase" and value > 0:
+            parts = [(_batch_for(session, business, item, _per_piece(value, qty), incl, on, at).id, qty)]
+        elif kind == "purchase_return" and value > 0:
+            parts = [(_supplier_return_from(session, business, item, _per_piece(value, qty), incl), qty)]
+        elif kind == "sale":
+            parts = _take(session, business, item, qty, ln.get("batch_id"))
+        elif kind == "sale_return":
+            parts = [(_returned_to(session, business, item, from_bill), qty)]
+        for batch_id, part in parts:
+            share = value if len(parts) == 1 else 0  # only buys carry a value, and they never split
+            session.add(StockMove(business_id=business.id, item_id=item.id, kind=kind, qty=gst.qty_text(sign * part),
+                                  value_paise=sign * share, on=on, created_at=at, batch_id=batch_id, **ref))
         if kind == "purchase" and value > 0:  # the item's cost price = this bill's final purchase rate per piece
-            item.cost_paise = int((Decimal(value) / qty).quantize(Decimal(1), ROUND_HALF_UP))
-            item.cost_incl_gst = cost_with_tax and bool(ln.get("gst_bp"))
+            item.cost_paise = _per_piece(value, qty)
+            item.cost_incl_gst = incl
     session.flush()
 
 
@@ -69,7 +175,7 @@ def on_bill(session: Session, business: Business, bill: Bill) -> None:
 
 def on_credit_note(session: Session, business: Business, cn) -> None:
     _move(session, business, cn.lines, "sale_return", 1, to_ist(cn.created_at).date(), cn.created_at,
-          credit_note_id=cn.id)
+          from_bill=cn.bill_id, credit_note_id=cn.id)
 
 
 def on_purchase(session: Session, business: Business, pb) -> None:
@@ -91,7 +197,7 @@ def reverse(session: Session, business: Business, at: datetime | None = None, *,
             continue
         session.add(StockMove(business_id=business.id, item_id=m.item_id, kind=m.kind, qty=gst.qty_text(-dec(m.qty)),
                               value_paise=-m.value_paise, bill_id=m.bill_id, purchase_id=m.purchase_id,
-                              cancels_id=m.id, on=to_ist(at).date(), created_at=at))
+                              batch_id=m.batch_id, cancels_id=m.id, on=to_ist(at).date(), created_at=at))
     session.flush()
     if purchase_id is not None:
         _reset_costs(session, business, {m.item_id for m in session.scalars(q.where(StockMove.kind == "purchase"))})
@@ -187,7 +293,9 @@ def add_new_items(session: Session, business: Business, lines: list[gst.LineIn],
             continue
         known.add(name.lower())
         rate = _ex_gst(ln.price, ln.gst_bp) if ln.incl else ln.price  # the purchase rate is kept before GST
+        alt = units.guess(name, ln.unit)  # "R32 40Kg": sold per kg too, 40 kg in one
         session.add(Item(business_id=business.id, name=name, hsn=ln.hsn or None, unit=ln.unit or None,
+                         alt_unit=alt[0] if alt else None, alt_per=gst.qty_text(alt[1]) if alt else None,
                          gst_bp=ln.gst_bp, purchase_paise=rate, created_at=at or utcnow()))
         added.append(name)
     session.flush()
@@ -228,3 +336,80 @@ def item_names(session: Session, business: Business) -> list[str]:
     """Active item names, for the bill and purchase forms (pick a name and stock counts the line)."""
     return list(session.scalars(select(Item.name).where(Item.business_id == business.id, Item.active.is_(True))
                                 .order_by(Item.name)))
+
+
+# ---------------- price batches ----------------
+
+@dataclass
+class Lot:
+    """One price batch of an item as the forms show it. batch None = opening / older stock."""
+    batch: StockBatch | None
+    qty: Decimal  # on hand
+    cost_paise: int | None
+    sell_paise: int | None  # the batch's own sale price, else the item's
+    own_price: bool  # the batch has its own sale price
+
+    @property
+    def key(self) -> str:
+        return str(self.batch.id) if self.batch is not None else OLD_STOCK
+
+
+def lots(session: Session, business: Business, item: Item, in_stock: bool = False) -> list[Lot]:
+    """The item's stock per purchase price, oldest first (the order a sale takes them in)."""
+    left = left_by_batch(session, business, item)
+    out = []
+    if left.get(None, Decimal(0)) > 0:
+        out.append(Lot(None, left[None], item.purchase_paise, item.price_paise, False))
+    for b in _oldest_first(session, business, item):
+        qty = left.get(b.id, Decimal(0))
+        if in_stock and qty <= 0:
+            continue
+        out.append(Lot(b, qty, b.cost_paise, b.sell_paise or item.price_paise, b.sell_paise is not None))
+    return out
+
+
+def lots_for_sale(session: Session, business: Business, items: list[Item]) -> dict[int, list[Lot]]:
+    """For the sales bill: items whose stock on hand is at more than one purchase price -> their lots in stock."""
+    out = {}
+    has = set(session.scalars(select(StockBatch.item_id).where(StockBatch.business_id == business.id)))
+    for it in items:
+        if it.id not in has:
+            continue
+        ls = lots(session, business, it, in_stock=True)
+        if len(ls) > 1:
+            out[it.id] = ls
+    return out
+
+
+def get_batch(session: Session, business: Business, batch_id: int) -> StockBatch | None:
+    b = session.get(StockBatch, batch_id)
+    return b if b is not None and b.business_id == business.id else None
+
+
+def set_batch_prices(session: Session, business: Business, purchase_id: int, sells: dict[str, int],
+                     alts: dict[str, int] | None = None) -> int:
+    """The sale prices typed on a purchase bill's lines (item name lowercased -> price, stored like
+    Item.price_paise) onto the batches that purchase filled. -> batches changed."""
+    n = 0
+    for m in session.scalars(select(StockMove).where(StockMove.business_id == business.id,
+                                                     StockMove.purchase_id == purchase_id,
+                                                     StockMove.kind == "purchase", StockMove.batch_id.is_not(None),
+                                                     StockMove.cancels_id.is_(None))):
+        item = session.get(Item, m.item_id)
+        b = get_batch(session, business, m.batch_id)
+        price = sells.get(item.name.lower()) if item is not None else None
+        alt = (alts or {}).get(item.name.lower()) if item is not None else None
+        if b is not None and price and b.sell_paise != price:
+            b.sell_paise = price
+            n += 1
+        if b is not None and alt and b.sell_alt_paise != alt:  # its sale price per kg (second unit)
+            b.sell_alt_paise = alt
+            n += 1
+    session.flush()
+    return n
+
+
+def batch_items(session: Session, business: Business, purchase_id: int) -> list[int]:
+    """Items a purchase moved (for picture lookups)."""
+    return sorted(set(session.scalars(select(StockMove.item_id).where(StockMove.business_id == business.id,
+                                                                      StockMove.purchase_id == purchase_id))))

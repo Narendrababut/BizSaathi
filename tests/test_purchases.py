@@ -243,7 +243,7 @@ def test_web_pay_supplier_and_cancel(web, fake_wa, db):
     db.expire_all()
     assert purchases.owed(db, db.get(Supplier, pb.supplier_id)) == sd.INVOICE_TOTAL - 500000
     r = web.post(f"/app/purchases/{pb.id}/cancel", data={"csrf": page_csrf(web)})
-    assert "Cancelled" in r.text
+    assert "Purchase deleted" in r.text
     db.expire_all()
     assert purchases.owed(db, db.get(Supplier, pb.supplier_id)) == -500000
     # supplier ledgers can't be picked in manual vouchers

@@ -5,6 +5,7 @@
   <h2>📦 {{ t('stock_title') }}</h2>
   <p class="mut small">{{ t('stock_help') }}</p>
   <p>{{ t('stock_value') }}: <b>{{ inr(total) }}</b>{% if low %} · <span class="warn">{{ t('low_stock_n', n=low) }}</span> · <a href="/app/wanted">📝 {{ t('wanted_title') }}</a>{% endif %}</p>
+  <p><a class="btn block" href="/app/stock/count">🔢 {{ t('count_open') }}</a></p>
   <p class="small"><a href="/app/stock.xlsx">⬇ {{ t('download_xlsx') }}</a></p>
   <div class="scroll"><table>
     <tr><th>{{ t('item') }}</th><th>{{ t('stock_qty') }}</th><th>{{ t('stock_avg') }}</th><th>{{ t('stock_value') }}</th></tr>

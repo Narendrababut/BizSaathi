@@ -47,7 +47,9 @@ def test_bill_dates():
     today = to_ist(NOW).date()  # 10 Dec 2026
     assert bills.date_problem(today, NOW) is None
     assert bills.date_problem(date(2026, 11, 1), NOW) is None
-    assert bills.date_problem(date(2026, 10, 31), NOW) == "bad_bill_date"
+    assert bills.date_problem(date(2025, 4, 1), NOW) is None  # missed bills: back to the start of last FY
+    assert bills.date_problem(date(2025, 3, 31), NOW) == "bad_bill_date"
+    assert bills.earliest_bill_date(NOW) == date(2025, 4, 1)
     assert bills.date_problem(today + timedelta(days=1), NOW) == "bad_bill_date"
     at = bills.bill_time(date(2026, 11, 30), NOW)
     assert to_ist(at).date() == date(2026, 11, 30) and bills.bill_time(today, NOW) == NOW
@@ -60,8 +62,8 @@ def test_web_bill_with_upi_part_payment_and_back_date(web, fake_wa, db):
     page = web.get("/app/bills/new").text
     assert 'name="pay"' in page and 'name="bill_date"' in page and 'value="2026-12-10"' in page
     r = web.post("/app/bills/new", data={"csrf": page_csrf(web, "/app/bills/new"), "new_name": "Ravi",
-                                         "item0": "Cable", "rate0": "1000", "gst0": "18", "bill_date": "2026-09-01"})
-    assert "before the 1st of last month" in r.text and db.scalar(select(Bill)) is None
+                                         "item0": "Cable", "rate0": "1000", "gst0": "18", "bill_date": "2025-03-31"})
+    assert "before the start of last financial year" in r.text and db.scalar(select(Bill)) is None
     web.post("/app/bills/new", data={"csrf": page_csrf(web, "/app/bills/new"), "new_name": "Ravi",
                                      "item0": "Cable", "rate0": "1000", "gst0": "18", "bill_date": "2026-11-28",
                                      "pay": "upi", "paid_amount": "500"})

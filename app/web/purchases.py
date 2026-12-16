@@ -389,7 +389,7 @@ def purchase_view(bill_id: int, request: Request, v: Viewer = Depends(owner_view
     voucher = books.get_voucher(db, v.business, pb.voucher_id)
     moved, untracked = stock.effect(db, v.business, pb.lines, purchase_id=pb.id)
     return render(request, "purchase.html", v, tab="more", pb=pb, s=s, voucher=voucher, doc_no=_shown_no(pb.doc_no),
-                  moved=moved, untracked=untracked, qty=gst_qty,
+                  moved=moved, untracked=untracked, qty=gst_qty, to_ist=to_ist,
                   made=request.query_params.get("made") == "1" and not pb.cancelled_at)
 
 
@@ -431,15 +431,51 @@ def _edit_row(ln: dict, incl: bool, item: Item | None) -> dict:
             "unit": ln.get("unit") or "", "code": ln.get("code") or "", "vname": "", "mrp": _rupees(mrp) if mrp else ""}
 
 
-@router.post("/purchases/{bill_id}/cancel")
-def purchase_cancel(bill_id: int, v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
-                    now: datetime = Depends(get_now)):
+@router.get("/purchases/{bill_id}/delete")
+def purchase_delete(bill_id: int, request: Request, v: Viewer = Depends(owner_viewer),
+                    db: Session = Depends(get_session)):
+    """Delete a purchase entered by mistake: what it takes back first, then a reason and confirm. The entry is kept,
+    marked cancelled, for the audit trail; its number can be entered again."""
     try:
         pb = purchases.get_bill(db, v.business, bill_id)
-        purchases.cancel(db, v.business, pb, v.actor, now)
+    except PurchaseError:
+        raise back("/app/purchases", v.t("not_found")) from None
+    s = purchases.get_supplier(db, v.business, pb.supplier_id)
+    day, effects = pb.doc_date, []
+    month = day.strftime("%b %Y")
+    buy = pb.kind == "purchase"
+    if pb.cancelled_at is None:
+        effects.append(v.t("del_pur_buy" if buy else "del_pur_return", amount=format_inr(pb.total_paise),
+                           name=s.name, month=month))
+        if pb.itc and (pb.cgst_paise or pb.sgst_paise or pb.igst_paise):
+            effects.append(v.t("del_pur_gst", month=month))
+        for m in stock.effect(db, v.business, pb.lines, purchase_id=pb.id)[0]:
+            if m.qty:
+                effects.append(v.t("del_stock_out" if m.qty > 0 else "del_stock_back", name=m.name,
+                                   qty=gst_qty(abs(m.qty)), unit=m.unit))
+        effects.append(v.t("del_pur_owed" if buy else "del_pur_owed_back", amount=format_inr(pb.total_paise),
+                           name=s.name))
+        effects.append(v.t("del_books", day=day.strftime("%d %b %Y")))
+        effects.append(v.t("del_pur_again"))
+    return render(request, "delete_confirm.html", v, tab="more",
+                  title=v.t("del_pur_title", no=_shown_no(pb.doc_no)), effects=effects,
+                  blocked=v.t("pur_cancelled_tag") if pb.cancelled_at else None,
+                  action=f"/app/purchases/{bill_id}/cancel", back_url=f"/app/purchases/{bill_id}",
+                  button=v.t("pur_cancel"))
+
+
+@router.post("/purchases/{bill_id}/cancel")
+def purchase_cancel(bill_id: int, reason: str = Form(""), v: Viewer = Depends(owner_post),
+                    db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    try:
+        pb = purchases.get_bill(db, v.business, bill_id)
+        shown = _shown_no(pb.doc_no)
+        purchases.cancel(db, v.business, pb, v.actor, now, reason)
+        pb.cancel_reason = (reason or "").strip()[:200] or None
     except (PurchaseError, books.BooksError):
         raise back(f"/app/purchases/{bill_id}", v.t("pur_err")) from None
-    audit(db, v, "purchase_cancelled", _shown_no(pb.doc_no), now)
+    audit(db, v, "purchase_cancelled", f"{shown} {format_inr(pb.total_paise)} dated {pb.doc_date:%d %b %Y}"
+          + (f": {pb.cancel_reason}" if pb.cancel_reason else ""), now)
     db.commit()
     raise back(f"/app/purchases/{bill_id}", v.t("pur_cancelled"))
 

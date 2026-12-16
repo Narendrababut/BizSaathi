@@ -33,7 +33,7 @@ def test_actions_first_and_extras_folded(web, fake_wa, db):
         fmt = page.index("<details class=\"more\"")
         assert fmt < page.index('name="size"') and page.index("Size and format") > edit
         folded = page.index("more-actions")
-        assert folded < page.index("/return") and folded < page.index("/cancel")
+        assert folded < page.index("/return") and folded < page.rindex("/delete")  # Delete also by the title
         assert page.count("/edit\"") == 1  # no second Edit at the bottom
 
 

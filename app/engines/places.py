@@ -146,6 +146,16 @@ def find(db: Session, b: Business, query: str, limit: int = 20) -> list[Found]:
     q = " ".join((query or "").split())[:60]
     if not q:
         return []
+    from app.engines import item_search
+
+    ranked = item_search.find(db, b.id, q.lower(), limit=max(limit, 20))  # short forms too: "stabilizer" ~ "Stblzr"
+    if ranked:
+        by_id = {it.id: it for it in db.scalars(select(Item).where(Item.business_id == b.id,
+                                                                   Item.id.in_([h.id for h in ranked])))}
+        hits = [by_id[h.id] for h in ranked if h.id in by_id]
+        hits.sort(key=lambda it: it.place_id is None)  # kept somewhere first, best match first within
+        spots = {p.id: p for p in places(db, b)}
+        return [Found(it, spots.get(it.place_id)) for it in hits[:limit]]
     items = list(db.scalars(select(Item).where(Item.business_id == b.id, Item.active.is_(True))))
     words = _norm(q).split()
     hits = [it for it in items if q.lower() in it.name.lower()]

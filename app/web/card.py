@@ -5,8 +5,14 @@ then asks the visitor "How can we help you?" and a few questions for what they p
 something else). The answers become an enquiry (Lead, source "card") and the owner is alerted at once; the visitor is
 then sent on to the right place (WhatsApp the shop with their request typed, call, price list, directions).
 
-Rules: the card is OFF until the owner switches it on in /app/card (it shows a public phone number). Visitors never
-get messages from us: they only leave their number for the shop, and can open WhatsApp to the shop themselves.
+Offers list: "Get our offers on WhatsApp" (/card/{code}/join, also a QR of its own, and a tick on every request form)
+adds the visitor as a customer who agreed to offers (Contact.opt_in_source "card"), so Promote and price-list
+broadcasts reach them; then the shop's WhatsApp group / channel invite link (Business.card_group_link) is offered.
+WhatsApp lets nobody add a person to a group without them tapping the invite, so the visitor joins the group
+themselves. A number that sent STOP earlier is never opted in again from the web (they send START REMINDERS).
+
+Rules: the card is OFF until the owner switches it on in /app/card (it shows a public phone number). Visitors get
+messages from us only if they tick the offers box: otherwise they only leave their number for the shop.
 No session/CSRF cookie for the public form: a signed, 2-hour form token, a hidden honeypot field and per-IP and
 per-shop limits stop drive-by spam. Plain HTML, no JS (the CSP has no inline script)."""
 
@@ -30,7 +36,7 @@ from app.dates import parse_when, quiet_adjust
 from app.db import get_session
 from app.engines import credit, leads
 from app.i18n import SUPPORTED, tr
-from app.models import Business, Item, Lead
+from app.models import Business, Contact, Item, Lead
 from app.web import security
 from app.web.deps import Viewer, audit, back, csrf_ok, get_now, owner_viewer, render, shop_viewer
 from app.web.strings import t as wt
@@ -46,6 +52,8 @@ IP_LIMIT, IP_WINDOW = 5, 600  # enquiries per IP per 10 minutes
 SHOP_DAY_LIMIT = 100  # card enquiries per shop per day (a flood can't bury the owner's real enquiries)
 MAP_RX = re.compile(r"^https://(?:www\.)?(?:google\.[a-z.]+/maps|maps\.google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl/maps)"
                     r"[\w\-./?=&%#+~,:@!]*$", re.IGNORECASE)
+GROUP_RX = re.compile(r"^https://(?:chat\.whatsapp\.com/[A-Za-z0-9]{10,40}|(?:www\.)?whatsapp\.com/channel/"
+                      r"[A-Za-z0-9]{10,40})/?(?:\?[\w=&.%-]*)?$")
 _hits: dict[str, deque] = {}  # ip -> submit times (one app instance; restarts just reset it)
 
 
@@ -71,6 +79,7 @@ def _display(wa_id: str | None) -> str:
 
 
 WHO = ("order", "follow")  # which WhatsApp number: orders, or enquiries/follow-up
+QR_TO = WHO + ("join",)  # join = the offers sign-up page
 
 
 def number_for(b: Business, who: str = "follow") -> str | None:
@@ -142,6 +151,26 @@ def _shop_limited(db: Session, b: Business, now: datetime) -> bool:
     return n >= SHOP_DAY_LIMIT
 
 
+def _joins_limited(db: Session, b: Business, now: datetime) -> bool:
+    n = db.scalar(select(func.count(Contact.id)).where(Contact.business_id == b.id, Contact.opt_in_source == "card",
+                                                       Contact.opted_in_at > now - timedelta(days=1))) or 0
+    return n >= SHOP_DAY_LIMIT
+
+
+def subscribe(db: Session, b: Business, name: str, wa_id: str, now: datetime) -> str:
+    """The visitor ticked "send me offers": joined | already | stopped (sent STOP before: left as it is)."""
+    c = db.scalar(select(Contact).where(Contact.business_id == b.id, Contact.wa_id == wa_id))
+    if c is None:
+        credit.create_contact(db, b, name, wa_id, opt_in_source="card", at=now)
+        return "joined"
+    if c.opted_out_at:
+        return "stopped"
+    if c.opted_in_at:
+        return "already"
+    c.opted_in_at, c.opt_in_source = now, "card"
+    return "joined"
+
+
 def _client_ip(request: Request) -> str | None:
     from app.web.auth import _ip
 
@@ -155,7 +184,8 @@ def _ctx(b: Business, lang: str) -> dict:
             "order_display": _display(number_for(b, "order")), "calls": call_buttons(b),
             "follow_calls": calls_on(b, "follow"), "order_calls": calls_on(b, "order"),
             "call": call_for(b, "follow"),
-            "self_url": card_url(code), "has_prices": bool(b.price_list), "price_link": pricelist.wa_link(code)}
+            "self_url": card_url(code), "has_prices": bool(b.price_list), "price_link": pricelist.wa_link(code),
+            "group": b.card_group_link or ""}
 
 
 def summary(need: str, f: dict, lang: str) -> str:
@@ -204,7 +234,7 @@ def card_ask(code: str, need: str, request: Request, lang: str | None = None, db
 def card_submit(code: str, need: str, request: Request, lang: str = Form("en"), token: str = Form(""),
                 website: str = Form(""), name: str = Form(""), phone: str = Form(""), product: str = Form(""),
                 qty: str = Form(""), items: str = Form(""), delivery: str = Form("pickup"), address: str = Form(""),
-                when: str = Form("today"), topic: str = Form(""), message: str = Form(""),
+                when: str = Form("today"), topic: str = Form(""), message: str = Form(""), offers: str = Form(""),
                 db: Session = Depends(get_session), wa=Depends(get_wa_client), now: datetime = Depends(get_now)):
     b = _shop(db, code)
     if need not in NEEDS:
@@ -213,7 +243,7 @@ def card_submit(code: str, need: str, request: Request, lang: str = Form("en"), 
     f = {"name": _clean(name, 80), "phone": phone.strip()[:20], "product": _clean(product, 120), "qty": _clean(qty, 30),
          "items": " ".join(items.split())[:200], "delivery": "delivery" if delivery == "delivery" else "pickup",
          "address": _clean(address, 120), "when": when if when in WHEN else "today", "topic": _clean(topic, 120),
-         "message": _clean(message, 200)}
+         "message": _clean(message, 200), "offers": bool(offers)}
 
     def again(error_key: str, status: int = 400):
         resp = render(request, "card_ask.html", None, lang=lang, need=need, token=form_token(b.code), items=[],
@@ -235,6 +265,9 @@ def card_submit(code: str, need: str, request: Request, lang: str = Form("en"), 
         return again("too_many", 429)
 
     owner_line = summary(need, f, b.language)
+    joined = subscribe(db, b, f["name"], wa_id, now) if f["offers"] else ""
+    if joined == "joined":
+        owner_line += " · " + wt("card_also_offers", b.language)
     note = f"{owner_line}"[:300]
     follow = quiet_adjust(now) if need == "callback" and f["when"] in ("now", "today") else parse_when("tomorrow", now)
     lead = leads.by_phone(db, b, wa_id)
@@ -254,7 +287,51 @@ def card_submit(code: str, need: str, request: Request, lang: str = Form("en"), 
     chat = wa_chat(b, wt("card_wa_text", lang, shop=shop, name=f["name"], what=summary(need, f, lang)),
                    who="order" if need == "order" else "follow")
     ctx = _ctx(b, lang) | {"call": call_for(b, "order" if need == "order" else "follow")}
-    return render(request, "card_done.html", None, lang=lang, visitor=f["name"], chat=chat, need=need, **ctx)
+    return render(request, "card_done.html", None, lang=lang, visitor=f["name"], chat=chat, need=need, joined=joined,
+                  **ctx)
+
+
+@router.get("/card/{code}/join")
+def card_join(code: str, request: Request, lang: str | None = None, db: Session = Depends(get_session)):
+    b = _shop(db, code)
+    lang = _lang(b, lang)
+    return render(request, "card_join.html", None, lang=lang, token=form_token(b.code), f={}, **_ctx(b, lang))
+
+
+@router.post("/card/{code}/join")
+def card_join_submit(code: str, request: Request, lang: str = Form("en"), token: str = Form(""),
+                     website: str = Form(""), name: str = Form(""), phone: str = Form(""), agree: str = Form(""),
+                     db: Session = Depends(get_session), wa=Depends(get_wa_client), now: datetime = Depends(get_now)):
+    b = _shop(db, code)
+    lang = _lang(b, lang)
+    f = {"name": _clean(name, 80), "phone": phone.strip()[:20], "agree": bool(agree)}
+
+    def again(error_key: str, status: int = 400):
+        resp = render(request, "card_join.html", None, lang=lang, token=form_token(b.code), f=f,
+                      error=wt(error_key, lang), **_ctx(b, lang))
+        resp.status_code = status
+        return resp
+
+    if website:  # honeypot
+        return render(request, "card_joined.html", None, lang=lang, visitor=f["name"], joined="joined", chat="",
+                      **_ctx(b, lang))
+    if not token_ok(b.code, token):
+        return again("card_expired")
+    wa_id = credit.normalize_phone(f["phone"])
+    if not f["name"] or not wa_id:
+        return again("card_need_contact")
+    if not f["agree"]:
+        return again("card_join_tick")
+    if _ip_limited(_client_ip(request)) or _joins_limited(db, b, now):
+        return again("too_many", 429)
+    joined = subscribe(db, b, f["name"], wa_id, now)
+    if joined == "joined" and wa_id != b.owner_wa_id:
+        Outbox(db, wa, now).notify_owner(b, tr("card_new_member", b.language, name=f["name"], phone=wa_id))
+    db.commit()
+    shop = b.name or wt("card_the_shop", lang)
+    chat = wa_chat(b, wt("card_join_hello", lang, shop=shop, name=f["name"]))
+    return render(request, "card_joined.html", None, lang=lang, visitor=f["name"], joined=joined, chat=chat,
+                  **_ctx(b, lang))
 
 
 def _vcard_escape(text: str) -> str:
@@ -284,6 +361,8 @@ def qr_target(code: str, to: str | None) -> str:
     """What a QR opens: the card itself (asks the customer what they need), or straight into WhatsApp with the
     order or follow-up person. The WhatsApp QRs go through /card/{code}/wa/{who}, so a printed QR keeps working
     when the owner changes a number."""
+    if to == "join":
+        return f"{card_url(code)}/join"
     return f"{card_url(code)}/wa/{to}" if to in WHO else card_url(code)
 
 
@@ -305,7 +384,7 @@ def card_qr(code: str, ext: str, to: str | None = None, db: Session = Depends(ge
     import io
 
     b = _shop(db, code)
-    if ext not in ("svg", "png") or (to is not None and to not in WHO):
+    if ext not in ("svg", "png") or (to is not None and to not in QR_TO):
         raise HTTPException(404)
     buf = io.BytesIO()
     qr = segno.make(qr_target(b.code, to), error="m")
@@ -336,7 +415,12 @@ def card_owner(request: Request, v: Viewer = Depends(shop_viewer), db: Session =
     whos = WHO if two_numbers(b) else ("follow",) if number_for(b) else ()  # one number: one WhatsApp QR
     wa_qrs = [(who, segno.make(qr_target(code, who), error="m").svg_inline(scale=4, border=2), qr_target(code, who))
               for who in whos]
+    join_qr = segno.make(qr_target(code, "join"), error="m").svg_inline(scale=4, border=2, svgclass="joinqr")
+    members = db.scalar(select(func.count(Contact.id)).where(
+        Contact.business_id == b.id, Contact.wa_id.is_not(None), Contact.opted_in_at.is_not(None),
+        Contact.opted_out_at.is_(None))) or 0
     return render(request, "card_owner.html", v, tab="more", code=code, url=card_url(code), qr=qr, wa_qrs=wa_qrs,
+                  join_qr=join_qr, join_url=qr_target(code, "join"), members=members,
                   phone10=phone[2:] if phone and len(phone) == 12 else "",
                   order10=b.card_order_phone[2:] if b.card_order_phone else "",
                   phone_calls=b.card_phone_calls, order_calls=b.card_order_calls)
@@ -349,7 +433,8 @@ async def _owner_post(v: Viewer = Depends(csrf_ok)) -> Viewer:
 @owner_router.post("/card")
 def card_owner_save(on: str = Form(""), phone: str = Form(""), order_phone: str = Form(""), tagline: str = Form(""),
                     hours: str = Form(""), phone_mode: str = Form("calls"), order_mode: str = Form("wa"),
-                    map_url: str = Form(""), v: Viewer = Depends(_owner_post), db: Session = Depends(get_session),
+                    map_url: str = Form(""), group_link: str = Form(""), v: Viewer = Depends(_owner_post),
+                    db: Session = Depends(get_session),
                     now: datetime = Depends(get_now)):
     b = v.business
     wa_id = credit.normalize_phone(phone) if phone.strip() else None
@@ -359,6 +444,10 @@ def card_owner_save(on: str = Form(""), phone: str = Form(""), order_phone: str 
     map_url = map_url.strip()
     if map_url and not MAP_RX.match(map_url):
         raise back("/app/card", v.t("card_bad_map"))
+    group_link = group_link.strip()
+    if group_link and not GROUP_RX.match(group_link):
+        raise back("/app/card", v.t("card_bad_group"))
+    b.card_group_link = group_link[:300] or None
     b.card_phone, b.card_tagline, b.card_hours = wa_id, _clean(tagline, 120) or None, _clean(hours, 80) or None
     b.card_map_url = map_url[:300] or None
     b.card_order_phone = order_id if order_id != wa_id else None

@@ -118,6 +118,8 @@ class Business(Base):
     card_tagline: Mapped[str | None] = mapped_column(String(120))  # "Electricals & hardware since 1998"
     card_hours: Mapped[str | None] = mapped_column(String(80))  # "Mon-Sat 9 am - 8 pm"
     card_map_url: Mapped[str | None] = mapped_column(String(300))  # Google Maps link for directions
+    # WhatsApp group / channel invite link shown after a visitor joins the offers list from the card
+    card_group_link: Mapped[str | None] = mapped_column(String(300))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
@@ -134,7 +136,7 @@ class Contact(Base):
     language: Mapped[str] = mapped_column(String(8), default="en")
     credit_limit_paise: Mapped[int | None] = mapped_column(Integer)
     opted_in_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
-    opt_in_source: Mapped[str | None] = mapped_column(String(20))  # owner_attested | contact_card | self
+    opt_in_source: Mapped[str | None] = mapped_column(String(20))  # owner_attested|self|card|customer_request
     opted_out_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     last_reminded_at: Mapped[datetime | None] = mapped_column(UTCDateTime)  # last payment reminder sent
     remind_level: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # auto: 0 gentle 1 firm 2 call

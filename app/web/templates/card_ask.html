@@ -35,6 +35,7 @@
   <label for="cname">{{ t('card_q_name') }}</label><input id="cname" name="name" required maxlength="80" autocomplete="name" value="{{ f.name or '' }}">
   <label for="cphone">{{ t('card_q_phone') }}</label><input id="cphone" name="phone" required inputmode="tel" autocomplete="tel" maxlength="20" value="{{ f.phone or '' }}">
   <p class="mut small">{{ t('card_consent', shop=b.name or t('card_the_shop')) }}</p>
+  <label class="check"><input type="checkbox" name="offers" value="1"{% if f.offers %} checked{% endif %}> <span>{{ t('card_offers_tick', shop=b.name or t('card_the_shop')) }}</span></label>
   <button class="block">{{ t('card_send') }}</button>
   {{ cancel() }}
 </form>

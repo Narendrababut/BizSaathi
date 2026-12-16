@@ -3,6 +3,7 @@
 {% block heading %}{{ b.name or t('card_the_shop') }}{% endblock %}
 {% block content %}
 {% include "_card_head.html" %}
+<p><a class="btn block" href="/card/{{ code }}/join?lang={{ lang }}">🎁 {{ t('card_join_btn') }}</a></p>
 <div class="card">
   <h2>{{ t('card_help_q') }}</h2>
   <ul class="list">

@@ -1,0 +1,4 @@
+{% if joined == 'stopped' %}<p class="warn small">{{ t('card_join_stopped') }}</p>
+{% else %}<p>🎁 {{ t('card_join_ok' if joined == 'joined' else 'card_join_already', shop=b.name or t('card_the_shop')) }}</p>
+{% if group %}<p class="small">{{ t('card_group_help') }}</p>
+<a class="btn block" href="{{ group }}" rel="noopener noreferrer">👥 {{ t('card_group_btn') }}</a>{% endif %}{% endif %}

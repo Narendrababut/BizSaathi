@@ -43,7 +43,7 @@
   </details>
   {% if edit %}<p class="mut small">{{ t('bill_edit_help') }}</p>
   {% else %}<label for="bpay">{{ t('pay_mode') }}</label>
-  <select id="bpay" name="pay">{% for key in ('credit', 'cash', 'upi', 'bank') %}<option value="{{ key }}" {{ 'selected' if (pay or ('cash' if paid else 'credit')) == key }}>{{ t('pay_' + key) }}</option>{% endfor %}</select>
+  <select id="bpay" name="pay">{% for key in ('credit', 'cash', 'upi', 'bank') %}<option value="{{ key }}" {{ 'selected' if (pay or 'cash') == key }}>{{ t('pay_' + key) }}</option>{% endfor %}</select>
   <label for="bpaid">{{ t('paid_amount') }}</label><input id="bpaid" name="paid_amount" inputmode="decimal" value="{{ paid_amount or '' }}">
   {% endif %}
   <label class="check"><input type="checkbox" name="send" value="1" {{ '' if edit else 'checked' }}><span>{{ t('bill_edit_send') if edit else 'WhatsApp ✔' }}</span></label>

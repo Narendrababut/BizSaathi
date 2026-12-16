@@ -7,6 +7,9 @@
 - When a customer scans it, their phone opens your card: shop name, address, hours, and buttons to call, WhatsApp, get directions or save your contact.
 - The card asks "How can we help you?": ask a price, place an order, call me back, visit the shop, or something else. It asks a few questions for each (product and quantity; items and pick-up or delivery; when to call), then their name and mobile number.
 - Their answers come to you at once as a new enquiry (source: visiting card) in *Enquiries*, with a WhatsApp/phone alert. Then the customer can send the same request to your WhatsApp with one tap.
-- The customer gets no messages from BizSaathi. Only you contact them, about their request.
+- The customer gets no messages from BizSaathi unless they tick "send me offers". Only you contact them, about their request.
+- *Offers list + WhatsApp group*: the card has a 🎁 *Get our offers on WhatsApp* button, and you get an *Offers sign-up QR* of its own. A customer who scans it, types their name and WhatsApp number and ticks yes is added to your customers who agreed to offers, so your next Promote offer or price list reaches them. You get an alert for each one. Every enquiry form also has the same tick (off unless the customer ticks it).
+- Paste your WhatsApp group (or channel) invite link under *WhatsApp group or channel invite link* (in WhatsApp: group name → Invite via link → Copy link). After they join the offers list, customers see a *Join our WhatsApp group* button. WhatsApp does not let BizSaathi or any other app add a person to a group by itself: the customer has to tap the invite, which takes one tap.
+- A number that sent STOP earlier is not added back from the card: that customer sends START REMINDERS on WhatsApp.
 - The card works in English, Hindi, Tamil and Telugu (links at the bottom of the card).
 - To stop it, untick *Show my card*: the link and QR stop working until you turn it on again.

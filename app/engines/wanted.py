@@ -159,7 +159,7 @@ def build(session: Session, business: Business, arrived_limit: int = 30) -> Want
                      reverse=True)[:arrived_limit]
     listed = {_key(w.name) for w in open_ + ordered}
     low = []
-    for r in stock.summary(session, business):
+    for r in stock.low_rows(session, business):
         if r.low and r.item.active and _key(r.item.name) not in listed:
             level = stock.dec(r.item.reorder_level)
             need = max(level * 2 - r.qty, Decimal(1))

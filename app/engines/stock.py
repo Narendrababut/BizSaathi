@@ -259,15 +259,39 @@ class Row:
     low: bool
 
 
-def summary(session: Session, business: Business, upto: date | None = None) -> list[Row]:
+def summary(session: Session, business: Business, upto: date | None = None,
+            item_ids: list[int] | None = None) -> list[Row]:
+    """Every item's stock (or only item_ids': a few items without reading every move of a 10,000-item shop)."""
+    if item_ids is not None:
+        out: list[Row] = []
+        ids = sorted(set(item_ids))
+        for k in range(0, len(ids), 500):  # IN lists of a sensible size
+            out += _summary(session, business, upto, ids[k:k + 500])
+        return sorted(out, key=lambda r: r.item.name)
+    return _summary(session, business, upto, None)
+
+
+def low_rows(session: Session, business: Business) -> list[Row]:
+    """Items at or below their reorder level. Only items with a level are worked out (Home, wanted list)."""
+    ids = list(session.scalars(select(Item.id).where(Item.business_id == business.id, Item.reorder_level.is_not(None),
+                                                     Item.reorder_level != "")))
+    return [r for r in summary(session, business, item_ids=ids) if r.low] if ids else []
+
+
+def _summary(session: Session, business: Business, upto: date | None, ids: list[int] | None) -> list[Row]:
     moves: dict[int, list[StockMove]] = {}
     q = select(StockMove).where(StockMove.business_id == business.id)
     if upto is not None:
         q = q.where(StockMove.on <= upto)
+    if ids is not None:
+        q = q.where(StockMove.item_id.in_(ids))
     for m in session.scalars(q):
         moves.setdefault(m.item_id, []).append(m)
     out = []
-    for item in session.scalars(select(Item).where(Item.business_id == business.id).order_by(Item.name)):
+    iq = select(Item).where(Item.business_id == business.id)
+    if ids is not None:
+        iq = iq.where(Item.id.in_(ids))
+    for item in session.scalars(iq.order_by(Item.name)):
         ms = moves.get(item.id, [])
         if not item.active and not ms:
             continue

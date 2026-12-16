@@ -2,12 +2,13 @@
 
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_session
-from app.engines import gst, item_images, matching, places, pricing, stock, units
+from app.engines import gst, item_images, item_search, matching, places, pricing, stock, units
 from app.models import Item, MediaAsset
 from app.money import format_inr, parse_amount
 from app.web.deps import Viewer, audit, back, get_now, owner_viewer, render, shop_viewer
@@ -15,6 +16,7 @@ from app.web.pages import _contact, owner_post, shop_post
 
 router = APIRouter(prefix="/app", tags=["web-catalog"])
 OWN_PHOTO_BYTES = 12 * 1024 * 1024
+FIND_LIMIT = 10  # items offered under a bill line while typing
 
 
 def _rupees(paise: int | None) -> str:
@@ -115,6 +117,31 @@ async def item_batches(item_id: int, request: Request, v: Viewer = Depends(owner
     raise back(f"/app/items/{item.id}#item-lots", v.t("saved"))
 
 
+@router.get("/items/find")
+def item_find(q: str = "", kind: str = Query("sale", alias="for"), v: Viewer = Depends(shop_viewer),
+              db: Session = Depends(get_session)):
+    """Items for the bill / purchase line being typed, best first (engines/item_search: short forms, other spellings,
+    sounds), each with what the form needs to fill the line. Only these few items are looked up."""
+    from app.web import lines
+
+    hits = item_search.find(db, v.business.id, q[:80], limit=FIND_LIMIT)
+    found = {it.id: it for it in db.scalars(select(Item).where(Item.business_id == v.business.id,
+                                                               Item.id.in_([h.id for h in hits])))} if hits else {}
+    items = [found[h.id] for h in hits if h.id in found]
+    qty = stock.on_hand(db, v.business, items)
+    if kind == "name":  # wanted list / places: names only, no money
+        found = [{"name": it.name, "unit": it.unit or "", "stock": gst.qty_text(qty[it.id])} for it in items]
+        return JSONResponse({"q": q, "items": found}, headers={"Cache-Control": "no-store"})
+    purchase = kind == "purchase" and v.is_owner
+    data = lines.form_items(db, v.business, items, purchase=purchase, t=v.t)
+    for it, d in zip(items, data, strict=True):
+        d["stock"] = gst.qty_text(qty[it.id]) if it.id in qty else ""
+        d["show"] = format_inr(it.price_paise) if it.price_paise else ""
+        if not v.is_owner:
+            d["cost"] = ""
+    return JSONResponse({"q": q, "items": data}, headers={"Cache-Control": "no-store"})
+
+
 @router.get("/items")
 def item_list(request: Request, q: str = "", cat: str = "", v: Viewer = Depends(shop_viewer),
               db: Session = Depends(get_session)):
@@ -142,9 +169,10 @@ def _items_page(request: Request, v: Viewer, db: Session, q: str, cat: str, edit
         rows = [i for i in rows if not i.category]
     elif cat:
         rows = [i for i in rows if (i.category or "").lower() == cat.lower()]
-    if q.strip():
+    if q.strip():  # best matches first: short forms, other spellings, sounds (engines/item_search); HSN as typed
         n = q.strip().lower()[:40]
-        rows = [i for i in rows if n in i.name.lower() or n in (i.brand or "").lower() or n in (i.hsn or "")]
+        rank = {h.id: k for k, h in enumerate(item_search.find(db, v.business.id, n, limit=300))}
+        rows = sorted((i for i in rows if i.id in rank or n in (i.hsn or "")), key=lambda i: rank.get(i.id, 999))
     rows = rows[:300]
     info = {}
     if v.is_owner:
@@ -164,6 +192,11 @@ def _items_page(request: Request, v: Viewer, db: Session, q: str, cat: str, edit
     for it in rows:
         groups.setdefault(it.category or "", []).append(it)
     ordered = sorted(groups.items(), key=lambda g: (g[0] == "", g[0].lower()))
+    if q.strip():  # a search: the group with the best match first
+        first: dict[str, int] = {}
+        for k, it in enumerate(rows):
+            first.setdefault(it.category or "", k)
+        ordered = sorted(groups.items(), key=lambda g: first[g[0]])
     spots = {p.id: p.name for p in places.places(db, v.business)}
     photos = photo_urls(db, v.business, rows + ([edit] if edit is not None else []))
     return render(request, "items.html", v, tab="more", groups=ordered, count=len(rows), q=q, cat=cat, photos=photos,

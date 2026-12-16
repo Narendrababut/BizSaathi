@@ -332,6 +332,17 @@ def effect(session: Session, business: Business, lines: list[dict], *, bill_id: 
     return out, untracked
 
 
+def on_hand(session: Session, business: Business, items: list[Item]) -> dict[int, Decimal]:
+    """Item id -> qty on hand now, for a few items (one query)."""
+    out = {it.id: dec(it.opening_stock) for it in items}
+    if not out:
+        return out
+    for item_id, qty in session.execute(select(StockMove.item_id, StockMove.qty).where(
+            StockMove.business_id == business.id, StockMove.item_id.in_(list(out)))):
+        out[item_id] += dec(qty)
+    return out
+
+
 def item_names(session: Session, business: Business) -> list[str]:
     """Active item names, for the bill and purchase forms (pick a name and stock counts the line)."""
     return list(session.scalars(select(Item.name).where(Item.business_id == business.id, Item.active.is_(True))

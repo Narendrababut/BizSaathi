@@ -12,8 +12,10 @@ from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
 
-from app.engines import gst, matching, pricing, units
+from app.engines import gst, item_search, matching, pricing, units
 from app.money import format_inr, parse_amount
+
+PICKS = 4  # items offered under a line whose name isn't one of the shop's items but fits some
 
 
 def _rupees(paise: int) -> str:
@@ -155,10 +157,11 @@ def _conv(name: str, r: dict, by_name: dict):
 
 def rows_view(rows: list[dict], items: list, *, taxed: bool, incl: bool = False, pricer: pricing.Pricer | None = None,
               margin_bp: int | None = None, t=None, intra: bool = True, itc: bool | None = None,
-              sell_tax: bool = False) -> list[dict]:
+              sell_tax: bool = False, names: list[str] | None = None) -> list[dict]:
     """itc: a purchase bill (True when its GST is claimed back): each line gets its purchase rate per piece with GST
-    (cost), the line total, and the profit on the selling price. sell_tax: selling prices shown with GST."""
-    names = [i.name for i in items]
+    (cost), the line total, and the profit on the selling price. sell_tax: selling prices shown with GST.
+    names: every item name of the shop, when `items` holds only the items on these rows (lines.on_lines)."""
+    names = [i.name for i in items] if names is None else names
     known = {n.lower() for n in names}
     by_name = {i.name.lower(): i for i in items}
     twice = matching.repeats([str(r.get("name") or "") for r in rows])
@@ -168,6 +171,8 @@ def rows_view(rows: list[dict], items: list, *, taxed: bool, incl: bool = False,
         name = str(r.get("name") or "").strip()
         r["known"] = bool(name) and name.lower() in known
         r["match"] = matching.similar(name, names) if name and not r["known"] else None
+        # "stabilizer" said or read, the list has "Stblzr 4KVA", "Stab 1KVA"...: offer them to tap (nothing chosen)
+        r["picks"] = item_search.candidates(names, name, PICKS) if name and not r["known"] and not r["match"] else []
         r["dup"] = n in twice
         line = line_of(r, incl)
         net = pricing.net_of(line, taxed=taxed) if line else None
@@ -298,6 +303,39 @@ def item_data(items, pricer: pricing.Pricer | None = None, lots: dict | None = N
             (cv["unit"], cv["per"], cv["price"], cv["usual"], cv["base"]) if cv else ("", "", "", "", ""))
         out.append(d)
     return out
+
+
+def form_items(db, business, items, *, purchase: bool, t) -> list[dict]:
+    """item_data() for a few items (the ones a search found, or the ones already on the form's lines): only their
+    own price batches, pictures, last costs and units are looked up, so the cost doesn't grow with the item list."""
+    from types import SimpleNamespace
+
+    from app.engines import stock
+    from app.web.catalog import photo_urls
+
+    items = list(items)
+    if not items:
+        return []
+    ids = [it.id for it in items]
+    pricer = SimpleNamespace(sold=pricing.last_sale_prices(db, business), costs=pricing.last_costs(db, business, ids))
+    if purchase:
+        return item_data(items, pricer, convs=unit_data(items, {}))
+    lots = stock.lots_for_sale(db, business, items)
+    return item_data(items, pricer, lots, t, photo_urls(db, business, items),
+                     unit_data(items, units.usual(db, business, items)))
+
+
+def on_lines(db, business, rows: list[dict]) -> list:
+    """The shop's items named on these form rows (case ignored), loaded on their own: not the whole item list."""
+    from sqlalchemy import func, select
+
+    from app.models import Item
+
+    names = sorted({str(r.get("name") or "").strip().lower() for r in rows} - {""})
+    if not names:
+        return []
+    return list(db.scalars(select(Item).where(Item.business_id == business.id, Item.active.is_(True),
+                                              func.lower(Item.name).in_(names))))
 
 
 def apply_matches(form, existing: list[str], max_lines: int = 30) -> tuple[dict, bool]:

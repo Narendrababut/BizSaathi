@@ -8,8 +8,7 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <h2>📝 {{ t('wanted_title') }}</h2>
   <p class="mut small">{{ t('wanted_help') }}</p>
-  <label for="wname">{{ t('item') }}</label><input id="wname" name="name" maxlength="80" required list="witems" autocomplete="off">
-  <datalist id="witems">{% for n in names %}<option value="{{ n }}">{% endfor %}</datalist>
+  <label for="wname">{{ t('item') }}</label><input id="wname" name="name" maxlength="80" required data-find="/app/items/find?for=name" data-tstock="{{ t('find_stock', qty='{qty}') }}" autocomplete="off">
   <label for="wqty">{{ t('stock_qty') }}</label><input id="wqty" name="qty" inputmode="decimal" maxlength="12">
   <label for="wwho">{{ t('wanted_asked_by') }}</label><input id="wwho" name="asked_by" maxlength="80">
   <label for="wphone">{{ t('phone') }}</label><input id="wphone" name="phone" inputmode="numeric" maxlength="15">

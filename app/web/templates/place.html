@@ -18,8 +18,7 @@
   <form method="post" action="/app/places/{{ p.id }}/items">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label for="aname">{{ t('place_add_item') }}</label>
-    <input id="aname" name="name" list="pitems" maxlength="80" required>
-    <datalist id="pitems">{% for n in names %}<option value="{{ n }}">{% endfor %}</datalist>
+    <input id="aname" name="name" data-find="/app/items/find?for=name" data-tstock="{{ t('find_stock', qty='{qty}') }}" maxlength="80" required>
     <button class="block">{{ t('place_add_btn') }}</button>
     {{ cancel(reset=True) }}
   </form>

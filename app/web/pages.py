@@ -319,31 +319,34 @@ def bill_list(request: Request, v: Viewer = Depends(shop_viewer), db: Session = 
 def _bill_form(request, v, db, **kw):
     from app.engines import gst as gst_engine
     from app.engines.gst import STATES
-    from app.models import Item
 
     contacts = db.scalars(select(Contact).where(Contact.business_id == v.business.id).order_by(Contact.name)).all()
-    from app.engines import pricing
+    from app.engines import pricing, stock
     from app.web import lines
 
-    items = db.scalars(select(Item).where(Item.business_id == v.business.id, Item.active.is_(True))
-                       .order_by(Item.name)).all()
+    # only the items on the lines are loaded: the rest of the item list comes from /app/items/find as it is typed
+    used = lines.on_lines(db, v.business, kw.get("rows") or [])
     taxed = gst_engine.charges_gst(v.business)
     incl = kw.get("incl") if "incl" in kw else bool(v.business.prices_incl_gst)
-    kw["rows"] = lines.rows_view(kw.get("rows") or [], items, taxed=taxed, incl=bool(incl) and taxed, t=v.t)
+    kw["rows"] = lines.rows_view(kw.get("rows") or [], used, taxed=taxed, incl=bool(incl) and taxed, t=v.t,
+                                 names=stock.item_names(db, v.business) if kw.get("rows") else [])
     kw["totals"] = lines.bill_totals(kw["rows"], taxed=taxed, incl=bool(incl) and taxed)
     kw["intra"] = True
-    from app.engines import stock
     from app.web.catalog import photo_urls
 
-    lots = stock.lots_for_sale(db, v.business, items)
-    photos = photo_urls(db, v.business, items)
-    by_id = {it.id: it.name.lower() for it in items}
+    lots = stock.lots_for_sale(db, v.business, used)
+    photos = photo_urls(db, v.business, used)
+    by_id = {it.id: it.name.lower() for it in used}
     lot_opts = {by_id[i]: lines.lot_options(ls, v.t) for i, ls in lots.items()}
     from app.engines import units
 
-    convs = lines.unit_data(items, units.usual(db, v.business, items))
-    return render(request, "bill_new.html", v, tab="more", contacts=contacts, items=items, states=STATES,
-                  item_list=lines.item_data(items, pricing.Pricer(db, v.business), lots, v.t, photos, convs),
+    convs = lines.unit_data(used, units.usual(db, v.business, used))
+    sold = pricing.last_sale_prices(db, v.business)
+    from types import SimpleNamespace
+
+    pricer = SimpleNamespace(sold=sold, costs=pricing.last_costs(db, v.business, [it.id for it in used]))
+    return render(request, "bill_new.html", v, tab="more", contacts=contacts, states=STATES,
+                  item_list=lines.item_data(used, pricer, lots, v.t, photos, convs),
                   conv_of={by_id[i]: c for i, c in convs.items()},
                   lot_opts=lot_opts, photo_of={by_id[i]: u for i, u in photos.items()},
                   snap_on=shop_ai(v.business),

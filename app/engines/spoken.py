@@ -14,7 +14,7 @@ import re
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 
-from app.engines import matching
+from app.engines import item_search, matching
 from app.i18n import normalize_digits
 from app.translit import is_latin, skeleton
 
@@ -70,6 +70,9 @@ RATE_AFTER = {"rupees", "rupee", "rupaye", "rupay", "rupiya", "rs", "each", "ka"
 # separators between lines
 SEPS = {",", ";", "and", "aur", "or", "plus", "phir", "then", "also", "और", "तथा", "फिर", "மற்றும்", "அப்புறம்",
         "మరియు", "తర్వాత", "&"}
+# sizes in item names, never a quantity: "stabilizer 4 kva 2" = 2 of the 4 kVA one
+SIZES = {"kva", "kw", "w", "watt", "watts", "a", "amp", "amps", "ampere", "v", "volt", "volts", "hp", "ah", "mah",
+         "sqmm", "mm", "inch", "core"}
 # words that carry no goods: dropped
 FILLER = {"the", "of", "please", "plz", "add", "put", "write", "likho", "likh", "jodo", "dalo", "daalo", "karo",
           "kar", "do", "dena", "de", "diya", "diye", "give", "gave", "sold", "sell", "becha", "bechi", "bech", "le",
@@ -88,6 +91,7 @@ class Line:
     item: str = ""  # the matched item's name ("" = not in the item list)
     said_unit: str = ""  # the unit said, kept for an item too ("gas 5 kg" = 5 kg of a cylinder, not 5 cylinders)
     counted: bool = False  # a quantity was said (not the "1" put in for a name alone)
+    maybe: bool = False  # not one sure item, but items in the list fit the words ("stabilizer": 12 of them)
 
 
 @dataclass
@@ -100,9 +104,15 @@ class Spoken:
         return bool(self.lines) and all(ln.item or ln.rate for ln in self.lines)
 
     @property
+    def listed(self) -> bool:
+        """Every line is an item from the list, has its price said, or fits items in the list (the owner picks
+        which one on the form): the AI has nothing to add."""
+        return bool(self.lines) and all(ln.item or ln.rate or ln.maybe for ln in self.lines)
+
+    @property
     def goods(self) -> bool:
         """Looks like goods, not a name and an amount: an item from the list, or a quantity with a unit."""
-        return any(ln.item or ln.unit for ln in self.lines)
+        return any(ln.item or ln.unit or ln.maybe for ln in self.lines)
 
     @property
     def counted(self) -> bool:
@@ -118,8 +128,10 @@ def _words_of(name: str) -> list[str]:
     return [_sing(w) for w in matching.key(name).split()]
 
 
-def match_item(words: list[str], names: list[str]) -> str:
-    """The item (as stored) these said words mean, or "". Only a sure answer: two items that fit = none."""
+def match_item(words: list[str], names: list[str], fuzzy: bool = True) -> str:
+    """The item (as stored) these said words mean, or "". Only a sure answer: two items that fit = none.
+    fuzzy: also short forms, other spellings and sounds ("stabiliser" / "स्टेबलाइजर" -> "Stblzr 4KVA") when only
+    one item clearly fits (engines/item_search.best)."""
     said = " ".join(words).strip()
     if not said:
         return ""
@@ -140,8 +152,11 @@ def match_item(words: list[str], names: list[str]) -> str:
         if not code and (not letters or all(len(w) < 3 for w in letters)):
             return ""
         inside = [n for n in names if set(sw) <= set(_words_of(n))]
-        return inside[0] if len(inside) == 1 else ""
-    return _sound(said, names)
+        if inside:  # one name has every word said, and no short form / other spelling fits too ("Stab 1KVA")
+            sure = len(inside) == 1 and (not fuzzy or len(item_search.candidates(names, said, 2)) < 2)
+            return inside[0] if sure else ""
+        return item_search.best(names, said) if fuzzy else ""
+    return _sound(said, names) or (item_search.best(names, said) if fuzzy else "")
 
 
 def _sound(said: str, names: list[str]) -> str:
@@ -193,6 +208,10 @@ def _lex(text: str) -> list[_Tok]:
     while i < len(raw):
         w, low = raw[i], raw[i].lower()
         nxt = raw[i + 1].lower() if i + 1 < len(raw) else ""
+        if _NUM.match(w) and nxt in SIZES:  # "4 kva", "9 w", "32 amp": the item's size, part of its name
+            toks.append(_Tok("word", w + raw[i + 1]))
+            i += 2
+            continue
         if low in SEPS:
             toks.append(_Tok("sep", w))
         elif _NUM.match(w) or (low in NUM_WORDS and nxt and (nxt in UNITS or (nxt not in SEPS and nxt not in FILLER
@@ -311,5 +330,7 @@ def parse(text: str, names: list[str] | None = None) -> Spoken:
         ln.said_unit = ln.unit
         if ln.item:
             ln.unit = ""  # the item list knows its unit
+        else:
+            ln.maybe = bool(item_search.candidates(names, ln.name, 1))
         out.append(ln)
     return Spoken(out)

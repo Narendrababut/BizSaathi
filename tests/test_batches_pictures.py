@@ -64,8 +64,10 @@ def test_two_purchase_rates_two_batches_sale_picks_or_oldest_first(web, fake_wa,
 
     # the bill form offers both batches with their sale price
     form = web.get("/app/bills/new").text
-    assert 'name="batch0"' in form and "data-lots=" in form
-    assert "Bought at ₹1,000 on 01 Dec · 5 left · sell ₹1,200" in form and "sell ₹1,300" in form
+    assert 'name="batch0"' in form and "data-lots=" not in form  # the item list comes from the search as typed
+    found = web.get("/app/items/find", params={"q": item.name[:5]}).json()["items"]
+    lots = next(d for d in found if d["name"] == item.name)["lots"]
+    assert "Bought at ₹1,000 on 01 Dec · 5 left · sell ₹1,200" in lots and "sell ₹1,300" in lots
     newer = batches[1].id
     # picked batch: its sale price is the rate when none is typed
     r = _sell(web, 2, batch=str(newer))
@@ -228,8 +230,9 @@ def test_purchase_queues_pictures_and_the_job_finds_one(web, fake_wa, db, monkey
     assert "Found on the web" in page and "/app/items/photo/" in page
     token = db.get(MediaAsset, item.photo_id).token
     assert web.get(f"/app/items/photo/{token}").headers["content-type"] == "image/jpeg"
-    # the bill form shows the picture next to the line once the item is picked
-    assert f'data-photo="/app/items/photo/{token}"' in web.get("/app/bills/new").text
+    # the bill form shows the picture next to the line once the item is picked (from the search as typed)
+    found = web.get("/app/items/find", params={"q": item.name}).json()["items"]
+    assert found[0]["name"] == item.name and found[0]["photo"] == f"/app/items/photo/{token}"
 
 
 def test_nothing_found_marks_item_and_turned_off_queues_nothing(web, fake_wa, db):

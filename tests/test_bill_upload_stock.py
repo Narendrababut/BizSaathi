@@ -68,8 +68,8 @@ def test_web_upload_page_layout_and_stock_from_purchase(web, fake_wa, db):
     moved, untracked = stock.effect(db, b, pb.lines, purchase_id=pb.id)
     assert moved and not untracked and all(m.qty > 0 for m in moved)
     # the next upload shows the same lines as already in the stock list
-    again = web.get("/app/purchases/new").text
-    assert '<datalist id="itemlist">' in again and "Gas Can R134 400g" in again
+    found = web.get("/app/items/find", params={"q": "gas can r134", "for": "purchase"}).json()["items"]
+    assert found[0]["name"] == "Gas Can R134 400g"
 
 
 def test_web_purchase_lines_always_join_the_item_list(web, fake_wa, db):

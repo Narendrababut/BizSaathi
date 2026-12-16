@@ -44,10 +44,9 @@ def _margin_bp(raw: str) -> int | None:
 def _form(request: Request, v: Viewer, now: datetime, db: Session, **kw):
     kw.setdefault("kind", "purchase")
     kw.setdefault("doc_date", to_ist(now).date().isoformat())
-    items = list(db.scalars(select(Item).where(Item.business_id == v.business.id, Item.active.is_(True))
-                            .order_by(Item.name)))
+    used = lines.on_lines(db, v.business, kw.get("rows") or [])  # the rest comes from /app/items/find as typed
     itc = gst.claims_itc(v.business, kw.get("s_gstin") or "")
-    pricer = pricing.Pricer(db, v.business, itc=itc)
+    pricer = pricing.Pricer(db, v.business, itc=itc, items=used)
     margin_bp = _margin_bp(kw.get("margin", "")) if kw.get("margin") else None
     margin_bp = pricer.margin_bp if margin_bp is None else margin_bp
     kw["margin"] = f"{margin_bp / 100:g}"
@@ -55,13 +54,14 @@ def _form(request: Request, v: Viewer, now: datetime, db: Session, **kw):
     intra = not g or not mine or g[:2] == mine
     kw["price_mode"] = kw.get("price_mode") if kw.get("price_mode") in ("incl", "mrp") else "excl"
     incl = kw["price_mode"] != "excl"
-    kw["rows"] = lines.rows_view(kw.get("rows") or [], items, taxed=True, incl=incl,
+    kw["rows"] = lines.rows_view(kw.get("rows") or [], used, taxed=True, incl=incl,
+                                 names=stock.item_names(db, v.business) if kw.get("rows") else [],
                                  pricer=pricer if kw.get("kind") != "return" else None, margin_bp=margin_bp, t=v.t,
                                  intra=intra, itc=itc, sell_tax=gst.charges_gst(v.business))
     kw["totals"] = lines.bill_totals(kw["rows"], intra=intra, incl=incl, written=kw.get("written") or "")
     kw["intra"] = intra
     return render(request, "purchase_new.html", v, tab="more", books_on=books.is_on(v.business), taxed=True,
-                  item_list=lines.item_data(items, pricer, convs=lines.unit_data(items, {})), itc=itc,
+                  item_list=lines.item_data(used, pricer, convs=lines.unit_data(used, {})), itc=itc,
                   sell_incl=pricer.incl,
                   sell_tax=gst.charges_gst(v.business),
                   gst_shop=gst.charges_gst(v.business), **kw)

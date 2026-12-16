@@ -165,7 +165,10 @@ only the files the task needs.
 - `app/whatsapp/` — client (dry-run without token), signature check, webhook
 - Voice control (web): 🎤 in base.html header -> app.js Web Speech API (en-IN/hi-IN/ta-IN/te-IN, choice in
   localStorage) -> POST /app/voice (`app/web/voice.py`). `app/engines/voice.py` (pure) = page names / search words in
-  4 languages, else `commands.parse`. Never saves: Ledger -> confirm screen posting the normal entry form, Bill ->
+  4 languages, else `commands.parse`; `app/engines/spoken.py` (pure) = a spoken list of goods -> lines (item list
+  names, qty/unit, rate only when said). web/voice.plan(): page/search -> purchase word -> bill word -> goods (checked
+  BEFORE any customer lookup unless a money word like udhaar/paid is said) -> ledger. POST /app/voice/understand =
+  JSON of the plan (no AI, nothing saved) shown in the 🎤 panel before Yes. Never saves: Ledger -> confirm screen posting the normal entry form, Bill ->
   prefilled New bill form, name not sure -> pick list. `app/translit.py` = cross-script name skeletons ("रमेश" ~
   "Ramesh") used only to SUGGEST customers. Permissions-Policy allows microphone=(self) and camera=(self).
   AI fallback (web/voice._ai_draft): a purchase word (voice.purchase_said: purchase/bought/kharida/खरीदा/வாங்கினேன்/
@@ -486,6 +489,15 @@ only the files the task needs.
   promote.get_ai, places.get_place_ai) go through deps.shop_ai_client(v) -> None when the shop is off; owner.handle
   passes ai=None for WhatsApp free text / photos when off (voice-note speech-to-text is not affected).
   Tests: tests/test_shop_ai.py.
+- 2026-12-16: Voice fix (founder: "whatever I speak it only looks for a customer; a list of items says not listed in
+  customer"): "cement 10 bags" was Ledger(cement, ₹10). engines/spoken.py reads goods lists (en/Hinglish/hi/ta/te,
+  number words, units, "x 45"/"at 45"/"45 rupees" rates); goods win over customer lookup unless a money word is said;
+  "Ramesh ko 2 cement bag" / "... for Ramesh" = bill for Ramesh; AI (read_bill) only when names aren't in the item
+  list and no rate was said, our own lines if the AI finds nothing; not understood -> assistant (AI on). Panel: chips
+  English/Hinglish/hi/ta/te (+ kn/ml/mr/gu/bn when AI on; localStorage bs-voice-key, default = shop language), big
+  mic, live transcript, keeps listening through pauses (stops 2.5 s after the last word), "I understood" card with
+  editable words + Yes (page opens go on by themselves after 1.3 s), round 🎤 button on every page. sw.js v20.
+  Tests: tests/test_voice_items.py. NOT TRIED on a real phone mic (checked in headless Chrome with a fake recogniser).
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

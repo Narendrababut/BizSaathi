@@ -15,7 +15,7 @@ from datetime import datetime
 from app.bot import commands as C
 from app.i18n import normalize_digits
 
-MAX_LEN = 200
+MAX_LEN = 500
 
 # leading/trailing "open / show / go to" words, dropped before matching a page name
 _OPEN = ("open", "show", "show me", "go to", "goto", "take me to", "display", "kholo", "khol", "dikhao", "dikha",

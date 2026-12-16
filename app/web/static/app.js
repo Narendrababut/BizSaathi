@@ -318,67 +318,139 @@
       }).catch(function () { say("unsupported"); });
     }
   }
-  // ---- Voice commands: 🎤 in the header. The browser turns speech into text; the server decides what it means
-  // and never saves anything without a Yes on the next screen. No speech support -> the link opens /app/voice.
+  // ---- Voice: 🎤 in the header and the round button on every page. The browser turns speech into text (in the
+  // language picked on the chips, remembered on this phone); the server says what it understood
+  // (/app/voice/understand, reads only) and the owner taps Yes before anything opens. Opening a page changes
+  // nothing, so that one goes on by itself after a moment. Nothing is ever saved from here: entries and bills open
+  // their normal confirm screen / form. No speech support -> the links open /app/voice (type instead).
   var voiceForm = document.getElementById("voice");
   var Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (voiceForm && !Recognition) {
     document.querySelectorAll("[data-voice-unsupported]").forEach(function (p) { p.hidden = false; });
   }
   if (voiceForm && Recognition) {
-    var vStatus = voiceForm.querySelector(".voice-status"), vText = voiceForm.querySelector(".voice-text");
-    var vLang = voiceForm.querySelector("[data-voice-lang]"), rec = null, sent = false;
-    var saved = null;
-    try { saved = localStorage.getItem("bs-voice-lang"); } catch (e) { saved = null; }
-    vLang.value = saved || voiceForm.getAttribute("data-lang");
+    var vStatus = voiceForm.querySelector(".voice-status"), vLive = voiceForm.querySelector(".voice-live");
+    var vResult = voiceForm.querySelector(".voice-result"), vEdit = voiceForm.querySelector("#voice-edit");
+    var vSayEl = voiceForm.querySelector(".voice-say"), vLines = voiceForm.querySelector(".voice-lines");
+    var vDone = voiceForm.querySelector(".voice-done"), vHint = voiceForm.querySelector(".voice-hint");
+    var vYes = voiceForm.querySelector(".voice-yes");
+    var chips = Array.prototype.slice.call(voiceForm.querySelectorAll("[data-voice-lang]"));
+    var rec = null, autoGo = null, quiet = null, askTimer = null, asked = 0;
+    var vKey = null;
+    try { vKey = localStorage.getItem("bs-voice-key"); } catch (e) { vKey = null; }
+    var pick = function (key) {
+      var found = chips.filter(function (c) { return c.getAttribute("data-key") === key; })[0];
+      if (!found) {  // first time: the shop's language
+        var def = voiceForm.getAttribute("data-lang");
+        found = chips.filter(function (c) { return c.getAttribute("data-voice-lang") === def; })[0] || chips[0];
+      }
+      chips.forEach(function (c) { c.setAttribute("aria-pressed", c === found ? "true" : "false"); });
+      vKey = found.getAttribute("data-key");
+      return found.getAttribute("data-voice-lang");
+    };
+    var vLangCode = pick(vKey);
     var vSay = function (key) { vStatus.textContent = voiceForm.getAttribute("data-" + key); };
-    var vClose = function () { voiceForm.hidden = true; voiceForm.classList.remove("on"); if (rec) { try { rec.abort(); } catch (e) {} } rec = null; };
+    var stopTimers = function () { clearTimeout(autoGo); clearTimeout(quiet); clearTimeout(askTimer); autoGo = quiet = null; };
+    var vClose = function () {
+      stopTimers(); voiceForm.hidden = true; voiceForm.classList.remove("on");
+      if (rec) { rec.onend = null; try { rec.abort(); } catch (e) {} } rec = null;
+    };
+    var listeningUi = function (on) {
+      voiceForm.classList.toggle("on", on); vDone.hidden = !on; vHint.hidden = !on && !!vLive.textContent;
+    };
+    var showResult = function (d) {
+      vResult.hidden = false;
+      vSayEl.textContent = d.say || "";
+      vSayEl.classList.toggle("error", !d.ok);
+      vLines.textContent = "";
+      (d.lines || []).forEach(function (t) { var li = document.createElement("li"); li.textContent = t; vLines.appendChild(li); });
+      vYes.hidden = !d.ok;
+      vStatus.textContent = "";
+      if (d.ok && d.auto) {  // only opens a page: go on unless the owner touches something
+        vSay("working");
+        autoGo = setTimeout(function () { voiceForm.submit(); }, 1300);
+      }
+    };
+    var understand = function (text) {
+      stopTimers();
+      var n = ++asked;
+      vSay("checking");
+      var data = new FormData();
+      data.append("csrf", voiceForm.querySelector("[name=csrf]").value);
+      data.append("text", text);
+      fetch(voiceForm.getAttribute("data-understand"), { method: "POST", body: data, credentials: "same-origin" })
+        .then(function (r) { if (!r.ok) { throw new Error("http " + r.status); } return r.json(); })
+        .then(function (d) { if (n === asked) { showResult(d); } })
+        .catch(function () { if (n === asked) { voiceForm.submit(); } });  // can't check: just do it (the next screen still asks)
+    };
+    var finish = function (said) {
+      listeningUi(false);
+      said = (said || "").trim();
+      if (!said) { vSay("no-speech"); return; }
+      var askForm = document.querySelector("[data-assistant-voice]");  // assistant page: ask it instead
+      if (askForm) {
+        vSay("working");
+        askForm.querySelector("[name=text]").value = said.slice(0, 500);
+        askForm.submit();
+        return;
+      }
+      vEdit.value = said.slice(0, 500);
+      understand(vEdit.value);
+    };
     var vStart = function () {
-      sent = false; vText.textContent = ""; vSay("listening");
-      voiceForm.hidden = false; voiceForm.classList.add("on");
-      rec = new Recognition();
-      rec.lang = vLang.value; rec.interimResults = true; rec.maxAlternatives = 1; rec.continuous = false;
-      var finalText = "";
-      rec.onresult = function (ev) {
+      stopTimers();
+      if (rec) { rec.onend = null; try { rec.abort(); } catch (e) {} rec = null; }
+      vLive.textContent = ""; vResult.hidden = true; vSay("listening");
+      voiceForm.hidden = false; listeningUi(true);
+      var r = new Recognition();
+      rec = r;
+      // keep listening through short pauses while a list of goods is read out; stop ~2.5 s after the last word
+      r.lang = vLangCode; r.interimResults = true; r.maxAlternatives = 1; r.continuous = true;
+      var finalText = "", lastText = "";
+      var wait = function (ms) { clearTimeout(quiet); quiet = setTimeout(function () { try { r.stop(); } catch (e) {} }, ms); };
+      wait(9000);  // nothing said at all
+      r.onresult = function (ev) {
         var interim = "";
         for (var i = ev.resultIndex; i < ev.results.length; i++) {
-          if (ev.results[i].isFinal) { finalText += ev.results[i][0].transcript; } else { interim += ev.results[i][0].transcript; }
+          if (ev.results[i].isFinal) { finalText += " " + ev.results[i][0].transcript; } else { interim += ev.results[i][0].transcript; }
         }
-        vText.textContent = (finalText + " " + interim).trim();
+        lastText = (finalText + " " + interim).replace(/\s+/g, " ").trim();
+        vLive.textContent = lastText;
+        wait(2500);
       };
-      rec.onerror = function (ev) {
-        voiceForm.classList.remove("on");
+      r.onerror = function (ev) {
+        if (ev.error === "no-speech" || ev.error === "aborted") { return; }
+        stopTimers(); listeningUi(false);
         vSay(ev.error === "not-allowed" || ev.error === "service-not-allowed" ? "no-mic" : "no-speech");
+        r.onend = null; rec = null;
       };
-      rec.onend = function () {
-        rec = null;
-        voiceForm.classList.remove("on");
-        var said = (finalText || vText.textContent).trim();
-        if (said && !sent) {
-          sent = true; vSay("working");
-          var askForm = document.querySelector("[data-assistant-voice]");  // assistant page: ask it instead
-          if (askForm) {
-            askForm.querySelector("[name=text]").value = said.slice(0, 500);
-            askForm.submit();
-          } else {
-            voiceForm.querySelector("[name=text]").value = said.slice(0, 200);
-            voiceForm.submit();
-          }
-        } else if (!said && !voiceForm.hidden && vStatus.textContent === voiceForm.getAttribute("data-listening")) {
-          vSay("no-speech");
-        }
+      r.onend = function () {
+        clearTimeout(quiet);
+        if (rec === r) { rec = null; }
+        finish(finalText.trim() || lastText);
       };
-      try { rec.start(); } catch (e) { vSay("no-mic"); }
+      try { r.start(); } catch (e) { listeningUi(false); vSay("no-mic"); rec = null; }
     };
-    vLang.addEventListener("change", function () {
-      try { localStorage.setItem("bs-voice-lang", vLang.value); } catch (e) {}
-      if (rec) { rec.onend = null; try { rec.abort(); } catch (e) {} }
-      vStart();
+    chips.forEach(function (c) {
+      c.addEventListener("click", function () {
+        vLangCode = pick(c.getAttribute("data-key"));
+        try { localStorage.setItem("bs-voice-key", vKey); } catch (e) {}
+        vStart();  // listen again in the new language
+      });
     });
+    vEdit.addEventListener("input", function () {  // the owner corrects a word: check again
+      clearTimeout(autoGo); clearTimeout(askTimer);
+      askTimer = setTimeout(function () { if (vEdit.value.trim()) { understand(vEdit.value); } }, 700);
+    });
+    vResult.addEventListener("pointerdown", function (e) { if (!e.target.closest(".voice-yes")) { clearTimeout(autoGo); } });
+    voiceForm.addEventListener("submit", function () { stopTimers(); vSay("working"); });
     document.addEventListener("click", function (e) {
       if (e.target.closest("[data-voice-start]")) { e.preventDefault(); vStart(); return; }
+      if (voiceForm.hidden) { return; }
+      if (e.target.closest("[data-voice-toggle]")) { if (rec) { rec.stop(); } else { vStart(); } return; }
       if (e.target.closest("[data-voice-stop]")) { if (rec) { rec.stop(); } else { vClose(); } return; }
-      if (e.target === voiceForm) { vClose(); }  // tap outside the box
+      if (e.target.closest("[data-voice-again]")) { vStart(); return; }
+      if (e.target.closest("[data-voice-close]") || e.target === voiceForm) { vClose(); }  // ✕ or tap outside
     });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !voiceForm.hidden) { vClose(); } });
   }

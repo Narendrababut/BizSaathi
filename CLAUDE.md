@@ -149,6 +149,16 @@ only the files the task needs.
   request typed (orders -> Business.card_order_phone if set, else card_phone; /card/{code}/wa/order|follow = WhatsApp
   QR redirect, qr.png?to=order|follow; card_phone_calls / card_order_calls = WhatsApp & calls vs WhatsApp only: Call
   buttons and vCard VOICE only for numbers that take calls). No session on the public form: signed form token + honeypot + per-IP/per-shop limits. 404 unless card_on
+- `app/agent/` — shop assistant (/app/assistant, `app/web/assistant.py`; ✨ in the header + box on Home, only when
+  AI_ENABLED): `assistant.ask()` (channel-free: question -> Answer(text, proposals); later WhatsApp chat / scheduled
+  checks / shop memory call it too) runs ClaudeAI.agent() (AI_AGENT_MODEL, Haiku 5.5, effort low, manual tool loop
+  shared with support via ClaudeAI.tool_loop). `tools.py` Toolbox: read-only tools (find_items, customer_balance,
+  top_dues; owner: sales_summary, low_stock, supplier_balance) answer; draft_* tools (sales bill, ledger entry,
+  payment reminder; owner: purchase bill, price change) only add a Proposal after parsing the said numbers in code
+  (line_total / qty for "3 for 41,536"). Cards post to the normal endpoints (entry, remind) or open the normal form
+  filled in (/app/assistant/open -> bill_photo.to_draft -> sales/purchase form); price via /app/assistant/price
+  (owner). Staff: owner tools not offered and refused. 1 `ai` unit per question. /app/voice falls back to the
+  assistant when its parser doesn't understand (and AI is on). Help article 18
 - `app/support/agent.py` — support agent: help library in system prompt, tools scoped to the business, tickets,
   ratings; `app/support/help/*.md` — help library (add articles here)
 - `app/whatsapp/` — client (dry-run without token), signature check, webhook
@@ -463,6 +473,11 @@ only the files the task needs.
   guards it). Containers are sold whole (founder: "Empty Cylinder 61kg MS R22" is per piece, only the gas is per kg):
   units.is_container (words empty/khali/tare/capacity, HSN 7310/7311/7612/7613/3923) stops the guess; purchase line
   tick "Not sold per kg" (noalt<i>) sets Item.alt_unit "-". sw.js v18.
+- 2026-12-16: Shop assistant step 1+2 (founder: "make it a real AI agent"; steps 3-5 later: scheduled morning
+  checks, shop memory, WhatsApp customer bot): one box (type or speak) -> Claude tool use over the app's engines,
+  anything that saves/changes/sends is a confirm card (see file map `app/agent/`). Tests: tests/test_assistant.py
+  (scripted fake API client through the real tool loop). sw.js v19. NOT TRIED LIVE: Haiku's tool choice on real
+  Hinglish/Tamil requests (if it picks wrong, set AI_AGENT_MODEL=claude-sonnet-5-5).
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

@@ -21,6 +21,7 @@ from app.engines import credit, voice
 from app.models import Contact, Item
 from app.money import format_inr
 from app.translit import is_latin, sounds_like
+from app.web.assistant import get_agent_ai
 from app.web.deps import Viewer, back, get_now, render, shop_viewer
 from app.web.pages import _bill_form, _rupees, get_bill_ai, item_names, sales_form_from_draft, shop_post
 
@@ -35,7 +36,17 @@ def voice_page(request: Request, v: Viewer = Depends(shop_viewer)):
 
 @router.post("/voice")
 def voice_do(request: Request, text: str = Form(""), v: Viewer = Depends(shop_post),
-             db: Session = Depends(get_session), now: datetime = Depends(get_now), ai=Depends(get_bill_ai)):
+             db: Session = Depends(get_session), now: datetime = Depends(get_now), ai=Depends(get_bill_ai),
+             agent=Depends(get_agent_ai)):
+    page = _voice_page(request, text, v, db, now, ai)
+    if getattr(page, "not_understood", False) and agent is not None:  # our parser didn't get it: ask the assistant
+        from app.web.assistant import answer_page
+
+        return answer_page(request, v, db, now, agent, voice._clean(text))
+    return page
+
+
+def _voice_page(request, text: str, v, db, now: datetime, ai):
     heard = voice._clean(text)
     intent = voice.understand(heard, now)
     if intent.kind == "empty":
@@ -119,7 +130,9 @@ def _go(path: str):
 
 
 def _not_understood(request, v, heard, reason="voice_didnt_get", **kw):
-    return render(request, "voice.html", v, tab="more", heard=heard, error=v.t(reason, **kw))
+    page = render(request, "voice.html", v, tab="more", heard=heard, error=v.t(reason, **kw))
+    page.not_understood = reason in ("voice_didnt_get", "voice_no_customer", "voice_nothing_found")
+    return page
 
 
 def _search(request, v, db, intent: voice.Intent, heard: str):

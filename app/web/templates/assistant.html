@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% set back_to = '/app' %}
+{% block heading %}{{ t('asst_title') }}{% endblock %}
+{% block content %}
+{% for turn in turns %}
+<div class="chat-q">{{ turn.question }}</div>
+<div class="chat-a">{{ turn.answer }}</div>
+{% endfor %}
+{% if asked %}<div class="chat-q">{{ asked }}</div>{% endif %}
+{% for c in cards or [] %}{% set d = c.d %}
+<div class="card asst-card">
+{% if c.kind == 'sale' %}
+  <h2>🧾 {{ t('asst_card_sale', name=d.customer or t('asst_walkin')) }}</h2>
+  <ul class="list small">{% for ln in d.lines %}<li><span>{{ ln.name }}</span><span>{{ ln.qty }} × {{ ln.shown or t('asst_rate_list') }}</span></li>{% endfor %}</ul>
+  <form method="post" action="/app/assistant/open"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="kind" value="sale"><input type="hidden" name="payload" value="{{ c.payload }}">
+    <button class="block">{{ t('asst_open_bill') }}</button></form>
+{% elif c.kind == 'purchase' %}
+  <h2>🛒 {{ t('asst_card_purchase', name=d.supplier or '?') }}</h2>
+  <ul class="list small">{% for ln in d.lines %}<li><span>{{ ln.name }}</span><span>{{ ln.qty }} × {{ ln.shown or t('asst_rate_list') }}</span></li>{% endfor %}</ul>
+  {% if d.total_shown %}<p class="small mut">{{ t('asst_bill_total', total=d.total_shown) }}</p>{% endif %}
+  <form method="post" action="/app/assistant/open"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="kind" value="purchase"><input type="hidden" name="payload" value="{{ c.payload }}">
+    <button class="block">{{ t('asst_open_purchase') }}</button></form>
+{% elif c.kind == 'entry' %}
+  <h2 class="{{ 'cr' if d.kind == 'credit' else 'pd' }}">{{ t('voice_confirm_' + d.kind, name=d.customer, amount=inr(d.amount_paise)) }}</h2>
+  {% if d.note %}<p class="small">{{ d.note }}</p>{% endif %}
+  {% if d.contact_id %}
+  <p class="small mut">{{ t('balance') }}: {{ inr(d.balance) }}</p>
+  <form method="post" action="/app/customers/{{ d.contact_id }}/entry"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="kind" value="{{ d.kind }}"><input type="hidden" name="amount" value="{{ d.amount_text }}">
+    <input type="hidden" name="note" value="{{ d.note }}">
+    <button class="block {{ 'bad' if d.kind == 'credit' }}">{{ t('voice_yes') }}</button></form>
+  {% else %}
+  <form method="post" action="/app/assistant/open"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="kind" value="pick"><input type="hidden" name="payload" value="{{ c.payload }}">
+    <button class="block">{{ t('asst_pick_customer') }}</button></form>
+  {% endif %}
+{% elif c.kind == 'remind' %}
+  <h2>📩 {{ t('asst_card_remind', name=d.customer, amount=inr(d.balance_paise)) }}</h2>
+  <form method="post" action="/app/customers/{{ d.contact_id }}/remind"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="block">{{ t('asst_send_reminder') }}</button></form>
+{% elif c.kind == 'price' %}
+  <h2>🏷 {{ t('asst_card_price', name=d.item, old=inr(d.old_paise) if d.old_paise else '-', new=inr(d.new_paise)) }}</h2>
+  <form method="post" action="/app/assistant/price"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="item_id" value="{{ d.item_id }}"><input type="hidden" name="price" value="{{ d.price_text }}">
+    <button class="block">{{ t('asst_change_price') }}</button></form>
+{% endif %}
+</div>
+{% endfor %}
+<form method="post" action="/app/assistant" class="card" data-assistant-voice>
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="history" value="{{ history }}">
+  <label for="atext">{{ t('asst_ask') }}</label>
+  <textarea id="atext" name="text" rows="2" maxlength="500" autocomplete="off" placeholder="{{ t('asst_placeholder') }}"></textarea>
+  <div class="row2"><button>{{ t('asst_send') }}</button><a href="#atext" class="btn alt" data-voice-start>🎤 {{ t('voice_mic') }}</a></div>
+  <p class="small mut">{{ t('asst_safe') }}</p>
+</form>
+{% if not turns %}
+<div class="card"><h2>{{ t('voice_examples') }}</h2>
+<ul class="list">{% for ex in t('asst_ex').split('|') %}<li><span>“{{ ex }}”</span></li>{% endfor %}</ul></div>
+{% endif %}
+{% endblock %}

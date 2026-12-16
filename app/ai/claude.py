@@ -1,7 +1,10 @@
-"""Claude calls. Two uses only:
+"""Claude calls:
 1. interpret(): free text the deterministic parser couldn't read -> a structured intent (never amounts or dates
    computed by the model: it copies what the owner said, and our code parses and validates it).
 2. support(): the support agent's tool loop.
+3. agent(): the shop assistant's tool loop (app/agent/): read-only tools answer, change tools only DRAFT a proposal
+   that the owner confirms on screen.
+4. read_bill(), see_items(), write_offer(): documents, shelf photos, offer text.
 Everything else (money, dates, messages to customers) stays in plain code."""
 
 import json
@@ -19,6 +22,7 @@ FALLBACK_BETA = "server-side-fallback-2026-07-01"
 PRICES = {"claude-opus-5-5": (4.0, 20.0), "claude-sonnet-5-5": (2.0, 10.0), "claude-haiku-5-5": (0.10, 0.50)}
 Meter = Callable[[int], None]  # receives the cost of one API call in 1/100 paise
 MAX_TOOL_ROUNDS = 5
+AGENT_TOOL_ROUNDS = 6
 
 
 class AIError(Exception):
@@ -32,6 +36,9 @@ class AI(Protocol):
 
     def support(self, system: str, messages: list[dict], tools: list[dict],
                 run_tool: Callable[[str, dict], str], meter: Meter | None = None) -> tuple[str, list[str]]: ...
+
+    def agent(self, system: str, messages: list[dict], tools: list[dict],
+              run_tool: Callable[[str, dict], str], meter: Meter | None = None) -> tuple[str, list[str]]: ...
 
 
 def cost_centipaise(model: str, usage: Any, usd_inr: float) -> int:
@@ -113,6 +120,7 @@ class ClaudeAI:
         self.model = model or s.ai_model
         self.interpret_model = interpret_model or s.ai_interpret_model
         self.doc_model, self.doc_retry_model = s.ai_doc_model, s.ai_doc_retry_model
+        self.agent_model = s.ai_agent_model
         self.usd_inr = s.usd_inr
         self.client = client or anthropic.Anthropic(timeout=30.0, max_retries=2)
 
@@ -184,14 +192,27 @@ class ClaudeAI:
 
     def support(self, system: str, messages: list[dict], tools: list[dict],
                 run_tool: Callable[[str, dict], str], meter: Meter | None = None) -> tuple[str, list[str]]:
+        return self.tool_loop(self.model, system, messages, tools, run_tool, meter, effort="medium")
+
+    def agent(self, system: str, messages: list[dict], tools: list[dict],
+              run_tool: Callable[[str, dict], str], meter: Meter | None = None) -> tuple[str, list[str]]:
+        """The shop assistant (app/agent/): cheap model, low effort, a few more rounds than support."""
+        return self.tool_loop(self.agent_model, system, messages, tools, run_tool, meter, effort="low",
+                              rounds=AGENT_TOOL_ROUNDS)
+
+    def tool_loop(self, model: str, system: str, messages: list[dict], tools: list[dict],
+                  run_tool: Callable[[str, dict], str], meter: Meter | None = None, effort: str = "medium",
+                  rounds: int = MAX_TOOL_ROUNDS) -> tuple[str, list[str]]:
+        """Manual tool loop: every tool call runs through run_tool (our code), results go back in one user message.
+        The assistant's content (thinking blocks included) is passed back unchanged."""
         msgs = list(messages)
         used: list[str] = []
-        for _ in range(MAX_TOOL_ROUNDS):
+        for _ in range(rounds):
             resp = self._create(
-                self.model, meter,
+                model, meter,
                 max_tokens=8000,
                 system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
-                output_config={"effort": "medium"},
+                output_config={"effort": effort},
                 tools=tools,
                 messages=msgs,
             )
@@ -208,7 +229,7 @@ class ClaudeAI:
                 try:
                     out, is_error = run_tool(call.name, dict(call.input)), False
                 except Exception as e:  # noqa: BLE001 - report tool errors back to the model
-                    log.exception("support tool %s failed", call.name)
+                    log.exception("tool %s failed", call.name)
                     out, is_error = f"Error: {e}", True
                 results.append({"type": "tool_result", "tool_use_id": call.id, "content": out, "is_error": is_error})
             msgs.append({"role": "user", "content": results})

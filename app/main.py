@@ -12,6 +12,7 @@ from app.internal import router as internal_router
 from app.payments.upi import router as pay_router
 from app.shop_page import router as shop_router
 from app.web.admin import router as admin_router
+from app.web.assistant import router as assistant_router
 from app.web.auth import router as web_auth_router
 from app.web.books import router as books_router
 from app.web.card import owner_router as card_owner_router
@@ -67,6 +68,7 @@ app.include_router(places_router)
 app.include_router(import_router)
 app.include_router(promote_router)
 app.include_router(voice_router)
+app.include_router(assistant_router)
 app.include_router(admin_router)
 app.include_router(web_public_router)
 app.add_middleware(SecurityHeaders)

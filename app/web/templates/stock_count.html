@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% set back_to = '/app/stock' if step == 'enter' else '/app/stock/count' %}
+{% from "_cancel.html" import cancel with context %}
+{% block content %}
+{% if step == 'enter' %}
+<div class="card">
+  <h2>🔢 {{ t('count_title') }}</h2>
+  <p class="mut small">{{ t('count_help') }}</p>
+  <form method="get" action="/app/stock/count" class="row2">
+    <input name="q" value="{{ q }}" placeholder="{{ t('count_search') }}" aria-label="{{ t('count_search') }}">
+    {% if cats %}<select name="cat" aria-label="{{ t('count_cat') }}"><option value="">{{ t('count_all_cats') }}</option>{% for c in cats %}<option value="{{ c }}" {{ 'selected' if c == cat }}>{{ c }}</option>{% endfor %}</select>{% endif %}
+    <button class="alt">{{ t('count_show') }}</button>
+  </form>
+  <form method="post" action="/app/stock/count" data-countform>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="scroll"><table class="counttable">
+      <tr><th>{{ t('item') }}</th><th>{{ t('count_in_app') }}</th><th>{{ t('count_counted') }}</th></tr>
+      {% for it in items %}<tr><td>{{ it.name }}{% if it.category and not cat %}<br><span class="mut small">{{ it.category }}</span>{% endif %}</td>
+        <td>{{ qty(have[it.id]) }} {{ it.unit or '' }}{% set c = conv(it) %}{% if c %}<br><span class="mut small">= {{ qty(have[it.id] * c.per) }} {{ c.unit }}</span>{% endif %}</td>
+        <td><input name="c{{ it.id }}" inputmode="decimal" size="5" autocomplete="off" aria-label="{{ t('count_counted') }}: {{ it.name }}"></td></tr>
+      {% else %}<tr><td colspan="3" class="mut">{{ t('no_items_yet') }}</td></tr>{% endfor %}
+    </table></div>
+    {% if pages > 1 %}<p class="small">{% if page > 1 %}<a href="?q={{ q|urlencode }}&cat={{ cat|urlencode }}&page={{ page - 1 }}">← {{ t('count_prev') }}</a> · {% endif %}{{ t('count_page', page=page, pages=pages, n=n) }}{% if page < pages %} · <a href="?q={{ q|urlencode }}&cat={{ cat|urlencode }}&page={{ page + 1 }}">{{ t('count_next') }} →</a>{% endif %}</p>
+    <p class="mut small">{{ t('count_page_help') }}</p>{% endif %}
+    <label for="cnote">{{ t('count_note') }}</label><input id="cnote" name="note" maxlength="200" placeholder="{{ t('count_note_ph') }}">
+    <p class="mut small">{{ t('count_blank_help') }}</p>
+    <button class="block" name="step" value="check">{{ t('count_check') }}</button>
+    {{ cancel() }}
+  </form>
+</div>
+<details class="card"><summary>📄 {{ t('count_sheet_title') }}</summary>
+  <p class="mut small">{{ t('count_sheet_help') }}</p>
+  <p><a href="/app/stock/count.xlsx">⬇ {{ t('count_sheet_dl') }}</a></p>
+  <form method="post" action="/app/stock/count/upload" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="cfile">{{ t('photo_pick') }}</label>
+    <input id="cfile" name="file" type="file" accept=".xlsx,.csv" required>
+    <button class="alt block">{{ t('count_check') }}</button>
+  </form>
+</details>
+{% if counts %}<div class="card"><h3>{{ t('count_past') }}</h3><ul class="list small">
+  {% for sc in counts %}<li class="row"><a href="/app/stock/counts/{{ sc.id }}">{{ sc.on.strftime('%d %b %Y') }} · {{ t('count_n_items', n=sc.lines|length) }}{% if sc.note %} · {{ sc.note }}{% endif %}</a>{% if sc.cancelled_at %}<span class="warn">{{ t('count_undone_tag') }}</span>{% endif %}</li>{% endfor %}
+</ul></div>{% endif %}
+
+{% elif step == 'check' %}
+<form method="post" action="/app/stock/count" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>🔢 {{ t('count_check_title') }}</h2>
+  {% for name in unknown %}<p class="warn small">{{ t('count_unknown', name=name) }}</p>{% endfor %}
+  <p>{{ t('count_will_change', n=moved, total=found|length) }}</p>
+  <div class="scroll"><table>
+    <tr><th>{{ t('item') }}</th><th>{{ t('count_in_app') }}</th><th>{{ t('count_counted') }}</th><th>{{ t('count_diff') }}</th></tr>
+    {% for c in found %}<tr class="{{ 'warn' if c.diff < 0 }}"><td>{{ c.item.name }}<input type="hidden" name="c{{ c.item.id }}" value="{{ qty(c.counted) }}"></td><td>{{ qty(c.was) }}</td><td><b>{{ qty(c.counted) }}</b> {{ c.item.unit or '' }}</td><td>{% if c.diff > 0 %}+{% endif %}{{ qty(c.diff) if c.diff else '—' }}</td></tr>{% endfor %}
+  </table></div>
+  {% if diff_value %}<p class="small">{{ t('count_value', amount=inr(diff_value|abs), way=t('count_more') if diff_value > 0 else t('count_less')) }}</p>{% endif %}
+  <label for="cnote2">{{ t('count_note') }}</label><input id="cnote2" name="note" maxlength="200" value="{{ note }}">
+  {% if moved %}<button class="block" name="step" value="save">✔ {{ t('count_save') }}</button>{% endif %}
+  {{ cancel() }}
+</form>
+
+{% else %}
+<div class="card">
+  <h2>🔢 {{ t('count_title') }} · {{ sc.on.strftime('%d %b %Y') }}</h2>
+  <p class="mut small">{{ t('count_by', who=sc.actor, at=to_ist(sc.created_at).strftime('%d %b %Y %H:%M')) }}{% if sc.note %} · {{ sc.note }}{% endif %}</p>
+  {% if sc.cancelled_at %}<p class="warn">{{ t('count_undone_tag') }} {{ to_ist(sc.cancelled_at).strftime('%d %b %Y %H:%M') }}</p>{% endif %}
+  <div class="scroll"><table>
+    <tr><th>{{ t('item') }}</th><th>{{ t('count_in_app') }}</th><th>{{ t('count_counted') }}</th><th>{{ t('count_diff') }}</th></tr>
+    {% for ln in sc.lines %}{% set d = dec(ln.counted) - dec(ln.was) %}<tr><td><a href="/app/stock/{{ ln.item_id }}">{{ ln.name }}</a></td><td>{{ ln.was }}</td><td>{{ ln.counted }} {{ ln.unit }}</td><td>{% if d > 0 %}+{% endif %}{{ qty(d) if d else '—' }}</td></tr>{% endfor %}
+  </table></div>
+  <p class="small"><a href="/app/stock">📦 {{ t('stock_title') }}</a> · <a href="/app/stock/count">🔢 {{ t('count_another') }}</a></p>
+  {% if not sc.cancelled_at %}<form method="post" action="/app/stock/counts/{{ sc.id }}/undo">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="bad block" data-confirm="{{ t('count_undo_confirm') }}">↩ {{ t('count_undo') }}</button>
+  </form>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

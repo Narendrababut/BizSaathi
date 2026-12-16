@@ -16,6 +16,8 @@
   <h2>{% if edit %}✏️ {{ t('bill_edit_title') }}{% else %}{{ t('tax_invoice') if taxed else t('new_bill') }}{% endif %}</h2>
   {% for n in notes or [] %}<p class="{{ 'mut small' if loop.first else 'warn small' }}">{{ n }}</p>{% endfor %}
   {% if not edit %}<p class="small"><a href="/app/bills/photo">📄 {{ t('fill_from_doc') }}</a></p>{% endif %}
+  <div class="datefield"><label for="bdate">📅 {{ t('bill_date') }}</label><input id="bdate" name="bill_date" type="date" value="{{ bill_date or today }}" max="{{ today }}" min="{{ earliest }}" required>
+  <p class="mut small">{{ t('bill_date_help', day=earliest_shown) }}</p></div>
   {% if edit %}<p><b>{{ t('customer') }}:</b> {{ edit_contact.name }}<input type="hidden" name="contact_id" value="{{ edit_contact.id }}"></p>
   {% else %}<label for="contact_id">{{ t('customer') }}</label>
   <select id="contact_id" name="contact_id"><option value="">—</option><option value="walkin" {{ 'selected' if selected == 'walkin' }}>🚶 {{ t('walkin') }}</option>
@@ -35,10 +37,9 @@
   {% set purchase = False %}{% include "_lines.html" %}
   <p class="mut small">{{ t('items_help_gst') if taxed else t('items_help') }}</p>
   {% if taxed %}<label class="check"><input type="checkbox" data-inclbox name="incl" value="1" {{ 'checked' if (incl if incl is defined else v.business.prices_incl_gst) }}><span>{{ t('rates_incl_gst') }}</span></label>{% endif %}
-  <details class="more" {{ 'open' if bill_disc or (bill_date and bill_date != today) }}>
-    <summary>{{ t('more_options') }}<span class="mut"> · {{ t('bill_discount') }}, {{ t('bill_date') }}</span></summary>
+  <details class="more" {{ 'open' if bill_disc }}>
+    <summary>{{ t('more_options') }}<span class="mut"> · {{ t('bill_discount') }}</span></summary>
     <label for="bill_disc">{{ t('bill_discount') }}</label><input id="bill_disc" name="bill_disc" inputmode="decimal" value="{{ bill_disc or '' }}" placeholder="0">
-    {% if not edit %}<label for="bdate">{{ t('bill_date') }}</label><input id="bdate" name="bill_date" type="date" value="{{ bill_date or today }}" max="{{ today }}">{% endif %}
   </details>
   {% if edit %}<p class="mut small">{{ t('bill_edit_help') }}</p>
   {% else %}<label for="bpay">{{ t('pay_mode') }}</label>

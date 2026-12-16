@@ -232,16 +232,19 @@ def bills(session: Session, business: Business, supplier: Supplier | None = None
 
 
 def cancel(session: Session, business: Business, pb: PurchaseBill, actor: str = "owner",
-           at: datetime | None = None) -> Voucher:
-    """Entered by mistake: the voucher is reversed (books.cancel); the number can then be entered again."""
+           at: datetime | None = None, reason: str = "") -> Voucher:
+    """Entered by mistake: the voucher is reversed (books.cancel) and the stock moves taken back, both dated the
+    bill's own date (its month's purchases, input GST and stock history then show neither); the number can then be
+    entered again."""
     if pb.business_id != business.id:
         raise PurchaseError("no_bill")
     if pb.cancelled_at is not None:
         raise PurchaseError("already_cancelled")
     at = at or utcnow()
-    v = books.cancel(session, business, books.get_voucher(session, business, pb.voucher_id), actor, at)
+    voucher = books.get_voucher(session, business, pb.voucher_id)
+    v = books.cancel(session, business, voucher, actor, at, reason or None, on=voucher.on)
     pb.cancelled_at = at
-    stock.reverse(session, business, at, purchase_id=pb.id)
+    stock.reverse(session, business, at, purchase_id=pb.id, on=pb.doc_date)
     wanted.on_purchase_cancel(session, business, pb, at)
     pb.doc_no = f"{pb.doc_no[:30]}~x{pb.id}"  # frees the number for a corrected entry
     session.flush()

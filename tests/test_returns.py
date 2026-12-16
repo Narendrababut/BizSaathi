@@ -142,7 +142,7 @@ def test_web_bill_page_return_and_cancel(web, fake_wa, db):
     db.expire_all()
     bill = db.scalar(select(Bill))
     page = web.get(f"/app/bills/{bill.id}").text
-    assert "Return items" in page and "Cancel this bill" in page
+    assert "Return items" in page and "Delete this bill" in page
     r = web.post(f"/app/bills/{bill.id}/return", data={"csrf": csrf_of(page), "q0": "9"})
     assert "more than was billed" in r.text
     r = web.post(f"/app/bills/{bill.id}/return", data={"csrf": csrf_of(page), "q0": "2", "reason": "extra"})

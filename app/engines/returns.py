@@ -61,7 +61,7 @@ def cancel_bill(session: Session, business: Business, bill: Bill, actor: str = "
     _get(session, business, bill)
     if notes_of(session, bill):
         raise ReturnError("has_returns")
-    _undo_effects(session, business, bill, actor, at, f"{label(bill)} cancelled")
+    _undo_effects(session, business, bill, actor, at, f"{label(bill)} cancelled" + (f": {reason}" if reason else ""))
     bill.cancelled_at, bill.cancel_reason = at, (reason or "").strip()[:200] or None
     session.flush()
     return bill
@@ -69,10 +69,12 @@ def cancel_bill(session: Session, business: Business, bill: Bill, actor: str = "
 
 def _undo_effects(session: Session, business: Business, bill: Bill, actor: str, at: datetime, text: str) -> None:
     """Take back what the bill did: its sales voucher is reversed, its credit-book row gets a reversal row and its
-    stock moves get their opposites. Payments taken for it are separate rows and stay."""
+    stock moves get their opposites, all dated the bill's own day (so the bill's month, its GST return month and
+    the stock history show neither the bill nor its reversal). Payments taken for it are separate rows and stay."""
+    day = to_ist(bill.created_at).date()
     v = books.bill_voucher(session, bill.id)
     if v is not None and v.business_id == business.id:
-        books.cancel(session, business, v, actor, at, text)
+        books.cancel(session, business, v, actor, at, text[:150], on=v.on)
     reversed_ids = select(LedgerEntry.reverses_id).where(LedgerEntry.business_id == business.id,
                                                          LedgerEntry.reverses_id.is_not(None))
     for entry in session.scalars(select(LedgerEntry).where(
@@ -80,18 +82,22 @@ def _undo_effects(session: Session, business: Business, bill: Bill, actor: str, 
             LedgerEntry.id.not_in(reversed_ids))).all():
         session.add(LedgerEntry(business_id=business.id, contact_id=entry.contact_id, kind="reversal",
                                 amount_paise=-entry.amount_paise, note=text[:200], reverses_id=entry.id,
-                                created_at=at))
-    stock.reverse(session, business, at, bill_id=bill.id)
+                                created_at=max(entry.created_at, bill.created_at)))
+    stock.reverse(session, business, at, bill_id=bill.id, on=day)
     session.flush()
 
 
 def edit_bill(session: Session, business: Business, bill: Bill, lines: list[gst.LineIn], bill_discount: int = 0,
-              buyer: dict | None = None, actor: str = "owner", at: datetime | None = None) -> Bill:
+              buyer: dict | None = None, actor: str = "owner", at: datetime | None = None,
+              new_at: datetime | None = None) -> Bill:
     """A saved sales bill corrected (a line removed, a quantity or rate changed): it keeps its number and date.
     What the old lines did is taken back (_undo_effects, dated the bill's own day so that month's sales and GST
     stay right), then the new lines are posted the way bills.create_invoice posts them. A bill paid in full stays
     paid in full (the new total); on a credit bill, what the customer owes follows the new total, and money already
-    taken for it stays as paid. A bill with credit notes can't be edited (the notes point at its lines)."""
+    taken for it stays as paid. A bill with credit notes can't be edited (the notes point at its lines).
+    new_at = the bill moved to another date (a missed bill typed with today's date): the old effects are taken back
+    on the old day and posted again on the new one, so sales, GST month, books and stock history follow the date.
+    A numbered (GST) bill stays in its financial year: its number belongs to that year's series."""
     at = at or utcnow()
     _get(session, business, bill)
     if notes_of(session, bill):
@@ -99,8 +105,12 @@ def edit_bill(session: Session, business: Business, bill: Bill, lines: list[gst.
     if not lines:
         raise ReturnError("no_lines")
     contact = session.get(Contact, bill.contact_id)
+    if new_at is not None and bill.fy and gst.fy_of(to_ist(new_at).date()) != bill.fy:
+        raise ReturnError("other_fy")
+    _undo_effects(session, business, bill, actor, at, f"{label(bill)} edited")
+    if new_at is not None and to_ist(new_at).date() != to_ist(bill.created_at).date():
+        bill.created_at = new_at
     day = bill.created_at
-    _undo_effects(session, business, bill, actor, day, f"{label(bill)} edited")
     buyer = {k: v for k, v in (buyer or {}).items() if v} | {"name": contact.name}
     numbered = bill.invoice_no is not None
     pos = bills.place_of_supply(business, buyer) if numbered else None

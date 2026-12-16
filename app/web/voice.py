@@ -19,7 +19,7 @@ from app.ai import bill_photo
 from app.billing import plans
 from app.bot import commands as C
 from app.db import get_session
-from app.engines import credit, spoken, units, voice
+from app.engines import credit, item_search, spoken, units, voice
 from app.models import Contact, Item
 from app.money import format_inr
 from app.translit import is_latin, sounds_like
@@ -100,7 +100,7 @@ def _customer_at(db: Session, v: Viewer, words: list[str], names: list[str], sta
     for n in range(min(len(words), 4), 0, -1):
         part = words[:n] if start else words[-n:]
         said = " ".join(part).strip(",.")
-        if not said or any(ch.isdigit() for ch in said) or spoken.match_item(part, names):
+        if not said or any(ch.isdigit() for ch in said) or spoken.match_item(part, names, fuzzy=False):
             continue
         res = credit.resolve_contact(db, v.business, said)
         c = res.contact if res.status == "found" else None
@@ -137,7 +137,7 @@ def _purchase_parts(heard: str, names: list[str]) -> tuple[str, spoken.Spoken]:
         i = low.index("from")
         rest = words[:i]
         for w in words[i + 1:]:
-            if len(supplier) >= 4 or any(ch.isdigit() for ch in w) or spoken.match_item([w], names) \
+            if len(supplier) >= 4 or any(ch.isdigit() for ch in w) or spoken.match_item([w], names, fuzzy=False) \
                     or w.lower() in spoken.NUM_WORDS:
                 break
             supplier.append(w)
@@ -177,12 +177,13 @@ def plan(db: Session, v: Viewer, heard: str, now: datetime, ai_on: bool = False,
         c, rest = _customer_at(db, v, parts[1], names)
         if c is None:  # no known name: the first word is the (new) customer, unless it is goods
             first = parts[1][:1]
-            new = first and not spoken.match_item(first, names) and not any(ch.isdigit() for ch in first[0])
+            new = first and not spoken.match_item(first, names, fuzzy=False) and not any(
+                ch.isdigit() for ch in first[0])
             name, rest = (first[0], parts[1][1:]) if new else ("", parts[1])
         else:
             name = ""
         sp = spoken.parse(" ".join(rest), names)
-        if sp.lines and not sp.known and ai_on:
+        if sp.lines and not sp.listed and ai_on:
             return Plan("ai", contact=c, name=name, lines=sp.lines)
         return Plan("bill", contact=c, name=name, lines=sp.lines)
     cmd = intent.cmd
@@ -209,10 +210,10 @@ def plan(db: Session, v: Viewer, heard: str, now: datetime, ai_on: bool = False,
         sp = spoken.parse(heard, names)
         if len(sp.lines) > 1 and sp.goods:  # "cement sand paint"
             return _bill_plan(None, sp, ai_on)
-        if len(sp.lines) == 1 and sp.lines[0].item:  # "sugar": show it in the item list
-            from urllib.parse import quote
+        if len(sp.lines) == 1 and (sp.lines[0].item or sp.lines[0].maybe):  # "sugar": show it in the item list
+            from urllib.parse import quote  # "stabilizer": the items that fit ("Stblzr 4KVA", "Stab 1KVA"...)
 
-            return Plan("go", path=f"/app/items?q={quote(sp.lines[0].item)}")
+            return Plan("go", path=f"/app/items?q={quote(sp.lines[0].item or sp.lines[0].name)}")
         return Plan("ask" if agent_on else "unknown")
     if isinstance(cmd, C.Ledger):
         c, picks = _find(db, v, cmd.name)
@@ -221,7 +222,7 @@ def plan(db: Session, v: Viewer, heard: str, now: datetime, ai_on: bool = False,
 
 
 def _bill_plan(c, sp: spoken.Spoken, ai_on: bool) -> Plan:
-    if ai_on and not sp.known:  # names not in the item list: the AI writes them as the list does
+    if ai_on and not sp.listed:  # names not in the item list: the AI writes them as the list does
         return Plan("ai", contact=c, lines=sp.lines)
     return Plan("bill", contact=c, lines=sp.lines)
 
@@ -355,7 +356,8 @@ def _ai_draft(request, v, db, ai, heard: str, now: datetime, want: str = ""):
         db.commit()
         return _not_understood(request, v, heard, "voice_ai_limit")
     try:
-        raw = ai.read_bill(bill_photo.spoken(heard, item_names(db, b)), b.name or "", meter=plans.meter_for(db, b, now))
+        hints = item_search.relevant(item_names(db, b), heard, bill_photo.MAX_HINTS)  # the ones said first
+        raw = ai.read_bill(bill_photo.spoken(heard, hints), b.name or "", meter=plans.meter_for(db, b, now))
     except Exception:  # noqa: BLE001 - AI down or refused: same as not understood
         raw = None
     db.commit()  # keep the usage count and cost

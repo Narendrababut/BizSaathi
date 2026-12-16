@@ -63,7 +63,9 @@ def test_sell_per_kg_takes_part_of_a_cylinder_and_usual_unit_is_learned(web, fak
     gas = _item(db, b, GAS)
     assert gas.alt_unit == "kg" and gas.alt_price_paise is None
     form = web.get("/app/bills/new").text
-    assert 'data-alt="kg"' in form and 'data-per="40"' in form and 'name="sunit0"' in form
+    assert 'name="sunit0"' in form
+    found = web.get("/app/items/find", params={"q": GAS}).json()["items"][0]
+    assert found["name"] == GAS and found["alt"] == "kg" and found["per"] == "40"
     for _ in range(3):
         web.post("/app/bills/new", data={"csrf": page_csrf(web, "/app/bills/new"), "contact_id": "walkin",
                                          "pay": "cash", "item0": GAS, "qty0": "10", "rate0": "1100",
@@ -78,8 +80,7 @@ def test_sell_per_kg_takes_part_of_a_cylinder_and_usual_unit_is_learned(web, fak
                                      "pay": "cash", "item0": GAS, "qty0": "1", "rate0": "38000", "sunit0": "base"})
     assert next(r.qty for r in stock.summary(db, b) if r.item.name == GAS) == Decimal("1.25")
     assert units.usual(db, b, [_item(db, b, GAS)]) == {gas.id: "both"}  # 1 in 4 whole: both ways
-    page = web.get("/app/bills/new").text
-    assert 'data-usual="both"' in page
+    assert web.get("/app/items/find", params={"q": GAS}).json()["items"][0]["usual"] == "both"
     stock_page = web.get("/app/stock").text
     assert "= 50 kg" in stock_page
     # cancelling a per-kg bill puts the 0.25 cylinder back

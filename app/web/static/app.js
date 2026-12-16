@@ -467,6 +467,118 @@
     return "₹" + (p / 100).toLocaleString("en-IN", { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 });
   }
   function toRupee(p) { return Math.floor((p + 50) / 100) * 100; }
+  // Item search while typing (inputs with data-find): the shop's own items from /app/items/find, best first, with
+  // short forms / other spellings / sounds matched on the server (engines/item_search.py). Only the items found come
+  // to the phone, never the whole list (10,000 items made the bill page 2 MB and slow). Picking one fires "itempick".
+  var itemInfo = {};  // item name (lower case) -> what the forms need to fill a line
+  var finder = { list: null, input: null, active: -1, timer: null, ctl: null, cache: {} };
+  function finderHide() {
+    if (finder.list) { finder.list.remove(); }
+    if (finder.input) { finder.input.setAttribute("aria-expanded", "false"); finder.input.removeAttribute("aria-activedescendant"); }
+    finder.list = null; finder.active = -1;
+  }
+  function finderFetch(input, q, done) {
+    var url = input.getAttribute("data-find"), key = url + "|" + q.toLowerCase();
+    if (finder.cache[key]) { done(finder.cache[key]); return; }
+    if (finder.ctl) { finder.ctl.abort(); }
+    finder.ctl = window.AbortController ? new AbortController() : null;
+    fetch(url + (url.indexOf("?") >= 0 ? "&" : "?") + "q=" + encodeURIComponent(q),
+      { credentials: "same-origin", headers: { Accept: "application/json" }, signal: finder.ctl ? finder.ctl.signal : undefined })
+      .then(function (r) { return r.ok ? r.json() : { items: [] }; })
+      .then(function (j) {
+        var list = (j && j.items) || [];
+        list.forEach(function (d) { itemInfo[d.name.toLowerCase()] = d; });
+        finder.cache[key] = list; done(list);
+      })
+      .catch(function () {});
+  }
+  function finderPick(input, d) {
+    itemInfo[d.name.toLowerCase()] = d;
+    input.value = d.name;
+    finderHide();
+    input.dispatchEvent(new CustomEvent("itempick", { bubbles: true, detail: d }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  function finderMark(n) {
+    if (!finder.list) { return; }
+    var opts = finder.list.querySelectorAll("[role=option]");
+    if (!opts.length) { return; }
+    finder.active = (n + opts.length) % opts.length;
+    opts.forEach(function (o, i) { o.classList.toggle("on", i === finder.active); o.setAttribute("aria-selected", i === finder.active ? "true" : "false"); });
+    finder.input.setAttribute("aria-activedescendant", opts[finder.active].id);
+    opts[finder.active].scrollIntoView({ block: "nearest" });
+  }
+  function finderShow(input, list) {
+    finderHide();
+    if (!list.length || document.activeElement !== input) { return; }
+    var ul = document.createElement("ul"), tstock = input.getAttribute("data-tstock") || "{qty}";
+    ul.className = "isugg"; ul.id = "isugg"; ul.setAttribute("role", "listbox");
+    list.forEach(function (d, n) {
+      var li = document.createElement("li"), b = document.createElement("b");
+      li.id = "isugg-" + n; li.setAttribute("role", "option"); li.setAttribute("aria-selected", "false");
+      b.textContent = d.name; li.appendChild(b);
+      var meta = [d.show || "", d.stock ? tstock.replace("{qty}", d.stock + (d.unit ? " " + d.unit : "")) : ""].filter(Boolean).join(" · ");
+      if (meta) { var sm = document.createElement("small"); sm.textContent = meta; li.appendChild(sm); }
+      li.addEventListener("mousedown", function (e) { e.preventDefault(); });  // keep the keyboard open
+      li.addEventListener("click", function () { finderPick(input, d); });
+      ul.appendChild(li);
+    });
+    var at = input.closest("[data-findbox]") || input;
+    at.insertAdjacentElement("afterend", ul);
+    finder.list = ul; finder.input = input;
+    input.setAttribute("aria-expanded", "true"); input.setAttribute("aria-controls", "isugg");
+  }
+  function finderAsk(input, now) {
+    clearTimeout(finder.timer);
+    var q = input.value.trim();
+    if (!q) { finderHide(); return; }
+    finder.timer = setTimeout(function () {
+      finderFetch(input, q, function (list) {
+        if (input.value.trim() !== q) { return; }
+        finderShow(input, list);
+        if (itemInfo[q.toLowerCase()]) { input.dispatchEvent(new CustomEvent("itemknown", { bubbles: true })); }
+      });
+    }, now ? 0 : 150);
+  }
+  document.querySelectorAll("input[data-find]").forEach(function (input) {
+    input.setAttribute("autocomplete", "off"); input.setAttribute("role", "combobox");
+    input.setAttribute("aria-autocomplete", "list"); input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("list");
+  });
+  document.addEventListener("input", function (e) {
+    var input = e.target;
+    if (input && input.matches && input.matches("input[data-find]") && e.isTrusted !== false) { finderAsk(input); }
+  });
+  document.addEventListener("focusin", function (e) {
+    var input = e.target;
+    if (input && input.matches && input.matches("input[data-find]") && input.value.trim() && finder.input !== input) { finderAsk(input, true); }
+  });
+  document.addEventListener("focusout", function (e) {
+    if (e.target === finder.input) { setTimeout(function () { if (document.activeElement !== finder.input) { finderHide(); } }, 150); }
+  });
+  document.addEventListener("keydown", function (e) {
+    if (!finder.list || e.target !== finder.input) { return; }
+    if (e.key === "ArrowDown") { e.preventDefault(); finderMark(finder.active + 1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); finderMark(finder.active - 1); }
+    else if (e.key === "Escape") { finderHide(); }
+    else if (e.key === "Enter" && finder.active >= 0) {
+      e.preventDefault();
+      var q = finder.input.value.trim(), url = finder.input.getAttribute("data-find");
+      var list = finder.cache[url + "|" + q.toLowerCase()] || [];
+      if (list[finder.active]) { finderPick(finder.input, list[finder.active]); }
+    }
+  });
+  document.addEventListener("click", function (e) {  // "Which one?" buttons under a line the voice or a document filled
+    var b = e.target.closest("[data-pickname]");
+    if (!b) { return; }
+    var ln = b.closest("[data-ln]"), input = ln && ln.querySelector("input[data-find]"), name = b.getAttribute("data-pickname");
+    if (!input) { return; }
+    finderFetch(input, name, function (list) {
+      var d = list.filter(function (x) { return x.name.toLowerCase() === name.toLowerCase(); })[0];
+      if (d) { finderPick(input, d); var p = b.closest("[data-picks]"); if (p) { p.remove(); } }
+    });
+  });
+
   document.querySelectorAll("form[data-billform]").forEach(function (form) {
     var box = form.querySelector("[data-lines]");
     if (!box) { return; }
@@ -477,7 +589,7 @@
     var inclBox = form.querySelector("[data-inclbox]"), marginIn = form.querySelector("[data-margin]");
     var modeSel = form.querySelector("[data-pricemode]");  // purchase: rates before GST | incl. GST | MRP
     function inclusive() { return purchase ? !!(modeSel && modeSel.value !== "excl") : !!(inclBox && inclBox.checked); }
-    var items = {};
+    var items = itemInfo;  // the items on the lines when the page came, then every item a search found
     form.querySelectorAll("#itemlist option").forEach(function (o) { items[o.value.toLowerCase()] = o.dataset; });
     function tpl(name, key, val) { return (box.getAttribute(name) || "").replace("{" + key + "}", val); }
     function field(ln, f) { return ln.querySelector("[data-f=" + f + "]"); }
@@ -759,6 +871,18 @@
       if (f === "cost") { costTyped(ln); update(ln, false, false, true); return; }
       if (f === "ltot") { costTyped(ln, true); update(ln, false, false, false, true); return; }
       update(ln, e.target.classList.contains("ln-name"));
+    });
+    box.addEventListener("itempick", function (e) {  // an item picked from the search under the line
+      var ln = e.target.closest("[data-ln]");
+      if (!ln) { return; }
+      ln.querySelectorAll(".ln-tags, .ln-match, [data-picks]").forEach(function (x) { x.remove(); });
+      update(ln, true);
+      var q = field(ln, "qty");
+      if (q && !q.value) { q.focus(); }
+    });
+    box.addEventListener("itemknown", function (e) {  // the name typed in full is an item: fill the line as a pick would
+      var ln = e.target.closest("[data-ln]");
+      if (ln) { update(ln, true); }
     });
     if (modeSel) {
       modeSel.addEventListener("change", function () {

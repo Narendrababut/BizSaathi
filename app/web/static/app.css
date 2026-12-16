@@ -192,3 +192,13 @@ table.items td:first-child{min-width:140px}table.items td,table.items th{vertica
 .chat-a{background:#fff;border:1px solid var(--line);border-radius:12px 12px 12px 2px;padding:10px 12px;margin:0 auto 12px 0;max-width:90%;width:fit-content;white-space:pre-line}
 .asst-card{border-color:var(--g)}
 .ask-box{display:flex;gap:8px;margin:0 0 12px}.ask-box input{flex:1}
+.ln-top{position:relative}
+.isugg{list-style:none;margin:4px 0 0;padding:0;border:1px solid var(--line);border-radius:10px;background:#fff;max-height:52vh;overflow-y:auto;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+.isugg li{padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer;min-height:44px}
+.isugg li:last-child{border-bottom:0}
+.isugg li.on,.isugg li:hover{background:var(--g2)}
+.isugg b{display:block;font-weight:600;overflow-wrap:anywhere}
+.isugg small{color:var(--mut)}
+.ln-pickq{margin:0 0 6px;color:var(--amb);font-weight:600}
+.picks{display:flex;flex-wrap:wrap;gap:6px}
+.picks .chip{background:#fff;border:1px solid var(--amb);color:var(--ink);border-radius:16px;padding:6px 10px;font-size:.92rem;min-height:36px}

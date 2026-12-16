@@ -1,13 +1,13 @@
 {# Bill / purchase lines as cards: the fields used on every line first, the rest under "More details".
    Needs: rows (lines.rows_view), purchase (bool), taxed (bool), item_list (lines.item_data). #}
-<datalist id="itemlist">{% for it in item_list %}<option value="{{ it.name }}" data-hsn="{{ it.hsn }}" data-unit="{{ it.unit }}" data-gst="{{ it.gst }}" data-price="{{ it.price }}" data-mrp="{{ it.mrp }}" data-cost="{{ it.cost }}" data-src="{{ it.src }}"{% if it.lots %} data-lots="{{ it.lots }}"{% endif %}{% if it.photo %} data-photo="{{ it.photo }}"{% endif %}{% if it.alt %} data-alt="{{ it.alt }}" data-per="{{ it.per }}" data-altprice="{{ it.altprice }}" data-usual="{{ it.usual }}" data-base="{{ it.base }}"{% endif %}>{% endfor %}</datalist>
+<datalist id="itemlist">{# only the items already on the lines: the rest come from the search as typed #}{% for it in item_list %}<option value="{{ it.name }}" data-hsn="{{ it.hsn }}" data-unit="{{ it.unit }}" data-gst="{{ it.gst }}" data-price="{{ it.price }}" data-mrp="{{ it.mrp }}" data-cost="{{ it.cost }}" data-src="{{ it.src }}"{% if it.lots %} data-lots="{{ it.lots }}"{% endif %}{% if it.photo %} data-photo="{{ it.photo }}"{% endif %}{% if it.alt %} data-alt="{{ it.alt }}" data-per="{{ it.per }}" data-altprice="{{ it.altprice }}" data-usual="{{ it.usual }}" data-base="{{ it.base }}"{% endif %}>{% endfor %}</datalist>
 {% set slots = [[rows|length + 5, 30]|max, 60]|min %}{% set shown = [[3, rows|length + 2]|max, slots]|min %}
 <div class="lns" data-lines data-trm="{{ t('ln_remove_q') }}" data-tnet="{{ t('ln_net', net='{net}') }}" data-tpaid="{{ t('ln_paid', tax='{tax}', net='{net}') }}" data-tpaidplain="{{ t('ln_paid_plain', net='{net}') }}" data-tbase="{{ t('ln_base', excl='{excl}', incl='{incl}') }}" data-tcostin="{{ t('sugg_cost_incl', cost='{cost}') }}" data-tcostex="{{ t('sugg_cost_excl', cost='{cost}') }}" data-tmg="{{ t('ln_profit', amt='{amt}', pct='{pct}') }}" data-tltotal="{{ t('ln_qty_x_rate', qty='{qty}', rate='{rate}') }}" data-tloss="{{ t('ln_loss', amt='{amt}', pct='{pct}') }}" data-rl-excl="{{ t('rate_excl') }}" data-rl-incl="{{ t('rate_incl') }}" data-rl-mrp="{{ t('rate_mrp') }}" data-tnettax="{{ t('ln_net_tax', net='{net}') }}" data-tmarkup="{{ t('sugg_markup', pct='{pct}') }}" data-tlast="{{ t('sugg_item', price='{price}') }}" data-tmargin="{{ t('sugg_margin', price='{price}') }}" data-tcap="{{ t('sugg_capped') }}" data-tdisc="{{ t('ln_disc', amt='{amt}', pct='{pct}') }}" data-ttaxable="{{ t('ln_taxable', amt='{amt}') }}" data-ttotal="{{ t('ln_total', amt='{amt}') }}" data-intra="{{ '1' if intra else '' }}" data-tmgalt="{{ t('ln_profit_alt', amt='{amt}', pct='{pct}', unit='{unit}', cost='{cost}') }}" data-tlossalt="{{ t('ln_loss_alt', amt='{amt}', pct='{pct}', unit='{unit}', cost='{cost}') }}" data-tperalt="{{ t('ln_looks_alt', unit='{unit}') }}">
 {% for i in range(slots) %}{% set r = rows[i] if i < rows|length else {} %}
 <div class="ln" data-ln{% if i >= shown %} hidden{% endif %}>
-  <div class="ln-top">
+  <div class="ln-top" data-findbox>
     <span class="ln-no" aria-hidden="true">{{ i + 1 }}</span>
-    <input class="ln-name" name="item{{ i }}" maxlength="80" list="itemlist" aria-label="{{ t('item') }} {{ i + 1 }}" placeholder="{{ t('item') }}" value="{{ r.name or '' }}">{% if r.vname %}<input type="hidden" name="vname{{ i }}" value="{{ r.vname }}">{% endif %}
+    <input class="ln-name" name="item{{ i }}" maxlength="80" data-find="/app/items/find{{ '?for=purchase' if purchase }}" data-tstock="{{ t('find_stock', qty='{qty}') }}" autocomplete="off" aria-label="{{ t('item') }} {{ i + 1 }}" placeholder="{{ t('item_find') }}" value="{{ r.name or '' }}">{% if r.vname %}<input type="hidden" name="vname{{ i }}" value="{{ r.vname }}">{% endif %}
     <button type="button" class="ln-rm" data-rmline aria-label="{{ t('ln_remove') }} {{ i + 1 }}" title="{{ t('ln_remove') }}">✕</button>
   </div>
   {% if r.name %}<p class="ln-tags">{% if r.known %}<span class="tag">✓ {{ t('pur_in_items') }}</span>{% elif not r.match %}<span class="tag due">+ {{ t('pur_new_item') if purchase else t('not_in_stock') }}</span>{% endif %}
@@ -16,6 +16,8 @@
     <select id="f-match{{ i }}" name="match{{ i }}">
       <option value="{{ r.match.name }}" {{ 'selected' if r.get('choice', r.match.name) == r.match.name }}>{{ t('match_same', name=r.match.name) }}</option>
       <option value="" {{ 'selected' if r.get('choice', r.match.name) != r.match.name }}>{{ t('match_new') }}</option></select></div>{% endif %}
+  {% if r.picks %}<div class="ln-match" data-picks><p class="ln-pickq">🔎 {{ t('find_which') }}</p>
+    <div class="picks">{% for n in r.picks %}<button type="button" class="chip" data-pickname="{{ n }}">{{ n }}</button>{% endfor %}</div></div>{% endif %}
   {% set pm = price_mode or 'excl' %}{% if purchase %}
   <div class="ln-grid g2">
     <div><label for="f-qty{{ i }}">{{ t('qty') }}</label><input id="f-qty{{ i }}" class="num" name="qty{{ i }}" inputmode="decimal" placeholder="1" value="{{ r.qty or '' }}" data-f="qty"></div>

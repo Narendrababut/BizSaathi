@@ -142,6 +142,15 @@ only the files the task needs.
   photos -> tick list -> Save, add by name, Not here, delete), /app/places/photo/{token}, /app/find?q= and
   /app/find/photo. app.js cuts 6 JPEG frames from a video in the browser (input data-video-frames). Voice: "where is
   X" / "X kahan hai" / "X எங்கே" / "X ఎక్కడ" -> /app/find (engines/voice.py kind `where`)
+- `app/engines/item_search.py` — find items by typed/said words (pure): exact, typed start, short forms both ways
+  ("stblzr"/"stab" ~ "stabilizer", "ckt brkr"), translit sound skeletons (स्टेबलाइजर, "stabiliser"), 1-2 letter typos;
+  sizes match only the same number; brand/category words count only whole or typed-start. Index of the shop's word
+  vocabulary cached per process while the item rows are unchanged (~2 ms a search on 10k items). GET /app/items/find
+  (`web/catalog.py`, ?for=sale|purchase|name) = the best 10 with what a line needs (lines.form_items: batches, photo,
+  units, last cost for those items only); app.js `input[data-find]` shows them under the field. Bill/purchase forms
+  carry only the items already on their lines (lines.on_lines), never the whole list. Voice: spoken.match_item falls
+  back to item_search.best (one clear item only); several fit -> Line.maybe -> "Which item is it?" chips (rows_view
+  `picks`). `app/scripts/seed_items.py <business_id> [n]` fills a test shop with n items (dealer-like, short forms)
 - `app/engines/item_images.py` — item pictures from the web by name (job `item_images` after a purchase; see State
   2026-12-16); price batches live in `engines/stock.py` (StockBatch, lots(), lots_for_sale(), set_batch_prices())
 - `app/web/card.py` — digital visiting card: owner /app/card (switch on, public phone, tagline, hours, Maps link; QR
@@ -509,6 +518,16 @@ only the files the task needs.
   spoken.Line.said_unit -> sunit alt + kg price), "2 cement bag" made a line "bag", "R32" was split into "R" + 32;
   assistant prices didn't say "before GST"; purchase vouchers could be cancelled from the day book (stock left as it
   was); staff saw Import on More and raw {"detail"} pages (403 on /app HTML pages -> Home with the message). sw.js v22.
+- 2026-12-16: Item search (founder: "searching items on sales/purchase invoices loads a long time; 10,000 items must be
+  fast; saying stabilizer isn't identified; items are saved in short forms"): every bill/purchase form had every item
+  in a datalist (10k seeded items: sales bill 1.7 s server + 2 MB HTML, purchase 0.7 s + 1.6 MB; lots/photos/units
+  worked out for all items). Now: search-as-you-type from /app/items/find (engines/item_search.py, see file map),
+  forms 21-26 ms and 80-110 KB with 10k items, a search ~35 ms server (row fetch dominates), item list search ranked
+  the same way, wanted list + places use it too (for=name: no money). Voice "stabilizer" -> item list of the ones that
+  fit; "stabilizer 2" -> bill line with tap-to-pick chips; "stabilizer 4 kva 2" (sizes kva/w/a/hp/mm... stay in the
+  name) -> the one item. AI voice drafts get the relevant item names first (item_search.relevant), not the first 300.
+  Checked at 412 px in headless Chrome on 10k items (typing, tap, arrow keys, Hindi typed, chips). sw.js v23.
+  Tests: tests/test_item_search.py. Not done: public card form (/card/{code}) still lists every item name.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

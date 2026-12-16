@@ -79,11 +79,12 @@ def usual_margin_bp(session: Session, business: Business) -> int:
     """The shop's usual margin over cost, from items that have a sale and a purchase price."""
     incl = incl_prices(business)
     margins = []
-    for it in session.scalars(select(Item).where(Item.business_id == business.id, Item.active.is_(True),
-                                                 Item.price_paise.is_not(None),
-                                                 or_(Item.cost_paise > 0, Item.purchase_paise > 0))):
-        sale = _ex_gst(it.price_paise, it.gst_bp) if incl else it.price_paise
-        cost = it.cost_paise or it.purchase_paise
+    for price, gst_bp, cost_paise, purchase_paise in session.execute(
+            select(Item.price_paise, Item.gst_bp, Item.cost_paise, Item.purchase_paise)
+            .where(Item.business_id == business.id, Item.active.is_(True), Item.price_paise.is_not(None),
+                   or_(Item.cost_paise > 0, Item.purchase_paise > 0))):
+        sale = _ex_gst(price, gst_bp) if incl else price
+        cost = cost_paise or purchase_paise
         margins.append((sale - cost) * 10000 // cost)
     if len(margins) < 3:
         return DEFAULT_MARGIN_BP
@@ -103,15 +104,17 @@ def last_sale_prices(session: Session, business: Business) -> dict[str, int]:
     return out
 
 
-def last_costs(session: Session, business: Business) -> dict[int, int]:
-    """Item id -> cost per unit of its latest purchase (as stock values it)."""
+def last_costs(session: Session, business: Business, item_ids: list[int] | None = None) -> dict[int, int]:
+    """Item id -> cost per unit of its latest purchase (as stock values it). item_ids: only these items."""
     from app.engines.stock import cancelled_ids
 
     out: dict[int, int] = {}
     gone = cancelled_ids(session, business)  # a cancelled (or edited) purchase is no longer a cost
-    for m in session.scalars(select(StockMove).where(StockMove.business_id == business.id,
-                                                     StockMove.kind == "purchase", StockMove.cancels_id.is_(None),
-                                                     StockMove.value_paise > 0).order_by(StockMove.id.desc())):
+    q = select(StockMove).where(StockMove.business_id == business.id, StockMove.kind == "purchase",
+                                StockMove.cancels_id.is_(None), StockMove.value_paise > 0)
+    if item_ids is not None:
+        q = q.where(StockMove.item_id.in_(item_ids))
+    for m in session.scalars(q.order_by(StockMove.id.desc())):
         if m.item_id not in out and m.id not in gone:
             try:
                 q = Decimal(m.qty)
@@ -133,15 +136,19 @@ class Suggestion:
 class Pricer:
     """Loads what suggestions need once per form."""
 
-    def __init__(self, session: Session, business: Business, itc: bool = True):
+    def __init__(self, session: Session, business: Business, itc: bool = True, items: list[Item] | None = None):
+        """items: only these items will be asked about (the form's lines), else the whole item list is loaded."""
         self.business = business
         self.itc = itc  # this purchase's GST is input credit (else it is part of the cost)
         self.incl = incl_prices(business)
         self.margin_bp = usual_margin_bp(session, business)
-        self.items = {i.name.lower(): i for i in session.scalars(
-            select(Item).where(Item.business_id == business.id, Item.active.is_(True)))}
+        if items is None:
+            items = list(session.scalars(select(Item).where(Item.business_id == business.id, Item.active.is_(True))))
+            self.costs = last_costs(session, business)
+        else:
+            self.costs = last_costs(session, business, [i.id for i in items]) if items else {}
+        self.items = {i.name.lower(): i for i in items}
         self.sold = last_sale_prices(session, business)
-        self.costs = last_costs(session, business)
 
     def cost(self, net: Net) -> int:
         """What one unit costs the shop: after discount, with GST unless it is claimed back."""

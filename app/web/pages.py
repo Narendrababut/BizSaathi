@@ -125,7 +125,7 @@ def dashboard(request: Request, v: Viewer = Depends(shop_viewer), db: Session = 
                            + sum(x.total_paise for x in month_bills if x.paid))
         from app.engines import stock as stock_engine
         from app.engines import wanted as wanted_engine
-        ctx["low_stock"] = sum(1 for r in stock_engine.summary(db, b) if r.low)
+        ctx["low_stock"] = len(stock_engine.low_rows(db, b))
         ctx["to_order"] = wanted_engine.build(db, b).to_order
         ctx.update(sales_today=sum(x.total_paise for x in month_bills if _is_today(x))
                    - sum(n.total_paise for n in month_notes if _is_today(n)),
@@ -241,6 +241,16 @@ def customer_remind(contact_id: int, v: Viewer = Depends(shop_post), db: Session
     db.commit()
     msg = {"sent": v.t("reminder_sent"), "scheduled": v.t("reminder_scheduled")}.get(res) or _why(res, c, v)
     raise back(f"/app/customers/{c.id}", msg)
+
+
+def _bill_not_sent(status: str, c, v: Viewer) -> str:
+    """Why a saved bill didn't go on WhatsApp, said on the bill page. Nothing for a walk-in (cash sale) bill: there is
+    nobody to send to. No number: the Share button on the bill page is the way ("on this page" would be wrong here)."""
+    if c.name == credit.CASH_SALE:
+        return ""
+    if not c.wa_id:
+        return " " + v.t("bill_no_number", name=(c.name or "?").split()[0])
+    return " " + _why(status, c, v)
 
 
 WEB_REASONS = {"no_upi": "web_no_upi", "no_number": "web_no_number", "limit_reached": "web_limit_reached"}
@@ -449,7 +459,7 @@ async def bill_create(request: Request, v: Viewer = Depends(shop_post), db: Sess
             msg += v.t("bill_sent_web")
             usage_notice(db, ob, v.business, notice, now)
         else:
-            msg += " " + _why(status, c, v)
+            msg += _bill_not_sent(status, c, v)
     audit(db, v, "bill", f"{label} {c.name} {format_inr(bill.total_paise)}", now)
     db.commit()
     style = "&style=simple" if form.get("print_style") == "simple" else ""  # Simple bill picked on the form
@@ -949,7 +959,7 @@ async def bill_edit_save(request: Request, bill_id: int, v: Viewer = Depends(own
             msg += v.t("bill_sent_web")
             usage_notice(db, ob, v.business, notice, now)
         else:
-            msg += " " + _why(status, c, v)
+            msg += _bill_not_sent(status, c, v)
     moved = to_ist(bill.created_at).date() != was_day
     if moved:
         msg += _old_month_note(v, bill, now)
@@ -1046,13 +1056,27 @@ def gst_download(month: str, ext: str, v: Viewer = Depends(owner_viewer), db: Se
 
 # ---------------- stock ----------------
 
+STOCK_SHOWN = 300  # rows on the stock page: 10,000 rows were 1.3 MB on a phone; search or a filter finds the rest
+STOCK_FILTERS = ("all", "in", "low", "neg")
+
+
 @router.get("/stock")
-def stock_page(request: Request, v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session)):
-    from app.engines import stock, units
+def stock_page(request: Request, q: str = "", show: str = "all", v: Viewer = Depends(owner_viewer),
+               db: Session = Depends(get_session)):
+    from app.engines import item_search, stock, units
 
     rows = stock.summary(db, v.business)
-    return render(request, "stock.html", v, tab="more", rows=rows, total=sum(r.value_paise for r in rows),
-                  low=sum(1 for r in rows if r.low), qty=gst_qty, conv=units.of)
+    total, low = sum(r.value_paise for r in rows), sum(1 for r in rows if r.low)
+    show = show if show in STOCK_FILTERS else "all"
+    picked = [r for r in rows if show == "all" or (show == "in" and r.qty > 0) or (show == "low" and r.low)
+              or (show == "neg" and r.qty < 0)]
+    q = q.strip()[:40]
+    if q:  # best matches first, the same search as the bill forms (short forms, spellings)
+        rank = {h.id: k for k, h in enumerate(item_search.find(db, v.business.id, q.lower(), limit=STOCK_SHOWN))}
+        picked = sorted((r for r in picked if r.item.id in rank), key=lambda r: rank[r.item.id])
+    return render(request, "stock.html", v, tab="more", rows=picked[:STOCK_SHOWN], total=total, low=low,
+                  count=len(picked), q=q, show=show, filters=STOCK_FILTERS, neg=sum(1 for r in rows if r.qty < 0),
+                  qty=gst_qty, conv=units.of)
 
 
 @router.get("/stock.xlsx")

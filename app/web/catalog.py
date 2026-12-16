@@ -177,7 +177,7 @@ def _items_page(request: Request, v: Viewer, db: Session, q: str, cat: str, edit
     info = {}
     if v.is_owner:
         incl = pricing.incl_prices(v.business)
-        on_hand = {r.item.id: r.qty for r in stock.summary(db, v.business)}
+        on_hand = stock.on_hand(db, v.business, rows)  # the rows shown only, not all 10,000 items
         for it in rows:
             m = pricing.margin_of(it.price_paise, it.cost_paise, it.gst_bp, incl) if it.cost_paise else None
             qty = on_hand.get(it.id)

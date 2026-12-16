@@ -283,3 +283,18 @@ def test_staff_can_use_places_and_other_shop_cannot_see(web_ai, fake_wa, db):
     login(web_ai, fake_wa, OTHER)
     assert web_ai.get(f"/app/places/{p.id}").status_code == 404
     assert "Rack 9" not in web_ai.get("/app/places").text and "No item called" in web_ai.get("/app/find?q=drill").text
+
+
+def test_find_also_matches_short_forms_on_a_big_list(web, fake_wa, db):
+    """Phone pass 2026-12-17: "stabilizer 4kva" found only items spelt "Stabilizer", not the owner's "Stblzr 4KVA"
+    ones (where-is page and the assistant's find_items)."""
+    from app.scripts import seed_items
+
+    login(web, fake_wa, OWNER)
+    b = biz(db)
+    db.add(Item(business_id=b.id, name="Stblzr 4KVA Zeta"))
+    seed_items.seed(db, b, 3000)
+    db.commit()
+    names = [f.item.name for f in places.find(db, b, "stabilizer 4kva", limit=20)]
+    assert "Stblzr 4KVA Zeta" in names
+    assert all("4kva" in n.lower() for n in names)

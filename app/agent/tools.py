@@ -137,8 +137,8 @@ class Toolbox:
 
     # ---------------- read-only ----------------
 
-    def _on_hand(self) -> dict[int, Decimal]:
-        return {r.item.id: r.qty for r in stock.summary(self.session, self.business)}
+    def _on_hand(self, items: list[Item]) -> dict[int, Decimal]:
+        return stock.on_hand(self.session, self.business, items)  # only these items, not the whole list
 
     def _sell_text(self, it: Item) -> str:
         """The item list keeps prices before GST when the shop adds GST on top: say so, with what the customer pays."""
@@ -153,7 +153,7 @@ class Toolbox:
         found = places.find(self.session, self.business, query, limit=8)
         if not found:
             return {"found": 0, "note": "No item with that name in the item list."}
-        qty = self._on_hand()
+        qty = self._on_hand([f.item for f in found])
         out = []
         for f in found:
             it = f.item

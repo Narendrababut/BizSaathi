@@ -89,6 +89,27 @@ def two_numbers(b: Business) -> bool:
     return bool(b.card_phone and b.card_order_phone and b.card_phone != b.card_order_phone)
 
 
+def calls_on(b: Business, who: str = "follow") -> bool:
+    """Does this number take calls ("WhatsApp & calls"), or is it WhatsApp only?"""
+    if not two_numbers(b):  # one number serves both: its own setting
+        return bool(b.card_phone_calls if b.card_phone else b.card_order_calls)
+    return bool(b.card_order_calls if who == "order" else b.card_phone_calls)
+
+
+def call_buttons(b: Business) -> list[tuple[str, str]]:
+    """(who, number) for each number that takes calls; one entry when one number serves both."""
+    whos = ("follow", "order") if two_numbers(b) else ("follow",)
+    return [(who, number_for(b, who)) for who in whos if number_for(b, who) and calls_on(b, who)]
+
+
+def call_for(b: Business, who: str) -> str:
+    """Number to call after a request: that person's if they take calls, else any number that does."""
+    if number_for(b, who) and calls_on(b, who):
+        return number_for(b, who)
+    calls = call_buttons(b)
+    return calls[0][1] if calls else ""
+
+
 def form_token(code: str, now: float | None = None) -> str:
     ts = str(int(now if now is not None else time.time()))
     return f"{ts}.{security.keyed_hash(f'card:{code}:{ts}')[:20]}"
@@ -131,7 +152,9 @@ def _ctx(b: Business, lang: str) -> dict:
     code = b.code or ""
     return {"b": b, "code": code, "phone_display": _display(number_for(b)), "wa": wa_chat(b),
             "wa_order": wa_chat(b, who="order"), "two": two_numbers(b),
-            "order_display": _display(number_for(b, "order")), "call": number_for(b) or "",
+            "order_display": _display(number_for(b, "order")), "calls": call_buttons(b),
+            "follow_calls": calls_on(b, "follow"), "order_calls": calls_on(b, "order"),
+            "call": call_for(b, "follow"),
             "self_url": card_url(code), "has_prices": bool(b.price_list), "price_link": pricelist.wa_link(code)}
 
 
@@ -230,7 +253,8 @@ def card_submit(code: str, need: str, request: Request, lang: str = Form("en"), 
     shop = b.name or wt("card_the_shop", lang)
     chat = wa_chat(b, wt("card_wa_text", lang, shop=shop, name=f["name"], what=summary(need, f, lang)),
                    who="order" if need == "order" else "follow")
-    return render(request, "card_done.html", None, lang=lang, visitor=f["name"], chat=chat, need=need, **_ctx(b, lang))
+    ctx = _ctx(b, lang) | {"call": call_for(b, "order" if need == "order" else "follow")}
+    return render(request, "card_done.html", None, lang=lang, visitor=f["name"], chat=chat, need=need, **ctx)
 
 
 def _vcard_escape(text: str) -> str:
@@ -242,10 +266,10 @@ def card_vcf(code: str, db: Session = Depends(get_session)):
     b = _shop(db, code)
     name = _vcard_escape(b.name or "Shop")
     lines = ["BEGIN:VCARD", "VERSION:3.0", f"FN:{name}", f"ORG:{name}"]
-    if number_for(b):
-        lines.append(f"TEL;TYPE=CELL,VOICE:+{number_for(b)}")
-    if two_numbers(b):
-        lines.append(f"TEL;TYPE=CELL:+{b.card_order_phone}")
+    whos = ("follow", "order") if two_numbers(b) else ("follow",)
+    for who in whos:
+        if number_for(b, who):
+            lines.append(f"TEL;TYPE=CELL{',VOICE' if calls_on(b, who) else ''}:+{number_for(b, who)}")
     if b.address or b.city:
         lines.append(f"ADR;TYPE=WORK:;;{_vcard_escape(b.address or '')};{_vcard_escape(b.city or '')};;;India")
     if b.card_tagline:
@@ -314,7 +338,8 @@ def card_owner(request: Request, v: Viewer = Depends(shop_viewer), db: Session =
               for who in whos]
     return render(request, "card_owner.html", v, tab="more", code=code, url=card_url(code), qr=qr, wa_qrs=wa_qrs,
                   phone10=phone[2:] if phone and len(phone) == 12 else "",
-                  order10=b.card_order_phone[2:] if b.card_order_phone else "")
+                  order10=b.card_order_phone[2:] if b.card_order_phone else "",
+                  phone_calls=b.card_phone_calls, order_calls=b.card_order_calls)
 
 
 async def _owner_post(v: Viewer = Depends(csrf_ok)) -> Viewer:
@@ -323,7 +348,7 @@ async def _owner_post(v: Viewer = Depends(csrf_ok)) -> Viewer:
 
 @owner_router.post("/card")
 def card_owner_save(on: str = Form(""), phone: str = Form(""), order_phone: str = Form(""), tagline: str = Form(""),
-                    hours: str = Form(""),
+                    hours: str = Form(""), phone_mode: str = Form("calls"), order_mode: str = Form("wa"),
                     map_url: str = Form(""), v: Viewer = Depends(_owner_post), db: Session = Depends(get_session),
                     now: datetime = Depends(get_now)):
     b = v.business
@@ -337,6 +362,7 @@ def card_owner_save(on: str = Form(""), phone: str = Form(""), order_phone: str 
     b.card_phone, b.card_tagline, b.card_hours = wa_id, _clean(tagline, 120) or None, _clean(hours, 80) or None
     b.card_map_url = map_url[:300] or None
     b.card_order_phone = order_id if order_id != wa_id else None
+    b.card_phone_calls, b.card_order_calls = phone_mode == "calls", order_mode == "calls"
     b.card_on = bool(on)
     pricelist.ensure_code(db, b)
     audit(db, v, "card_save", "on" if b.card_on else "off", now)

@@ -90,6 +90,9 @@ class Business(Base):
     card_on: Mapped[bool] = mapped_column(default=False, server_default=false())
     card_phone: Mapped[str | None] = mapped_column(String(20))  # public call/WhatsApp number (91XXXXXXXXXX): follow-up
     card_order_phone: Mapped[str | None] = mapped_column(String(20))  # WhatsApp for orders; None = card_phone
+    # each number: WhatsApp & calls (call button shown) or WhatsApp only
+    card_phone_calls: Mapped[bool] = mapped_column(default=True, server_default=true())
+    card_order_calls: Mapped[bool] = mapped_column(default=False, server_default=false())
     card_tagline: Mapped[str | None] = mapped_column(String(120))  # "Electricals & hardware since 1998"
     card_hours: Mapped[str | None] = mapped_column(String(80))  # "Mon-Sat 9 am - 8 pm"
     card_map_url: Mapped[str | None] = mapped_column(String(300))  # Google Maps link for directions

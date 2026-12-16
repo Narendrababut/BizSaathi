@@ -2,10 +2,12 @@
   {% if b.card_tagline %}<p class="tagline">{{ b.card_tagline }}</p>{% endif %}
   {% if b.address or b.city %}<p class="small">📍 {{ b.address or '' }}{% if b.address and b.city %}, {% endif %}{{ b.city or '' }}</p>{% endif %}
   {% if b.card_hours %}<p class="small">🕘 {{ b.card_hours }}</p>{% endif %}
-  {% if two %}<p class="small">📞 {{ t('card_for_follow') }}: {{ phone_display }}<br>🛒 {{ t('card_for_order') }}: {{ order_display }}</p>
-  {% elif phone_display %}<p class="small">📞 {{ phone_display }}</p>{% endif %}
+  {% if two %}<p class="small">{{ '📞' if follow_calls else '💬' }} {{ t('card_for_follow') }}: {{ phone_display }}{% if not follow_calls %} ({{ t('card_wa_only') }}){% endif %}<br>
+  🛒 {{ t('card_for_order') }}: {{ order_display }}{% if not order_calls %} ({{ t('card_wa_only') }}){% endif %}</p>
+  {% elif phone_display %}<p class="small">{{ '📞' if follow_calls else '💬' }} {{ phone_display }}{% if not follow_calls %} ({{ t('card_wa_only') }}){% endif %}</p>{% endif %}
   <div class="actions">
-    {% if call %}<a class="btn" href="tel:+{{ call }}">📞 {{ t('card_call') }}</a>{% endif %}
+    {% for who, number in calls %}<a class="btn" href="tel:+{{ number }}">📞 {{ t('card_call_' + who) if calls|length > 1 else t('card_call') }}</a>
+    {% endfor %}
     {% if two %}<a class="btn" href="/card/{{ code }}/wa/order?lang={{ lang }}">🛒 {{ t('card_wa_order') }}</a>
     <a class="btn" href="/card/{{ code }}/wa/follow?lang={{ lang }}">💬 {{ t('card_wa_follow') }}</a>
     {% elif wa %}<a class="btn" href="/card/{{ code }}/wa/follow?lang={{ lang }}">💬 WhatsApp</a>{% endif %}

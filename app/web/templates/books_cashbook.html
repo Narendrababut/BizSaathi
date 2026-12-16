@@ -11,6 +11,7 @@
     <label>{{ t('to_date') }} <input type="date" name="end" value="{{ end.isoformat() }}"></label>
     <button class="alt">{{ t('show') }}</button>
   </form>
+  <p class="small"><a href="/app/books/cashbook.xlsx?acc={{ acc }}&amp;start={{ start.isoformat() }}&amp;end={{ end.isoformat() }}">⬇ {{ t('download_xlsx') }}</a></p>
   <table>
     <tr><th>{{ t('date') }}</th><th>{{ t('money_in') }}</th><th>{{ t('money_out') }}</th><th>{{ t('balance_col') }}</th></tr>
     <tr><td colspan="3">{{ t('book_opening') }}</td><td>{{ inr(opening) }}</td></tr>

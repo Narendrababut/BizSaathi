@@ -4,6 +4,7 @@
 <div class="card">
   <p class="small"><a href="/app/books">← {{ t('books_title') }}</a></p>
   <h2>{{ t('daybook') }}</h2>
+  <p class="small"><a href="/app/books/daybook.xlsx">⬇ {{ t('download_xlsx') }}</a> <span class="mut">{{ t('daybook_xlsx_help') }}</span></p>
   <ul class="list">
   {% for x, lines in rows %}
     <li class="stack"><b>{{ x.number }}</b> · {{ labels[x.vtype] }} · {{ x.on.strftime('%d-%m-%Y') }}{% if x.id in cancelled %} · <span class="bad">{{ t('cancelled_tag') }}</span>{% endif %}

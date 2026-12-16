@@ -17,12 +17,16 @@
     <button class="block">{{ t('import_check') }}</button>
     {{ cancel() }}
   </form>
-  <p class="small">{{ t('import_templates') }} <a href="/app/import/template-customers.csv">{{ t('customers') }}</a> · <a href="/app/import/template-items.csv">{{ t('items_title') }}</a></p>
+  <p class="small">{{ t('import_templates') }} <a href="/app/import/template-customers.csv">{{ t('customers') }}</a> · <a href="/app/import/template-items.csv">{{ t('items_title') }}</a> · <a href="/app/import/template-suppliers.csv">{{ t('suppliers') }}</a></p>
   {% else %}
   <p>{{ t('import_found', source=data.source, customers=data.customers|length, items=data.items|length, dues=dues) }}</p>
+  {% if data.suppliers %}<p>{{ t('import_found_suppliers', n=data.suppliers|length, owed=owed) }}</p>{% endif %}
   {% for w in data.warnings[:10] %}<p class="warn small">{{ w }}</p>{% endfor %}
   {% if data.customers %}<h3>{{ t('customers') }}</h3><ul class="list small">
   {% for p in data.customers[:10] %}<li class="row"><span>{{ p.name }}{% if p.company %} · {{ p.company }}{% endif %}{% if p.gstin %} · {{ p.gstin }}{% endif %}</span><span>{{ inr(p.balance) if p.balance else '' }}</span></li>{% endfor %}
+  </ul>{% endif %}
+  {% if data.suppliers %}<h3>{{ t('suppliers') }}</h3><ul class="list small">
+  {% for p in data.suppliers[:10] %}<li class="row"><span>{{ p.name }}{% if p.gstin %} · {{ p.gstin }}{% endif %}</span><span>{{ inr(p.balance) if p.balance else '' }}</span></li>{% endfor %}
   </ul>{% endif %}
   {% if data.items %}<h3>{{ t('items_title') }}</h3><ul class="list small">
   {% for p in data.items[:10] %}<li class="row"><span>{{ p.name }} · HSN {{ p.hsn or '—' }} · GST {{ '%g' % (p.gst_bp / 100) }}%</span><span>{{ inr(p.price) if p.price else '' }}</span></li>{% endfor %}

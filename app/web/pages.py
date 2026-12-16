@@ -425,6 +425,9 @@ async def bill_create(request: Request, v: Viewer = Depends(shop_post), db: Sess
                                 via=mode if mode in bills.PAY_MODES else "cash", paid_now=paid_now)
     label = bill.invoice_no or f"#{bill.number}"
     msg = v.t("bill_made", n=label, total=format_inr(bill.total_paise))
+    short = [m.name for m in stock.effect(db, v.business, bill.items, bill_id=bill.id)[0] if m.on_hand < 0]
+    if short:  # sold more than the books have: a purchase or opening stock is missing
+        msg += " " + v.t("stock_below_zero", names=", ".join(short))
     if form.get("send"):
         pdf = bills.render_pdf(v.business, c, bill, now)
         ob = Outbox(db, wa, now)
@@ -905,6 +908,48 @@ def stock_page(request: Request, v: Viewer = Depends(owner_viewer), db: Session 
     rows = stock.summary(db, v.business)
     return render(request, "stock.html", v, tab="more", rows=rows, total=sum(r.value_paise for r in rows),
                   low=sum(1 for r in rows if r.low), qty=gst_qty, conv=units.of)
+
+
+@router.get("/stock.xlsx")
+def stock_xlsx(v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    from app.engines import sheets, stock, units
+
+    day = to_ist(now).date()
+    rows = stock.summary(db, v.business)
+    sh = sheets.Sheet("Stock", v.business.legal_name or v.business.name or "", sheets.period(None, day))
+    sh.heading("Item", "HSN", "Unit", "Opening qty", "On hand", "Also in", "Average cost (Rs)", "Value (Rs)",
+               "Reorder level", "Low")
+    for r in rows:
+        c = units.of(r.item)
+        sh.row(r.item.name, r.item.hsn or "", r.item.unit or "", float(r.opening), float(r.qty),
+               f"{gst_qty(r.qty * c.per)} {c.unit}" if c else "", sheets.rs(r.avg_paise), sheets.rs(r.value_paise),
+               r.item.reorder_level or "", "yes" if r.low else "")
+    sh.heading("Total", "", "", "", "", "", "", sheets.rs(sum(r.value_paise for r in rows)))
+    audit(db, v, "report_download", "stock", now)
+    db.commit()
+    return Response(sh.bytes(), media_type=sheets.XLSX,
+                    headers={"Content-Disposition": f'attachment; filename="{sheets.filename("stock", day)}"'})
+
+
+@router.get("/customers.xlsx")
+def customers_xlsx(v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session),
+                   now: datetime = Depends(get_now)):
+    """Customer dues (receivables) as an Excel sheet, biggest first."""
+    from app.engines import sheets
+
+    day = to_ist(now).date()
+    bal = _balances(db, v.business.id)
+    people = sorted(db.scalars(select(Contact).where(Contact.business_id == v.business.id)),
+                    key=lambda c: (-(bal.get(c.id) or 0), c.name.lower()))
+    sh = sheets.Sheet("Customer dues", v.business.legal_name or v.business.name or "", sheets.period(None, day))
+    sh.heading("Customer", "Mobile", "Company", "GSTIN", "State", "Due to you (Rs)")
+    for c in people:
+        sh.row(c.name, c.wa_id or "", c.company or "", c.gstin or "", c.state_code or "", sheets.rs(bal.get(c.id)))
+    sh.heading("Total due", "", "", "", "", sheets.rs(sum(x for x in bal.values() if x and x > 0)))
+    audit(db, v, "report_download", "customers", now)
+    db.commit()
+    return Response(sh.bytes(), media_type=sheets.XLSX,
+                    headers={"Content-Disposition": f'attachment; filename="{sheets.filename("customers", day)}"'})
 
 
 @router.get("/stock/{item_id:int}")

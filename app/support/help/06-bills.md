@@ -16,3 +16,10 @@
 - Photo tips: the whole bill, flat, good light, not blurred.
 - *Video or live camera* (web app, Bill from photo page, AI on): tap *Record a video* and move the phone slowly over the bill or over the goods themselves (5-10 seconds), or tap *Live camera* and press *Capture* for each part. Six pictures are read together as one bill (one AI read). If the camera only sees products (cement bags on the counter, paint tins in a delivery), BizSaathi lists each product with how many it counted; prices come from your item list (sale price for a sales bill, purchase rate for a purchase). Count and check every line: nothing is saved until you tap Save.
 - Supplier bills (bills you received) are recognised but not saved yet: purchases and stock are coming.
+
+## Print a receipt on a Bluetooth printer
+- Open a saved bill and tap *Print receipt* (web app, Chrome on Android). The first time, Chrome lists nearby Bluetooth devices: pick your printer. After that the same printer is used until you tap *Use another printer*.
+- Works with ESC/POS thermal printers (most 58 mm and 80 mm Bluetooth receipt printers sold in India). Set the paper width in *Shop settings* > *Receipt paper width* (58 mm = 2 inch rolls, 80 mm = 3 inch).
+- If your printer is not in Chrome's list or nothing prints (some printers only use "classic" Bluetooth), install the free *RawBT* app from the Play Store, pair the printer inside RawBT, then tap *Print with RawBT app*.
+- GST shops get a tax invoice receipt: GSTIN, invoice number, HSN, GST rate, CGST/SGST or IGST and the total in words. Names in Hindi, Tamil or Telugu print as a picture, so they come out right on any printer. An unpaid bill prints your UPI QR code so the customer can pay on the spot.
+- *See the receipt* on the bill page shows what will print.

@@ -102,6 +102,7 @@ class Business(Base):
     address: Mapped[str | None] = mapped_column(String(300))
     invoice_prefix: Mapped[str | None] = mapped_column(String(5))  # INV -> INV/26-27/0001
     bank_details: Mapped[str | None] = mapped_column(String(200))  # printed on invoices
+    receipt_width: Mapped[int] = mapped_column(Integer, default=58, server_default="58")  # thermal paper, mm (58|80)
     books_from: Mapped[date | None] = mapped_column(Date)  # accounting switched on (engines/books.py); None = off
     # digital visiting card (app/web/card.py): public page /card/{code}, off until the owner switches it on
     card_on: Mapped[bool] = mapped_column(default=False, server_default=false())

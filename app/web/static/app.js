@@ -991,4 +991,143 @@
   });
   window.addEventListener("pageshow", function () { leaving = false; });
 
+  // ---- Bluetooth receipt printer (ESC/POS). Chrome on Android: Web Bluetooth straight to a BLE printer;
+  // otherwise (or if that fails) the RawBT app takes the same bytes by an Android intent. The server makes the
+  // bytes (/app/bills/{id}/receipt.bin): text for English, pictures for Hindi/Tamil/Telugu, sized for the paper. ----
+  var PRINTER_SERVICES = [
+    "000018f0-0000-1000-8000-00805f9b34fb", "e7810a71-73ae-499d-8c15-faa9aef0c3f2",
+    "49535343-fe7d-4ae5-8fa9-9fafd205e455", "0000ff00-0000-1000-8000-00805f9b34fb",
+    "0000ffe0-0000-1000-8000-00805f9b34fb", "0000fee7-0000-1000-8000-00805f9b34fb",
+    "0000ae30-0000-1000-8000-00805f9b34fb", "0000ae00-0000-1000-8000-00805f9b34fb"
+  ];
+  var printer = null;  // {device, ch} while the page is open
+  var PRINTER_KEY = "bs-printer";
+  function receiptBytes(url) {
+    return fetch(url, { credentials: "same-origin" }).then(function (r) {
+      if (!r.ok) { throw new Error("receipt " + r.status); }
+      return r.arrayBuffer();
+    }).then(function (b) { return new Uint8Array(b); });
+  }
+  function writable(service) {
+    return service.getCharacteristics().then(function (chars) {
+      for (var i = 0; i < chars.length; i++) {
+        var p = chars[i].properties;
+        if (p.writeWithoutResponse || p.write) { return chars[i]; }
+      }
+      return null;
+    });
+  }
+  function openPrinter(device) {
+    return device.gatt.connect().then(function (server) {
+      return server.getPrimaryServices();
+    }).then(function (services) {
+      var pick = function (i) {
+        if (i >= services.length) { throw new Error("no writable characteristic"); }
+        return writable(services[i]).then(function (ch) { return ch || pick(i + 1); });
+      };
+      return pick(0);
+    }).then(function (ch) {
+      printer = { device: device, ch: ch };
+      try { localStorage.setItem(PRINTER_KEY, JSON.stringify({ id: device.id, name: device.name || "" })); } catch (e) {}
+      device.addEventListener("gattserverdisconnected", function () { if (printer && printer.device === device) { printer = null; } });
+      return printer;
+    });
+  }
+  function knownPrinter() {
+    if (printer && printer.device.gatt.connected) { return Promise.resolve(printer); }
+    if (printer) { return openPrinter(printer.device); }
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem(PRINTER_KEY) || "null"); } catch (e) {}
+    if (!saved || !navigator.bluetooth.getDevices) { return Promise.resolve(null); }
+    return navigator.bluetooth.getDevices().then(function (list) {
+      var d = list.filter(function (x) { return x.id === saved.id; })[0];
+      return d ? openPrinter(d).catch(function () { return null; }) : null;
+    }).catch(function () { return null; });
+  }
+  function choosePrinter() {
+    return navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: PRINTER_SERVICES })
+      .then(openPrinter);
+  }
+  function sendBytes(p, bytes) {
+    var size = 100, at = 0;  // small writes: most cheap BLE printers take ~100-180 bytes a packet
+    var noReply = p.ch.properties.writeWithoutResponse && p.ch.writeValueWithoutResponse;
+    var next = function () {
+      if (at >= bytes.length) { return Promise.resolve(); }
+      var part = bytes.slice(at, at + size);
+      at += size;
+      var w = noReply ? p.ch.writeValueWithoutResponse(part)
+        : (p.ch.writeValueWithResponse ? p.ch.writeValueWithResponse(part) : p.ch.writeValue(part));
+      return w.then(function () {
+        return noReply ? new Promise(function (ok) { setTimeout(ok, 15); }) : null;  // let the printer keep up
+      }).then(next);
+    };
+    return next();
+  }
+  function toBase64(bytes) {
+    var s = "";
+    for (var i = 0; i < bytes.length; i += 8192) { s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); }
+    return btoa(s);
+  }
+  function rawbt(bytes) {
+    var a = document.createElement("a");  // Android opens RawBT (or its Play Store page) for this intent
+    a.href = "intent:base64," + toBase64(bytes) + "#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+  document.addEventListener("click", function (e) {  // "Print receipt" on the Bill saved card: same as the printer card
+    if (!e.target.closest("[data-print-proxy]")) { return; }
+    var box = document.querySelector("[data-receipt]");
+    if (!box) { return; }
+    var main = box.querySelector("[data-print-bt]");
+    (main && !main.hidden ? main : box.querySelector("[data-print-rawbt]")).click();
+    var status = box.querySelector("[data-print-status]");
+    if (status) { status.scrollIntoView({ block: "center", behavior: "smooth" }); }
+  });
+  document.querySelectorAll("[data-receipt]").forEach(function (box) {
+    var url = box.getAttribute("data-receipt");
+    var status = box.querySelector("[data-print-status]");
+    var main = box.querySelector("[data-print-bt]");
+    var alt = box.querySelector("[data-print-rawbt]");
+    var forget = box.querySelector("[data-print-forget]");
+    var say = function (key, name) {
+      if (status) { status.textContent = (box.getAttribute("data-" + key) || "").replace("{name}", name || ""); }
+    };
+    var hasBt = !!(navigator.bluetooth && navigator.bluetooth.requestDevice);
+    if (!hasBt && main) { main.hidden = true; if (alt) { alt.classList.remove("alt"); } say("no-bt"); }
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem(PRINTER_KEY) || "null"); } catch (e) {}
+    if (saved && forget && hasBt) { forget.hidden = false; say("paired", saved.name); }
+    if (forget) {
+      forget.addEventListener("click", function () {
+        try { localStorage.removeItem(PRINTER_KEY); } catch (e) {}
+        if (printer && printer.device.gatt.connected) { printer.device.gatt.disconnect(); }
+        printer = null; forget.hidden = true; say("forgot");
+      });
+    }
+    if (main) {
+      main.addEventListener("click", function () {
+        var bytes = receiptBytes(url);  // starts now; the chooser must open while the tap still counts
+        main.disabled = true; say("connecting");
+        knownPrinter().then(function (p) { return p || choosePrinter(); }).then(function (p) {
+          say("printing", p.device.name);
+          return bytes.then(function (b) { return sendBytes(p, b); }).then(function () { return p; });
+        }).then(function (p) {
+          say("printed", p.device.name);
+          if (forget) { forget.hidden = false; }
+        }).catch(function (err) {
+          if (err && err.name === "NotFoundError") { say("cancelled"); } else { say("bt-failed"); }
+          if (window.console) { console.warn("receipt print", err); }
+        }).finally(function () { main.disabled = false; });
+      });
+    }
+    if (alt) {
+      alt.addEventListener("click", function (e) {
+        e.preventDefault();
+        say("rawbt");
+        receiptBytes(url).then(rawbt).catch(function () { say("bt-failed"); });
+      });
+    }
+  });
+
 })();

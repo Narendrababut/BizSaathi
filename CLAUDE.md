@@ -7,7 +7,8 @@ only the files the task needs.
 ## Stack
 - Python 3.12, FastAPI, SQLAlchemy 2.0 (SQLite locally/tests, managed Postgres in staging/prod)
 - WhatsApp Cloud API (Meta Graph API) via httpx; fpdf2 for bill PDFs; segno for UPI QR codes
-- AI: Claude (`anthropic` SDK, model from `AI_MODEL`, default claude-opus-5-5, server-side refusal fallbacks on);
+- AI: Claude (`anthropic` SDK, model from `AI_MODEL`, default claude-opus-5-5, server-side refusal fallbacks on;
+  each shop also has its own switch Business.ai_on in Settings, off by default: see `models.shop_ai`);
   voice notes: Sarvam speech-to-text (`saaras:v4`). Both optional: with AI_ENABLED=false typed commands still work
 - Hosting: DigitalOcean App Platform, Bangalore (`.do/README.md`): app `bizsaathi` = staging (deploys main,
   https://whale-app-3nqe2.ondigitalocean.app) and bizsaathi-prod (not created yet; deploys branch `production`, moved by
@@ -478,6 +479,13 @@ only the files the task needs.
   anything that saves/changes/sends is a confirm card (see file map `app/agent/`). Tests: tests/test_assistant.py
   (scripted fake API client through the real tool loop). sw.js v19. NOT TRIED LIVE: Haiku's tool choice on real
   Hinglish/Tamil requests (if it picks wrong, set AI_AGENT_MODEL=claude-sonnet-5-5).
+- 2026-12-16: AI optional per shop (founder: "customer can enable and use it"): Business.ai_on (migration
+  5b1e9c3a7f20, existing shops off; new shops AI_SHOP_DEFAULT, default false; tests set it true in conftest) =
+  Settings "AI features" tick, only shown when AI_ENABLED (hidden field ai_shown so other saves don't flip it), audit
+  ai_on/ai_off. models.shop_ai(b) = server + shop; web AI getters (pages.get_bill_ai, assistant.get_agent_ai,
+  promote.get_ai, places.get_place_ai) go through deps.shop_ai_client(v) -> None when the shop is off; owner.handle
+  passes ai=None for WhatsApp free text / photos when off (voice-note speech-to-text is not affected).
+  Tests: tests/test_shop_ai.py.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

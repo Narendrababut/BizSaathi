@@ -23,6 +23,12 @@
   <select id="sstate" name="state"><option value="">—</option>{% for code, name in states.items() %}<option value="{{ code }}" {{ 'selected' if v.business.state_code == code }}>{{ name }}</option>{% endfor %}</select>
   <label for="sprefix">{{ t('invoice_prefix') }}</label><input id="sprefix" name="invoice_prefix" value="{{ v.business.invoice_prefix or '' }}" maxlength="5" placeholder="INV">
   <label for="sbank">{{ t('bank_details') }}</label><input id="sbank" name="bank_details" value="{{ v.business.bank_details or '' }}" maxlength="200" placeholder="HDFC Bank, A/c 1234567890, IFSC HDFC0001234">
+  {% if ai_server %}
+  <h2>✨ {{ t('ai_settings') }}</h2>
+  <input type="hidden" name="ai_shown" value="1">
+  <label class="check"><input type="checkbox" name="ai_on" value="1" {{ 'checked' if v.business.ai_on }}> {{ t('ai_switch') }}</label>
+  <p class="mut small">{{ t('ai_switch_help') }}</p>
+  {% endif %}
   <h2>🚀 {{ t('growth_settings') }}</h2>
   <label class="check"><input type="checkbox" name="auto_remind" value="1" {{ 'checked' if v.business.auto_remind }}> {{ t('auto_remind') }}</label>
   <p class="mut small">{{ t('auto_remind_help') }}</p>

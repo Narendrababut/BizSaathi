@@ -1,4 +1,5 @@
 # Ask BizSaathi (the assistant)
+- AI is optional for each shop and starts switched off. The owner switches it on (or off again) in *More → Shop settings → AI features → Use AI in my shop*. With it off, everything else works as before with typed and simple voice commands; with it on you also get this assistant, reading of bill photos, drafts from the camera and voice, rack photos, offer text, and BizSaathi understanding free-form WhatsApp messages.
 - When AI is on for your shop, *Home* has a box "Ask or tell BizSaathi", and ✨ at the top opens the assistant on every page. Type, or tap 🎤 and speak, in English, Hindi, Tamil or Telugu.
 - Ask questions: "How much does Ravi owe?", "Who owes me the most?", "Sales today", "Which items are running low?", "Where is the 6 mm drill bit?", "Price of wall putty?", "How much do I owe Godrej?".
 - Tell it what happened: "Bought 3 R32 cylinders from Godrej at 13,845 each", "Bill Ramesh 2 cement bags", "Ravi 2000 udhaar paint", "Mohan paid 500", "Remind Ravi to pay", "Make wall putty 950".

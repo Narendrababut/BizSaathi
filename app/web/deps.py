@@ -36,11 +36,11 @@ def support_contact() -> dict | None:
 templates.env.globals["support_contact"] = support_contact
 
 
-def assistant_on() -> bool:
-    """The assistant box (/app/assistant) needs the AI: hidden everywhere when AI_ENABLED is false."""
-    from app.config import get_settings
+def assistant_on(v=None) -> bool:
+    """The assistant box (/app/assistant) is shown only when the server has AI and this shop switched AI on."""
+    from app.models import shop_ai
 
-    return bool(get_settings().ai_enabled)
+    return shop_ai(v.business if v is not None else None)
 
 
 templates.env.globals["assistant_on"] = assistant_on
@@ -92,6 +92,13 @@ def viewer(request: Request, db: Session = Depends(get_session), now: datetime =
         raise _redirect("/login")
     user = db.get(User, row.user_id) if row.user_id else None
     return Viewer(row, row.role, business, staff, user)
+
+
+def shop_ai_client(v: Viewer):
+    """The AI client for this viewer's shop, or None when the server has no AI or the shop switched it off."""
+    from app.ai.claude import get_ai
+
+    return get_ai() if v.business is not None and v.business.ai_on else None  # get_ai(): None without AI_ENABLED
 
 
 def shop_viewer(v: Viewer = Depends(viewer)) -> Viewer:

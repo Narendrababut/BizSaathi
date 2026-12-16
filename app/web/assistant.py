@@ -15,22 +15,22 @@ from app.agent import assistant
 from app.agent.tools import Proposal
 from app.ai import bill_photo
 from app.ai.claude import AIError
-from app.ai.claude import get_ai as _get_ai
 from app.billing import plans
 from app.db import get_session
 from app.engines import credit
 from app.models import Contact, Item
 from app.money import format_inr, parse_amount
-from app.web.deps import Viewer, audit, back, get_now, render, shop_viewer
+from app.web.deps import Viewer, audit, back, get_now, render, shop_ai_client, shop_viewer, viewer
 from app.web.pages import owner_post, sales_form_from_draft, shop_post
 
 router = APIRouter(prefix="/app", tags=["web-assistant"])
 MAX_HISTORY_CHARS = 6000
 
 
-def get_agent_ai():
-    """None when AI is off (the assistant is then hidden). Overridden in tests."""
-    return _get_ai()
+def get_agent_ai(v: Viewer = Depends(viewer)):
+    """None unless the server has AI and this shop switched it on (the assistant is then hidden). Overridden in
+    tests."""
+    return shop_ai_client(v)
 
 
 def _history(raw: str) -> list[assistant.Turn]:

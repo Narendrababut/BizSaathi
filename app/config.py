@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     # The shop assistant (/app/assistant, app/agent/): picks a tool for what the owner asked. Haiku keeps it cheap;
     # set claude-sonnet-5-5 if it picks the wrong tool too often.
     ai_agent_model: str = "claude-haiku-5-5"
+    # Each shop switches its own AI features on in Settings (Business.ai_on). This is the value new shops start with.
+    ai_shop_default: bool = False
     ai_doc_retry_model: str = "claude-sonnet-5-5"
     usd_inr: float = 86.0  # for cost tracking only
     # Voice notes: Sarvam speech-to-text (Indian languages). Empty = voice notes politely refused.

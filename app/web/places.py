@@ -13,7 +13,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.ai.claude import AIError
-from app.ai.claude import get_ai as _get_ai
 from app.ai.shelf import MAX_IMAGES
 from app.billing import plans
 from app.db import get_session
@@ -21,7 +20,7 @@ from app.engines import matching, places
 from app.engines.places import PlaceError
 from app.models import Item, MediaAsset, ShopPlace
 from app.promote import media
-from app.web.deps import Viewer, audit, back, get_now, render, shop_viewer
+from app.web.deps import Viewer, audit, back, get_now, render, shop_ai_client, shop_viewer, viewer
 from app.web.pages import shop_post
 from app.web.promote import _asset
 
@@ -30,9 +29,10 @@ MAX_BYTES = 12 * 1024 * 1024
 PHOTO_SIDE = 1280  # enough to read labels on a rack; keeps the AI call and the stored photo small
 
 
-def get_place_ai():
-    """Overridden in tests. Anything with see_items(images, names, meter, one_product) -> list of labels."""
-    return _get_ai()
+def get_place_ai(v: Viewer = Depends(viewer)):
+    """None unless the server has AI and this shop switched it on. Overridden in tests. Anything with
+    see_items(images, names, meter, one_product) -> list of labels."""
+    return shop_ai_client(v)
 
 
 def _place(db: Session, v: Viewer, place_id: int) -> ShopPlace:

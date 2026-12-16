@@ -608,6 +608,23 @@ only the files the task needs.
   Save = StockCount (lines was/counted) + StockMove kind `count` (diff, no value: valued at average cost; shortage
   from oldest batches, extra fills negative batches then newest), /app/stock/counts/{id} view + Undo. Migration
   6d1a4c8e2f90. Tests: tests/test_mistakes.py. Checked at 412 px in headless Chrome on Postgres 16.
+- 2026-12-17: Overnight phone-size pass 2 (412 px headless Chrome, 10,000 seeded items, assistant on a scripted
+  stand-in; founder: "check each feature one by one, fix gaps and merge"). Fixed: voice "Mohan ko 5 mcb" for a new
+  customer made a line "5 x Mohan ko" (web/voice._new_name: ko/ke liye/for/to), "Ramesh ko" with one Ramesh Kumar,
+  "Suresh ko 2 shampoo" was Rs 2 udhaar (_small_goods: under Rs 100 + goods words), "Mohan 9876543210" was a qty
+  (_added_contact -> Add customer), voice pages gst/stock value/wanted/card (#44); stock page sent all 10k rows
+  (1.3 MB: now q search + All/In stock/Low/Below zero, 300 rows), Home/wanted worked out all items' stock twice
+  (stock.low_rows, summary(item_ids=)), items page stock for shown rows only, bill for a customer without a number
+  said "hasn't agreed" (pages._bill_not_sent; nothing for walk-ins) (#45); assistant find_items + Where is used
+  substring match (places.find now item_search first: "stabilizer" ~ "Stblzr") and read all items' stock (#46);
+  import preview now lists customers already owing (opening due is ADDED) and items whose on-hand changes
+  (importer.already), MRP column kept (Product.mrp), "Supplier credit note saved" title (#47); overpaid customer
+  shows "Paid in advance" not "-Rs 750", shop city on A4/A5 tax invoice + credit note when no address (#48).
+  Checked OK: purchases + price confirm, returns (over-return, refund on a credit bill refused), supplier debit
+  note, GST page/3B/GSTR-1 figures, every Excel export, 58/80/A5/A4 PDFs + receipt.bin/png, card public form, staff
+  403s, Cancel/Back warnings. Known, not changed: a purchase rate typed incl. GST in "before GST" mode shows
+  "5 x Rs 2,000.01" and a preview total Rs 10,499.98 (saved total rounds to Rs 10,500); public card price form
+  suggests only the first 200 item names A-Z; import warnings ("GSTIN skipped ...") are English only.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

@@ -126,3 +126,46 @@ def test_items_without_second_unit_unchanged(db, web):
     db.add(it)
     db.flush()
     assert units.of(it) is None and units.usual(db, b, [it]) == {}
+
+
+def test_containers_are_sold_whole():
+    # founder: "Empty Cylinder 61kg MS R22" is one cylinder; only the gas inside a cylinder is sold per kg
+    assert units.guess("Empty Cylinder 61kg MS R22") is None
+    assert units.guess("Khali drum 200 ltr") is None
+    assert units.guess("R22 cylinder 13.6kg", "ECH", "7311 00 20") is None  # HSN 7311 = steel gas containers
+    assert units.guess(GAS, "ECH", "29034200") == ("kg", Decimal(40))  # refrigerant, HSN 2903: per kg
+    assert units.of(Item(name="Empty Cylinder 61kg MS R22", unit="ECH", hsn="73110020")) is None
+
+
+def test_existing_gas_item_in_the_stock_list_shows_per_kg(db):
+    # the founder's screenshot: the item was already in the item list (unit ECH, HSN 29034200)
+    gas = Item(business_id=1, name=GAS, unit="ECH", hsn="29034200", gst_bp=1800)
+    cyl = Item(business_id=1, name="Empty Cylinder 61kg MS R22", unit="ECH", hsn="73110020", gst_bp=1800)
+    rows = lines.rows_view([{"name": GAS, "qty": "3", "rate": "41536", "gst": "18", "sell": "1250", "hsn": "29034200"},
+                            {"name": cyl.name, "qty": "4", "rate": "8260", "gst": "18", "sell": "9912"}],
+                           [gas, cyl], taxed=True, incl=True, t=lambda k, **kw: k + str(sorted(kw.items())),
+                           itc=True, sell_tax=True)
+    assert rows[0]["alt_unit"] == "kg" and rows[0]["sella"] == "1250" and not rows[0].get("loss")
+    assert "ln_profit_alt" in rows[0]["margin_alt"]
+    assert rows[1]["alt_unit"] == "" and "ln_profit" in rows[1]["margin"]  # per cylinder, as before
+
+
+def test_owner_says_not_sold_per_kg(web, fake_wa, db):
+    b = _web_shop(db)
+    login(web, fake_wa, OWNER)
+    r = _buy_gas(web, sell="45000", noalt="1")
+    assert "Saved in the books" in r.text
+    gas = _item(db, b, GAS)
+    assert gas.alt_unit == units.NONE and units.of(gas) is None  # never guessed again
+    rows = lines.rows_view([{"name": GAS, "qty": "3", "rate": "41536", "gst": "18", "sell": "1250", "noalt": "1"}],
+                           [], taxed=True, incl=True, t=lambda k, **kw: k, itc=True, sell_tax=True)
+    assert rows[0]["sell"] == "1250" and not rows[0].get("sella")  # left where the owner typed it
+
+
+def test_migrations_use_portable_boolean_defaults():
+    # sa.text('0') on a Boolean column is refused by Postgres (staging): use sa.false() / sa.true()
+    import pathlib
+    import re
+    for f in pathlib.Path(__file__).parents[1].joinpath("migrations", "versions").glob("*.py"):
+        bad = re.findall(r"Boolean\(\)[^\n]*server_default=sa\.text\('[01]'\)", f.read_text())
+        assert not bad, f.name

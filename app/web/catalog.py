@@ -218,7 +218,7 @@ def item_save(request: Request, item_id: str = Form(""), name: str = Form(""), h
     per = units.dec(alt_per) if alt_per.strip() else None
     if alt_unit and alt_unit != units.NONE and (per is None or per <= 0):
         raise back(f"/app/items/{item.id}#item-form" if item.id else "/app/items", v.t("unit_bad_per"))
-    item.alt_unit = alt_unit or (units.NONE if item.alt_unit or units.guess(name, item.unit) else None)
+    item.alt_unit = alt_unit or (units.NONE if item.alt_unit or units.guess(name, item.unit, item.hsn) else None)
     item.alt_per = gst.qty_text(per) if alt_unit and alt_unit != units.NONE and per else None
     item.alt_price_paise = parse_amount(alt_price) if alt_unit and alt_price.strip() else None
     item.opening_stock = _qty(opening) or item.opening_stock

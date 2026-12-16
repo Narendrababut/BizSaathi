@@ -427,7 +427,13 @@
     }
     var UNITW = { kg: "kg", kgs: "kg", kilo: "kg", kilos: "kg", ltr: "ltr", ltrs: "ltr", lit: "ltr", litre: "ltr", litres: "ltr",
       liter: "ltr", l: "ltr", m: "m", mtr: "m", mtrs: "m", meter: "m", metre: "m", meters: "m", metres: "m", ft: "ft", feet: "ft" };
-    function guessUnit(name, unit) {  // engines/units.guess: "R32 40Kg" -> kg, 40
+    var CONTW = ["empty", "khali", "tare", "capacity", "cap"], CONTHSN = ["7310", "7311", "7612", "7613", "3923"];
+    function isContainer(name, hsn) {  // engines/units.is_container: "Empty Cylinder 61kg" is sold whole
+      var words = (name || "").toLowerCase().match(/[a-z]+/g) || [], h = (hsn || "").replace(/\s/g, "");
+      return words.some(function (w) { return CONTW.indexOf(w) >= 0; }) || CONTHSN.some(function (p) { return h.indexOf(p) === 0; });
+    }
+    function guessUnit(name, unit, hsn) {  // engines/units.guess: "R32 40Kg" -> kg, 40
+      if (isContainer(name, hsn)) { return null; }
       var rx = /(\d+(?:\.\d+)?)\s*(kilos|kilo|kgs|kg|litres|liters|litre|liter|ltrs|ltr|lit|metres|meters|metre|meter|mtrs|mtr|feet|ft|l|m)(?![a-z])/gi, m, last = null;
       while ((m = rx.exec(name || "")) !== null) {
         var before = m.index ? name.charAt(m.index - 1) : "";
@@ -441,8 +447,9 @@
     function altOf(ln) {  // the purchase line's second selling unit: the item's, else the size in its name
       var name = ln.querySelector(".ln-name").value.trim(), it = items[name.toLowerCase()];
       if (it) { return it.alt ? { unit: it.alt, per: parseFloat(it.per) || 0 } : null; }
-      return guessUnit(name, val(ln, "unit"));
+      return guessUnit(name, val(ln, "unit"), val(ln, "hsn"));
     }
+    function noAlt(ln) { var c = ln.querySelector("[data-f=noalt]"); return !!(c && c.checked); }
     function looksPerAlt(sell, cost, per) {  // engines/units.looks_per_alt
       if (!sell || !cost || !(per > 1)) { return false; }
       var ac = cost / per;
@@ -453,8 +460,12 @@
       if (!box) { return; }
       box.hidden = !a;
       if (!a) { return; }
-      var lab = box.querySelector("[data-altlabel]");
+      var lab = box.querySelector("[data-altlabel]"), nl = box.querySelector("[data-noaltlabel]"), fl = box.querySelector("[data-altfields]");
       if (lab) { lab.textContent = (lab.getAttribute("data-tpl") || "").replace("{unit}", a.unit); }
+      if (nl) { nl.textContent = (nl.getAttribute("data-tpl") || "").replace("{unit}", a.unit); }
+      if (fl) { fl.hidden = noAlt(ln); }
+      if (lab) { lab.hidden = noAlt(ln); }
+      if (noAlt(ln)) { return; }
       var out = box.querySelector("[data-lmargin-alt]"), sell = sellAlt || toPaise(val(ln, "sella"));
       if (!out) { return; }
       if (!sell || !cost || !(a.per > 0)) { out.textContent = ""; return; }
@@ -469,7 +480,7 @@
       if (!out) { return; }
       var sell = toPaise(val(ln, "sell")), a = altOf(ln), costIn = toPaise(val(ln, "cost"));
       altMargin(ln, cost, g);
-      if (sell && a && looksPerAlt(sell, costIn || cost, a.per) && !val(ln, "sella")) {  // a price per kg typed here
+      if (sell && a && !noAlt(ln) && looksPerAlt(sell, costIn || cost, a.per) && !val(ln, "sella")) {  // a price per kg typed here
         out.textContent = box.getAttribute("data-tperalt").replace(/\{unit\}/g, a.unit);
         out.classList.remove("loss"); altMargin(ln, cost, g, sell); return;
       }
@@ -647,14 +658,14 @@
       var ln = e.target.closest("[data-ln]");
       if (!ln) { return; }
       var f = e.target.getAttribute("data-f");
-      if (f === "sella") {
+      if (f === "sella" || f === "noalt") {
         var g1 = taxed ? parseFloat(val(ln, "gst") || "0") || 0 : 0;
         showMargin(ln, parseInt(ln.dataset.basis || "0", 10), g1); return;
       }
       if (f === "sell") {
         e.target.dataset.touched = "1"; e.target.classList.remove("sugg");
         var g0 = taxed ? parseFloat(val(ln, "gst") || "0") || 0 : 0;
-        showMargin(ln, toPaise(val(ln, "cost")) || 0, g0); return;
+        showMargin(ln, parseInt(ln.dataset.basis || "0", 10) || toPaise(val(ln, "cost")) || 0, g0); return;  // the final rate, not the rate incl. GST
       }
       if (f === "batch" || f === "sunit") {  // a price batch or the unit picked: its sale price goes into the rate
         var r = field(ln, "rate"), it0 = items[ln.querySelector(".ln-name").value.trim().toLowerCase()];
@@ -685,9 +696,12 @@
       var rm = e.target.closest("[data-rmline]");
       if (!rm) { return; }
       var ln = rm.closest("[data-ln]"), name = ln.querySelector(".ln-name");
-      var typed = Array.prototype.some.call(ln.querySelectorAll("input:not([type=hidden])"), function (x) { return x.value.trim(); });
+      var typed = Array.prototype.some.call(ln.querySelectorAll("input:not([type=hidden]):not([type=checkbox])"), function (x) { return x.value.trim(); });
       if (typed && !window.confirm(box.getAttribute("data-trm") || "Remove this line?")) { return; }
-      ln.querySelectorAll("input").forEach(function (x) { x.value = ""; delete x.dataset.touched; x.classList.remove("sugg"); });
+      ln.querySelectorAll("input").forEach(function (x) {
+        if (x.type === "checkbox") { x.checked = false; return; }
+        x.value = ""; delete x.dataset.touched; x.classList.remove("sugg");
+      });
       ln.querySelectorAll("select").forEach(function (x) { x.selectedIndex = 0; });
       ln.querySelectorAll(".ln-tags, .ln-match").forEach(function (x) { x.remove(); });
       ln.querySelectorAll("[data-lotbox], [data-unitbox], [data-altbox]").forEach(function (x) { x.hidden = true; });

@@ -457,6 +457,11 @@ only the files the task needs.
   (purchases._alt_prices_typed, lines.rows_view, app.js looksPerAlt). Sales line: "Sell per" select sunit<i>
   base|alt (default = usual), rate from the batch/item price per unit, bill line unit=alt + per -> stock._move divides
   the qty (LineIn.per). Items/stock pages show "= 100 kg". sw.js v16.
+- 2026-12-16: Staging never got PRs 24+: migration 3cfaa380e666 had server_default=sa.text('0') on a Boolean, which
+  Postgres refuses (fixed to sa.false(); checked on a local Postgres 16; test_migrations_use_portable_boolean_defaults
+  guards it). Containers are sold whole (founder: "Empty Cylinder 61kg MS R22" is per piece, only the gas is per kg):
+  units.is_container (words empty/khali/tare/capacity, HSN 7310/7311/7612/7613/3923) stops the guess; purchase line
+  tick "Not sold per kg" (noalt<i>) sets Item.alt_unit "-". sw.js v18.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

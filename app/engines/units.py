@@ -45,9 +45,24 @@ def dec(raw) -> Decimal | None:
     return d if d.is_finite() else None
 
 
-def guess(name: str, unit: str | None = None) -> tuple[str, Decimal] | None:
-    """The size in an item's name as a second selling unit: "Refrigrnt R32 40Kg" -> ("kg", 40). Only sizes above 1
-    and not already the item's own unit."""
+# a size in the name of these is the container's size or weight, not what is inside it to sell by the kg/litre:
+# "Empty Cylinder 61kg MS R22" is sold as one cylinder
+CONTAINER_WORDS = {"empty", "khali", "tare", "capacity", "cap"}
+# HSN headings of containers / hardware sold whole: steel cylinders, drums, cans (7310, 7311), aluminium ones
+# (7612, 7613), plastic ones (3923)
+CONTAINER_HSN = ("7310", "7311", "7612", "7613", "3923")
+
+
+def is_container(name: str, hsn: str | None = None) -> bool:
+    words = set(re.findall(r"[a-z]+", (name or "").lower()))
+    return bool(words & CONTAINER_WORDS) or str(hsn or "").strip().replace(" ", "").startswith(CONTAINER_HSN)
+
+
+def guess(name: str, unit: str | None = None, hsn: str | None = None) -> tuple[str, Decimal] | None:
+    """The size in an item's name as a second selling unit: "Refrigrnt R32 40Kg" -> ("kg", 40). Only sizes above 1,
+    not already the item's own unit, and not for containers ("Empty Cylinder 61kg", HSN 7311: sold whole)."""
+    if is_container(name, hsn):
+        return None
     found = None
     for m in _SIZE.finditer(name or ""):
         found = m  # the last size written wins ("2 x 5 kg" -> 5 kg)
@@ -69,7 +84,7 @@ def of(item: Item | None) -> Conv | None:
     if item is None or item.alt_unit == NONE:
         return None
     if not item.alt_unit:
-        g = guess(item.name, item.unit)
+        g = guess(item.name, item.unit, item.hsn)
         return Conv(g[0], g[1], item.unit or "pcs") if g else None
     per = dec(item.alt_per)
     if per is None or per <= 0:

@@ -22,3 +22,14 @@ def test_migrations_match_models(tmp_path):
     engine.dispose()
     assert diff == []
     command.downgrade(cfg, "base")  # and back down cleanly
+
+
+def test_boolean_defaults_work_on_postgres():
+    """Staging/production run Postgres, where a Boolean column can't default to the integer 0 or 1 (that failed the
+    deploy of 3cfaa380e666): Boolean server defaults use sa.false() / sa.true()."""
+    import re
+    from pathlib import Path
+
+    bad = [f.name for f in (Path(__file__).resolve().parents[1] / "migrations" / "versions").glob("*.py")
+           if re.search(r"Boolean\(\)[^\n]*server_default=sa\.text\(['\"][01]['\"]\)", f.read_text(encoding="utf-8"))]
+    assert bad == []

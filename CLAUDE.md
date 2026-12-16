@@ -528,6 +528,21 @@ only the files the task needs.
   name) -> the one item. AI voice drafts get the relevant item names first (item_search.relevant), not the first 300.
   Checked at 412 px in headless Chrome on 10k items (typing, tap, arrow keys, Hindi typed, chips). sw.js v23.
   Tests: tests/test_item_search.py. Not done: public card form (/card/{code}) still lists every item name.
+- 2026-12-16: Business-flow pass with synthetic data (founder: "check import, new data, sales and purchases moving
+  stock, GST reports per month, export of every report"; tests/test_business_flow.py: a GST shop over Sep-Oct and a
+  non-GST shop over Oct-Nov, every figure matched against the invoices). Sales/purchases/returns/cancels moved stock
+  correctly (gas per kg, cylinders per piece). Fixed: suppliers could not be imported (now Tally Sundry Creditors,
+  "Supplier Name" sheets or a Party Type column; opening dues once, Cr/plain = owed); opening stock "100 Mtr" was
+  read as 0 (importer._qty); imported opening stock never reached the books, so the first P&L counted the whole
+  stock as profit (importer.post_opening_stock posts the difference, Dr Stock-in-Hand / Cr Opening Balance Adj.);
+  GSTR-1 HSN summary added kg and cylinders of one HSN together (key HSN + unit + rate); B2B 0 % lines were a 0 %
+  B2B row and missing from Table 8; GSTR-3B now shows cash payable after set-off (gst_reports.setoff, section 49
+  order) and credit carried forward; GST page + Excel have month totals (bills, credit notes, net sales, purchases)
+  for every scheme; a bill that takes stock below zero says so. Excel downloads (engines/sheets.py, owner only,
+  audited): /app/stock.xlsx, /app/customers.xlsx, /app/suppliers.xlsx (ageing), /app/books/{pnl,balance-sheet,trial,
+  daybook,cashbook}.xlsx (day book file = every voucher of the period, the page shows 100). Help article 14 updated.
+  Not changed (noted): a bill cancelled after its month's GSTR-1 was filed changes that month (a credit note is the
+  filed-return way); imported sale prices are taken as before GST.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

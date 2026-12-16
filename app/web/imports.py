@@ -20,6 +20,7 @@ MAX_BYTES = 12 * 1024 * 1024
 TEMPLATES = {
     "customers": ["Party Name", "Mobile", "Company", "GSTIN", "Address", "State", "Email", "Opening Balance"],
     "items": ["Item Name", "HSN", "Unit", "GST Rate", "Sale Price", "Purchase Price", "Opening Stock"],
+    "suppliers": ["Supplier Name", "Mobile", "GSTIN", "Address", "State", "Opening Balance"],
 }
 
 
@@ -48,15 +49,16 @@ async def import_upload(request: Request, file: UploadFile | None = File(None), 
         parsed = importer.parse(data, file.filename)
     except Exception:  # noqa: BLE001 - any broken file: same friendly answer
         raise back("/app/import", v.t("import_bad_file")) from None
-    if not parsed.customers and not parsed.items:
+    if not parsed.customers and not parsed.items and not parsed.suppliers:
         raise back("/app/import", v.t("import_nothing"))
     batch = ImportBatch(business_id=v.business.id, source=parsed.source, filename=(file.filename or "")[:120],
                         data=parsed.to_json(), created_at=now)
     db.add(batch)
     db.commit()
     dues = sum(p.balance for p in parsed.customers if p.balance > 0)
+    owed = sum(p.balance for p in parsed.suppliers if p.balance > 0)
     return render(request, "import.html", v, tab="more", step="preview", batch=batch, data=parsed,
-                  dues=format_inr(dues))
+                  dues=format_inr(dues), owed=format_inr(owed))
 
 
 @router.post("/import/{batch_id}/apply")
@@ -72,6 +74,17 @@ def import_apply(batch_id: int, v: Viewer = Depends(owner_post), db: Session = D
     audit(db, v, "import", f"{batch.source}: {res.customers_new}+{res.customers_updated} customers, "
                            f"{res.items_new}+{res.items_updated} items", now)
     db.commit()
-    raise back("/app/items" if res.items_new + res.items_updated and not res.customers_new else "/app/customers",
-               v.t("import_result", new=res.customers_new, upd=res.customers_updated, items=res.items_new +
-                   res.items_updated, dues=format_inr(max(res.dues_paise, 0))))
+    msg = v.t("import_result", new=res.customers_new, upd=res.customers_updated, items=res.items_new +
+              res.items_updated, dues=format_inr(max(res.dues_paise, 0)))
+    if res.suppliers_new + res.suppliers_updated:
+        msg += " " + v.t("import_result_suppliers", new=res.suppliers_new, upd=res.suppliers_updated,
+                         owed=format_inr(max(res.owed_paise, 0)))
+    if res.stock_paise:
+        msg += " " + v.t("import_result_stock", value=format_inr(res.stock_paise))
+    if res.customers_new + res.customers_updated:
+        to = "/app/customers"
+    elif res.suppliers_new + res.suppliers_updated:
+        to = "/app/suppliers"
+    else:
+        to = "/app/items"
+    raise back(to, msg)

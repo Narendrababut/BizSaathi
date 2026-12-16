@@ -9,6 +9,14 @@
     <button class="small">{{ t('gst_show') }}</button>
   </form>
   <p class="small">{{ t('gst_sales_count', n=rep.sales_register|length) }}</p>
+  {% set tot = rep.totals %}
+  <div class="scroll"><table>
+    <tr><th></th><th>#</th><th>{{ t('pur_taxable') }}</th><th>GST</th><th>{{ t('gst_total') }}</th></tr>
+    {% for key, label in (('bills', 'gst_bills'), ('credit_notes', 'gst_cns'), ('net_sales', 'gst_net_sales'), ('purchases', 'gst_purchases')) %}{% set d = tot[key] %}
+    <tr>{% if key == 'net_sales' %}<th>{{ t(label) }}</th>{% else %}<td>{{ t(label) }}</td>{% endif %}<td>{{ d.count }}</td><td>{{ inr(d.taxable_paise) }}</td><td>{{ inr(d.igst_paise + d.cgst_paise + d.sgst_paise) }}</td><td>{{ inr(d.total_paise) }}</td></tr>
+    {% endfor %}
+  </table></div>
+  {% if tot.cancelled %}<p class="small mut">{{ t('gst_cancelled', n=tot.cancelled) }}</p>{% endif %}
   <p><a class="btn block" href="/app/gst/{{ month }}.xlsx">⬇ {{ t('gst_download_xlsx') }}</a></p>
   <p class="small"><a href="/app/gst/{{ month }}.json">JSON</a></p>
 </div>
@@ -18,7 +26,9 @@
     <tr><th></th><th>{{ t('pur_taxable') }}</th><th>IGST</th><th>CGST</th><th>SGST</th></tr>
     <tr><td>{{ t('gst_outward') }}</td><td>{{ inr(g.outward.taxable_paise) }}</td><td>{{ inr(g.outward.igst_paise) }}</td><td>{{ inr(g.outward.cgst_paise) }}</td><td>{{ inr(g.outward.sgst_paise) }}</td></tr>
     <tr><td>{{ t('gst_itc') }}</td><td>{{ inr(g.itc.taxable_paise) }}</td><td>{{ inr(g.itc.igst_paise) }}</td><td>{{ inr(g.itc.cgst_paise) }}</td><td>{{ inr(g.itc.sgst_paise) }}</td></tr>
-    <tr><th>{{ t('gst_net') }}</th><th></th><th>{{ inr(g.net.igst_paise) }}</th><th>{{ inr(g.net.cgst_paise) }}</th><th>{{ inr(g.net.sgst_paise) }}</th></tr>
+    <tr><td>{{ t('gst_net') }}</td><td></td><td>{{ inr(g.net.igst_paise) }}</td><td>{{ inr(g.net.cgst_paise) }}</td><td>{{ inr(g.net.sgst_paise) }}</td></tr>
+    <tr><th>{{ t('gst_cash') }}</th><th></th><th>{{ inr(g.cash.igst_paise) }}</th><th>{{ inr(g.cash.cgst_paise) }}</th><th>{{ inr(g.cash.sgst_paise) }}</th></tr>
+    <tr><td>{{ t('gst_credit_left') }}</td><td></td><td>{{ inr(g.credit_left.igst_paise) }}</td><td>{{ inr(g.credit_left.cgst_paise) }}</td><td>{{ inr(g.credit_left.sgst_paise) }}</td></tr>
   </table></div>
 </div>
 <div class="card"><h2>GSTR-1</h2>

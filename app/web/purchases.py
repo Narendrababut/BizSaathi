@@ -451,6 +451,30 @@ def supplier_list(request: Request, v: Viewer = Depends(owner_viewer), db: Sessi
                   aged=aged, buckets=reports.AGE_BUCKETS)
 
 
+@router.get("/suppliers.xlsx")
+def suppliers_xlsx(v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session),
+                   now: datetime = Depends(get_now)):
+    """What the shop owes each supplier, with how old it is (FIFO, the same as the page)."""
+    from fastapi.responses import Response
+
+    from app.engines import sheets
+
+    day = to_ist(now).date()
+    aged = {p.supplier.id: p for p in reports.payables(db, v.business, day)}
+    sh = sheets.Sheet("Supplier dues", v.business.legal_name or v.business.name or "", sheets.period(None, day))
+    sh.heading("Supplier", "GSTIN", "Phone", "You owe (Rs)", *[f"{k} days (Rs)" for k in reports.AGE_BUCKETS])
+    rows = purchases.suppliers(db, v.business)
+    for s, owed in rows:
+        p = aged.get(s.id)
+        sh.row(s.name, s.gstin or "", s.phone or "", sheets.rs(owed),
+               *[sheets.rs(p.buckets.get(k, 0)) if p else None for k in reports.AGE_BUCKETS])
+    sh.heading("Total", "", "", sheets.rs(sum(o for _, o in rows if o > 0)))
+    audit(db, v, "report_download", "suppliers", now)
+    db.commit()
+    return Response(sh.bytes(), media_type=sheets.XLSX,
+                    headers={"Content-Disposition": f'attachment; filename="{sheets.filename("suppliers", day)}"'})
+
+
 @router.get("/suppliers/{supplier_id}")
 def supplier_view(supplier_id: int, request: Request, v: Viewer = Depends(owner_viewer),
                   db: Session = Depends(get_session)):

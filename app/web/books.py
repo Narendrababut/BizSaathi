@@ -8,12 +8,13 @@ from collections import defaultdict
 from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, Form, Request
+from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.dates import to_ist
 from app.db import get_session
-from app.engines import books, reports, stock
+from app.engines import books, reports, sheets, stock
 from app.engines.books import BooksError
 from app.models import Account, Voucher
 from app.money import parse_amount
@@ -138,13 +139,138 @@ def _fy_start(d: date) -> date:
     return date(d.year if d.month >= 4 else d.year - 1, 4, 1)
 
 
+def _pnl_dates(v: Viewer, start: str, end: str, now: datetime) -> tuple[date, date]:
+    end_d = _day(end, _today(now))
+    return min(_day(start, max(_fy_start(end_d), v.business.books_from)), end_d), end_d
+
+
+def _cash_dates(start: str, end: str, now: datetime) -> tuple[date, date]:
+    end_d = _day(end, _today(now))
+    return min(_day(start, end_d.replace(day=1)), end_d), end_d
+
+
+def _xlsx(sheet: sheets.Sheet, kind: str, end: date, v: Viewer, db: Session, now: datetime) -> Response:
+    audit(db, v, "report_download", kind, now)
+    db.commit()
+    return Response(sheet.bytes(), media_type=sheets.XLSX,
+                    headers={"Content-Disposition": f'attachment; filename="{sheets.filename(kind, end)}"'})
+
+
+def _name(v: Viewer) -> str:
+    return v.business.legal_name or v.business.name or ""
+
+
+@router.get("/pnl.xlsx")
+def pnl_xlsx(start: str = "", end: str = "", v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session),
+             now: datetime = Depends(get_now)):
+    _need_on(v)
+    start_d, end_d = _pnl_dates(v, start, end, now)
+    p = reports.pnl(db, v.business, start_d, end_d)
+    sh = sheets.Sheet("Profit and loss", _name(v), sheets.period(start_d, end_d))
+    sh.heading("", "Rs")
+
+    def section(title: str, lines: list, sign: str = "") -> None:
+        if lines:
+            sh.heading(sign + title)
+            for x in lines:
+                sh.row(x.name, sheets.rs(x.amount))
+    section("Sales", p.sales)
+    section("Direct income", p.direct_income)
+    sh.row("Closing stock", sheets.rs(p.closing_stock))
+    sh.row("Less: opening stock", sheets.rs(p.opening_stock))
+    section("Purchases", p.purchases, "Less: ")
+    section("Direct expenses", p.direct_expenses, "Less: ")
+    sh.heading("Gross profit", sheets.rs(p.gross_profit))
+    section("Indirect income", p.indirect_income)
+    section("Indirect expenses", p.indirect_expenses, "Less: ")
+    sh.heading("Net profit", sheets.rs(p.net_profit))
+    return _xlsx(sh, "profit-loss", end_d, v, db, now)
+
+
+@router.get("/balance-sheet.xlsx")
+def balance_sheet_xlsx(upto: str = "", v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session),
+                       now: datetime = Depends(get_now)):
+    _need_on(v)
+    day = _day(upto, _today(now))
+    bs = reports.balance_sheet(db, v.business, day)
+    sh = sheets.Sheet("Balance sheet", _name(v), sheets.period(None, day))
+    sh.heading("Capital", "Rs")
+    for x in bs.capital:
+        sh.row(x.name, sheets.rs(x.amount))
+    sh.row("Profit since the books started", sheets.rs(bs.profit))
+    sh.heading("Liabilities")
+    for x in bs.liabilities:
+        sh.row(x.name, sheets.rs(x.amount))
+    sh.heading("Total", sheets.rs(bs.total_liabilities))
+    sh.blank()
+    sh.heading("Assets", "Rs")
+    for x in bs.assets:
+        sh.row(x.name, sheets.rs(x.amount))
+    sh.row("Closing stock", sheets.rs(bs.closing_stock))
+    sh.heading("Total", sheets.rs(bs.total_assets))
+    return _xlsx(sh, "balance-sheet", day, v, db, now)
+
+
+@router.get("/trial.xlsx")
+def trial_xlsx(v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session),
+               now: datetime = Depends(get_now)):
+    _need_on(v)
+    tb = books.trial_balance(db, v.business)
+    day = _today(now)
+    sh = sheets.Sheet("Trial balance", _name(v), sheets.period(None, day))
+    sh.heading("Ledger", "Group", "Debit (Rs)", "Credit (Rs)")
+    for r in tb.rows:
+        sh.row(r.account.name, books.GROUPS.get(r.account.group, (r.account.group,))[0],
+               sheets.rs(r.debit) if r.debit else None, sheets.rs(r.credit) if r.credit else None)
+    sh.heading("Total", "", sheets.rs(tb.debit), sheets.rs(tb.credit))
+    return _xlsx(sh, "trial-balance", day, v, db, now)
+
+
+@router.get("/daybook.xlsx")
+def daybook_xlsx(start: str = "", end: str = "", v: Viewer = Depends(owner_viewer),
+                 db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    """Every voucher between the dates (the page shows the latest 100), one row per ledger line."""
+    _need_on(v)
+    start_d, end_d = _pnl_dates(v, start, end, now)
+    names = {a.id: a.name for a in db.scalars(select(Account).where(Account.business_id == v.business.id))}
+    vs = list(db.scalars(select(Voucher).where(Voucher.business_id == v.business.id, Voucher.on >= start_d,
+                                               Voucher.on <= end_d).order_by(Voucher.on, Voucher.id)))
+    cancelled = set(db.scalars(select(Voucher.reverses_id).where(Voucher.business_id == v.business.id,
+                                                                 Voucher.reverses_id.is_not(None))))
+    sh = sheets.Sheet("Day book", _name(v), sheets.period(start_d, end_d))
+    sh.heading("Date", "Number", "Type", "Narration", "Ledger", "Debit (Rs)", "Credit (Rs)", "Status")
+    for x in vs:
+        status = "cancelled" if x.id in cancelled else ("cancels another" if x.reverses_id else "")
+        for ln in books.lines_of(db, x):
+            sh.row(x.on.strftime("%d-%m-%Y"), x.number, books.VTYPES.get(x.vtype, ("", x.vtype))[1],
+                   x.narration or "", names.get(ln.account_id, ""),
+                   sheets.rs(ln.amount_paise) if ln.amount_paise > 0 else None,
+                   sheets.rs(-ln.amount_paise) if ln.amount_paise < 0 else None, status)
+    return _xlsx(sh, "day-book", end_d, v, db, now)
+
+
+@router.get("/cashbook.xlsx")
+def cashbook_xlsx(acc: str = "cash", start: str = "", end: str = "", v: Viewer = Depends(owner_viewer),
+                  db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    _need_on(v)
+    acc = "bank" if acc == "bank" else "cash"
+    start_d, end_d = _cash_dates(start, end, now)
+    opening, rows = reports.money_book(db, v.business, acc, start_d, end_d)
+    sh = sheets.Sheet("Cash book" if acc == "cash" else "Bank book", _name(v), sheets.period(start_d, end_d))
+    sh.heading("Date", "Number", "Narration", "Money in (Rs)", "Money out (Rs)", "Balance (Rs)")
+    sh.row("", "", "Opening balance", None, None, sheets.rs(opening))
+    for r in rows:
+        sh.row(r.on.strftime("%d-%m-%Y"), r.number, r.narration, sheets.rs(r.amount) if r.amount > 0 else None,
+               sheets.rs(-r.amount) if r.amount < 0 else None, sheets.rs(r.running))
+    sh.heading("", "", "Closing balance", None, None, sheets.rs(rows[-1].running if rows else opening))
+    return _xlsx(sh, f"{acc}-book", end_d, v, db, now)
+
+
 @router.get("/pnl")
 def pnl(request: Request, start: str = "", end: str = "", v: Viewer = Depends(owner_viewer),
         db: Session = Depends(get_session), now: datetime = Depends(get_now)):
     _need_on(v)
-    today = _today(now)
-    end_d = _day(end, today)
-    start_d = min(_day(start, max(_fy_start(end_d), v.business.books_from)), end_d)
+    start_d, end_d = _pnl_dates(v, start, end, now)
     unposted = 0
     if not books.has_opening(db, v.business, books.system(db, v.business, "stock")):
         unposted = stock.opening_value(db, v.business)
@@ -165,9 +291,7 @@ def cashbook(request: Request, acc: str = "cash", start: str = "", end: str = ""
              db: Session = Depends(get_session), now: datetime = Depends(get_now)):
     _need_on(v)
     acc = "bank" if acc == "bank" else "cash"
-    today = _today(now)
-    end_d = _day(end, today)
-    start_d = min(_day(start, end_d.replace(day=1)), end_d)
+    start_d, end_d = _cash_dates(start, end, now)
     opening, rows = reports.money_book(db, v.business, acc, start_d, end_d)
     return render(request, "books_cashbook.html", v, tab="more", acc=acc, start=start_d, end=end_d,
                   opening=opening, rows=rows, closing=rows[-1].running if rows else opening)

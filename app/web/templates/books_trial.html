@@ -4,6 +4,7 @@
 <div class="card">
   <p class="small"><a href="/app/books">← {{ t('books_title') }}</a></p>
   <h2>{{ t('trial_balance') }}</h2>
+  <p class="small"><a href="/app/books/trial.xlsx">⬇ {{ t('download_xlsx') }}</a></p>
   <table>
     <tr><th>{{ t('ledger') }}</th><th>{{ t('debit') }}</th><th>{{ t('credit_side') }}</th></tr>
     {% for r in tb.rows %}<tr><td><a href="/app/books/accounts/{{ r.account.id }}">{{ r.account.name }}</a><br><span class="mut small">{{ labels[r.account.group] }}</span></td>

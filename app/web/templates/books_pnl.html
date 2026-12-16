@@ -11,6 +11,7 @@
     <label>{{ t('to_date') }} <input type="date" name="end" value="{{ p.end.isoformat() }}"></label>
     <button class="alt">{{ t('show') }}</button>
   </form>
+  <p class="small"><a href="/app/books/pnl.xlsx?start={{ p.start.isoformat() }}&amp;end={{ p.end.isoformat() }}">⬇ {{ t('download_xlsx') }}</a></p>
   {% if unposted %}<p class="small bad">{{ t('stock_not_opened', amount=inr(unposted)) }} <a href="/app/books/opening">{{ t('opening_title') }}</a></p>{% endif %}
   <table>
     {{ section(t('pnl_sales'), p.sales) }}

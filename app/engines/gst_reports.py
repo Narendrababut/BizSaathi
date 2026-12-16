@@ -110,7 +110,8 @@ def gstr1(p: Period) -> dict:
     def hsn(section: str, lines: list[dict], sign: int) -> None:
         table = out["hsn_b2b" if section == "b2b" else "hsn_b2c"]
         for ln in lines:
-            key = f"{ln.get('hsn') or '-'}|{ln.get('gst_bp', 0)}"
+            # one row per HSN + unit (UQC) + rate: gas sold per kg and per cylinder are two rows, never added up
+            key = f"{ln.get('hsn') or '-'}|{(ln.get('unit') or '').lower()}|{ln.get('gst_bp', 0)}"
             row = table.setdefault(key, {"hsn": ln.get("hsn") or "", "unit": ln.get("unit") or "",
                                          "gst_bp": ln.get("gst_bp", 0), "qty": 0.0} | _zero())
             row["qty"] = round(row["qty"] + sign * float(ln.get("qty") or 0), 3)
@@ -128,7 +129,7 @@ def gstr1(p: Period) -> dict:
         taxed_lines = [ln for ln in bill.items if ln.get("gst_bp", 0)]
         zero_lines = [ln for ln in bill.items if not ln.get("gst_bp", 0)]
         if section in ("b2b", "b2cl"):
-            for rate, sums in sorted(_rates(bill.items if section == "b2b" else taxed_lines).items()):
+            for rate, sums in sorted(_rates(taxed_lines).items()):
                 row = {"invoice_no": bill.invoice_no, "date": _day(bill.created_at), "value_paise": bill.total_paise,
                        "pos": bill.place_of_supply, "gst_bp": rate} | sums
                 if section == "b2b":
@@ -140,7 +141,7 @@ def gstr1(p: Period) -> dict:
                 key = f"{bill.place_of_supply or b.state_code}|{rate}"
                 _add(out["b2cs"].setdefault(key, {"pos": bill.place_of_supply or b.state_code, "gst_bp": rate}
                                             | _zero()), sums)
-        if zero_lines and section != "b2b":
+        if zero_lines:  # nil-rated lines go to Table 8 (to registered and unregistered buyers), as in GSTR-3B 3.1(c)
             nil(bill, zero_lines, 1)
         hsn(section, bill.items, 1)
     for cn, bill in p.notes:
@@ -156,7 +157,10 @@ def gstr1(p: Period) -> dict:
             if zero:
                 nil(bill, zero, -1)
         else:
-            for rate, sums in sorted(_rates(cn.lines).items()):
+            zero = [ln for ln in cn.lines if not ln.get("gst_bp", 0)]
+            if zero:
+                nil(bill, zero, -1)
+            for rate, sums in sorted(_rates([ln for ln in cn.lines if ln.get("gst_bp", 0)]).items()):
                 row = {"note_no": cn.number, "date": _day(cn.created_at), "invoice_no": bill.invoice_no,
                        "invoice_date": _day(bill.created_at), "value_paise": cn.total_paise,
                        "pos": bill.place_of_supply, "gst_bp": rate} | sums
@@ -207,7 +211,29 @@ def gstr3b(p: Period) -> dict:
         _add(itc if pb.itc else blocked, {"taxable_paise": pb.taxable_paise, "igst_paise": pb.igst_paise,
                                           "cgst_paise": pb.cgst_paise, "sgst_paise": pb.sgst_paise}, sign)
     net = {k: outward[k] - itc[k] for k in ("igst_paise", "cgst_paise", "sgst_paise")}
-    return {"outward": outward, "nil_rated_paise": nil_rated, "itc": itc, "itc_not_claimed": blocked, "net": net}
+    cash, left = setoff(outward, itc)
+    return {"outward": outward, "nil_rated_paise": nil_rated, "itc": itc, "itc_not_claimed": blocked, "net": net,
+            "cash": cash, "credit_left": left}
+
+
+HEADS = ("igst_paise", "cgst_paise", "sgst_paise")
+
+
+def setoff(outward: dict, itc: dict) -> tuple[dict, dict]:
+    """GST to pay in cash per head after using input credit in the order the law sets (section 49, rule 88A):
+    IGST credit first (IGST, then CGST, then SGST), then CGST credit (CGST, then IGST), then SGST credit (SGST,
+    then IGST); CGST credit never pays SGST or the other way round. A negative credit for the month (supplier credit
+    notes larger than purchases) is added to what is payable. Returns (cash payable, credit carried forward)."""
+    due = {k: max(outward.get(k, 0), 0) + max(-itc.get(k, 0), 0) for k in HEADS}
+    have = {k: max(itc.get(k, 0), 0) for k in HEADS}
+    order = {"igst_paise": ("igst_paise", "cgst_paise", "sgst_paise"), "cgst_paise": ("cgst_paise", "igst_paise"),
+             "sgst_paise": ("sgst_paise", "igst_paise")}
+    for credit in HEADS:
+        for head in order[credit]:
+            use = min(have[credit], due[head])
+            have[credit] -= use
+            due[head] -= use
+    return due, have
 
 
 def composition(p: Period) -> dict:
@@ -252,12 +278,27 @@ def purchase_register(p: Period) -> list[dict]:
     return rows
 
 
+def totals(sales: list[dict], bought: list[dict]) -> dict:
+    """The month in one line each: bills (cancelled left out), credit notes, net sales; purchases net of supplier
+    credit notes. Every figure is the sum of register rows, so it matches the invoices one by one."""
+    keys = TAX_KEYS + ("total_paise",)
+
+    def add(rows: list[dict]) -> dict:
+        return {k: sum(r[k] for r in rows) for k in keys} | {"count": len(rows)}
+
+    bills = [r for r in sales if r["kind"] != "credit_note" and r["status"] != "cancelled"]
+    notes = [r for r in sales if r["kind"] == "credit_note"]
+    return {"bills": add(bills), "credit_notes": add(notes), "net_sales": add(bills + notes),
+            "cancelled": sum(1 for r in sales if r["status"] == "cancelled"), "purchases": add(bought)}
+
+
 def report(session: Session, business: Business, month: str) -> dict:
     start, end = month_range(month)
     p = load(session, business, start, end)
     scheme = gst.scheme_of(business)
     out = {"business": business.legal_name or business.name, "gstin": business.gstin, "scheme": scheme,
            "period": month, "sales_register": sales_register(p), "purchase_register": purchase_register(p)}
+    out["totals"] = totals(out["sales_register"], out["purchase_register"])
     if scheme == "regular":
         out["gstr1"], out["gstr3b"] = gstr1(p), gstr3b(p)
     elif scheme == "composition":
@@ -299,6 +340,15 @@ def to_xlsx(rep: dict) -> bytes:
     ws.append(["Period", rep["period"]])
     ws.append(["Prepared by BizSaathi from your bills. Check with your CA before filing."])
     sheets: list[tuple[str, list[dict]]] = []
+    tot = rep.get("totals")
+    if tot:
+        ws.append([])
+        ws.append(["Month totals", "Count", "Taxable (Rs)", "IGST (Rs)", "CGST (Rs)", "SGST (Rs)", "Total (Rs)"])
+        for label, key in (("Bills (not cancelled)", "bills"), ("Credit notes", "credit_notes"),
+                           ("Net sales", "net_sales"), ("Purchases (net of supplier credit notes)", "purchases")):
+            d = tot[key]
+            ws.append([label, d["count"]] + [_rs(d[k]) for k in TAX_KEYS + ("total_paise",)])
+        ws.append(["Cancelled bills", tot["cancelled"]])
     if "gstr3b" in rep:
         g = rep["gstr3b"]
         ws.append([])
@@ -309,6 +359,10 @@ def to_xlsx(rep: dict) -> bytes:
         ws.append(["3.1(c) Nil rated (Rs)", _rs(g["nil_rated_paise"])])
         ws.append(["Output less input (Rs)", "", _rs(g["net"]["igst_paise"]), _rs(g["net"]["cgst_paise"]),
                    _rs(g["net"]["sgst_paise"])])
+        ws.append(["To pay in cash after set-off (Rs)", "", _rs(g["cash"]["igst_paise"]), _rs(g["cash"]["cgst_paise"]),
+                   _rs(g["cash"]["sgst_paise"])])
+        ws.append(["Input credit carried forward (Rs)", "", _rs(g["credit_left"]["igst_paise"]),
+                   _rs(g["credit_left"]["cgst_paise"]), _rs(g["credit_left"]["sgst_paise"])])
         r1 = rep["gstr1"]
         sheets += [("B2B", r1["b2b"]), ("B2CL", r1["b2cl"]), ("B2CS", r1["b2cs"]), ("CDNR", r1["cdnr"]),
                    ("CDNUR", r1["cdnur"]), ("HSN B2B", r1["hsn_b2b"]), ("HSN B2C", r1["hsn_b2c"]),

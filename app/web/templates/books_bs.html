@@ -8,6 +8,7 @@
     <label>{{ t('bs_upto') }} <input type="date" name="upto" value="{{ bs.upto.isoformat() }}"></label>
     <button class="alt">{{ t('show') }}</button>
   </form>
+  <p class="small"><a href="/app/books/balance-sheet.xlsx?upto={{ bs.upto.isoformat() }}">⬇ {{ t('download_xlsx') }}</a></p>
   <table>
     <tr><th colspan="2">{{ t('bs_capital') }}</th></tr>
     {% for x in bs.capital %}<tr><td>{{ x.name }}</td><td>{{ inr(x.amount) }}</td></tr>{% endfor %}

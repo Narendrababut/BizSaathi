@@ -105,11 +105,14 @@ def last_sale_prices(session: Session, business: Business) -> dict[str, int]:
 
 def last_costs(session: Session, business: Business) -> dict[int, int]:
     """Item id -> cost per unit of its latest purchase (as stock values it)."""
+    from app.engines.stock import cancelled_ids
+
     out: dict[int, int] = {}
+    gone = cancelled_ids(session, business)  # a cancelled (or edited) purchase is no longer a cost
     for m in session.scalars(select(StockMove).where(StockMove.business_id == business.id,
                                                      StockMove.kind == "purchase", StockMove.cancels_id.is_(None),
                                                      StockMove.value_paise > 0).order_by(StockMove.id.desc())):
-        if m.item_id not in out:
+        if m.item_id not in out and m.id not in gone:
             try:
                 q = Decimal(m.qty)
             except ArithmeticError:

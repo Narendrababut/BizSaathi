@@ -20,9 +20,13 @@ from sqlalchemy.orm import Session
 
 from app.dates import to_ist
 from app.engines import gst
-from app.models import Bill, Business, Item, StockMove, utcnow
+from app.models import Bill, Business, Item, PurchaseBill, StockMove, utcnow
 
 BUY = ("purchase", "purchase_return")
+
+
+def _ex_gst(paise: int, gst_bp: int) -> int:
+    return int((Decimal(paise) * 10000 / (10000 + gst_bp)).quantize(Decimal(1), ROUND_HALF_UP)) if gst_bp else paise
 
 
 def dec(raw) -> Decimal:
@@ -89,6 +93,35 @@ def reverse(session: Session, business: Business, at: datetime | None = None, *,
                               value_paise=-m.value_paise, bill_id=m.bill_id, purchase_id=m.purchase_id,
                               cancels_id=m.id, on=to_ist(at).date(), created_at=at))
     session.flush()
+    if purchase_id is not None:
+        _reset_costs(session, business, {m.item_id for m in session.scalars(q.where(StockMove.kind == "purchase"))})
+
+
+def cancelled_ids(session: Session, business: Business) -> set[int]:
+    """Moves that a cancel has reversed."""
+    return set(session.scalars(select(StockMove.cancels_id).where(StockMove.business_id == business.id,
+                                                                  StockMove.cancels_id.is_not(None))))
+
+
+def _reset_costs(session: Session, business: Business, item_ids: set[int]) -> None:
+    """A purchase was cancelled: each of its items takes its cost price from the latest purchase still standing
+    (left as it is when there is none)."""
+    if not item_ids:
+        return
+    gone = cancelled_ids(session, business)
+    for item_id in item_ids:
+        item = session.get(Item, item_id)
+        for m in session.scalars(select(StockMove).where(
+                StockMove.business_id == business.id, StockMove.item_id == item_id, StockMove.kind == "purchase",
+                StockMove.cancels_id.is_(None), StockMove.value_paise > 0).order_by(StockMove.id.desc())):
+            if m.id in gone or dec(m.qty) <= 0:
+                continue
+            pb = session.get(PurchaseBill, m.purchase_id) if m.purchase_id else None
+            item.cost_paise = int((Decimal(m.value_paise) / dec(m.qty)).quantize(Decimal(1), ROUND_HALF_UP))
+            item.cost_incl_gst = bool(pb is not None and not pb.itc and any(
+                ln.get("gst_bp") for ln in pb.lines if str(ln.get("name", "")).lower() == item.name.lower()))
+            break
+    session.flush()
 
 
 @dataclass
@@ -153,8 +186,9 @@ def add_new_items(session: Session, business: Business, lines: list[gst.LineIn],
         if not name or name.lower() in known or dec(ln.qty) <= 0:
             continue
         known.add(name.lower())
+        rate = _ex_gst(ln.price, ln.gst_bp) if ln.incl else ln.price  # the purchase rate is kept before GST
         session.add(Item(business_id=business.id, name=name, hsn=ln.hsn or None, unit=ln.unit or None,
-                         gst_bp=ln.gst_bp, purchase_paise=ln.price, created_at=at or utcnow()))
+                         gst_bp=ln.gst_bp, purchase_paise=rate, created_at=at or utcnow()))
         added.append(name)
     session.flush()
     return added

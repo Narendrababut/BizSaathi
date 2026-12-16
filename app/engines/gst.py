@@ -198,6 +198,8 @@ def compute(lines: list[LineIn], bill_discount: int = 0, intra: bool = True, tax
                 "total_paise": taxable + cgst + sgst + igst}
         if x.code:
             line["code"] = x.code
+        if x.discount[0] == "pct" and x.discount[1]:
+            line["disc_bp"] = x.discount[1]  # typed as a %, so an edit shows it as a % again
         if x.incl and rate:
             line["mrp_paise"] = x.price
         t.lines.append(line)

@@ -422,6 +422,13 @@ only the files the task needs.
   (4 languages) and product photo. Migration 154ddb3c6578. Help article 17. sw.js v12. NOT TRIED LIVE: Haiku on real
   rack photos (labels often small or turned: may need closer photos), video frame grab on cheap Android phones. Not
   yet: live camera guidance (point the phone, it says "left rack"), WhatsApp "where is X", godown-wise stock.
+- 2026-12-16: Test pass over PRs 18-22 (tests/test_purchase_e2e.py: typed lines with GST/IGST, % and ₹ discounts,
+  MRP mode, final purchase rate, profit, edit, cancel). Fixed: editing a bill typed with GST-inclusive/MRP rates showed
+  them before GST and lost the MRP (now price_mode incl + rate with GST; discount off the GST-inclusive amount); a %
+  discount came back as ₹ (gst.compute keeps line disc_bp, so a changed qty keeps the %); the edit form had no Sell at
+  or profit (item list price offered again); a cancelled/edited purchase left Item.cost_paise and pricing.last_costs
+  at the cancelled bill's rate (stock._reset_costs, stock.cancelled_ids); items added from an MRP/incl purchase kept
+  the GST-inclusive MRP as purchase_paise (now the rate before GST).
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

@@ -4,7 +4,7 @@
 {% block content %}
 {% if heard %}<p class="mut">{{ t('voice_heard', heard=heard) }}</p>{% endif %}
 <div class="card center">
-  <a href="#vtext" class="btn block mic-big" data-voice-start><span class="mic-big-i" aria-hidden="true">🎤</span> {{ t('voice_mic') }}</a>
+  <a href="#vtext" class="btn block mic-big" data-voice-start>{% include "_mic.html" %} {{ t('voice_mic') }}</a>
   <p class="small mut">{{ t('voice_hint') }}</p>
   <p class="small mut" data-voice-unsupported hidden>{{ t('voice_unsupported') }}</p>
 </div>

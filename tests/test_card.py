@@ -204,7 +204,7 @@ def test_two_numbers_orders_and_follow_up(web, fake_wa, db):  # noqa: F811
     b = biz(db)
     assert b.card_phone == "919800000001" and b.card_order_phone == "919700000009"
     owner_page = web.get("/app/card").text
-    assert "QR codes that open WhatsApp" in owner_page and owner_page.count("<svg") == 3  # card + order + follow-up
+    assert "QR codes that open WhatsApp" in owner_page and _qrs(owner_page) == 3  # card + order + follow-up
     web.cookies.clear()
     page = web.get(f"/card/{b.code}").text
     assert "WhatsApp to order" in page and "WhatsApp for enquiries" in page and "+91 97000 00009" in page
@@ -230,7 +230,7 @@ def test_one_number_serves_both(web, fake_wa, db):  # noqa: F811
     switch_on(web, fake_wa, order_phone="98000 00001")  # same as the follow-up number
     b = biz(db)
     assert b.card_order_phone is None
-    assert web.get("/app/card").text.count("<svg") == 2  # card + one WhatsApp QR
+    assert _qrs(web.get("/app/card").text) == 2  # card + one WhatsApp QR
     r = web.get(f"/card/{b.code}/wa/order", follow_redirects=False)
     assert r.headers["location"].startswith("https://wa.me/919800000001")
     web.cookies.clear()
@@ -272,3 +272,8 @@ def test_whatsapp_only_or_whatsapp_and_calls(web, fake_wa, db):  # noqa: F811
     assert "tel:" not in page and f"/card/{b.code}/wa/follow" in page
     r = ask(web, b.code, "price", product="Cement", name="Anita", phone="9822222222")
     assert "tel:" not in r.text and "https://wa.me/919800000001?text=" in r.text
+
+
+def _qrs(page: str) -> int:
+    """QR codes on a page (the mic buttons are SVG icons too)."""
+    return page.count("<svg") - page.count('<svg class="mic-svg"')

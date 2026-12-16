@@ -21,9 +21,22 @@
   <p class="small mut">{{ to_ist(bill.created_at).strftime('%d %b %Y, %I:%M %p') }}{% if not made and not walkin %} · <a href="/app/customers/{{ contact.id }}">👤 {{ contact.name }}</a>{% endif %}</p>
   <div class="scroll"><table>
     <tr><th>{{ t('item') }}</th><th>{{ t('qty') }}</th><th>{{ t('rate') }}</th><th>{{ t('pur_total') }}</th>{% if notes %}<th>{{ t('returned') }}</th>{% endif %}</tr>
-    {% for it in bill['items'] %}<tr><td>{{ it.name }}</td><td>{{ it.qty }} {{ it.unit or '' }}</td><td>{{ inr(it.price_paise) }}</td><td>{{ inr(it.total_paise) }}</td>{% if notes %}<td>{{ done[loop.index0] }}</td>{% endif %}</tr>{% endfor %}
-    <tr><th colspan="3">{{ t('pur_total') }}</th><th>{{ inr(bill.total_paise) }}</th>{% if notes %}<th></th>{% endif %}</tr>
+    {% for it in bill['items'] %}<tr><td>{{ it.name }}{% if bill.invoice_no and (it.hsn or it.taxable_paise is defined) %}<br><span class="mut small">{% if it.hsn %}HSN {{ it.hsn }} · {% endif %}{% if it.taxable_paise is defined %}{{ t('ln_taxable', amt=inr(it.taxable_paise)) }} · GST {{ '%g'|format((it.gst_bp or 0) / 100) }}% {{ inr((it.cgst_paise or 0) + (it.sgst_paise or 0) + (it.igst_paise or 0)) }}{% endif %}</span>{% endif %}</td><td>{{ it.qty }} {{ it.unit or '' }}</td><td>{{ inr(it.price_paise) }}</td><td>{{ inr(it.total_paise) }}</td>{% if notes %}<td>{{ done[loop.index0] }}</td>{% endif %}</tr>{% endfor %}
   </table></div>
+  {% if bill.invoice_no and bill.taxable_paise is not none %}
+  <ul class="list gstsplit" data-gst-split>
+    {% if bill.discount_paise %}<li><span>{{ t('discount') }}</span><span>− {{ inr(bill.discount_paise) }}</span></li>{% endif %}
+    <li><span>{{ t('pur_taxable') }}</span><span>{{ inr(bill.taxable_paise) }}</span></li>
+    {% if bill.igst_paise %}<li><span>IGST</span><span>{{ inr(bill.igst_paise) }}</span></li>
+    {% elif bill.cgst_paise or bill.sgst_paise %}<li><span>CGST</span><span>{{ inr(bill.cgst_paise) }}</span></li><li><span>SGST</span><span>{{ inr(bill.sgst_paise) }}</span></li>{% endif %}
+    {% if bill.round_off_paise %}<li><span>{{ t('pur_round_off') }}</span><span>{{ inr(bill.round_off_paise) }}</span></li>{% endif %}
+    <li class="b"><span>{{ t('pur_total') }}</span><span>{{ inr(bill.total_paise) }}</span></li>
+  </ul>
+  {% if not (bill.cgst_paise or bill.sgst_paise or bill.igst_paise) %}<p class="mut small">{{ t('bill_no_gst_lines') }}</p>{% endif %}
+  {% else %}
+  <p class="b">{{ t('pur_total') }}: {{ inr(bill.total_paise) }}</p>
+  {% if v.is_owner %}<p class="mut small" data-no-gst>{{ t('bill_no_gst') }} <a href="/app/settings">{{ t('settings') }}</a></p>{% endif %}
+  {% endif %}
 </div>
 {% with help_key = "stock_help_sale" %}{% include "_stock_effect.html" %}{% endwith %}
 {% if notes %}
@@ -32,8 +45,8 @@
 </ul></div>
 {% endif %}
 {% if v.is_owner and not bill.cancelled_at %}
-{% if not notes %}<p><a class="btn block" href="/app/bills/{{ bill.id }}/edit">✏️ {{ t('bill_edit') }}</a></p>{% endif %}
-<form method="post" action="/app/bills/{{ bill.id }}/return" class="card">
+<details class="card more-actions"{% if error %} open{% endif %}><summary>↩ {{ t('bill_more_actions') }}</summary>
+<form method="post" action="/app/bills/{{ bill.id }}/return">
   <h2>↩ {{ t('return_items') }}</h2>
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <div class="scroll"><table>
@@ -47,12 +60,13 @@
   <button class="block" data-confirm="{{ t('return_confirm') }}">{{ t('return_btn') }}</button>
 </form>
 {% if not notes %}
-<form method="post" action="/app/bills/{{ bill.id }}/cancel" class="card">
+<form method="post" action="/app/bills/{{ bill.id }}/cancel" class="cancelform">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <p class="mut small">{{ t('bill_cancel_help') }}</p>
   <label for="creason">{{ t('reason') }}</label><input id="creason" name="reason" maxlength="200">
   <button class="bad block" data-confirm="{{ t('bill_cancel_confirm') }}">{{ t('bill_cancel') }}</button>
 </form>
 {% endif %}
+</details>
 {% endif %}
 {% endblock %}

@@ -577,6 +577,11 @@ only the files the task needs.
   right under the Bill saved card (size + style radios, WhatsApp/share PDF, open PDF, Bluetooth, RawBT, preview;
   app.js [data-billout] rewrites the links). New bill + purchase forms: sticky `.savebar` (total + Make bill / Save)
   above the tabs. sw.js v26. Tests: tests/test_bill_print_formats.py.
+- 2026-12-16: Saved bill page (founder: "long scroll, Edit bill at the bottom, no GST split"): Print or share card =
+  Share PDF / Open PDF / Bluetooth / RawBT / Edit first, size + format folded in a `details` (summary shows the pick,
+  app.js updates it); Return items + Cancel folded at the bottom; the bill card shows per line HSN, taxable, GST % and
+  tax, then taxable / CGST + SGST or IGST / round off / total (data-gst-split); a bill without GST tells the owner the
+  shop had no GSTIN (link to Settings). sw.js v27. Tests: tests/test_bill_page_layout.py.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

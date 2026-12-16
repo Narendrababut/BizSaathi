@@ -1091,6 +1091,11 @@
       var png = form.querySelector("[data-out=png]");
       if (png) { png.src = base + "/receipt.png?" + rq; }
       form.setAttribute("data-receipt", base + "/receipt.bin?" + rq);
+      var now = form.querySelector("[data-fmt-now]");
+      if (now) {
+        now.textContent = Array.prototype.map.call(form.querySelectorAll(".pick input:checked"),
+          function (x) { return x.parentNode.textContent.trim(); }).join(" · ");
+      }
     });
   });
   document.querySelectorAll("[data-receipt]").forEach(function (box) {

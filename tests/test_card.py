@@ -238,3 +238,37 @@ def test_one_number_serves_both(web, fake_wa, db):  # noqa: F811
     csrf_page = login(web, fake_wa, OWNER) and page_csrf(web, "/app/card")
     r = web.post("/app/card", data={"on": "1", "phone": "9800000001", "order_phone": "123", "csrf": csrf_page})
     assert "10-digit" in r.text
+
+
+def test_whatsapp_only_or_whatsapp_and_calls(web, fake_wa, db):  # noqa: F811
+    # default: enquiry number takes calls, order number is WhatsApp only
+    switch_on(web, fake_wa, order_phone="97000 00009")
+    b = biz(db)
+    assert b.card_phone_calls and not b.card_order_calls
+    web.cookies.clear()
+    page = web.get(f"/card/{b.code}").text
+    assert "tel:+919800000001" in page and "tel:+919700000009" not in page
+    assert "+91 97000 00009 (WhatsApp only)" in page and "WhatsApp to order" in page
+    vcf = web.get(f"/card/{b.code}/contact.vcf").text
+    assert "TEL;TYPE=CELL,VOICE:+919800000001" in vcf and "TEL;TYPE=CELL:+919700000009" in vcf
+    # after an order, the call button goes to someone who takes calls
+    r = ask(web, b.code, "order", items="10 switches", name="Ravi", phone="9833333333")
+    assert "https://wa.me/919700000009?text=" in r.text and "tel:+919800000001" in r.text
+    # swap: enquiries WhatsApp only, orders WhatsApp & calls
+    switch_on(web, fake_wa, order_phone="97000 00009", phone_mode="wa", order_mode="calls")
+    web.cookies.clear()
+    page = web.get(f"/card/{b.code}").text
+    assert "tel:+919700000009" in page and "tel:+919800000001" not in page
+    assert "+91 98000 00001 (WhatsApp only)" in page
+    # both take calls: two call buttons
+    switch_on(web, fake_wa, order_phone="97000 00009", phone_mode="calls", order_mode="calls")
+    web.cookies.clear()
+    page = web.get(f"/card/{b.code}").text
+    assert "Call for enquiries" in page and "Call to order" in page
+    # one number, WhatsApp only: no call button at all
+    switch_on(web, fake_wa, order_phone="", phone_mode="wa")
+    web.cookies.clear()
+    page = web.get(f"/card/{b.code}").text
+    assert "tel:" not in page and f"/card/{b.code}/wa/follow" in page
+    r = ask(web, b.code, "price", product="Cement", name="Anita", phone="9822222222")
+    assert "tel:" not in r.text and "https://wa.me/919800000001?text=" in r.text

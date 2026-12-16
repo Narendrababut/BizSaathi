@@ -30,8 +30,16 @@
 <form method="post" action="/app/card" class="card">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <label class="check"><input type="checkbox" name="on" value="1"{% if v.business.card_on %} checked{% endif %}> {{ t('card_on') }}</label>
-  <label for="cphone">{{ t('card_phone') }}</label><input id="cphone" name="phone" inputmode="numeric" maxlength="20" value="{{ phone10 }}">
-  <label for="corder">{{ t('card_order_phone') }}</label><input id="corder" name="order_phone" inputmode="numeric" maxlength="20" value="{{ order10 }}">
+  <fieldset><legend><b>1. {{ t('card_phone') }}</b></legend>
+  <input id="cphone" name="phone" inputmode="numeric" maxlength="20" value="{{ phone10 }}" aria-label="{{ t('card_phone') }}">
+  <label class="check"><input type="radio" name="phone_mode" value="calls"{% if phone_calls %} checked{% endif %}> 📞 {{ t('card_mode_calls') }}</label>
+  <label class="check"><input type="radio" name="phone_mode" value="wa"{% if not phone_calls %} checked{% endif %}> 💬 {{ t('card_mode_wa') }}</label>
+  </fieldset>
+  <fieldset><legend><b>2. {{ t('card_order_phone') }}</b></legend>
+  <input id="corder" name="order_phone" inputmode="numeric" maxlength="20" value="{{ order10 }}" aria-label="{{ t('card_order_phone') }}">
+  <label class="check"><input type="radio" name="order_mode" value="calls"{% if order_calls %} checked{% endif %}> 📞 {{ t('card_mode_calls') }}</label>
+  <label class="check"><input type="radio" name="order_mode" value="wa"{% if not order_calls %} checked{% endif %}> 💬 {{ t('card_mode_wa') }}</label>
+  </fieldset>
   <p class="mut small">{{ t('card_phone_help') }}</p>
   <label for="ctag">{{ t('card_tagline') }}</label><input id="ctag" name="tagline" maxlength="120" value="{{ v.business.card_tagline or '' }}" placeholder="{{ t('card_tagline_eg') }}">
   <label for="chours">{{ t('card_hours') }}</label><input id="chours" name="hours" maxlength="80" value="{{ v.business.card_hours or '' }}" placeholder="{{ t('card_hours_eg') }}">

@@ -21,6 +21,7 @@ from app.bot import growth as growth_bot
 from app.bot import pricelist, sending
 from app.bot.actions import reason_text, send_payment_reminder, usage_notice
 from app.bot.outbox import Outbox
+from app.config import get_settings
 from app.dates import IST, ist_today, to_ist
 from app.db import get_session
 from app.engines import bills, credit, growth, leads, ocr, purchases
@@ -310,8 +311,17 @@ def _bill_form(request, v, db, **kw):
     kw["rows"] = lines.rows_view(kw.get("rows") or [], items, taxed=taxed, incl=bool(incl) and taxed, t=v.t)
     kw["totals"] = lines.bill_totals(kw["rows"], taxed=taxed, incl=bool(incl) and taxed)
     kw["intra"] = True
+    from app.engines import stock
+    from app.web.catalog import photo_urls
+
+    lots = stock.lots_for_sale(db, v.business, items)
+    photos = photo_urls(db, v.business, items)
+    by_id = {it.id: it.name.lower() for it in items}
+    lot_opts = {by_id[i]: lines.lot_options(ls, v.t) for i, ls in lots.items()}
     return render(request, "bill_new.html", v, tab="more", contacts=contacts, items=items, states=STATES,
-                  item_list=lines.item_data(items, pricing.Pricer(db, v.business)),
+                  item_list=lines.item_data(items, pricing.Pricer(db, v.business), lots, v.t, photos),
+                  lot_opts=lot_opts, photo_of={by_id[i]: u for i, u in photos.items()},
+                  snap_on=get_settings().ai_enabled,
                   today=to_ist(kw.pop("now", None) or utcnow()).date().isoformat(), taxed=taxed, **kw)
 
 
@@ -406,7 +416,7 @@ def _refill(form) -> dict:
     """Give the owner back what they typed after an error."""
     from app.ai.bill_photo import MAX_LINES
 
-    rows = [{k: str(form.get(f"{k}{i}", "")) for k in ("item", "hsn", "qty", "unit", "rate", "disc", "gst")}
+    rows = [{k: str(form.get(f"{k}{i}", "")) for k in ("item", "hsn", "qty", "unit", "rate", "disc", "gst", "batch")}
             for i in range(MAX_LINES)]
     rows = [{"name": r["item"], **r} | ({"choice": str(form.get(f"match{i}", ""))} if f"match{i}" in form else {})
             for i, r in enumerate(rows) if r["item"]]

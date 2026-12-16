@@ -2,18 +2,19 @@
 
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, Form, Request
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_session
-from app.engines import gst, matching, places, pricing, stock
-from app.models import Item
+from app.engines import gst, item_images, matching, places, pricing, stock
+from app.models import Item, MediaAsset
 from app.money import format_inr, parse_amount
 from app.web.deps import Viewer, audit, back, get_now, owner_viewer, render, shop_viewer
 from app.web.pages import _contact, owner_post, shop_post
 
 router = APIRouter(prefix="/app", tags=["web-catalog"])
+OWN_PHOTO_BYTES = 12 * 1024 * 1024
 
 
 def _rupees(paise: int | None) -> str:
@@ -22,21 +23,114 @@ def _rupees(paise: int | None) -> str:
     return f"{paise // 100}" if paise % 100 == 0 else f"{paise // 100}.{paise % 100:02d}"
 
 
+def photo_urls(db: Session, business, items: list[Item]) -> dict[int, str]:
+    """Item id -> its picture's address (only items that have one)."""
+    ids = {it.photo_id: it.id for it in items if it.photo_id}
+    if not ids:
+        return {}
+    return {ids[a_id]: f"/app/items/photo/{token}" for a_id, token in db.execute(
+        select(MediaAsset.id, MediaAsset.token).where(MediaAsset.business_id == business.id,
+                                                      MediaAsset.id.in_(list(ids))))}
+
+
+def get_image_search():
+    """Overridden in tests. A function (query, n) -> [Candidate], or None when looking up pictures is off."""
+    return item_images.get_search()
+
+
+def get_image_fetch():
+    """Overridden in tests: url -> cleaned JPEG bytes or None."""
+    return item_images.download
+
+
+@router.get("/items/photo/{token}")
+def item_photo(token: str, v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session)):
+    a = db.scalar(select(MediaAsset).where(MediaAsset.token == token, MediaAsset.business_id == v.business.id,
+                                           MediaAsset.kind == "photo"))
+    used = a is not None and db.scalar(select(Item.id).where(Item.business_id == v.business.id, Item.photo_id == a.id))
+    if not used:  # only item pictures here
+        raise HTTPException(404, v.t("not_found"))
+    return Response(a.data, media_type=a.mime, headers={"Cache-Control": "private, max-age=86400"})
+
+
+def _own_item(db: Session, v: Viewer, item_id: int) -> Item:
+    item = db.get(Item, item_id)
+    if item is None or item.business_id != v.business.id:
+        raise back("/app/items", v.t("not_found"))
+    return item
+
+
+@router.post("/items/{item_id}/photo")
+async def item_photo_upload(item_id: int, photo: UploadFile | None = File(None), v: Viewer = Depends(owner_post),
+                            db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    """The owner's own photo of the item (camera or gallery) replaces the picture."""
+    from app.promote import media
+
+    item = _own_item(db, v, item_id)
+    data = media.clean_photo(await photo.read(OWN_PHOTO_BYTES + 1), max_bytes=OWN_PHOTO_BYTES,
+                             side=item_images.SIDE) if photo is not None and photo.filename else None
+    if data is None:
+        raise back(f"/app/items/{item.id}#item-photo", v.t("place_bad_photo"))
+    item_images.keep(db, item, data, "owner", now)
+    audit(db, v, "item_photo", item.name, now)
+    db.commit()
+    raise back(f"/app/items/{item.id}#item-photo", v.t("saved"))
+
+
+@router.post("/items/{item_id}/photo/web")
+def item_photo_web(item_id: int, skip: str = Form("0"), v: Viewer = Depends(owner_post),
+                   db: Session = Depends(get_session), now: datetime = Depends(get_now),
+                   search=Depends(get_image_search), fetch=Depends(get_image_fetch)):
+    """Find (another) picture on the web from the item's name: skip = how many earlier pictures to pass over."""
+    item = _own_item(db, v, item_id)
+    if search is None:
+        raise back(f"/app/items/{item.id}#item-photo", v.t("ip_off"))
+    n = int(skip) if skip.isdigit() and int(skip) < 40 else 0
+    found = item_images.find_for(db, item, search, skip=n, fetch=fetch, now=now)
+    audit(db, v, "item_photo_web", item.name, now)
+    db.commit()
+    url = f"/app/items/{item.id}?next={n + item_images.TRIES if not found else n + 1}#item-photo"
+    raise back(url, v.t("ip_found") if found else v.t("ip_none"))
+
+
+@router.post("/items/{item_id}/batches")
+async def item_batches(item_id: int, request: Request, v: Viewer = Depends(owner_post),
+                       db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    """Sale price per price batch (empty = the item's own sale price)."""
+    item = _own_item(db, v, item_id)
+    form = await request.form()
+    changed = 0
+    for lot in stock.lots(db, v.business, item):
+        if lot.batch is None or f"sell{lot.batch.id}" not in form:
+            continue
+        raw = str(form.get(f"sell{lot.batch.id}", "")).strip()
+        price = parse_amount(raw) if raw else None
+        if raw and not price:
+            raise back(f"/app/items/{item.id}#item-lots", v.t("bad_amount"))
+        if price != lot.batch.sell_paise:
+            lot.batch.sell_paise = price
+            changed += 1
+    audit(db, v, "item_batches", f"{item.name} {changed}", now)
+    db.commit()
+    raise back(f"/app/items/{item.id}#item-lots", v.t("saved"))
+
+
 @router.get("/items")
 def item_list(request: Request, q: str = "", cat: str = "", v: Viewer = Depends(shop_viewer),
               db: Session = Depends(get_session)):
     return _items_page(request, v, db, q, cat)
 
 
-@router.get("/items/{item_id}")
-def item_edit(item_id: int, request: Request, v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session)):
-    item = db.get(Item, item_id)
-    if item is None or item.business_id != v.business.id:
-        raise back("/app/items", v.t("not_found"))
-    return _items_page(request, v, db, "", "", edit=item)
+@router.get("/items/{item_id:int}")
+def item_edit(item_id: int, request: Request, next: str = "1", v: Viewer = Depends(owner_viewer),
+              db: Session = Depends(get_session), search=Depends(get_image_search)):
+    item = _own_item(db, v, item_id)
+    lots = [lot for lot in stock.lots(db, v.business, item) if lot.batch is not None or lot.qty]
+    return _items_page(request, v, db, "", "", edit=item, lots=lots, web_on=search is not None,
+                       next_skip=next if next.isdigit() else "1")
 
 
-def _items_page(request: Request, v: Viewer, db: Session, q: str, cat: str, edit: Item | None = None):
+def _items_page(request: Request, v: Viewer, db: Session, q: str, cat: str, edit: Item | None = None, **kw):
     """The item list as a table grouped by category (filter by category or search name/brand/HSN); the owner also
     sees cost, margin and stock on hand, and the add / edit form."""
     everything = list(db.scalars(select(Item).where(Item.business_id == v.business.id, Item.active.is_(True))
@@ -68,7 +162,9 @@ def _items_page(request: Request, v: Viewer, db: Session, q: str, cat: str, edit
         groups.setdefault(it.category or "", []).append(it)
     ordered = sorted(groups.items(), key=lambda g: (g[0] == "", g[0].lower()))
     spots = {p.id: p.name for p in places.places(db, v.business)}
-    return render(request, "items.html", v, tab="more", groups=ordered, count=len(rows), q=q, cat=cat,
+    photos = photo_urls(db, v.business, rows + ([edit] if edit is not None else []))
+    return render(request, "items.html", v, tab="more", groups=ordered, count=len(rows), q=q, cat=cat, photos=photos,
+                  qty=gst.qty_text, **kw,
                   categories=categories, brands=brands, info=info, rupees=_rupees, edit=edit, spots=spots,
                   sale_ex=gst.charges_gst(v.business) and not pricing.incl_prices(v.business))
 

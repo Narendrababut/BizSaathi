@@ -230,6 +230,10 @@ class Item(Base):
     opening_stock: Mapped[str | None] = mapped_column(String(20))  # qty as text (decimal), until stock books exist
     reorder_level: Mapped[str | None] = mapped_column(String(20))  # qty as text (decimal); low-stock alert below it
     place_id: Mapped[int | None] = mapped_column(ForeignKey("shop_places.id"), index=True)  # where it is kept
+    # picture of the product (MediaAsset kind photo): the owner's own, or one found on the web from the item's name
+    # when a purchase brought it in (engines/item_images.py). photo_src owner | web | none (looked, nothing found)
+    photo_id: Mapped[int | None] = mapped_column(ForeignKey("media_assets.id"))
+    photo_src: Mapped[str | None] = mapped_column(String(8))
     active: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
@@ -265,7 +269,26 @@ class StockMove(Base):
     credit_note_id: Mapped[int | None] = mapped_column(ForeignKey("credit_notes.id"))
     purchase_id: Mapped[int | None] = mapped_column(ForeignKey("purchase_bills.id"))
     cancels_id: Mapped[int | None] = mapped_column(ForeignKey("stock_moves.id"), unique=True)
+    # which price batch the qty came into / went out of (None = opening stock or stock from before batches)
+    batch_id: Mapped[int | None] = mapped_column(ForeignKey("stock_batches.id"), index=True)
     on: Mapped[date] = mapped_column(Date)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class StockBatch(Base):
+    """Stock of one item bought at one purchase rate: every purchase at the same final rate per piece adds to the
+    same batch, a different rate opens a new one. The quantity left is the sum of the StockMoves carrying the batch
+    (engines/stock.py). sell_paise = the owner's sale price for this batch (stored like Item.price_paise); empty =
+    the item's price. The sales bill picks a batch per line (oldest first when the owner doesn't pick)."""
+
+    __tablename__ = "stock_batches"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    item_id: Mapped[int] = mapped_column(ForeignKey("items.id"), index=True)
+    cost_paise: Mapped[int] = mapped_column(Integer)  # final purchase rate per piece (as Item.cost_paise)
+    cost_incl_gst: Mapped[bool] = mapped_column(default=False, server_default=false())
+    sell_paise: Mapped[int | None] = mapped_column(Integer)
+    first_on: Mapped[date] = mapped_column(Date)  # date of the first purchase into it (oldest is sold first)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 

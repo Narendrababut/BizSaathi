@@ -11,4 +11,8 @@
 - A supplier's *credit note* (goods returned, discount after billing) reduces what you owe them.
 - *Suppliers* shows what you owe each one. On a supplier's page, *Record a payment* notes money you paid (cash or bank/UPI). BizSaathi never sends money itself.
 - On WhatsApp, a supplier's bill is not saved: you get a link to upload it in the web app, where you can check every line.
-- Stock quantities from purchases come later with inventory.
+- Every purchase line is kept in your item list: Save adds new items there and puts the quantities into stock. Pick your own name from the list when it is an item you already have.
+- *Price batches*: buy the same item again at a different purchase rate and it is kept as its own batch, with its own quantity and sale price (the line's *Selling price*). See and change them on the item's page (*More → Items → ✏️ → Stock by purchase price*).
+- On a sales bill, an item with stock at more than one purchase price shows *Sell from (purchase price)*: pick the batch (its sale price fills the rate), or leave *Oldest stock first*.
+- Items without a picture get one from the web by their name after you save the purchase. On the item's page you can ask for *Another picture from the web* or take your own photo.
+- At the counter, *Which item is this? Photo or video* on the New bill page recognises the items from your item list and puts them on the bill (needs AI; counts against the monthly bill-reading allowance).

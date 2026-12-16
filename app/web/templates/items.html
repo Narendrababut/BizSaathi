@@ -17,7 +17,7 @@
   <div class="scroll"><table class="items">
     <tr><th>{{ t('item') }}</th><th class="num">{{ t('it_sale_ex') if sale_ex else t('it_sale') }}</th>{% if v.is_owner %}<th class="num">{{ t('it_cost') }}</th><th class="num">{{ t('it_margin') }}</th><th class="num">{{ t('it_stock') }}</th><th></th>{% endif %}</tr>
     {% for it in items %}{% set x = info.get(it.id, {}) %}<tr>
-      <td><b>{{ it.name }}</b><br><span class="mut small">{% if it.brand %}<b>{{ it.brand }}</b> · {% endif %}{% if it.hsn %}HSN {{ it.hsn }} · {% endif %}GST {{ '%g' % (it.gst_bp / 100) }}%{% if it.unit %} · {{ it.unit }}{% endif %}{% if spots.get(it.place_id) %} · <a href="/app/places/{{ it.place_id }}">📍 {{ spots[it.place_id] }}</a>{% endif %}</span></td>
+      <td>{% if photos.get(it.id) %}<img class="ln-photo" src="{{ photos[it.id] }}" alt="" width="40" height="40" loading="lazy" style="float:left;margin-right:6px">{% endif %}<b>{{ it.name }}</b><br><span class="mut small">{% if it.brand %}<b>{{ it.brand }}</b> · {% endif %}{% if it.hsn %}HSN {{ it.hsn }} · {% endif %}GST {{ '%g' % (it.gst_bp / 100) }}%{% if it.unit %} · {{ it.unit }}{% endif %}{% if spots.get(it.place_id) %} · <a href="/app/places/{{ it.place_id }}">📍 {{ spots[it.place_id] }}</a>{% endif %}</span></td>
       <td class="num">{{ inr(it.price_paise) if it.price_paise else '' }}{% if it.mrp_paise %}<br><span class="mut small">MRP {{ inr(it.mrp_paise) }}</span>{% endif %}</td>
       {% if v.is_owner %}<td class="num">{{ x.cost }}</td><td class="num {{ 'cr' if x.loss else 'pd' }}">{{ x.margin }}</td><td class="num">{{ x.stock }}</td>
       <td><a href="/app/items/{{ it.id }}#item-form" aria-label="{{ t('it_edit') }} {{ it.name }}">✏️</a></td>{% endif %}
@@ -27,6 +27,39 @@
   {% if v.is_owner %}<p class="mut small">{{ t('it_cost_help') }}</p>{% endif %}
 </div>
 {% if v.is_owner %}{% set e = edit %}
+{% if e %}<div class="card wideform" id="item-photo">
+  <h2>🖼 {{ t('ip_title') }}: {{ e.name }}</h2>
+  {% if photos.get(e.id) %}<img class="item-photo" src="{{ photos[e.id] }}" alt="{{ e.name }}" width="160" height="160">
+  <p class="mut small">{{ t('ip_from_web') if e.photo_src == 'web' else t('ip_from_owner') }}</p>
+  {% else %}<p class="mut small">{{ t('ip_none_yet') }}</p>{% endif %}
+  <form method="post" action="/app/items/{{ e.id }}/photo" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="iphoto">{{ t('ip_own') }}</label>
+    <input id="iphoto" name="photo" type="file" accept="image/*" data-camera="{{ t('take_photo') }}" data-shrink>
+    <button class="alt">{{ t('save') }}</button>
+  </form>
+  {% if web_on %}<form method="post" action="/app/items/{{ e.id }}/photo/web">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="skip" value="{{ next_skip if photos.get(e.id) else '0' }}">
+    <button class="alt">🔎 {{ t('ip_another') if photos.get(e.id) else t('ip_find') }}</button>
+  </form>{% endif %}
+</div>
+<div class="card wideform" id="item-lots">
+  <h2>🏷 {{ t('lot_title') }}</h2>
+  {% if lots %}<form method="post" action="/app/items/{{ e.id }}/batches">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="scroll"><table class="lots">
+      <tr><th>{{ t('lot_bought') }}</th><th class="num">{{ t('lot_cost') }}</th><th class="num">{{ t('lot_left') }}</th><th class="num">{{ t('lot_sale') }}</th></tr>
+      {% for lot in lots %}<tr>
+        <td>{{ lot.batch.first_on.strftime('%d %b %Y') if lot.batch else t('lot_old_short') }}</td>
+        <td class="num">{{ inr(lot.cost_paise) if lot.cost_paise else '' }}{% if lot.batch and lot.batch.cost_incl_gst %} <span class="mut small">{{ t('lot_incl') }}</span>{% endif %}</td>
+        <td class="num">{{ qty(lot.qty) }}</td>
+        <td class="num">{% if lot.batch %}<input class="num" name="sell{{ lot.batch.id }}" inputmode="decimal" aria-label="{{ t('lot_sale') }}" value="{{ rupees(lot.batch.sell_paise) if lot.batch.sell_paise else '' }}" placeholder="{{ rupees(e.price_paise) if e.price_paise else '' }}">{% else %}{{ inr(e.price_paise) if e.price_paise else '' }}{% endif %}</td>
+      </tr>{% endfor %}
+    </table></div>
+    <p class="mut small">{{ t('lot_help') }}</p>
+    <button class="alt">{{ t('save') }}</button>
+  </form>{% else %}<p class="mut small">{{ t('lot_none') }}</p>{% endif %}
+</div>{% endif %}
 <form method="post" action="/app/items" class="card wideform" id="item-form">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% if e %}<input type="hidden" name="item_id" value="{{ e.id }}">{% endif %}

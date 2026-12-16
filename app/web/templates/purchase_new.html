@@ -39,9 +39,9 @@
   <select id="paid_via" name="paid_via"><option value="">{{ t('pur_not_paid') }}</option>
     <option value="cash" {{ 'selected' if paid_via == 'cash' }}>{{ t('pur_cash') }}</option>
     <option value="bank" {{ 'selected' if paid_via == 'bank' }}>{{ t('pur_bank') }}</option></select>{% endif %}
+  {% if kind != 'return' %}<input type="hidden" name="add_items" value="1"><p class="mut small">🔗 {{ t('pur_add_items') }}</p>{% endif %}
   <details class="more">
     <summary>{{ t('more_options') }}</summary>
-    <label class="check"><input type="checkbox" name="add_items" value="1" {{ 'checked' if add_items is not defined or add_items }}><span>{{ t('pur_add_items') }}</span></label>
     <p class="mut small">{{ t('pur_stock_help') }}</p>
     <label class="check"><input type="checkbox" name="set_prices" value="1" {{ 'checked' if set_prices is not defined or set_prices }}><span>{{ t('pur_set_prices') }}</span></label>
     <label for="margin">{{ t('pur_margin') }}</label><input id="margin" name="margin" inputmode="decimal" value="{{ margin }}" data-margin>

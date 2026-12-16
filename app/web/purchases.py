@@ -16,7 +16,7 @@ from app.db import get_session
 from app.engines import books, gst, pricing, purchases, reports, stock
 from app.engines.purchases import PurchaseError
 from app.models import Account, Item
-from app.money import format_inr, parse_amount
+from app.money import format_inr, line_total, parse_amount
 from app.web import lines
 from app.web.deps import Viewer, audit, back, get_now, owner_viewer, render
 from app.web.pages import _doc_page, _rupees, get_bill_ai, gst_qty, owner_post, read_document
@@ -324,15 +324,31 @@ def purchase_edit(bill_id: int, request: Request, v: Viewer = Depends(owner_view
     if pb.cancelled_at is not None:
         raise back(f"/app/purchases/{bill_id}", v.t("pur_edit_cancelled"))
     s = purchases.get_supplier(db, v.business, pb.supplier_id)
-    rows = [{"name": ln["name"], "qty": str(ln["qty"]), "rate": _rupees(ln["price_paise"]),
-             "disc": _rupees(ln["discount_paise"]) if ln.get("discount_paise") else "",
-             "gst": f"{ln['gst_bp'] / 100:g}" if ln.get("gst_bp") else "", "hsn": ln.get("hsn") or "",
-             "unit": ln.get("unit") or "", "code": ln.get("code") or "", "vname": "", "sell": "", "mrp": ""}
-            for ln in pb.lines]
+    items = {i.name.lower(): i for i in db.scalars(select(Item).where(Item.business_id == v.business.id))}
+    incl = any(ln.get("mrp_paise") for ln in pb.lines)  # saved from GST-inclusive / MRP rates
+    rows = [_edit_row(ln, incl, items.get(str(ln.get("name", "")).lower())) for ln in pb.lines]
     return _form(request, v, now, db, rows=rows, kind=pb.kind, s_name=s.name, s_gstin=s.gstin or "",
                  s_address=s.address or "", doc_no=_shown_no(pb.doc_no), doc_date=pb.doc_date.isoformat(),
                  ref_no=pb.ref_no or "", written=_rupees(pb.written_paise) if pb.written_paise else "",
-                 edit_of=str(pb.id), add_items="1", notes=[v.t("pur_editing", no=_shown_no(pb.doc_no))])
+                 edit_of=str(pb.id), add_items="1", price_mode="incl" if incl else "excl",
+                 notes=[v.t("pur_editing", no=_shown_no(pb.doc_no))])
+
+
+def _edit_row(ln: dict, incl: bool, item: Item | None) -> dict:
+    """A saved line back as the form typed it: the rate with GST when the bill was typed that way, a % discount as
+    a % (so a changed quantity keeps it), and no Sell at, so the form offers the item list's price again."""
+    rate = ln.get("mrp_paise") if incl and ln.get("mrp_paise") else ln["price_paise"]
+    if ln.get("disc_bp"):
+        disc = f"{(Decimal(ln['disc_bp']) / 100).normalize():f}%"
+    elif incl and ln.get("mrp_paise"):  # the discount came off the GST-inclusive amount
+        off = line_total(ln["qty"], rate) - ln["total_paise"]
+        disc = _rupees(off) if off > 0 else ""
+    else:
+        disc = _rupees(ln["discount_paise"]) if ln.get("discount_paise") else ""
+    mrp = item.mrp_paise if item is not None and item.mrp_paise else None
+    return {"name": ln["name"], "qty": str(ln["qty"]), "rate": _rupees(rate), "disc": disc,
+            "gst": f"{ln['gst_bp'] / 100:g}" if ln.get("gst_bp") else "", "hsn": ln.get("hsn") or "",
+            "unit": ln.get("unit") or "", "code": ln.get("code") or "", "vname": "", "mrp": _rupees(mrp) if mrp else ""}
 
 
 @router.post("/purchases/{bill_id}/cancel")

@@ -100,3 +100,44 @@ def test_staff_cannot_switch_the_shop_to_gst(web, fake_wa, db):
     assert _post(web, "/app/bills/gst-on", shop_gstin=TN).status_code in (302, 303, 403)
     db.refresh(biz(db))
     assert biz(db).gstin is None
+
+
+def test_gstin_typed_in_settings_is_kept_even_on_not_registered(web, fake_wa, db):
+    """Founder on staging: GSTIN typed in Settings, but New bill still asked for it. The GST type select was left on
+    "Not registered", which threw the GSTIN away; a newly typed GSTIN now means a registered (regular) shop."""
+    login(web, fake_wa, OWNER)
+    web.post("/app/settings", data={"csrf": page_csrf(web, "/app/settings"), "gst_scheme": "unregistered",
+                                    "gstin": TN})
+    db.expire_all()
+    b = biz(db)
+    assert b.gstin == TN and b.gst_scheme == "regular" and b.state_code == "33"
+    page = web.get("/app/bills/new").text
+    assert 'name="print_style" value="gst"' in page and 'name="shop_gstin"' not in page  # no GSTIN box asked
+    r = _post(web, "/app/bills/new")
+    bill = db.scalar(select(Bill))
+    assert r.status_code == 303 and bill.cgst_paise == bill.sgst_paise == 18000
+
+
+def test_bad_gstin_in_settings_is_not_dropped_silently(web, fake_wa, db):
+    login(web, fake_wa, OWNER)
+    r = web.post("/app/settings", data={"csrf": page_csrf(web, "/app/settings"), "gst_scheme": "unregistered",
+                                        "gstin": "33ABCDE"})
+    assert "GSTIN isn" in r.text
+
+
+def test_stored_gstin_is_used_when_gst_bill_is_picked(web, fake_wa, db):
+    b = biz(db)
+    b.gstin, b.gst_scheme = TN, "unregistered"  # older data: GSTIN kept but shop marked not registered
+    db.commit()
+    login(web, fake_wa, OWNER)
+    assert f'value="{TN}"' in web.get("/app/bills/new").text  # box filled from Settings
+    r = _post(web, "/app/bills/new", want_gst="1")
+    db.expire_all()
+    assert "GSTIN saved" in r.text and biz(db).gst_scheme == "regular"
+
+
+def test_floating_mic_hidden_on_forms_with_the_save_bar():
+    from pathlib import Path
+
+    css = (Path(__file__).resolve().parents[1] / "app/web/static/app.css").read_text()
+    assert "body:has(.savebar) .mic-fab{display:none}" in css

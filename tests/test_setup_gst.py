@@ -34,3 +34,12 @@ def test_setup_unregistered_keeps_state(web, db):
                                  "gst_scheme": "unregistered", "state": "33", "csrf": form(web, "/setup")})
     b = db.scalar(select(Business).where(Business.owner_wa_id == NEW))
     assert b.gst_scheme == "unregistered" and b.gstin is None and b.state_code == "33"
+
+
+def test_setup_gstin_typed_on_not_registered_is_kept(web, db):
+    signup(web, NEW[2:])
+    verify(web, NEW, web.sms.last(NEW))
+    web.post("/setup", data={"name": "Sahana Enterprises", "city": "Chennai", "segment": "retail",
+                             "gst_scheme": "unregistered", "gstin": TN, "csrf": form(web, "/setup")})
+    b = db.scalar(select(Business).where(Business.owner_wa_id == NEW))
+    assert b.gstin == TN and b.gst_scheme == "regular" and b.state_code == "33"

@@ -465,7 +465,7 @@ async def bill_gst_on(request: Request, v: Viewer = Depends(owner_post), db: Ses
 def _gst_on(request, v, db, now, form):
     from app.engines import gst
 
-    raw = str(form.get("shop_gstin", "")).strip()
+    raw = str(form.get("shop_gstin", "")).strip() or (v.business.gstin or "")  # already in Settings: use it
     g = gst.clean_gstin(raw) if raw else None
     again = _refill(form) | {"want_gst": True, "shop_gstin": raw}
     if gst.scheme_of(v.business) == "composition":
@@ -1221,9 +1221,13 @@ def settings_save(request: Request, name: str = Form(""), city: str = Form(""), 
     if review_url and not REVIEW_RX.match(review_url):
         return _settings(request, v, error=v.t("review_link"))
     scheme = gst_scheme if gst_scheme in gst.SCHEMES else ("regular" if gstin.strip() else "unregistered")
-    g = gst.clean_gstin(gstin) if gstin.strip() and scheme != "unregistered" else None
-    if scheme != "unregistered" and gstin.strip() and g is None:
+    g = gst.clean_gstin(gstin) if gstin.strip() else None
+    if gstin.strip() and g is None:
         return _settings(request, v, error=v.t("bad_gstin"))
+    if g and scheme == "unregistered" and not b.gstin:  # a new GSTIN typed = registered (left on "Not registered")
+        scheme = "regular"
+    if scheme == "unregistered":
+        g = None  # "Not registered" picked for a shop that had a GSTIN: it is taken off
     if scheme != "unregistered" and g is None:
         return _settings(request, v, error=v.t("gstin_needed"))
     b.gst_scheme, b.gstin, b.legal_name = scheme, g, legal_name.strip()[:120] or None

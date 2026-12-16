@@ -23,7 +23,7 @@
   <div data-gst-box {{ 'hidden' if not want_gst }}>
     <p class="mut small">{{ t('kind_need_gstin') }}</p>
     <label for="shop_gstin">{{ t('your_gstin') }}</label>
-    <input id="shop_gstin" name="shop_gstin" maxlength="15" value="{{ shop_gstin or '' }}" placeholder="33ABCDE1234F1Z5" autocapitalize="characters">
+    <input id="shop_gstin" name="shop_gstin" maxlength="15" value="{{ shop_gstin or v.business.gstin or '' }}" placeholder="33ABCDE1234F1Z5" autocapitalize="characters">
     <label for="shop_legal">{{ t('legal_name') }}</label>
     <input id="shop_legal" name="shop_legal" maxlength="120" value="{{ v.business.legal_name or '' }}">
     <button class="block" formaction="/app/bills/gst-on" formnovalidate>{{ t('kind_switch') }}</button>

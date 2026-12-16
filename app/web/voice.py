@@ -7,9 +7,11 @@ When our own parser can't read a spoken bill, or the owner speaks a purchase ("p
 photo; our code parses every number and takes missing rates from the item list. One `ai` unit of the plan."""
 
 import re
+from dataclasses import dataclass, field
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, Form, Request
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -17,13 +19,14 @@ from app.ai import bill_photo
 from app.billing import plans
 from app.bot import commands as C
 from app.db import get_session
-from app.engines import credit, voice
+from app.engines import credit, spoken, voice
 from app.models import Contact, Item
 from app.money import format_inr
 from app.translit import is_latin, sounds_like
+from app.web import lines
 from app.web.assistant import get_agent_ai
 from app.web.deps import Viewer, back, get_now, render, shop_viewer
-from app.web.pages import _bill_form, _rupees, get_bill_ai, item_names, sales_form_from_draft, shop_post
+from app.web.pages import _bill_form, _items, _rupees, get_bill_ai, item_names, sales_form_from_draft, shop_post
 
 router = APIRouter(prefix="/app", tags=["web-voice"])
 SPEECH_LANG = {"en": "en-IN", "hi": "hi-IN", "ta": "ta-IN", "te": "te-IN"}
@@ -38,7 +41,7 @@ def voice_page(request: Request, v: Viewer = Depends(shop_viewer)):
 def voice_do(request: Request, text: str = Form(""), v: Viewer = Depends(shop_post),
              db: Session = Depends(get_session), now: datetime = Depends(get_now), ai=Depends(get_bill_ai),
              agent=Depends(get_agent_ai)):
-    page = _voice_page(request, text, v, db, now, ai)
+    page = _voice_page(request, text, v, db, now, ai, agent)
     if getattr(page, "not_understood", False) and agent is not None:  # our parser didn't get it: ask the assistant
         from app.web.assistant import answer_page
 
@@ -46,27 +49,282 @@ def voice_do(request: Request, text: str = Form(""), v: Viewer = Depends(shop_po
     return page
 
 
-def _voice_page(request, text: str, v, db, now: datetime, ai):
-    heard = voice._clean(text)
+@router.post("/voice/understand")
+def voice_understand(text: str = Form(""), v: Viewer = Depends(shop_post), db: Session = Depends(get_session),
+                     now: datetime = Depends(get_now), ai=Depends(get_bill_ai), agent=Depends(get_agent_ai)):
+    """What the 🎤 panel shows before anything happens ("New bill for Ramesh: 2 × Cement bag"). Reads only: no AI
+    call, nothing saved; the panel then posts the same words to /app/voice when the owner taps Yes (or by itself
+    after a moment for opening a page, which changes nothing)."""
+    p = plan(db, v, voice._clean(text), now, ai is not None, agent is not None)
+    return JSONResponse(_describe(v, p))
+
+
+# ---------------- what was said -> a plan (DB reads only, no AI, nothing saved) ----------------
+
+# strong money words: with one of these "Ramesh 2 cement bag udhaar" is still a ledger entry; without, goods win
+MONEY_WORDS = {"udhaar", "udhar", "credit", "baki", "baaki", "bakaya", "paid", "pay", "jama", "received", "payment",
+               "chukaya", "उधार", "बाकी", "बाक़ी", "बकाया", "जमा", "भुगतान", "चुकाया", "चुकाए", "கடன்", "பாக்கி",
+               "செலுத்தினார்", "கட்டினார்", "வரவு", "అప్పు", "బాకీ", "చెల్లించారు", "కట్టారు", "జమ"}
+# "Ramesh ko ...", "for Ramesh", "రమేష్ కి": words that sit between a customer's name and the goods
+_TO_WORDS = {"ko", "को", "ku", "ki", "kku", "ke", "liye", "ke liye", "के", "लिए", "for", "to", "க்கு", "கு", "కి",
+             "కు", "ka", "का"}
+_SUFFIX = re.compile(r"(?:ுக்கு|க்கு|కి|కు|ను)$")
+_FIRM_WORDS = {"traders", "trader", "trading", "enterprises", "enterprise", "agency", "agencies", "stores", "store",
+               "company", "co", "distributors", "distributor", "sons", "brothers", "bros", "mart", "suppliers",
+               "industries", "ltd", "limited", "pvt", "corporation", "hardwares", "hardware", "ट्रेडर्स", "एंटरप्राइजेज",
+               "एजेंसी", "स्टोर्स", "டிரேடர்ஸ்", "ஏஜென்சி", "ట్రేడర్స్", "ఏజెన్సీ"}
+_FROM_WORDS = ("from", "se", "से", "நிடம்", "இடம்", "கிட்ட", "இடமிருந்து", "నుండి", "దగ్గర")
+
+
+@dataclass
+class Plan:
+    kind: str  # empty | go | search | bill | purchase | ledger | customer | pick | command | ai | ask | unknown
+    path: str = ""
+    intent: voice.Intent | None = None
+    cmd: C.Cmd | None = None
+    contact: Contact | None = None
+    picks: list = field(default_factory=list)
+    name: str = ""  # customer / supplier as said when not in the list
+    lines: list = field(default_factory=list)  # spoken.Line
+    ai_kind: str = ""  # ai: "purchase" | "" (sales); also set on bill/purchase when the AI may read it better
+    reason: str = "voice_didnt_get"
+
+
+def _item_names(db: Session, v: Viewer) -> list[str]:
+    return list(db.scalars(select(Item.name).where(Item.business_id == v.business.id, Item.active.is_(True))).all())
+
+
+def _customer_at(db: Session, v: Viewer, words: list[str], names: list[str], start: bool = True):
+    """A known customer's name at the start (or end) of the words -> (contact, words left). Never an item's name."""
+    contacts = None
+    for n in range(min(len(words), 4), 0, -1):
+        part = words[:n] if start else words[-n:]
+        said = " ".join(part).strip(",.")
+        if not said or any(ch.isdigit() for ch in said) or spoken.match_item(part, names):
+            continue
+        res = credit.resolve_contact(db, v.business, said)
+        c = res.contact if res.status == "found" else None
+        if c is None and not is_latin(said) and (base := _SUFFIX.sub("", said)) != said:  # "ரமேஷுக்கு" -> "ரமேஷ்"
+            said = base
+        if c is None and not is_latin(said):  # "रमेश" -> Ramesh: only when one name sounds like it
+            contacts = contacts if contacts is not None else _customers(db, v)
+            hits = sounds_like(said, [x.name for x in contacts], limit=2)
+            if len(hits) == 1:
+                c = next(x for x in contacts if x.name == hits[0])
+        if c is not None:
+            rest = words[n:] if start else words[:-n]
+            while rest and (rest[0] if start else rest[-1]).lower().strip(",.") in _TO_WORDS:
+                rest = rest[1:] if start else rest[:-1]
+            return c, rest
+    return None, words
+
+
+def _goods(db, v, words: list[str], names: list[str]):
+    """Customer (if said first or last) + the spoken goods."""
+    c, rest = _customer_at(db, v, words, names)
+    if c is None:
+        c, rest = _customer_at(db, v, words, names, start=False)
+    return c, spoken.parse(" ".join(rest), names)
+
+
+def _purchase_parts(heard: str, names: list[str]) -> tuple[str, spoken.Spoken]:
+    """'purchase from Sharma Traders cement 10 bags 380' / 'शर्मा ट्रेडर्स से खरीदा सीमेंट 10 बैग 380'
+    -> ('Sharma Traders', lines)."""
+    words = voice._PURCHASE.sub(" ", heard).split()
+    low = [w.lower() for w in words]
+    supplier: list[str] = []
+    if "from" in low:
+        i = low.index("from")
+        rest = words[:i]
+        for w in words[i + 1:]:
+            if len(supplier) >= 4 or any(ch.isdigit() for ch in w) or spoken.match_item([w], names) \
+                    or w.lower() in spoken.NUM_WORDS:
+                break
+            supplier.append(w)
+        firm = next((j for j, w in enumerate(supplier) if w.lower().strip(",.") in _FIRM_WORDS), None)
+        if firm is not None:  # "Sharma Traders cement": the firm's name ends at "Traders"
+            supplier = supplier[:firm + 1]
+        elif len(supplier) > 1 and not any(not any(ch.isdigit() for ch in w) for w in words[i + 1 + len(supplier):]):
+            supplier = supplier[:-1]  # "from Sharma cement 10 bags": the last word is the goods
+        rest += words[i + 1 + len(supplier):]
+    elif hit := next((j for j, w in enumerate(low) if w in _FROM_WORDS[1:]), None):
+        supplier, rest = words[:hit][-4:], words[:hit][:-4] + words[hit + 1:]
+    else:
+        rest = words
+    return " ".join(supplier).strip(",."), spoken.parse(" ".join(rest), names)
+
+
+def plan(db: Session, v: Viewer, heard: str, now: datetime, ai_on: bool = False, agent_on: bool = False) -> Plan:
     intent = voice.understand(heard, now)
     if intent.kind == "empty":
-        return render(request, "voice.html", v, tab="more", heard="")
+        return Plan("empty")
     if intent.kind == "page":
-        raise back(intent.path)
+        return Plan("go", path=intent.path)
     if intent.kind == "where":
         from urllib.parse import quote
 
-        raise back(f"/app/find?q={quote(intent.query)}")
+        return Plan("go", path=f"/app/find?q={quote(intent.query)}", intent=intent)
     if intent.kind == "search":
-        return _search(request, v, db, intent, heard)
+        return Plan("search", intent=intent)
+    names = _item_names(db, v)
     if voice.purchase_said(heard):
-        return _ai_draft(request, v, db, ai, heard, now, "purchase") or _not_understood(request, v, heard)
-    if parts := voice.bill_parts(heard):
-        return _spoken_bill(request, v, db, parts, heard, now, ai)
-    if isinstance(intent.cmd, C.Unknown) and voice.goods_said(heard):
-        if (page := _ai_draft(request, v, db, ai, heard, now)) is not None:
+        supplier, sp = _purchase_parts(heard, names)
+        if ai_on and not sp.known:
+            return Plan("ai", ai_kind="purchase", name=supplier, lines=sp.lines)
+        return Plan("purchase", name=supplier, lines=sp.lines) if sp.lines else Plan("unknown")
+    words = heard.split()
+    if parts := voice.bill_parts(heard):  # "bill Ramesh Kumar sugar 2 x 45"
+        c, rest = _customer_at(db, v, parts[1], names)
+        if c is None:  # no known name: the first word is the (new) customer, unless it is goods
+            first = parts[1][:1]
+            new = first and not spoken.match_item(first, names) and not any(ch.isdigit() for ch in first[0])
+            name, rest = (first[0], parts[1][1:]) if new else ("", parts[1])
+        else:
+            name = ""
+        sp = spoken.parse(" ".join(rest), names)
+        if sp.lines and not sp.known and ai_on:
+            return Plan("ai", contact=c, name=name, lines=sp.lines)
+        return Plan("bill", contact=c, name=name, lines=sp.lines)
+    cmd = intent.cmd
+    money = any(w.lower().strip(",.") in MONEY_WORDS for w in words)
+    if isinstance(cmd, C.Ledger) and not money:  # "cement 10 bags" / "Ramesh ko 2 cement bag": goods, not ₹
+        c, sp = _goods(db, v, words, names)
+        if sp.goods:
+            return _bill_plan(c, sp, ai_on)
+    if isinstance(cmd, C.Unknown):
+        c, sp = _goods(db, v, words, names)
+        if sp.lines and (sp.goods or sp.counted):
+            return _bill_plan(c, sp, ai_on)
+        if ai_on and voice.goods_said(heard):
+            return Plan("ai", contact=c)
+        return Plan("ask" if agent_on else "unknown")
+    if isinstance(cmd, C.Statement) and not cmd.explicit:  # no digits: a name, an item, or several items
+        c, picks = _find(db, v, cmd.name)
+        if c is None and len(picks) == 1:
+            c = picks[0]
+        if c is not None:
+            return Plan("customer", contact=c)
+        if picks:
+            return Plan("pick", picks=picks)
+        sp = spoken.parse(heard, names)
+        if len(sp.lines) > 1 and sp.goods:  # "cement sand paint"
+            return _bill_plan(None, sp, ai_on)
+        if len(sp.lines) == 1 and sp.lines[0].item:  # "sugar": show it in the item list
+            from urllib.parse import quote
+
+            return Plan("go", path=f"/app/items?q={quote(sp.lines[0].item)}")
+        return Plan("ask" if agent_on else "unknown")
+    if isinstance(cmd, C.Ledger):
+        c, picks = _find(db, v, cmd.name)
+        return Plan("ledger", cmd=cmd, contact=c, picks=picks, name=cmd.name)
+    return Plan("command", cmd=cmd)
+
+
+def _bill_plan(c, sp: spoken.Spoken, ai_on: bool) -> Plan:
+    if ai_on and not sp.known:  # names not in the item list: the AI writes them as the list does
+        return Plan("ai", contact=c, lines=sp.lines)
+    return Plan("bill", contact=c, lines=sp.lines)
+
+
+def _line_text(ln) -> str:
+    unit = f" {ln.unit}" if ln.unit else ""
+    rate = f" @ ₹{ln.rate}" if ln.rate else ""
+    return f"{ln.qty}{unit} × {ln.name}{rate}"
+
+
+def _describe(v: Viewer, p: Plan) -> dict:
+    """The plan in words for the 🎤 panel. auto = only opens a page (changes nothing), so it may go on by itself."""
+    t = v.t
+    out = {"kind": p.kind, "say": "", "lines": [_line_text(ln) for ln in p.lines], "auto": False, "ok": True}
+    who = p.contact.name if p.contact is not None else (p.name or "")
+    if p.kind == "empty":
+        out.update(ok=False, say=t("voice_no_speech"))
+    elif p.kind == "go":
+        out.update(say=t("voice_u_open"), auto=True)
+    elif p.kind == "search":
+        out.update(say=t("voice_u_search", q=p.intent.query), auto=True)
+    elif p.kind == "customer":
+        out.update(say=t("voice_u_customer", name=p.contact.name), auto=True)
+    elif p.kind == "pick":
+        out.update(say=t("voice_pick"))
+    elif p.kind == "bill":
+        out.update(say=t("voice_u_bill", who=who or t("voice_u_nobody")))
+    elif p.kind == "purchase":
+        out.update(say=t("voice_u_purchase", who=p.name or "?"))
+    elif p.kind == "ai":
+        out.update(say=t("voice_u_ai_purchase" if p.ai_kind == "purchase" else "voice_u_ai_bill", who=who or "?"))
+    elif p.kind == "ledger":
+        name = p.contact.name if p.contact is not None else p.name
+        key = "voice_confirm_payment" if p.cmd.kind == "payment" else "voice_confirm_credit"
+        out.update(say=t(key, name=name, amount=format_inr(p.cmd.amount)))
+    elif p.kind == "ask":
+        out.update(say=t("voice_u_ask"))
+    elif p.kind == "command":
+        out.update(say=t("voice_u_do"))
+    else:
+        out.update(ok=False, say=t(p.reason))
+    return out
+
+
+# ---------------- doing it ----------------
+
+def _voice_page(request, text: str, v, db, now: datetime, ai, agent=None):
+    heard = voice._clean(text)
+    p = plan(db, v, heard, now, ai is not None, agent is not None)
+    if p.kind == "empty":
+        return render(request, "voice.html", v, tab="more", heard="")
+    if p.kind == "go":
+        raise back(p.path)
+    if p.kind == "search":
+        return _search(request, v, db, p.intent, heard)
+    if p.kind == "customer":
+        raise _go(f"/app/customers/{p.contact.id}")
+    if p.kind == "pick":
+        return render(request, "voice_pick.html", v, tab="customers", heard=heard, picks=p.picks, entry=None)
+    if p.kind == "ai":
+        page = _ai_draft(request, v, db, ai, heard, now, p.ai_kind)
+        if page is not None:
             return page
-    return _command(request, v, db, intent.cmd, heard)
+        if p.lines:  # the AI found nothing: what our own reader heard
+            p.kind = p.ai_kind or "bill"
+        else:
+            return _not_understood(request, v, heard)
+    if p.kind == "bill":
+        return _goods_bill(request, v, db, p, heard, now)
+    if p.kind == "purchase":
+        return _goods_purchase(request, v, db, p, heard, now)
+    if p.kind == "ledger":
+        return _ledger(request, v, db, p.cmd, heard)
+    if p.kind in ("ask", "unknown"):
+        return _not_understood(request, v, heard, p.reason)
+    return _command(request, v, db, p.cmd, heard)
+
+
+def _rows(lines) -> list[dict]:
+    return [{"name": ln.name, "qty": ln.qty, "rate": ln.rate, "hsn": "", "unit": ln.unit, "disc": "", "gst": ""}
+            for ln in lines]
+
+
+def _goods_bill(request, v, db, p: Plan, heard: str, now: datetime):
+    """The New bill form with what was said (nothing saved). Rates not said come from the item list."""
+    rows = _rows(p.lines)
+    notes = [v.t("voice_check_bill", heard=heard)]
+    notes += lines.draft_notes(*lines.fill_from_items(rows, _items(db, v)), v.t)
+    return _bill_form(request, v, db, selected=p.contact.id if p.contact is not None else None,
+                      new_name=p.name if p.contact is None else "", rows=rows, notes=notes, now=now)
+
+
+def _goods_purchase(request, v, db, p: Plan, heard: str, now: datetime):
+    if not v.is_owner:
+        return _not_understood(request, v, heard, "pur_owner_only", name=p.name or "?")
+    from app.money import parse_amount
+    from app.web.purchases import purchase_form_from_draft
+
+    details = {"name": "", "company": p.name, "phone": "", "email": "", "gstin": "", "address": ""}
+    items = [{"name": ln.name, "qty": ln.qty, "price": (parse_amount(ln.rate) or 0) if ln.rate else 0, "hsn": "",
+              "unit": ln.unit, "gst_bp": 0, "disc": ""} for ln in p.lines]
+    d = bill_photo.Draft(kind="purchase", party=p.name, details=details, items=items)
+    return purchase_form_from_draft(request, v, now, d, db, first_note=v.t("voice_check_bill", heard=heard))
 
 
 def _ai_draft(request, v, db, ai, heard: str, now: datetime, want: str = ""):
@@ -102,27 +360,6 @@ def _ai_draft(request, v, db, ai, heard: str, now: datetime, want: str = ""):
         return purchase_form_from_draft(request, v, now, d, db, first_note=note)
     d.kind = "sales"
     return sales_form_from_draft(request, v, db, now, d, first_note=note)
-
-
-def _spoken_bill(request, v, db, parts, heard: str, now: datetime, ai=None):
-    """'bill Ramesh Kumar sugar 2 x 45 rice 1 x 60': the longest run of first words that is a customer's name is
-    the customer; the rest are the lines. No known name -> the first word is the (new) customer's name."""
-    word, words = parts
-    split = 1
-    for n in range(min(len(words), 4), 1, -1):  # longest known name first; one word is the default anyway
-        if credit.resolve_contact(db, v.business, " ".join(words[:n])).status == "found":
-            split = n
-            break
-    name, rest = " ".join(words[:split]), " ".join(words[split:])
-    if not rest:  # "bill Ramesh": empty form for that customer
-        return _bill(request, v, db, C.Bill(name), heard)
-    rest = re.sub(r"(\d)\s+(?!(?:x|kg|g|gm|l|ltr|pc|pcs|nos|rs|rupees?|paid|cash)\b)(?=[^\d\s])", r"\1, ", rest,
-                  flags=re.IGNORECASE)  # "sugar 2 x 45 rice 1 x 60" -> "..45, rice.."
-    cmd = C.parse(f"{word} {name}: {rest}", now)
-    if not (isinstance(cmd, C.Bill) and cmd.items):  # "bill Ramesh 2 cement bags": no price said -> AI draft
-        if (page := _ai_draft(request, v, db, ai, heard, now)) is not None:
-            return page
-    return _bill(request, v, db, cmd if isinstance(cmd, C.Bill) else C.Bill(name), heard)
 
 
 def _go(path: str):

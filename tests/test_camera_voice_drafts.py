@@ -144,13 +144,23 @@ def test_spoken_purchase_opens_the_purchase_form(web_ai, fake_wa, db):
     _items(db)
     login(web_ai, fake_wa, OWNER)
     web_ai.ai.answer = SPOKEN_PURCHASE
-    r = _say(web_ai, "purchase from Sharma Traders cement 10 bags 380")
+    r = _say(web_ai, "purchase from Sharma Traders tiles 10 boxes")  # not in the item list, no rate said: AI
     assert r.status_code == 200 and "Filled in from what you said" in r.text
     assert 'value="Sharma Traders"' in r.text and 'value="380"' in r.text and 'value="10"' in r.text
     assert web_ai.ai.contents[-1].source == "voice" and "Cement bag" in web_ai.ai.contents[-1].hints
     assert db.scalar(select(PurchaseBill)) is None
     used, _ = plans.usage(db, biz(db), "ai", web_ai.chat.now)
     assert used == 1
+
+
+def test_spoken_purchase_of_known_items_needs_no_ai(web_ai, fake_wa, db):
+    _items(db)
+    login(web_ai, fake_wa, OWNER)
+    r = _say(web_ai, "purchase from Sharma Traders cement 10 bags 380")
+    assert r.status_code == 200 and "Filled in from what you said" in r.text
+    assert 'value="Sharma Traders"' in r.text and 'value="Cement bag"' in r.text and 'value="380"' in r.text
+    assert not getattr(web_ai.ai, "contents", None)  # our own reader: free, no AI unit
+    assert plans.usage(db, biz(db), "ai", web_ai.chat.now)[0] == 0
 
 
 def test_spoken_bill_without_prices_takes_item_prices(web_ai, fake_wa, db):
@@ -171,5 +181,7 @@ def test_spoken_bill_with_prices_needs_no_ai(web_ai, fake_wa, db):
 def test_spoken_purchase_without_ai(web, fake_wa):
     app.dependency_overrides[get_bill_ai] = lambda: None
     login(web, fake_wa, OWNER)
-    r = _say(web, "purchase from Sharma Traders cement 10 bags 380")
-    assert r.status_code == 200 and "Sorry, I didn" in r.text
+    r = _say(web, "purchase from Sharma Traders cement 10 bags 380")  # AI off: our own reader fills the form
+    assert r.status_code == 200 and 'value="Sharma Traders"' in r.text and 'value="380"' in r.text
+    assert 'value="cement"' in r.text and 'value="10"' in r.text
+    assert "Sorry, I didn" in _say(web, "purchase from Sharma Traders").text

@@ -19,22 +19,37 @@
   {% if v and v.role in ('owner', 'staff') %}<a href="/app/voice" class="mic" data-voice-start aria-label="{{ t('voice_mic') }}" title="{{ t('voice_mic') }}">🎤</a>{% endif %}
 </header>
 {% if v and v.role in ('owner', 'staff') %}
+{% set ai_langs = assistant_on(v) %}
 <form method="post" action="/app/voice" id="voice" class="voice" hidden data-lang="{{ {'en': 'en-IN', 'hi': 'hi-IN', 'ta': 'ta-IN', 'te': 'te-IN'}.get(lang, 'en-IN') }}"
-      data-no-mic="{{ t('voice_no_mic') }}" data-no-speech="{{ t('voice_no_speech') }}"
-      data-listening="{{ t('voice_listening') }}" data-working="{{ t('voice_working') }}">
-  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="text">
+      data-understand="/app/voice/understand"
+      data-no-mic="{{ t('voice_no_mic') }}" data-no-speech="{{ t('voice_no_speech') }}" data-tap="{{ t('voice_tap_mic') }}"
+      data-listening="{{ t('voice_listening') }}" data-working="{{ t('voice_working') }}" data-checking="{{ t('voice_checking') }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
   <div class="voice-box" role="dialog" aria-modal="true" aria-label="{{ t('voice_title') }}">
-    <div class="voice-dot" aria-hidden="true">🎤</div>
+    <button type="button" class="voice-x" data-voice-close aria-label="{{ t('voice_close') }}" title="{{ t('voice_close') }}">✕</button>
+    <div class="voice-langs" role="group" aria-label="{{ t('voice_lang') }}">
+      {% for code, key, label in [('en-IN', 'en', 'English'), ('en-IN', 'hinglish', 'Hinglish'), ('hi-IN', 'hi', 'हिन्दी'), ('ta-IN', 'ta', 'தமிழ்'), ('te-IN', 'te', 'తెలుగు')] + ([('kn-IN', 'kn', 'ಕನ್ನಡ'), ('ml-IN', 'ml', 'മലയാളം'), ('mr-IN', 'mr', 'मराठी'), ('gu-IN', 'gu', 'ગુજરાતી'), ('bn-IN', 'bn', 'বাংলা')] if ai_langs else []) %}
+      <button type="button" class="chip" data-voice-lang="{{ code }}" data-key="{{ key }}" aria-pressed="false">{{ label }}</button>
+      {% endfor %}
+    </div>
+    <button type="button" class="voice-mic" data-voice-toggle aria-label="{{ t('voice_mic') }}"><span aria-hidden="true">🎤</span></button>
     <p class="voice-status" role="status" aria-live="polite">{{ t('voice_listening') }}</p>
-    <p class="voice-text" aria-live="polite"></p>
-    <label for="voice-lang">{{ t('voice_lang') }}</label>
-    <select id="voice-lang" data-voice-lang>
-      <option value="en-IN">English</option><option value="hi-IN">हिन्दी</option><option value="ta-IN">தமிழ்</option><option value="te-IN">తెలుగు</option>
-    </select>
-    <button type="button" class="alt block" data-voice-stop>{{ t('voice_stop') }}</button>
-    <p class="small mut">{{ t('voice_privacy') }}</p>
+    <p class="voice-live" aria-live="polite"></p>
+    <p class="small mut voice-hint">{{ t('voice_hint') }}</p>
+    <button type="button" class="block voice-done" data-voice-stop>✓ {{ t('voice_done') }}</button>
+    <div class="voice-result" hidden>
+      <h2>{{ t('voice_u_title') }}</h2>
+      <p class="voice-say"></p>
+      <ul class="voice-lines"></ul>
+      <p class="small mut voice-note">{{ t('voice_u_note') }}</p>
+      <label for="voice-edit">{{ t('voice_heard_edit') }}</label>
+      <textarea id="voice-edit" name="text" rows="2" maxlength="500" autocomplete="off"></textarea>
+      <div class="row2"><button class="voice-yes">✓ {{ t('voice_yes_go') }}</button><button type="button" class="alt" data-voice-again>🎤 {{ t('voice_again') }}</button></div>
+    </div>
+    <p class="small mut">{{ t('voice_privacy') }}{% if ai_langs %} {{ t('voice_lang_ai') }}{% endif %}</p>
   </div>
 </form>
+<a href="/app/voice" class="mic-fab" data-voice-start aria-label="{{ t('voice_mic') }}" title="{{ t('voice_mic') }}">🎤</a>
 {% endif %}
 <main>
   {% if flash %}<div class="flash">{{ flash }}</div>{% endif %}

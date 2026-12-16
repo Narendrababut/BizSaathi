@@ -24,6 +24,13 @@
 - GST shops get a tax invoice receipt: GSTIN, invoice number, HSN, GST rate, CGST/SGST or IGST and the total in words. Names in Hindi, Tamil or Telugu print as a picture, so they come out right on any printer. An unpaid bill prints your UPI QR code so the customer can pay on the spot.
 - *See the receipt* on the bill page shows what will print.
 
+## Simple bill or GST bill
+On New bill, pick **Simple bill** or **GST bill (CGST/SGST/IGST)** before the items. A GST bill needs your shop's
+GSTIN: if it isn't saved yet, type it right there and tap "Save GSTIN and make GST bill". Your items stay, and every
+bill after that is a GST tax invoice (CGST + SGST for customers in your state, IGST when the customer's GSTIN or state
+is another state). A composition dealer can't charge GST. A shop with a GSTIN can still pick Simple bill: GST is
+recorded, the printed bill shows only final prices.
+
 ## Bill sizes and formats
 - Every saved bill has a *Print or share* box at the top. Pick the *Bill size* (58 mm or 80 mm till roll, A5 or A4 page) and, for GST shops, *Bill details*: *Simple* shows each item's final price (after discount, with GST) and the total; *With GST* is the full tax invoice with HSN and CGST + SGST for a customer in your state, or IGST when the customer's GSTIN or state is another state.
 - *WhatsApp / share PDF* opens your phone's share list (pick WhatsApp and the customer). *Print / open PDF* opens the PDF to print. *Print receipt* sends it to your Bluetooth printer.

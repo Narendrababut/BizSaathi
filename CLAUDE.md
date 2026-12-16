@@ -582,6 +582,13 @@ only the files the task needs.
   app.js updates it); Return items + Cancel folded at the bottom; the bill card shows per line HSN, taxable, GST % and
   tax, then taxable / CGST + SGST or IGST / round off / total (data-gst-split); a bill without GST tells the owner the
   shop had no GSTIN (link to Settings). sw.js v27. Tests: tests/test_bill_page_layout.py.
+- 2026-12-16: Simple or GST bill on New bill (founder: "based on selection at bill generation show SGST CGST IGST"):
+  `_gst_pick.html` above the lines. Shop without GSTIN: Simple | GST bill; GST bill shows "Your shop's GSTIN" + legal
+  name -> POST /app/bills/gst-on (owner only; Make bill with want_gst does the same) saves GSTIN, scheme regular,
+  state from the GSTIN (audit gst_on) and gives the form back taxed with the lines kept; composition shops are told
+  they can't charge GST; staff told to ask the owner. GST shop: GST bill | Simple bill = print style only (GST still
+  recorded), saved bill opens ?made=1&style=simple; live CGST+SGST vs IGST note from the customer GSTIN/state
+  (app.js [data-gst-pick]). sw.js v28. Tests: tests/test_bill_gst_choice.py.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

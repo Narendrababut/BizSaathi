@@ -25,6 +25,7 @@ nav.tabs a.on{color:var(--g);font-weight:600}
 ul.list{list-style:none;margin:0;padding:0}
 ul.list li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
 ul.list li:last-child{border-bottom:0}
+ul.list li.stack{display:block}table.vlines{width:100%;margin:6px 0}table.vlines td:not(:first-child){text-align:right;white-space:nowrap}
 ul.list a.row{display:flex;justify-content:space-between;width:100%;color:inherit;text-decoration:none}
 .amt{font-weight:600;white-space:nowrap}
 .cr{color:var(--red)}.pd{color:var(--g)}
@@ -39,7 +40,7 @@ button,.btn{display:inline-block;font:inherit;font-weight:600;padding:11px 16px;
 button.link{background:none;color:var(--g);padding:0 4px;text-decoration:underline;font-weight:400}
 .btn.bad,button.bad{background:#fbe9e7;color:var(--red)}
 .btn.block,button.block{display:block;width:100%;margin-top:12px}
-.row2{display:flex;gap:8px}.row2>*{flex:1}
+.row2{display:flex;gap:8px;flex-wrap:wrap}.row2>*{flex:1 1 90px}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 .actions .btn{flex:1 1 auto}
 .flash{background:var(--g2);border:1px solid #bfe3cf;color:#08502f;padding:10px 12px;border-radius:10px;margin:0 0 12px}

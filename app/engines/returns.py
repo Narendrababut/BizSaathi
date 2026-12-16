@@ -162,7 +162,8 @@ def credit_note(session: Session, business: Business, bill: Bill, qtys: list[Dec
         else:
             share = int((Decimal(disc) * q / billed).quantize(Decimal(1), rounding=ROUND_HALF_UP)) if disc else 0
         lines.append(gst.LineIn(it["name"], gst.qty_text(q), it["price_paise"], it.get("hsn") or "",
-                                it.get("unit") or "", it.get("gst_bp", 0) if _taxed(bill) else 0, ("amt", share)))
+                                it.get("unit") or "", it.get("gst_bp", 0) if _taxed(bill) else 0, ("amt", share),
+                                per=str(it.get("per") or "")))  # sold per kg: the stock comes back per kg too
         index.append(i)
     if refund and not bill.paid and credit.balance(session, session.get(Contact, bill.contact_id)) > 0:
         raise ReturnError("refund_unpaid")  # the customer still owes: lower the dues instead

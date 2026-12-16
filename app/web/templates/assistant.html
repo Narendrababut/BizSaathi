@@ -42,6 +42,7 @@
     <button class="block">{{ t('asst_send_reminder') }}</button></form>
 {% elif c.kind == 'price' %}
   <h2>🏷 {{ t('asst_card_price', name=d.item, old=inr(d.old_paise) if d.old_paise else '-', new=inr(d.new_paise)) }}</h2>
+  {% if d.with_gst_paise and d.with_gst_paise != d.new_paise %}<p class="small mut">{{ t('asst_price_gst', amount=inr(d.with_gst_paise)) }}</p>{% endif %}
   <form method="post" action="/app/assistant/price"><input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="item_id" value="{{ d.item_id }}"><input type="hidden" name="price" value="{{ d.price_text }}">
     <button class="block">{{ t('asst_change_price') }}</button></form>

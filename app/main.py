@@ -2,8 +2,11 @@ import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exception_handlers import http_exception_handler
+from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.billing.webhook import router as billing_router
 from app.config import get_settings
@@ -72,13 +75,24 @@ app.include_router(assistant_router)
 app.include_router(admin_router)
 app.include_router(web_public_router)
 app.add_middleware(SecurityHeaders)
+
+
+@app.exception_handler(StarletteHTTPException)
+async def _page_errors(request: Request, exc: StarletteHTTPException):
+    """A staff member who opens an owner-only page in the web app (a link, an old bookmark, a Save they can't do)
+    gets Home with the message, not a raw {"detail": ...} page. API callers and other errors are unchanged."""
+    if exc.status_code == 403 and request.url.path.startswith("/app") and "text/html" in request.headers.get(
+            "accept", "") and isinstance(exc.detail, str):
+        from app.web.deps import back
+
+        dest = back("/app", exc.detail)
+        return RedirectResponse(dest.headers["Location"], status_code=303)
+    return await http_exception_handler(request, exc)
 app.mount("/static/web", StaticFiles(directory=Path(__file__).parent / "web" / "static"), name="web-static")
 
 
 @app.get("/")
 def root():
-    from fastapi.responses import RedirectResponse
-
     return RedirectResponse("/app")
 
 

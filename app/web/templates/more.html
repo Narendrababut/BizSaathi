@@ -19,7 +19,7 @@
   <li><a class="row" href="/app/items">📦 {{ t('items_title') }}</a></li>
   <li><a class="row" href="/app/places">📍 {{ t('places_title') }}</a></li>
   <li><a class="row" href="/app/wanted">📝 {{ t('wanted_title') }}</a></li>
-  <li><a class="row" href="/app/import">⬆ {{ t('import_title') }}</a></li>
+  {% if v.is_owner %}<li><a class="row" href="/app/import">⬆ {{ t('import_title') }}</a></li>{% endif %}
   <li><a class="row" href="/app/pricelist">🏷 {{ t('pricelist') }}</a></li>
   <li><a class="row" href="/app/card">📇 {{ t('card_title') }}</a></li>
   {% if v.is_owner %}

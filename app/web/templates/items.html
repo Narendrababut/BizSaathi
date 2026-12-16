@@ -74,7 +74,7 @@
   <div><label for="ibrand">{{ t('it_brand') }}</label><input id="ibrand" name="brand" maxlength="60" list="brandlist" value="{{ e.brand or '' if e else '' }}"></div>
   <div><label for="ihsn">HSN/SAC</label><input id="ihsn" name="hsn" inputmode="numeric" maxlength="8" value="{{ e.hsn or '' if e else '' }}"></div>
   <div><label for="iunit">{{ t('unit') }}</label><input id="iunit" name="unit" maxlength="10" placeholder="pcs / kg / box" value="{{ e.unit or '' if e else '' }}"></div>
-  <div><label for="igst">GST %</label><input id="igst" name="gst_rate" inputmode="decimal" placeholder="18" value="{{ ('%g' % (e.gst_bp / 100)) if e else '' }}"></div>
+  <div><label for="igst">GST %</label><input id="igst" name="gst_rate" inputmode="decimal" placeholder="0" value="{{ ('%g' % (e.gst_bp / 100)) if e else '' }}"></div>
   <div><label for="iprice">{{ t('sale_rate') }}</label><input id="iprice" name="price" inputmode="decimal" value="{{ rupees(e.price_paise) if e else '' }}"></div>
   <div><label for="ipur">{{ t('purchase_rate') }}</label><input id="ipur" name="purchase" inputmode="decimal" value="{{ rupees(e.purchase_paise) if e else '' }}"></div>
   <div><label for="imrp">{{ t('ln_mrp') }}</label><input id="imrp" name="mrp" inputmode="decimal" value="{{ rupees(e.mrp_paise) if e else '' }}"></div>

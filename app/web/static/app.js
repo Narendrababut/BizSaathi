@@ -732,6 +732,11 @@
       if (sugg) { sugg.textContent = note; }
       showMargin(ln, cost, g);
     }
+    box.addEventListener("focusin", function (e) {  // a suggested price is replaced by what the owner types, not
+      // added to (a tap on a right-aligned box puts the cursor before the number: "4" + "496" made ₹4,496)
+      var t = e.target;
+      if (t.classList && t.classList.contains("sugg") && t.select) { setTimeout(function () { t.select(); }, 0); }
+    });
     box.addEventListener("input", function (e) {
       var ln = e.target.closest("[data-ln]");
       if (!ln) { return; }
@@ -764,6 +769,15 @@
     }
     if (inclBox) { inclBox.addEventListener("change", function () { box.querySelectorAll("[data-ln]").forEach(function (ln) { update(ln, false); }); }); }
     if (marginIn) { marginIn.addEventListener("input", function () { box.querySelectorAll("[data-ln]").forEach(function (ln) { update(ln, false); }); }); }
+    var gstinIn = purchase && form.querySelector("[name=s_gstin]");
+    if (gstinIn) {  // gst.claims_itc: input GST is claimed back (cost before GST) only from a supplier with a GSTIN
+      gstinIn.addEventListener("input", function () {
+        var now = gstShop && /^[0-9]{2}[A-Z0-9]{13}$/.test(gstinIn.value.trim().toUpperCase());
+        if (now === itc) { return; }
+        itc = now; form.setAttribute("data-itc", itc ? "1" : "");
+        box.querySelectorAll("[data-ln]").forEach(function (ln) { update(ln, false); });
+      });
+    }
     box.querySelectorAll("[data-ln]").forEach(function (ln) { update(ln, false, true); });
     var add = form.querySelector("[data-addline]");
     function renumber() {  // the cards still shown are numbered 1, 2, 3 ... again

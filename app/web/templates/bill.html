@@ -25,7 +25,7 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <div class="scroll"><table>
     <tr><th>{{ t('item') }}</th><th>{{ t('qty') }}</th><th>{{ t('return_qty') }}</th></tr>
-    {% for it in bill['items'] %}<tr><td>{{ it.name }}</td><td>{{ it.qty }}{% if notes %} ({{ t('returned') }} {{ done[loop.index0] }}){% endif %}</td>
+    {% for it in bill['items'] %}<tr><td>{{ it.name }}</td><td>{{ it.qty }}{% if it.per and it.unit %} {{ it.unit }}{% endif %}{% if notes %} ({{ t('returned') }} {{ done[loop.index0] }}){% endif %}</td>
       <td><input name="q{{ loop.index0 }}" inputmode="decimal" size="4" aria-label="{{ t('return_qty') }} {{ loop.index }}"></td></tr>{% endfor %}
   </table></div>
   <label for="rreason">{{ t('reason') }}</label><input id="rreason" name="reason" maxlength="200">

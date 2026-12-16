@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.dates import IST, ist_today, to_ist
-from app.engines import credit, places, stock
+from app.engines import credit, places, pricing, stock
 from app.models import Bill, Business, Contact, CreditNote, Item
 from app.money import format_inr, parse_amount
 
@@ -140,6 +140,15 @@ class Toolbox:
     def _on_hand(self) -> dict[int, Decimal]:
         return {r.item.id: r.qty for r in stock.summary(self.session, self.business)}
 
+    def _sell_text(self, it: Item) -> str:
+        """The item list keeps prices before GST when the shop adds GST on top: say so, with what the customer pays."""
+        if not it.price_paise:
+            return "not set"
+        with_gst = pricing.shown_sell(it.price_paise, it.gst_bp or 0, self.business)
+        if with_gst != it.price_paise:
+            return f"{format_inr(it.price_paise)} before GST ({format_inr(with_gst)} with GST)"
+        return format_inr(it.price_paise)
+
     def t_find_items(self, query: str) -> dict:
         found = places.find(self.session, self.business, query, limit=8)
         if not found:
@@ -150,7 +159,7 @@ class Toolbox:
             it = f.item
             row = {"name": it.name, "unit": it.unit or "",
                    "in_stock": format(qty.get(it.id, Decimal(0)).normalize(), "f"),
-                   "selling_price": format_inr(it.price_paise) if it.price_paise else "not set",
+                   "selling_price": self._sell_text(it),
                    "gst_percent": f"{it.gst_bp / 100:g}" if it.gst_bp else "",
                    "kept_at": (f.place.name + (f" ({f.place.note})" if f.place.note else "")) if f.place else ""}
             if self.is_owner and it.cost_paise:
@@ -304,4 +313,5 @@ class Toolbox:
             raise ToolError(f"Which item? Ask the owner: {names}" if found else f"No item called {item!r}.")
         it: Item = found[0].item
         return self._add("price", {"item_id": it.id, "item": it.name, "old_paise": it.price_paise,
-                                   "new_paise": paise})
+                                   "new_paise": paise,  # kept as the item list keeps it (before GST when added on top)
+                                   "with_gst_paise": pricing.shown_sell(paise, it.gst_bp or 0, self.business)})

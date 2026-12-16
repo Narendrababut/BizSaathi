@@ -149,7 +149,7 @@ def _conv(name: str, r: dict, by_name: dict):
     item = by_name.get(name.lower()) or (by_name.get(r["match"].name.lower()) if r.get("match") else None)
     if item is not None:
         return units.of(item)
-    g = units.guess(name, str(r.get("unit") or ""))
+    g = units.guess(name, str(r.get("unit") or ""), str(r.get("hsn") or ""))
     return units.Conv(g[0], g[1], str(r.get("unit") or "") or "pcs") if g else None
 
 
@@ -219,14 +219,16 @@ def rows_view(rows: list[dict], items: list, *, taxed: bool, incl: bool = False,
             conv = _conv(name, r, by_name)
             g = line.gst_bp if taxed else 0
             r["alt_unit"], r["alt_per"] = (conv.unit, gst.qty_text(conv.per)) if conv else ("", "")
-            if conv is not None and sell and not r.get("sella") and units.looks_per_alt(sell, net.unit_tax, conv.per):
+            noalt = bool(r.get("noalt"))  # owner ticked "not sold per kg"
+            if (conv is not None and sell and not noalt and not r.get("sella")
+                    and units.looks_per_alt(sell, net.unit_tax, conv.per)):
                 r["sella"], r["sell"], sell = r["sell"], "", None  # typed per kg in the per-cylinder field
             m = pricing.margin_of(sell, basis, g, sell_tax)
             if m is not None and t is not None:
                 pct = f"{(Decimal(m.bp) / 100).quantize(Decimal('0.1')).normalize():f}"
                 r["margin"] = t("ln_profit" if m.paise >= 0 else "ln_loss", amt=format_inr(abs(m.paise)), pct=pct)
                 r["loss"] = m.paise < 0
-            sella = parse_amount(str(r.get("sella") or "").strip()) if conv and r.get("sella") else None
+            sella = parse_amount(str(r.get("sella") or "").strip()) if conv and r.get("sella") and not noalt else None
             ma = pricing.margin_of(sella, units.per_alt(basis, conv.per), g, sell_tax) if sella else None
             if ma is not None and t is not None:
                 pct = f"{(Decimal(ma.bp) / 100).quantize(Decimal('0.1')).normalize():f}"

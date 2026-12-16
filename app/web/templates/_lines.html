@@ -28,8 +28,9 @@
   {% if kind != 'return' %}<p class="ln-margin{{ ' loss' if r.loss }}" data-lmargin>{{ r.margin or '' }}</p>
   <div class="ln-alt" data-altbox data-per="{{ r.alt_per or '' }}" data-unit="{{ r.alt_unit or '' }}"{% if not r.alt_unit %} hidden{% endif %}>
     <label for="f-sella{{ i }}" data-altlabel data-tpl="{{ t('sell_alt_f_tax' if sell_tax else 'sell_alt_f', unit='{unit}') }}">{{ t('sell_alt_f_tax' if sell_tax else 'sell_alt_f', unit=r.alt_unit or 'kg') }}</label>
-    <input id="f-sella{{ i }}" class="num" name="sella{{ i }}" inputmode="decimal" value="{{ r.sella or '' }}" data-f="sella">
-    <p class="ln-margin{{ ' loss' if r.loss_alt }}" data-lmargin-alt>{{ r.margin_alt or '' }}</p>
+    <div data-altfields{% if r.noalt %} hidden{% endif %}><input id="f-sella{{ i }}" class="num" name="sella{{ i }}" inputmode="decimal" value="{{ r.sella or '' }}" data-f="sella">
+    <p class="ln-margin{{ ' loss' if r.loss_alt }}" data-lmargin-alt>{{ r.margin_alt or '' }}</p></div>
+    <label class="check small"><input type="checkbox" name="noalt{{ i }}" value="1" data-f="noalt"{% if r.noalt %} checked{% endif %}> <span data-noaltlabel data-tpl="{{ t('no_alt_unit', unit='{unit}') }}">{{ t('no_alt_unit', unit=r.alt_unit or 'kg') }}</span></label>
   </div>{% endif %}
   <div class="ln-tot"><label for="f-ltot{{ i }}">{{ t('ltot_f') }}</label><input id="f-ltot{{ i }}" class="num" name="ltot{{ i }}" inputmode="decimal" value="{{ r.ltot or '' }}" data-f="ltot">{% if r.ltot %}<input type="hidden" name="ltot_was{{ i }}" value="{{ r.ltot }}">{% endif %}<span class="small" data-ltotal>{{ r.line_total or '' }}</span></div>
   <details class="ln-more">

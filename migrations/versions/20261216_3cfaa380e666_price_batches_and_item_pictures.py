@@ -22,7 +22,7 @@ def upgrade() -> None:
     sa.Column('business_id', sa.Integer(), nullable=False),
     sa.Column('item_id', sa.Integer(), nullable=False),
     sa.Column('cost_paise', sa.Integer(), nullable=False),
-    sa.Column('cost_incl_gst', sa.Boolean(), server_default=sa.text('0'), nullable=False),
+    sa.Column('cost_incl_gst', sa.Boolean(), server_default=sa.false(), nullable=False),
     sa.Column('sell_paise', sa.Integer(), nullable=True),
     sa.Column('first_on', sa.Date(), nullable=False),
     sa.Column('created_at', app.models.UTCDateTime(), nullable=False),

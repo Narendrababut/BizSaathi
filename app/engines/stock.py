@@ -293,7 +293,7 @@ def add_new_items(session: Session, business: Business, lines: list[gst.LineIn],
             continue
         known.add(name.lower())
         rate = _ex_gst(ln.price, ln.gst_bp) if ln.incl else ln.price  # the purchase rate is kept before GST
-        alt = units.guess(name, ln.unit)  # "R32 40Kg": sold per kg too, 40 kg in one
+        alt = units.guess(name, ln.unit, ln.hsn)  # "R32 40Kg": sold per kg too, 40 kg in one
         session.add(Item(business_id=business.id, name=name, hsn=ln.hsn or None, unit=ln.unit or None,
                          alt_unit=alt[0] if alt else None, alt_per=gst.qty_text(alt[1]) if alt else None,
                          gst_bp=ln.gst_bp, purchase_paise=rate, created_at=at or utcnow()))

@@ -142,7 +142,7 @@ async def purchase_upload(request: Request, photo: list[UploadFile] | None = Fil
     return await read_purchase(request, photo, v, db, now, ai, "/app/purchases/upload", source)
 
 
-ROW_FIELDS = ("qty", "rate", "hsn", "unit", "disc", "gst", "code", "vname", "sell", "mrp", "cost", "sella")
+ROW_FIELDS = ("qty", "rate", "hsn", "unit", "disc", "gst", "code", "vname", "sell", "mrp", "cost", "sella", "noalt")
 
 
 def _refill(form) -> dict:
@@ -235,17 +235,19 @@ def _alt_prices_typed(db: Session, business, form: dict) -> None:
             cost = parse_amount(str(form.get(f"rate{i}", "") or "").strip() or "0") or 0
             bp = gst.parse_rate(str(form.get(f"gst{i}", "") or "")) or 0
             cost = cost if form.get("incl") == "1" else cost * (10000 + bp) // 10000
-        if not name or not sell or not cost or str(form.get(f"sella{i}", "") or "").strip():
+        if (not name or not sell or not cost or str(form.get(f"sella{i}", "") or "").strip()
+                or form.get(f"noalt{i}")):
             continue
-        conv = _conv_for(items.get(name.lower()), name, str(form.get(f"unit{i}", "") or ""))
+        conv = _conv_for(items.get(name.lower()), name, str(form.get(f"unit{i}", "") or ""),
+                         str(form.get(f"hsn{i}", "") or ""))
         if conv is not None and units.looks_per_alt(sell, cost, conv.per):
             form[f"sella{i}"], form[f"sell{i}"] = form[f"sell{i}"], ""
 
 
-def _conv_for(item, name: str, unit: str):
+def _conv_for(item, name: str, unit: str, hsn: str = ""):
     if item is not None:
         return units.of(item)
-    g = units.guess(name, unit)
+    g = units.guess(name, unit, hsn)
     return units.Conv(g[0], g[1], unit or "pcs") if g else None
 
 
@@ -261,6 +263,9 @@ def _save_alt_units(db: Session, business, form: dict, set_prices: bool) -> dict
             continue
         conv = units.of(item)
         if conv is None:
+            continue
+        if form.get(f"noalt{i}"):  # owner: not sold per kg (an empty cylinder): never guess it again
+            item.alt_unit, item.alt_per, item.alt_price_paise = units.NONE, None, None
             continue
         if not item.alt_unit:  # the size in the name, kept on the item
             item.alt_unit, item.alt_per = conv.unit, gst.qty_text(conv.per)

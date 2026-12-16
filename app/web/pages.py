@@ -347,12 +347,15 @@ def _bill_form(request, v, db, **kw):
 
     pricer = SimpleNamespace(sold=sold, costs=pricing.last_costs(db, v.business, [it.id for it in used]))
     kw.setdefault("gst_scheme", gst_engine.scheme_of(v.business))
+    at = kw.pop("now", None) or utcnow()
+    first_day = bills.earliest_bill_date(at)
     return render(request, "bill_new.html", v, tab="more", contacts=contacts, states=STATES,
                   item_list=lines.item_data(used, pricer, lots, v.t, photos, convs),
                   conv_of={by_id[i]: c for i, c in convs.items()},
                   lot_opts=lot_opts, photo_of={by_id[i]: u for i, u in photos.items()},
-                  snap_on=shop_ai(v.business),
-                  today=to_ist(kw.pop("now", None) or utcnow()).date().isoformat(), taxed=taxed, **kw)
+                  snap_on=shop_ai(v.business), earliest=first_day.isoformat(),
+                  earliest_shown=first_day.strftime("%d %b %Y"), today=to_ist(at).date().isoformat(), taxed=taxed,
+                  **kw)
 
 
 @router.get("/bills/new")
@@ -433,6 +436,7 @@ async def bill_create(request: Request, v: Viewer = Depends(shop_post), db: Sess
                                 via=mode if mode in bills.PAY_MODES else "cash", paid_now=paid_now)
     label = bill.invoice_no or f"#{bill.number}"
     msg = v.t("bill_made", n=label, total=format_inr(bill.total_paise))
+    msg += _old_month_note(v, bill, now)
     short = [m.name for m in stock.effect(db, v.business, bill.items, bill_id=bill.id)[0] if m.on_hand < 0]
     if short:  # sold more than the books have: a purchase or opening stock is missing
         msg += " " + v.t("stock_below_zero", names=", ".join(short))
@@ -480,6 +484,14 @@ def _gst_on(request, v, db, now, form):
     audit(db, v, "gst_on", g, now)
     db.commit()
     return _bill_form(request, v, db, now=now, notes=[v.t("gst_switched")], **_refill(form))
+
+
+def _old_month_note(v: Viewer, bill: Bill, now: datetime) -> str:
+    """A GST bill entered late, dated in an earlier month: that month's return may already be filed."""
+    day = to_ist(bill.created_at).date()
+    if not bill.invoice_no or not bills.past_month(day, now):
+        return ""
+    return v.t("bill_old_month", month=day.strftime("%b %Y"))
 
 
 def _refill(form) -> dict:
@@ -740,6 +752,50 @@ def gst_qty(q) -> str:
     return qty_text(q)
 
 
+def _bill_delete_effects(v: Viewer, db: Session, bill: Bill) -> list[str]:
+    """What deleting (cancelling) the bill takes back, in the owner's words."""
+    from app.engines import stock
+
+    c = db.get(Contact, bill.contact_id)
+    day = to_ist(bill.created_at).date()
+    month = day.strftime("%b %Y")
+    out = [v.t("del_bill_sale", amount=format_inr(bill.total_paise), month=month)]
+    if bill.invoice_no:
+        out.append(v.t("del_bill_gst", month=month))
+    for m in stock.effect(db, v.business, bill.items, bill_id=bill.id)[0]:
+        if m.qty:
+            out.append(v.t("del_stock_back", name=m.name, qty=gst_qty(-m.qty), unit=m.unit))
+    if bill.paid:
+        out.append(v.t("del_bill_paid", amount=format_inr(bill.total_paise),
+                       where=v.t("pay_" + (bill.paid_via or "cash"))))
+    else:
+        out.append(v.t("del_bill_owed", amount=format_inr(bill.total_paise), name=c.name))
+        if bill.paid_now_paise:
+            out.append(v.t("del_bill_advance", amount=format_inr(bill.paid_now_paise), name=c.name))
+    out.append(v.t("del_books", day=day.strftime("%d %b %Y")))
+    return out
+
+
+@router.get("/bills/{bill_id}/delete")
+def bill_delete(request: Request, bill_id: int, v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session)):
+    """Delete a bill made by mistake: first show what it takes back (sale, stock, customer's account, books, GST
+    month), then the owner gives a reason and confirms. The bill is kept, marked cancelled (GST: the number stays
+    used), so the audit trail shows what was deleted, when, by whom and why."""
+    from app.engines import returns
+
+    bill = _owned_bill(db, v, bill_id)
+    label = returns.label(bill)
+    blocked = None
+    if bill.cancelled_at is not None:
+        blocked = v.t("ret_err_already_cancelled")
+    elif returns.notes_of(db, bill):
+        blocked = v.t("ret_err_has_returns")
+    return render(request, "delete_confirm.html", v, tab="more", title=v.t("del_bill_title", no=label),
+                  effects=[] if blocked else _bill_delete_effects(v, db, bill), blocked=blocked,
+                  action=f"/app/bills/{bill_id}/cancel", back_url=f"/app/bills/{bill_id}",
+                  button=v.t("bill_cancel"))
+
+
 @router.post("/bills/{bill_id}/cancel")
 def bill_cancel(request: Request, bill_id: int, reason: str = Form(""), v: Viewer = Depends(owner_post),
                 db: Session = Depends(get_session), now: datetime = Depends(get_now)):
@@ -753,7 +809,9 @@ def bill_cancel(request: Request, bill_id: int, reason: str = Form(""), v: Viewe
     except returns.ReturnError as e:
         db.rollback()
         return _bill_page(request, v, db, bill_id, error=_ret_err(v, e.code))
-    audit(db, v, "bill_cancelled", returns.label(bill), now)
+    c = db.get(Contact, bill.contact_id)
+    audit(db, v, "bill_cancelled", f"{returns.label(bill)} {c.name} {format_inr(bill.total_paise)} dated "
+          f"{to_ist(bill.created_at):%d %b %Y}" + (f": {bill.cancel_reason}" if bill.cancel_reason else ""), now)
     db.commit()
     raise back(f"/app/bills/{bill_id}", v.t("bill_cancelled", no=returns.label(bill)))
 
@@ -802,8 +860,8 @@ def _edit_form(request, v, db, bill: Bill, now, **kw):
         rows, bill_disc, incl = _edit_rows(bill)
         kw.update(rows=rows, bill_disc=bill_disc, incl=incl)
     kw.setdefault("buyer", buyer)
+    kw["bill_date"] = kw.get("bill_date") or to_ist(bill.created_at).date().isoformat()
     return _bill_form(request, v, db, now=now, edit=bill, edit_contact=c, selected=bill.contact_id,
-                      bill_date=to_ist(bill.created_at).date().isoformat(),
                       notes=[v.t("bill_editing", no=returns.label(bill))], **kw)
 
 
@@ -858,12 +916,25 @@ async def bill_edit_save(request: Request, bill_id: int, v: Viewer = Depends(own
     total = gst.compute(p.lines, p.bill_discount, taxed=returns._taxed(bill),
                         round_rupee=True if bill.invoice_no else None).total
     problem = gst.invoice_problem(v.business, p.lines, buyer, total) if returns._taxed(bill) else None
+    new_at = None
+    raw_day = str(form.get("bill_date", "")).strip()
+    if raw_day and raw_day != to_ist(bill.created_at).date().isoformat():
+        try:
+            day = date.fromisoformat(raw_day)
+        except ValueError:
+            problem = problem or "bad_bill_date"
+        else:
+            problem = problem or bills.date_problem(day, now)
+            if not problem and bill.fy and gst.fy_of(day) != bill.fy:
+                problem = "ret_err_other_fy"
+            new_at = bills.bill_time(day, now)
     if problem:
         db.rollback()
         return _edit_form(request, v, db, db.get(Bill, bill_id), now, error=v.t(problem), **_edit_refill(form))
     was = bill.total_paise
     try:
-        returns.edit_bill(db, v.business, bill, p.lines, p.bill_discount, buyer, v.actor, now)
+        was_day = to_ist(bill.created_at).date()
+        returns.edit_bill(db, v.business, bill, p.lines, p.bill_discount, buyer, v.actor, now, new_at=new_at)
     except returns.ReturnError as e:
         db.rollback()
         return _bill_page(request, v, db, bill_id, error=_ret_err(v, e.code))
@@ -879,14 +950,18 @@ async def bill_edit_save(request: Request, bill_id: int, v: Viewer = Depends(own
             usage_notice(db, ob, v.business, notice, now)
         else:
             msg += " " + _why(status, c, v)
-    audit(db, v, "bill_edited", f"{label} {c.name} {format_inr(was)} -> {format_inr(bill.total_paise)}", now)
+    moved = to_ist(bill.created_at).date() != was_day
+    if moved:
+        msg += _old_month_note(v, bill, now)
+    audit(db, v, "bill_edited", f"{label} {c.name} {format_inr(was)} -> {format_inr(bill.total_paise)}"
+          + (f" date {was_day:%d %b %Y} -> {to_ist(bill.created_at):%d %b %Y}" if moved else ""), now)
     db.commit()
     raise back(f"/app/bills/{bill_id}", msg)
 
 
 def _edit_refill(form) -> dict:
     r = _refill(form)
-    return {k: r[k] for k in ("rows", "buyer", "bill_disc", "incl")}
+    return {k: r[k] for k in ("rows", "buyer", "bill_disc", "incl", "bill_date")}
 
 
 @router.post("/bills/{bill_id}/return")

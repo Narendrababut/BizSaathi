@@ -593,6 +593,21 @@ only the files the task needs.
   typed GSTIN away when GST type was left on "Not registered"; now a newly typed GSTIN makes the shop regular (an
   existing GSTIN with "Not registered" picked is still taken off), a bad GSTIN is an error, not dropped; New bill's
   GST switch uses a stored GSTIN; floating Speak button hidden on pages with the save bar (header mic stays). sw.js v29.
+- 2026-12-17: Fixing mistakes (founder: "delete the mistake so sales and stock reverse", "date change to enter missed
+  old bills", "auto stock reset based on current stock"). Delete = the existing cancel, made obvious: "Delete this
+  bill (made by mistake)" under the bill title and "Delete this purchase entry" -> confirm page (delete_confirm.html,
+  GET /app/bills/{id}/delete, /app/purchases/{id}/delete) listing what is taken back (sale/purchase, GST month, stock
+  per item, customer dues / advance kept / cash given back, supplier dues) + required reason (PurchaseBill.
+  cancel_reason new); audit detail has number, party, amount, date, reason. Reversals (voucher via books.cancel(on=),
+  stock via stock.reverse(on=), credit-book row) are now dated the document's own day, so that month's P&L, GST and
+  stock history show neither (before: today). Bill date: shown on top of New bill AND edit (no longer folded), back
+  to 1 Apr of last FY (bills.earliest_bill_date; date_problem), flash note when a GST bill lands in an earlier month
+  (_old_month_note: GSTR-1 may be filed); edit can move the date within the bill's FY (returns.edit_bill(new_at=),
+  ret_err_other_fy). Stock count: engines/stockcount.py + web/stock_count.py (/app/stock/count, owner only): type
+  counted qty per item (search/category, 100 a page) or upload count.xlsx (Item + Counted columns) -> Check changes ->
+  Save = StockCount (lines was/counted) + StockMove kind `count` (diff, no value: valued at average cost; shortage
+  from oldest batches, extra fills negative batches then newest), /app/stock/counts/{id} view + Undo. Migration
+  6d1a4c8e2f90. Tests: tests/test_mistakes.py. Checked at 412 px in headless Chrome on Postgres 16.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

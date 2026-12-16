@@ -17,7 +17,8 @@
 <div class="card">
   <p class="small"><a href="/app/bills">← {{ t('bills') }}</a></p>
   <h2>{{ label }} · {{ contact.name }}</h2>
-  {% if bill.cancelled_at %}<p class="warn">{{ t('cancelled_tag') }} {{ to_ist(bill.cancelled_at).strftime('%d %b %Y') }}{% if bill.cancel_reason %}: {{ bill.cancel_reason }}{% endif %}</p>{% endif %}
+  {% if bill.cancelled_at %}<p class="warn">{{ t('cancelled_tag') }} {{ to_ist(bill.cancelled_at).strftime('%d %b %Y') }}{% if bill.cancel_reason %}: {{ bill.cancel_reason }}{% endif %}</p>
+  {% elif v.is_owner and not notes %}<p class="small"><a class="danger" href="/app/bills/{{ bill.id }}/delete">🗑 {{ t('del_bill_link') }}</a></p>{% endif %}
   <p class="small mut">{{ to_ist(bill.created_at).strftime('%d %b %Y, %I:%M %p') }}{% if not made and not walkin %} · <a href="/app/customers/{{ contact.id }}">👤 {{ contact.name }}</a>{% endif %}</p>
   <div class="scroll"><table>
     <tr><th>{{ t('item') }}</th><th>{{ t('qty') }}</th><th>{{ t('rate') }}</th><th>{{ t('pur_total') }}</th>{% if notes %}<th>{{ t('returned') }}</th>{% endif %}</tr>
@@ -60,12 +61,10 @@
   <button class="block" data-confirm="{{ t('return_confirm') }}">{{ t('return_btn') }}</button>
 </form>
 {% if not notes %}
-<form method="post" action="/app/bills/{{ bill.id }}/cancel" class="cancelform">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="cancelform">
   <p class="mut small">{{ t('bill_cancel_help') }}</p>
-  <label for="creason">{{ t('reason') }}</label><input id="creason" name="reason" maxlength="200">
-  <button class="bad block" data-confirm="{{ t('bill_cancel_confirm') }}">{{ t('bill_cancel') }}</button>
-</form>
+  <a class="btn bad block" href="/app/bills/{{ bill.id }}/delete">🗑 {{ t('bill_cancel') }}</a>
+</div>
 {% endif %}
 </details>
 {% endif %}

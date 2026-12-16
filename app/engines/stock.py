@@ -198,11 +198,17 @@ def on_purchase(session: Session, business: Business, pb) -> None:
 
 
 def reverse(session: Session, business: Business, at: datetime | None = None, *, bill_id: int | None = None,
-            purchase_id: int | None = None) -> None:
-    """The document was cancelled: every move it made gets its opposite."""
+            purchase_id: int | None = None, count_id: int | None = None, on: date | None = None) -> None:
+    """The document was cancelled: every move it made gets its opposite (dated `on`, else the day of `at`)."""
     at = at or utcnow()
+    on = on or to_ist(at).date()
     q = select(StockMove).where(StockMove.business_id == business.id, StockMove.cancels_id.is_(None))
-    q = q.where(StockMove.bill_id == bill_id) if bill_id is not None else q.where(StockMove.purchase_id == purchase_id)
+    if bill_id is not None:
+        q = q.where(StockMove.bill_id == bill_id)
+    elif count_id is not None:
+        q = q.where(StockMove.count_id == count_id)
+    else:
+        q = q.where(StockMove.purchase_id == purchase_id)
     done = set(session.scalars(select(StockMove.cancels_id).where(StockMove.business_id == business.id,
                                                                   StockMove.cancels_id.is_not(None))))
     for m in session.scalars(q).all():
@@ -210,7 +216,7 @@ def reverse(session: Session, business: Business, at: datetime | None = None, *,
             continue
         session.add(StockMove(business_id=business.id, item_id=m.item_id, kind=m.kind, qty=gst.qty_text(-dec(m.qty)),
                               value_paise=-m.value_paise, bill_id=m.bill_id, purchase_id=m.purchase_id,
-                              batch_id=m.batch_id, cancels_id=m.id, on=to_ist(at).date(), created_at=at))
+                              count_id=m.count_id, batch_id=m.batch_id, cancels_id=m.id, on=on, created_at=at))
     session.flush()
     if purchase_id is not None:
         _reset_costs(session, business, {m.item_id for m in session.scalars(q.where(StockMove.kind == "purchase"))})
@@ -324,11 +330,16 @@ class Effect:
 
 
 def effect(session: Session, business: Business, lines: list[dict], *, bill_id: int | None = None,
-           purchase_id: int | None = None) -> tuple[list[Effect], list[str]]:
+           purchase_id: int | None = None, count_id: int | None = None) -> tuple[list[Effect], list[str]]:
     """What a bill or purchase did to stock: per item the quantity it moved and what is on hand now, and the line
     names that moved nothing because they aren't in the item list (services, or a name typed differently)."""
     q = select(StockMove).where(StockMove.business_id == business.id)
-    q = q.where(StockMove.bill_id == bill_id) if bill_id is not None else q.where(StockMove.purchase_id == purchase_id)
+    if bill_id is not None:
+        q = q.where(StockMove.bill_id == bill_id)
+    elif count_id is not None:
+        q = q.where(StockMove.count_id == count_id)
+    else:
+        q = q.where(StockMove.purchase_id == purchase_id)
     moved: dict[int, Decimal] = {}
     for m in session.scalars(q.order_by(StockMove.id)):
         moved[m.item_id] = moved.get(m.item_id, Decimal(0)) + dec(m.qty)

@@ -2,7 +2,7 @@
 with HarfBuzz shaping, so names in Hindi, Tamil and Telugu and the ₹ sign print correctly. If the fonts or uharfbuzz
 are missing, PDFs fall back to Helvetica with 'Rs.' and Latin-1 text."""
 
-from datetime import datetime, timedelta
+from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 
@@ -59,14 +59,26 @@ def bill_time(day, now: datetime) -> datetime:
     return datetime.combine(day, time(12, 0), IST).astimezone(now.tzinfo)
 
 
-def date_problem(day, now: datetime) -> str | None:
-    """Bills may be dated back to the 1st of last month (GST returns for older months are usually filed), never
-    in the future."""
+def earliest_bill_date(now: datetime):
+    """The oldest date a bill may carry: the 1st of April of last financial year, so bills missed earlier (this
+    year or last year, before the books for last year are closed) can still be entered with their real date."""
     today = to_ist(now).date()
-    first_last_month = (today.replace(day=1) - timedelta(days=1)).replace(day=1)
-    if day > today or day < first_last_month:
+    start = today.year if today.month >= 4 else today.year - 1
+    return today.replace(year=start - 1, month=4, day=1)
+
+
+def date_problem(day, now: datetime) -> str | None:
+    """Bills may be dated back to the start of last financial year (missed bills entered late), never in the
+    future."""
+    if day > to_ist(now).date() or day < earliest_bill_date(now):
         return "bad_bill_date"
     return None
+
+
+def past_month(day, now: datetime) -> bool:
+    """The bill is dated in an earlier month than today: its month's GST return may already be filed."""
+    today = to_ist(now).date()
+    return (day.year, day.month) < (today.year, today.month)
 
 
 def books_via(mode: str | None) -> str:

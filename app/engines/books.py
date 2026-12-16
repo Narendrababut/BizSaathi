@@ -232,8 +232,9 @@ def is_cancelled(session: Session, voucher: Voucher) -> bool:
 
 
 def cancel(session: Session, business: Business, voucher: Voucher, actor: str = "owner",
-           at: datetime | None = None, reason: str | None = None) -> Voucher:
-    """Reversal voucher (same type, every line flipped). A voucher is cancelled at most once."""
+           at: datetime | None = None, reason: str | None = None, on: date | None = None) -> Voucher:
+    """Reversal voucher (same type, every line flipped). A voucher is cancelled at most once. on = the reversal's
+    date (a document entered by mistake is taken back on its own day, so no month shows half of it)."""
     if voucher.business_id != business.id:
         raise BooksError("wrong_business", "voucher")
     if voucher.reverses_id is not None:
@@ -242,7 +243,7 @@ def cancel(session: Session, business: Business, voucher: Voucher, actor: str = 
         raise BooksError("already_cancelled")
     flipped = [(ln.account_id, -ln.amount_paise) for ln in lines_of(session, voucher)]
     text = f"Cancels {voucher.number}" + (f": {reason}" if reason else "")
-    return post(session, business, voucher.vtype, flipped, at, text, actor,
+    return post(session, business, voucher.vtype, flipped, at, text, actor, on=on,
                 contact=session.get(Contact, voucher.contact_id) if voucher.contact_id else None,
                 reverses=voucher)
 

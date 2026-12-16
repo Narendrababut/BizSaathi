@@ -292,16 +292,34 @@ class StockMove(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
     item_id: Mapped[int] = mapped_column(ForeignKey("items.id"), index=True)
-    kind: Mapped[str] = mapped_column(String(16))  # sale | sale_return | purchase | purchase_return
+    kind: Mapped[str] = mapped_column(String(16))  # sale | sale_return | purchase | purchase_return | count
     qty: Mapped[str] = mapped_column(String(20))  # signed decimal as text, like bill lines
     value_paise: Mapped[int] = mapped_column(BigInteger, default=0)
     bill_id: Mapped[int | None] = mapped_column(ForeignKey("bills.id"))
     credit_note_id: Mapped[int | None] = mapped_column(ForeignKey("credit_notes.id"))
     purchase_id: Mapped[int | None] = mapped_column(ForeignKey("purchase_bills.id"))
+    count_id: Mapped[int | None] = mapped_column(ForeignKey("stock_counts.id"), index=True)
     cancels_id: Mapped[int | None] = mapped_column(ForeignKey("stock_moves.id"), unique=True)
     # which price batch the qty came into / went out of (None = opening stock or stock from before batches)
     batch_id: Mapped[int | None] = mapped_column(ForeignKey("stock_batches.id"), index=True)
     on: Mapped[date] = mapped_column(Date)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class StockCount(Base):
+    """A stock count: the owner counted what is really on the shelf and the stock was set to it. Each counted item
+    whose system qty was different gets one StockMove (kind count, qty = counted - system, no value: the stock is
+    then valued at the item's average cost like any other). lines = [{item_id, name, unit, was, counted}] as shown
+    when saved. Undo = cancelled_at + the opposite moves (engines/stock.py)."""
+
+    __tablename__ = "stock_counts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    on: Mapped[date] = mapped_column(Date)
+    note: Mapped[str | None] = mapped_column(String(200))
+    lines: Mapped[list] = mapped_column(JSON)
+    actor: Mapped[str] = mapped_column(String(40), default="owner")
+    cancelled_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
@@ -472,6 +490,7 @@ class PurchaseBill(Base):
     itc: Mapped[bool] = mapped_column(default=True, server_default=true())
     actor: Mapped[str] = mapped_column(String(40), default="owner")
     cancelled_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    cancel_reason: Mapped[str | None] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 

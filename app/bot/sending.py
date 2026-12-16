@@ -75,15 +75,18 @@ def broadcast(session: Session, ob: Outbox, b: Business, now: datetime, template
     return sent
 
 
-def send_bill(session: Session, ob: Outbox, b: Business, contact: Contact, bill: Bill, pdf: bytes,
+def send_bill(session: Session, ob: Outbox, b: Business, contact: Contact, bill: Bill, pdf,
               filename: str, now: datetime) -> tuple[str, str | None]:
     """Send a bill PDF to the customer if they agreed to messages. Returns (status, usage notice):
-    status 'sent', 'no_consent', or a limit reason key."""
+    status 'sent', 'no_consent', or a limit reason key. `pdf` = bytes, or a function that makes them: then the PDF
+    (~0.5 s, a few seconds for the first one after a restart) is made only when it really goes out."""
     if not contact.can_message:
         return "no_consent", None
     allowed, notice = plans.consume(session, b, "reminder", now)
     if not allowed:
         return notice or "limit_reached", None
+    if callable(pdf):
+        pdf = pdf()
     ob.template(contact.wa_id, "bill_document",
                 [contact.name, str(bill.number), b.name or "your shop", format_inr(bill.total_paise)],
                 b.id, contact.language, document=(pdf, filename))

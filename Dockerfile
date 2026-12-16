@@ -8,6 +8,8 @@ COPY app ./app
 COPY alembic.ini ./
 COPY migrations ./migrations
 RUN pip install --no-cache-dir --upgrade pip && pip install --no-cache-dir . && useradd --create-home appuser
+# The bold PDF font (an instance of the variable Noto font) is made here once, not in the first bill after a deploy.
+RUN python -c "from app.engines.bills import UNICODE, _bold_font; UNICODE and _bold_font()"
 USER appuser
 
 # Migrations first (Alembic's version table makes a repeat run a no-op), then the app.

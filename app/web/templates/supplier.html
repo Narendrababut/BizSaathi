@@ -10,7 +10,7 @@
   <p>{% if owed >= 0 %}{{ t('pur_you_owe') }}: <b>{{ inr(owed) }}</b>{% else %}{{ t('pur_they_owe', amount=inr(-owed)) }}{% endif %}</p>
 </div>
 {% if books_on %}
-<form method="post" action="/app/suppliers/{{ s.id }}/pay" class="card">
+<form method="post" action="/app/suppliers/{{ s.id }}/pay" class="card" id="pay">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <h2>{{ t('pur_pay_title') }}</h2>
   <label for="amount">{{ t('amount') }}</label><input id="amount" name="amount" inputmode="decimal" required>

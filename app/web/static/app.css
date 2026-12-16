@@ -202,3 +202,5 @@ table.items td:first-child{min-width:140px}table.items td,table.items th{vertica
 .ln-pickq{margin:0 0 6px;color:var(--amb);font-weight:600}
 .picks{display:flex;flex-wrap:wrap;gap:6px}
 .picks .chip{background:#fff;border:1px solid var(--amb);color:var(--ink);border-radius:16px;padding:6px 10px;font-size:.92rem;min-height:36px}
+.card.next{border:2px solid var(--g)}.card.next .row2{margin-top:8px}
+button.busy{opacity:.7;cursor:progress}

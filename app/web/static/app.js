@@ -233,7 +233,7 @@
         if (!r.ok) { throw new Error(r.status); }
         return r.blob();
       }).then(function (blob) {
-        var ext = { "image/png": ".png", "image/jpeg": ".jpg", "video/mp4": ".mp4" }[blob.type] || "";
+        var ext = { "image/png": ".png", "image/jpeg": ".jpg", "video/mp4": ".mp4", "application/pdf": ".pdf" }[blob.type] || "";
         var file = new File([blob], (f.getAttribute("data-name") || "bizsaathi") + ext, { type: blob.type });
         if (!navigator.canShare({ files: [file] })) { throw new Error("cannot share files"); }
         return navigator.share({ files: [file], text: f.getAttribute("data-share-text") || "" });
@@ -949,6 +949,34 @@
     document.addEventListener(ev, function (e) { if (e.target && e.target.form) { mark(e.target.form); } });
   });
   document.addEventListener("submit", function () { leaving = true; });
+
+  // Save takes a moment on a slow connection: the button says "Saving…" and a second tap doesn't send the form
+  // again (two taps made two bills). Back to normal if the page comes back (Back button) or after 20 s.
+  var saving = function () { return document.body.getAttribute("data-saving") || "Saving…"; };
+  document.addEventListener("submit", function (e) {
+    var f = e.target;
+    if (!f || (f.getAttribute("method") || "get").toLowerCase() !== "post" || f.target === "_blank") { return; }
+    if (e.defaultPrevented) { return; }
+    if (f.getAttribute("data-busy")) { e.preventDefault(); return; }
+    f.setAttribute("data-busy", "1");
+    var b = e.submitter || f.querySelector("button:not([type=button]):not([type=reset])");
+    if (b && b.tagName === "BUTTON") {
+      b.setAttribute("data-label", b.textContent);
+      b.textContent = saving();
+      b.setAttribute("aria-busy", "true");
+      b.classList.add("busy");
+    }
+    setTimeout(function () { idle(f); }, 20000);
+  });
+  var idle = function (f) {
+    f.removeAttribute("data-busy");
+    f.querySelectorAll("button.busy").forEach(function (b) {
+      b.textContent = b.getAttribute("data-label") || b.textContent;
+      b.removeAttribute("aria-busy");
+      b.classList.remove("busy");
+    });
+  };
+  window.addEventListener("pageshow", function () { document.querySelectorAll("form[data-busy]").forEach(idle); });
   var unsaved = function () { return document.body.getAttribute("data-unsaved") || "Discard changes?"; };
   document.addEventListener("click", function (e) {
     var c = e.target.closest("[data-cancel], [data-back]");

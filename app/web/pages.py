@@ -6,6 +6,7 @@ import io
 import re
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
+from functools import partial
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import RedirectResponse, Response
@@ -429,7 +430,7 @@ async def bill_create(request: Request, v: Viewer = Depends(shop_post), db: Sess
     if short:  # sold more than the books have: a purchase or opening stock is missing
         msg += " " + v.t("stock_below_zero", names=", ".join(short))
     if form.get("send"):
-        pdf = bills.render_pdf(v.business, c, bill, now)
+        pdf = partial(bills.render_pdf, v.business, c, bill, now)  # made only if it really goes to the customer
         ob = Outbox(db, wa, now)
         fname = f"{(bill.invoice_no or f'Bill-{bill.number}').replace('/', '-')}.pdf"
         status, notice = sending.send_bill(db, ob, v.business, c, bill, pdf, fname, now)
@@ -440,7 +441,7 @@ async def bill_create(request: Request, v: Viewer = Depends(shop_post), db: Sess
             msg += " " + _why(status, c, v)
     audit(db, v, "bill", f"{label} {c.name} {format_inr(bill.total_paise)}", now)
     db.commit()
-    raise back(f"/app/bills/{bill.id}" if walkin else f"/app/customers/{c.id}", msg)
+    raise back(f"/app/bills/{bill.id}?made=1", msg)  # the bill, with Next bill / Share / customer buttons
 
 
 def _refill(form) -> dict:
@@ -654,7 +655,8 @@ def _bill_page(request, v, db, bill_id, **kw):
     return render(request, "bill.html", v, tab="more", bill=bill, contact=db.get(Contact, bill.contact_id),
                   moved=moved, untracked=untracked, qty=gst_qty,
                   notes=returns.notes_of(db, bill), done=[gst_qty(q) for q in done], to_ist=to_ist,
-                  label=returns.label(bill), **kw)
+                  label=returns.label(bill), cash_name=credit.CASH_SALE,
+                  made=request.query_params.get("made") == "1" and not bill.cancelled_at, **kw)
 
 
 def _ret_err(v, code: str) -> str:
@@ -800,7 +802,7 @@ async def bill_edit_save(request: Request, bill_id: int, v: Viewer = Depends(own
     label = returns.label(bill)
     msg = v.t("bill_edited", no=label, total=format_inr(bill.total_paise))
     if form.get("send"):
-        pdf = bills.render_pdf(v.business, c, bill, now)
+        pdf = partial(bills.render_pdf, v.business, c, bill, now)  # made only if it really goes to the customer
         ob = Outbox(db, wa, now)
         fname = f"{(bill.invoice_no or f'Bill-{bill.number}').replace('/', '-')}.pdf"
         status, notice = sending.send_bill(db, ob, v.business, c, bill, pdf, fname, now)

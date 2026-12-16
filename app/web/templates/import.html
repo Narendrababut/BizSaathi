@@ -22,6 +22,13 @@
   <p>{{ t('import_found', source=data.source, customers=data.customers|length, items=data.items|length, dues=dues) }}</p>
   {% if data.suppliers %}<p>{{ t('import_found_suppliers', n=data.suppliers|length, owed=owed) }}</p>{% endif %}
   {% for w in data.warnings[:10] %}<p class="warn small">{{ w }}</p>{% endfor %}
+  {% if already and (already.customers_found or already.items_found) %}<div class="confirm-box">
+    <p class="small">{{ t('import_already', customers=already.customers_found, items=already.items_found) }}</p>
+    {% for name, now, add in already.customers[:8] %}<p class="warn small">{{ t('import_already_due', name=name, now=inr(now), add=inr(add)) }}</p>{% endfor %}
+    {% if already.customers|length > 8 %}<p class="warn small">{{ t('import_already_more', n=already.customers|length - 8) }}</p>{% endif %}
+    {% for name, now, after in already.items[:8] %}<p class="warn small">{{ t('import_already_stock', name=name, now=now, after=after) }}</p>{% endfor %}
+    {% if already.items|length > 8 %}<p class="warn small">{{ t('import_already_more', n=already.items|length - 8) }}</p>{% endif %}
+  </div>{% endif %}
   {% if data.customers %}<h3>{{ t('customers') }}</h3><ul class="list small">
   {% for p in data.customers[:10] %}<li class="row"><span>{{ p.name }}{% if p.company %} · {{ p.company }}{% endif %}{% if p.gstin %} · {{ p.gstin }}{% endif %}</span><span>{{ inr(p.balance) if p.balance else '' }}</span></li>{% endfor %}
   </ul>{% endif %}

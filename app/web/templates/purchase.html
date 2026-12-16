@@ -3,7 +3,7 @@
 {% block content %}
 {% if made %}
 <div class="card next" id="next">
-  <h2>✅ {{ t('pur_saved_title') }} · {{ inr(pb.total_paise) }}</h2>
+  <h2>✅ {{ t('pur_saved_title_return' if pb.kind == 'return' else 'pur_saved_title') }} · {{ inr(pb.total_paise) }}</h2>
   <a class="btn block" href="/app/purchases/upload">📄 {{ t('next_upload') }}</a>
   <a class="btn alt block" href="/app/purchases/new">✍ {{ t('next_type') }}</a>
   <div class="row2">

@@ -45,6 +45,7 @@ class Product:
     price: int | None = None
     purchase: int | None = None
     stock: str = ""
+    mrp: int | None = None  # printed MRP (GST included), when the sheet has its own MRP column
 
 
 @dataclass
@@ -98,7 +99,7 @@ def _party(name, phone="", company="", gstin="", address="", state="", email="",
                  _clean(address)[:300], code, mail if "@" in mail else "", balance or 0)
 
 
-def _product(name, hsn="", unit="", rate="", price="", purchase="", stock="", warnings=None) -> Product | None:
+def _product(name, hsn="", unit="", rate="", price="", purchase="", stock="", warnings=None, mrp="") -> Product | None:
     name = _clean(name)[:80]
     if not name:
         return None
@@ -110,7 +111,8 @@ def _product(name, hsn="", unit="", rate="", price="", purchase="", stock="", wa
         bp = 0
     p = parse_amount(_clean(price)) if _clean(price) else None
     pp = parse_amount(_clean(purchase)) if _clean(purchase) else None
-    return Product(name, h if gst.HSN_RX.match(h) else "", _clean(unit)[:10], bp, p, pp, _qty(stock))
+    m = parse_amount(_clean(mrp)) if _clean(mrp) else None
+    return Product(name, h if gst.HSN_RX.match(h) else "", _clean(unit)[:10], bp, p, pp, _qty(stock), m)
 
 
 def _qty(raw) -> str:
@@ -192,6 +194,7 @@ ITEM_COLS = {
     "price": ("sale price", "selling price", "sales price", "rate", "price", "mrp", "sale rate", "selling rate"),
     "purchase": ("purchase price", "purchase rate", "cost price", "cost"),
     "stock": ("opening stock", "stock", "quantity", "qty", "current stock", "stock quantity", "closing stock"),
+    "mrp": ("mrp", "m.r.p", "m.r.p.", "mrp price", "mrp (rs)", "mrp rs"),  # its own column only (else it is the price)
 }
 
 
@@ -250,7 +253,8 @@ def parse_sheet(data: bytes, filename: str = "") -> ImportData:
 
             if is_items:
                 p = _product(cell(imap, "name"), cell(imap, "hsn"), cell(imap, "unit"), cell(imap, "rate"),
-                             cell(imap, "price"), cell(imap, "purchase"), cell(imap, "stock"), out.warnings)
+                             cell(imap, "price"), cell(imap, "purchase"), cell(imap, "stock"), out.warnings,
+                             cell(imap, "mrp"))
                 if p:
                     out.items.append(p)
             else:
@@ -281,6 +285,48 @@ def parse(data: bytes, filename: str = "") -> ImportData:
             data = re.sub(rb'encoding="[^"]+"', b'encoding="utf-8"', data, count=1)
         return parse_tally(data)
     return parse_sheet(data, filename)
+
+
+# ---------------- what the import changes for records already here (shown before Import now) ----------------
+
+@dataclass
+class Already:
+    customers: list[tuple[str, int, int]] = field(default_factory=list)  # (name, owes now, opening that is added)
+    items: list[tuple[str, str, str]] = field(default_factory=list)  # (name, on hand now, on hand after)
+    customers_found: int = 0
+    items_found: int = 0
+
+
+def already(db: Session, business: Business, data: ImportData) -> Already:
+    """Customers and items the file matches that the shop already has: an opening due is ADDED to what a customer
+    already owes here (once), and an item's opening stock changes what is on hand. The owner sees both first."""
+    from app.engines import stock
+
+    out = Already()
+    for p in data.customers[:MAX_ROWS]:
+        c = _find(db, business, p)
+        if c is None:
+            continue
+        out.customers_found += 1
+        if p.balance and not db.scalar(select(LedgerEntry.id).where(
+                LedgerEntry.business_id == business.id, LedgerEntry.contact_id == c.id,
+                LedgerEntry.note == OPENING_NOTE)):
+            now = credit.balance(db, c)
+            if now:
+                out.customers.append((c.name, now, p.balance))
+    names = {p.name: p for p in data.items[:MAX_ROWS]}
+    if names:
+        found = list(db.scalars(select(Item).where(Item.business_id == business.id, Item.name.in_(list(names)))))
+        out.items_found = len(found)
+        held = stock.on_hand(db, business, found)
+        for it in found:
+            p = names[it.name]
+            if p.stock and stock.dec(p.stock) != stock.dec(it.opening_stock):
+                now = held.get(it.id, stock.dec(it.opening_stock))
+                after = now - stock.dec(it.opening_stock) + stock.dec(p.stock)
+                if now != stock.dec(it.opening_stock):  # bills / purchases moved it here already
+                    out.items.append((it.name, gst.qty_text(now), gst.qty_text(after)))
+    return out
 
 
 # ---------------- apply ----------------
@@ -345,6 +391,7 @@ def apply(db: Session, business: Business, data: ImportData, now: datetime) -> R
         item.price_paise = p.price if p.price is not None else item.price_paise
         item.purchase_paise = p.purchase if p.purchase is not None else item.purchase_paise
         item.opening_stock = p.stock or item.opening_stock
+        item.mrp_paise = p.mrp if p.mrp else item.mrp_paise
     db.flush()
     if data.suppliers:
         _suppliers(db, business, data.suppliers[:MAX_ROWS], res, now)

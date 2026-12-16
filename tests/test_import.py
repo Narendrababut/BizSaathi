@@ -147,3 +147,55 @@ def test_web_import_refusals(web, fake_wa, db):  # noqa: F811
     db.add(other)
     db.commit()
     assert web.post(f"/app/import/{other.id}/apply", data={"csrf": page_csrf(web)}).status_code == 404
+
+
+# ---------------- phone pass 2026-12-17: what an import changes for records already here ----------------
+
+def test_preview_warns_about_dues_and_stock_already_here(web, fake_wa, db):  # noqa: F811
+    """Before: 'Ramesh Kumar 1,200' was shown like a new customer and then added to the ₹1,500 he already owed here;
+    an item with sales here got the file's opening stock on top without a word. The MRP column was dropped."""
+    from app.models import StockMove
+
+    login(web, fake_wa, OWNER)
+    b = biz(db)
+    c = credit.create_contact(db, b, "Ramesh Kumar")
+    credit.add_entry(db, b, c, "credit", 150000, "cement", at=NOW)
+    bulb = Item(business_id=b.id, name="LED Bulb 9W", price_paise=11000, opening_stock="20")
+    db.add(bulb)
+    db.flush()
+    db.add(StockMove(business_id=b.id, item_id=bulb.id, kind="sale", qty="-5", on=NOW.date()))  # 5 sold here
+    db.commit()
+    sheet = (b"Party Name,Mobile,Opening Balance\nRamesh Kumar,,1200\nNew Person,,300\n")
+    r = web.post("/app/import", data={"csrf": page_csrf(web)}, files={"file": ("parties.csv", sheet)})
+    assert "Already in BizSaathi: 1 customers and 0 items" in r.text
+    assert "Ramesh Kumar already owes ₹1,500 here: the file&#39;s opening due of ₹1,200 will be added" in r.text
+    items = (b"Item Name,HSN,GST %,Sale Price,Opening Stock,MRP\nLED Bulb 9W,8539,12,99,100,120\n"
+             b"Teflon Tape,3919,18,15,50,20\n")
+    r = web.post("/app/import", data={"csrf": page_csrf(web)}, files={"file": ("items.csv", items)})
+    assert "0 customers and 1 items" in r.text
+    assert "LED Bulb 9W: 15 on hand now from bills and purchases here; with the file&#39;s opening stock it becomes " \
+           "95" in r.text
+    batch = db.scalars(select(ImportBatch).order_by(ImportBatch.id.desc())).first()
+    web.post(f"/app/import/{batch.id}/apply", data={"csrf": page_csrf(web)})
+    db.expire_all()
+    tape = db.scalar(select(Item).where(Item.name == "Teflon Tape"))
+    assert tape.mrp_paise == 2000 and tape.price_paise == 1500
+
+
+def test_mrp_only_sheet_still_gives_the_price():
+    data = importer.parse(b"Item Name,HSN,GST %,MRP\nTeflon Tape,3919,18,20\n", "x.csv")
+    assert data.items[0].price == 2000
+
+
+def test_saved_supplier_credit_note_is_called_that(web, fake_wa, db):  # noqa: F811
+    import supplier_doc as sd
+    from test_purchases import _web_shop
+
+    _web_shop(db)
+    login(web, fake_wa, OWNER)
+    data = {"csrf": page_csrf(web, "/app/purchases/new"), "kind": "return", "s_name": sd.SELLER,
+            "s_gstin": sd.SELLER_GSTIN, "doc_no": "CN-1", "doc_date": "2026-12-01", "price_mode": "excl",
+            "item0": "Ceiling Fan 1200mm", "qty0": "1", "rate0": "1000", "gst0": "18"}
+    r = web.post("/app/purchases", data=data, follow_redirects=False)
+    html = web.get(r.headers["location"]).text
+    assert "Supplier credit note saved" in html and "Purchase bill saved" not in html

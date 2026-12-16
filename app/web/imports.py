@@ -58,7 +58,7 @@ async def import_upload(request: Request, file: UploadFile | None = File(None), 
     dues = sum(p.balance for p in parsed.customers if p.balance > 0)
     owed = sum(p.balance for p in parsed.suppliers if p.balance > 0)
     return render(request, "import.html", v, tab="more", step="preview", batch=batch, data=parsed,
-                  dues=format_inr(dues), owed=format_inr(owed))
+                  dues=format_inr(dues), owed=format_inr(owed), already=importer.already(db, v.business, parsed))
 
 
 @router.post("/import/{batch_id}/apply")

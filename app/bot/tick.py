@@ -95,6 +95,10 @@ def _run_job(session: Session, ob: Outbox, job: ScheduledJob, now: datetime) -> 
             lead.next_follow_up = None
     elif job.kind == "lead_nudge":
         growth.run_reply_nudge(session, ob, business, job.payload)
+    elif job.kind == "item_images":  # pictures for items a purchase brought in (looked up on the web)
+        from app.engines import item_images
+
+        item_images.run_job(session, business, job.payload)
     else:
         raise ValueError(f"unknown job kind {job.kind}")
 

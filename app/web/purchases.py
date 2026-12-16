@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.ai.bill_photo import MAX_LINES
 from app.dates import to_ist
 from app.db import get_session
-from app.engines import books, gst, pricing, purchases, reports, stock
+from app.engines import books, gst, item_images, pricing, purchases, reports, stock
 from app.engines.purchases import PurchaseError
 from app.models import Account, Item
 from app.money import format_inr, line_total, parse_amount
@@ -222,12 +222,26 @@ def _save_prices(db: Session, business, form: dict) -> int:
     return n
 
 
+def _batch_sells(business, form: dict) -> dict[str, int]:
+    """Sell at per line (item name lowercased -> price stored like Item.price_paise), for the price batches."""
+    out = {}
+    for i in range(MAX_LINES):
+        name = " ".join(str(form.get(f"item{i}", "") or "").split()).lower()
+        sell_raw = str(form.get(f"sell{i}", "") or "").strip()
+        sell = parse_amount(sell_raw) if name and sell_raw else None
+        if sell:
+            out[name] = pricing.stored_sell(sell, gst.parse_rate(str(form.get(f"gst{i}", "") or "")) or 0, business)
+    return out
+
+
 @router.post("/purchases")
 async def purchase_save(request: Request, v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
                         now: datetime = Depends(get_now)):
     from app.web import billform
 
     form = lines.merge_disc(await request.form(), MAX_LINES)
+    if form.get("kind") != "return":  # every purchase line is an item of the item list (new ones are added)
+        form["add_items"] = "1"
     mode = str(form.get("price_mode", ""))
     form["incl"] = "1" if mode in ("incl", "mrp") else ""  # rates typed with GST in them: GST is backed out
     if mode == "mrp":  # the rate typed is the MRP: keep it as the item's MRP too
@@ -277,6 +291,8 @@ async def purchase_save(request: Request, v: Viewer = Depends(owner_post), db: S
         pb = (purchases.edit(db, v.business, old, pin, v.actor, now) if old is not None
               else purchases.record(db, v.business, pin, v.actor, now))
         priced = _save_prices(db, v.business, form) if set_prices else 0
+        if kind == "purchase":  # each line's Sell at is the sale price of the price batch it filled
+            stock.set_batch_prices(db, v.business, pb.id, _batch_sells(v.business, form))
         s = purchases.get_supplier(db, v.business, pb.supplier_id)
         learned = purchases.remember(db, v.business, s, _saved_rows(again["rows"]),
                                      purchases.take_text(db, v.business, form.get("read_id")), now)
@@ -286,6 +302,8 @@ async def purchase_save(request: Request, v: Viewer = Depends(owner_post), db: S
     except PurchaseError as e:
         db.rollback()
         return _form(request, v, now, db, error=_err(v, e), **again)
+    if kind == "purchase":  # items without a picture get one from the web, after Save (scheduler job)
+        item_images.ask_later(db, v.business, stock.batch_items(db, v.business, pb.id), now)
     audit(db, v, "purchase_edited" if old is not None else "purchase_saved",
           f"{kind} {pb.doc_no} {pb.total_paise}" + (f" replaces #{old.id}" if old is not None else ""), now)
     db.commit()

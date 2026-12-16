@@ -448,6 +448,23 @@
       if (gross && after <= gross) { if (fa) { fa.value = gross - after ? rupees(gross - after) : ""; } }
       else { field(ln, "rate").value = rupees(Math.round(after / qty)); if (fa) { fa.value = ""; } }
     }
+    function lotsFor(ln, it) {  // sales bill: the item's price batches to sell from, and its picture
+      var box = ln.querySelector("[data-lotbox]"), pick = ln.querySelector("[data-lotpick]");
+      var sel = field(ln, "batch"), img = ln.querySelector("[data-lphoto]");
+      if (!box || !sel) { return; }
+      var lots = [];
+      try { lots = it && it.lots ? JSON.parse(it.lots) : []; } catch (err) { lots = []; }
+      while (sel.options.length > 1) { sel.remove(1); }
+      lots.forEach(function (o) {
+        var opt = document.createElement("option");
+        opt.value = o.key; opt.textContent = o.label; opt.setAttribute("data-sell", o.sell || "");
+        sel.appendChild(opt);
+      });
+      sel.value = "";
+      pick.hidden = !lots.length;
+      if (img) { if (it && it.photo) { img.src = it.photo; img.hidden = false; } else { img.hidden = true; img.removeAttribute("src"); } }
+      box.hidden = !lots.length && !(it && it.photo);
+    }
     function update(ln, picked, init, keepCost, keepTotal) {
       var name = ln.querySelector(".ln-name").value.trim(), it = items[name.toLowerCase()];
       if (it && picked) {  // fill what the owner left empty from the item list
@@ -458,6 +475,7 @@
         var rate = field(ln, "rate");
         if (!purchase && rate && !rate.value && it.price) { rate.value = it.price; }
       }
+      if (!purchase && picked) { lotsFor(ln, it); }
       var more = ln.querySelector("[data-more]");
       if (more) {
         var bits = ["hsn", "unit"].map(function (f) { return val(ln, f); }).filter(Boolean);
@@ -561,6 +579,12 @@
         e.target.dataset.touched = "1"; e.target.classList.remove("sugg");
         var g0 = taxed ? parseFloat(val(ln, "gst") || "0") || 0 : 0;
         showMargin(ln, toPaise(val(ln, "cost")) || 0, g0); return;
+      }
+      if (f === "batch") {  // a price batch picked: its own sale price goes into the rate
+        var o = e.target.options[e.target.selectedIndex], r = field(ln, "rate"), it0 = items[ln.querySelector(".ln-name").value.trim().toLowerCase()];
+        var sp = o && o.getAttribute("data-sell");
+        if (r) { r.value = sp || (it0 && it0.price) || r.value; }
+        update(ln, false); return;
       }
       if (f === "cost") { costTyped(ln); update(ln, false, false, true); return; }
       if (f === "ltot") { costTyped(ln, true); update(ln, false, false, false, true); return; }

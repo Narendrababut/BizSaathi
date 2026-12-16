@@ -217,8 +217,29 @@ def rows_view(rows: list[dict], items: list, *, taxed: bool, incl: bool = False,
     return out
 
 
-def item_data(items, pricer: pricing.Pricer | None = None) -> list[dict]:
-    """Datalist entries with what the browser needs to fill a line when the owner picks an item."""
+def lot_options(lots, t) -> list[dict]:
+    """A sales line's choice of price batch: key (form value), label, sale price (rupees, as the item list keeps
+    it)."""
+    out = []
+    for lot in lots:
+        qty = gst.qty_text(lot.qty)
+        if lot.batch is None:
+            label = t("lot_old", qty=qty)
+        else:
+            label = t("lot_label", cost=format_inr(lot.cost_paise or 0), qty=qty,
+                      on=lot.batch.first_on.strftime("%d %b"))
+        if lot.sell_paise:
+            label += " · " + t("lot_sell", price=format_inr(lot.sell_paise))
+        out.append({"key": lot.key, "label": label, "sell": _rupees(lot.sell_paise) if lot.sell_paise else ""})
+    return out
+
+
+def item_data(items, pricer: pricing.Pricer | None = None, lots: dict | None = None, t=None,
+              photos: dict | None = None) -> list[dict]:
+    """Datalist entries with what the browser needs to fill a line when the owner picks an item; on the sales bill
+    also the item's price batches (when its stock is at more than one purchase price) and its picture."""
+    import json
+
     out = []
     for it in items:
         d = {"name": it.name, "hsn": it.hsn or "", "unit": it.unit or "",
@@ -230,6 +251,8 @@ def item_data(items, pricer: pricing.Pricer | None = None) -> list[dict]:
             d["src"] = "item" if it.price_paise else "bill"
         if pricer and pricer.costs.get(it.id):
             d["cost"] = str(pricer.costs[it.id])
+        d["lots"] = json.dumps(lot_options(lots[it.id], t), ensure_ascii=False) if lots and it.id in lots and t else ""
+        d["photo"] = (photos or {}).get(it.id, "")
         out.append(d)
     return out
 

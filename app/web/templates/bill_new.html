@@ -3,6 +3,13 @@
 {% from "_cancel.html" import cancel with context %}
 {% block content %}
 {% set rows = rows or [] %}{% set buyer = buyer or {} %}
+{% if snap_on %}<form method="post" action="/app/bills/snap" enctype="multipart/form-data" class="card wideform" id="snap">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>📷 {{ t('snap_title') }}</h2>
+  <p class="mut small">{{ t('snap_help') }}</p>
+  <input id="snapphoto" name="photo" type="file" accept="image/jpeg,image/png,image/webp,video/*" multiple required data-shrink data-video-frames="{{ t('place_video_frames') }}" data-pages="{{ t('doc_pages_n', n='{n}') }}" data-pages-clear="{{ t('doc_pages_clear') }}" data-camera="{{ t('take_photo') }}" data-video="{{ t('take_video') }}" aria-label="{{ t('snap_title') }}">
+  <button class="alt block">{{ t('snap_go') }}</button>
+</form>{% endif %}
 <form method="post" action="/app/bills/new" class="card wideform billform" data-billform data-taxed="{{ '1' if taxed else '' }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% set bill_type = 'sales' %}{% include "_bill_type.html" %}

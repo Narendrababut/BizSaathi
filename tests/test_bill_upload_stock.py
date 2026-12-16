@@ -57,7 +57,7 @@ def test_web_upload_page_layout_and_stock_from_purchase(web, fake_wa, db):
     r = _upload(web, sd.pdf(sd.text_invoice()))
     html = r.text
     assert 'class="ln"' in html and 'class="ln-more"' in html and 'class="card wideform billform"' in html
-    assert 'name="add_items" value="1" checked' in html and "new item" in html
+    assert 'name="add_items" value="1"' in html and "new item" in html
     r = web.post("/app/purchases", data=_form_of(html))
     assert "new items added to your item list" in r.text
     assert "Stock" in r.text and "Gas Can R134 400g" in r.text
@@ -72,15 +72,16 @@ def test_web_upload_page_layout_and_stock_from_purchase(web, fake_wa, db):
     assert '<datalist id="itemlist">' in again and "Gas Can R134 400g" in again
 
 
-def test_web_purchase_without_tick_leaves_items_alone(web, fake_wa, db):
+def test_web_purchase_lines_always_join_the_item_list(web, fake_wa, db):
+    """Purchase lines are never left outside the item master: even without the old tick, Save adds them."""
     _web_shop(db)
     login(web, fake_wa, OWNER)
     form = _form_of(_upload(web, sd.pdf(sd.text_invoice())).text)
     form.pop("add_items")
     r = web.post("/app/purchases", data=form)
-    assert "Stock not changed for" in r.text
+    assert "Stock not changed for" not in r.text
     db.expire_all()
-    assert db.scalar(select(Item)) is None
+    assert db.scalar(select(Item)) is not None
 
 
 def test_web_sales_bill_page_shows_stock_taken_out(web, fake_wa, db):

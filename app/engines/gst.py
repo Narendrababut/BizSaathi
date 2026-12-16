@@ -130,6 +130,7 @@ class LineIn:
     discount: tuple[str, int] = ("amt", 0)
     code: str = ""  # the supplier's own product / item code (purchase bills)
     incl: bool = False  # price includes GST (MRP): tax is backed out so the customer pays exactly the price
+    batch: str = ""  # sales bills: the price batch the stock comes from (stock.py; "" = oldest first)
 
 
 @dataclass
@@ -198,6 +199,8 @@ def compute(lines: list[LineIn], bill_discount: int = 0, intra: bool = True, tax
                 "total_paise": taxable + cgst + sgst + igst}
         if x.code:
             line["code"] = x.code
+        if x.batch:
+            line["batch_id"] = x.batch
         if x.discount[0] == "pct" and x.discount[1]:
             line["disc_bp"] = x.discount[1]  # typed as a %, so an edit shows it as a % again
         if x.incl and rate:

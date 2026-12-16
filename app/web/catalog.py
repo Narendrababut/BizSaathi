@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_session
-from app.engines import gst, item_images, matching, places, pricing, stock
+from app.engines import gst, item_images, matching, places, pricing, stock, units
 from app.models import Item, MediaAsset
 from app.money import format_inr, parse_amount
 from app.web.deps import Viewer, audit, back, get_now, owner_viewer, render, shop_viewer
@@ -157,6 +157,9 @@ def _items_page(request: Request, v: Viewer, db: Session, q: str, cat: str, edit
                            "margin": f"{m.bp / 100:.1f}".rstrip("0").rstrip(".") + "%" if m is not None else "",
                            "loss": m is not None and m.paise < 0,
                            "stock": gst.qty_text(qty) if qty is not None else ""}
+            c = units.of(it)
+            if c is not None and qty is not None:  # "2.5 (= 100 kg)"
+                info[it.id]["stock_alt"] = f"{gst.qty_text((qty * c.per).normalize())} {c.unit}"
     groups: dict[str, list[Item]] = {}
     for it in rows:
         groups.setdefault(it.category or "", []).append(it)
@@ -164,7 +167,7 @@ def _items_page(request: Request, v: Viewer, db: Session, q: str, cat: str, edit
     spots = {p.id: p.name for p in places.places(db, v.business)}
     photos = photo_urls(db, v.business, rows + ([edit] if edit is not None else []))
     return render(request, "items.html", v, tab="more", groups=ordered, count=len(rows), q=q, cat=cat, photos=photos,
-                  qty=gst.qty_text, **kw,
+                  qty=gst.qty_text, conv=units.of, **kw,
                   categories=categories, brands=brands, info=info, rupees=_rupees, edit=edit, spots=spots,
                   sale_ex=gst.charges_gst(v.business) and not pricing.incl_prices(v.business))
 
@@ -183,7 +186,8 @@ def _qty(raw: str) -> str | None:
 def item_save(request: Request, item_id: str = Form(""), name: str = Form(""), hsn: str = Form(""),
               unit: str = Form(""), gst_rate: str = Form(""), price: str = Form(""), purchase: str = Form(""),
               mrp: str = Form(""), opening: str = Form(""), reorder: str = Form(""), category: str = Form(""),
-              brand: str = Form(""), v: Viewer = Depends(owner_post),
+              brand: str = Form(""), alt_unit: str = Form(""), alt_per: str = Form(""), alt_price: str = Form(""),
+              v: Viewer = Depends(owner_post),
               db: Session = Depends(get_session),
               now: datetime = Depends(get_now)):
     name, hsn = " ".join(name.split())[:80], hsn.strip()
@@ -210,6 +214,13 @@ def item_save(request: Request, item_id: str = Form(""), name: str = Form(""), h
     item.mrp_paise = parse_amount(mrp) if mrp.strip() else item.mrp_paise
     item.category = " ".join(category.split())[:60] or None
     item.brand = " ".join(brand.split())[:60] or None
+    alt_unit = " ".join(alt_unit.split())[:10]
+    per = units.dec(alt_per) if alt_per.strip() else None
+    if alt_unit and alt_unit != units.NONE and (per is None or per <= 0):
+        raise back(f"/app/items/{item.id}#item-form" if item.id else "/app/items", v.t("unit_bad_per"))
+    item.alt_unit = alt_unit or (units.NONE if item.alt_unit or units.guess(name, item.unit) else None)
+    item.alt_per = gst.qty_text(per) if alt_unit and alt_unit != units.NONE and per else None
+    item.alt_price_paise = parse_amount(alt_price) if alt_unit and alt_price.strip() else None
     item.opening_stock = _qty(opening) or item.opening_stock
     item.reorder_level = _qty(reorder) or item.reorder_level
     audit(db, v, "item", name, now)

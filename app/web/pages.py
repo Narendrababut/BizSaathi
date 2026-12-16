@@ -318,8 +318,12 @@ def _bill_form(request, v, db, **kw):
     photos = photo_urls(db, v.business, items)
     by_id = {it.id: it.name.lower() for it in items}
     lot_opts = {by_id[i]: lines.lot_options(ls, v.t) for i, ls in lots.items()}
+    from app.engines import units
+
+    convs = lines.unit_data(items, units.usual(db, v.business, items))
     return render(request, "bill_new.html", v, tab="more", contacts=contacts, items=items, states=STATES,
-                  item_list=lines.item_data(items, pricing.Pricer(db, v.business), lots, v.t, photos),
+                  item_list=lines.item_data(items, pricing.Pricer(db, v.business), lots, v.t, photos, convs),
+                  conv_of={by_id[i]: c for i, c in convs.items()},
                   lot_opts=lot_opts, photo_of={by_id[i]: u for i, u in photos.items()},
                   snap_on=get_settings().ai_enabled,
                   today=to_ist(kw.pop("now", None) or utcnow()).date().isoformat(), taxed=taxed, **kw)
@@ -416,7 +420,8 @@ def _refill(form) -> dict:
     """Give the owner back what they typed after an error."""
     from app.ai.bill_photo import MAX_LINES
 
-    rows = [{k: str(form.get(f"{k}{i}", "")) for k in ("item", "hsn", "qty", "unit", "rate", "disc", "gst", "batch")}
+    rows = [{k: str(form.get(f"{k}{i}", "")) for k in ("item", "hsn", "qty", "unit", "rate", "disc", "gst", "batch",
+                                                     "sunit")}
             for i in range(MAX_LINES)]
     rows = [{"name": r["item"], **r} | ({"choice": str(form.get(f"match{i}", ""))} if f"match{i}" in form else {})
             for i, r in enumerate(rows) if r["item"]]
@@ -740,11 +745,11 @@ def gst_download(month: str, ext: str, v: Viewer = Depends(owner_viewer), db: Se
 
 @router.get("/stock")
 def stock_page(request: Request, v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session)):
-    from app.engines import stock
+    from app.engines import stock, units
 
     rows = stock.summary(db, v.business)
     return render(request, "stock.html", v, tab="more", rows=rows, total=sum(r.value_paise for r in rows),
-                  low=sum(1 for r in rows if r.low), qty=gst_qty)
+                  low=sum(1 for r in rows if r.low), qty=gst_qty, conv=units.of)
 
 
 @router.get("/stock/{item_id:int}")

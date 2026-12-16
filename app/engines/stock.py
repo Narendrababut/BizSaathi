@@ -23,7 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.dates import to_ist
-from app.engines import gst
+from app.engines import gst, units
 from app.models import Bill, Business, Item, PurchaseBill, StockBatch, StockMove, utcnow
 
 BUY = ("purchase", "purchase_return")
@@ -141,6 +141,8 @@ def _move(session: Session, business: Business, lines: list[dict], kind: str, si
         qty = dec(ln.get("qty"))
         if item is None or qty <= 0:
             continue
+        if ln.get("per") and kind not in BUY:  # sold in the second unit (10 kg of a 40 kg cylinder = 0.25)
+            qty = units.to_base(qty, ln["per"])
         value = 0
         if kind in BUY:
             value = ln.get("taxable_paise", 0)
@@ -291,7 +293,9 @@ def add_new_items(session: Session, business: Business, lines: list[gst.LineIn],
             continue
         known.add(name.lower())
         rate = _ex_gst(ln.price, ln.gst_bp) if ln.incl else ln.price  # the purchase rate is kept before GST
+        alt = units.guess(name, ln.unit)  # "R32 40Kg": sold per kg too, 40 kg in one
         session.add(Item(business_id=business.id, name=name, hsn=ln.hsn or None, unit=ln.unit or None,
+                         alt_unit=alt[0] if alt else None, alt_per=gst.qty_text(alt[1]) if alt else None,
                          gst_bp=ln.gst_bp, purchase_paise=rate, created_at=at or utcnow()))
         added.append(name)
     session.flush()
@@ -382,7 +386,8 @@ def get_batch(session: Session, business: Business, batch_id: int) -> StockBatch
     return b if b is not None and b.business_id == business.id else None
 
 
-def set_batch_prices(session: Session, business: Business, purchase_id: int, sells: dict[str, int]) -> int:
+def set_batch_prices(session: Session, business: Business, purchase_id: int, sells: dict[str, int],
+                     alts: dict[str, int] | None = None) -> int:
     """The sale prices typed on a purchase bill's lines (item name lowercased -> price, stored like
     Item.price_paise) onto the batches that purchase filled. -> batches changed."""
     n = 0
@@ -393,8 +398,12 @@ def set_batch_prices(session: Session, business: Business, purchase_id: int, sel
         item = session.get(Item, m.item_id)
         b = get_batch(session, business, m.batch_id)
         price = sells.get(item.name.lower()) if item is not None else None
+        alt = (alts or {}).get(item.name.lower()) if item is not None else None
         if b is not None and price and b.sell_paise != price:
             b.sell_paise = price
+            n += 1
+        if b is not None and alt and b.sell_alt_paise != alt:  # its sale price per kg (second unit)
+            b.sell_alt_paise = alt
             n += 1
     session.flush()
     return n

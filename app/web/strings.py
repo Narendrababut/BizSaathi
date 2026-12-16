@@ -1191,6 +1191,21 @@ W: dict[str, dict[str, str]] = {
     "snap_none": {"en": "No item from your item list was recognised. Type the item, or try a closer photo of its label.", "hi": "आपकी आइटम सूची का कोई सामान नहीं पहचाना गया। नाम लिखें, या लेबल की पास से फ़ोटो लें।", "ta": "உங்கள் பட்டியலில் உள்ள எந்தப் பொருளும் கண்டறியப்படவில்லை. பெயரைத் தட்டச்சு செய்யுங்கள், அல்லது லேபிளை அருகில் படம் எடுங்கள்.", "te": "మీ జాబితాలోని ఏ సరుకూ గుర్తించలేదు. పేరు టైప్ చేయండి, లేదా లేబుల్‌ను దగ్గరగా ఫోటో తీయండి."},
     "snap_check": {"en": "Please check these, the match is not certain: {names}", "hi": "कृपया इन्हें जाँचें, मिलान पक्का नहीं: {names}", "ta": "இவற்றைச் சரிபார்க்கவும், பொருத்தம் உறுதியில்லை: {names}", "te": "వీటిని చూడండి, సరిపోలిక ఖచ్చితం కాదు: {names}"},
     "snap_unknown": {"en": "Seen but not in your item list: {names}", "hi": "दिखे पर आपकी आइटम सूची में नहीं: {names}", "ta": "தெரிந்தது ஆனால் உங்கள் பட்டியலில் இல்லை: {names}", "te": "కనిపించింది కానీ మీ జాబితాలో లేదు: {names}"},
+    # ---- second selling unit ----
+    "unit_hint": {"en": "= {qty} {base}", "hi": "= {qty} {base}", "ta": "= {qty} {base}", "te": "= {qty} {base}"},
+    "unit_sell_per": {"en": "Sell per", "hi": "किस हिसाब से बेचें", "ta": "எந்த அலகில் விற்பது", "te": "ఏ యూనిట్‌లో అమ్మాలి"},
+    "unit_usual_alt": {"en": "You usually sell this per {unit}", "hi": "आप इसे आमतौर पर {unit} के हिसाब से बेचते हैं", "ta": "இதை வழக்கமாக {unit} கணக்கில் விற்கிறீர்கள்", "te": "దీన్ని మీరు సాధారణంగా {unit} లెక్కన అమ్ముతారు"},
+    "unit_usual_base": {"en": "You usually sell this whole ({base})", "hi": "आप इसे आमतौर पर पूरा ({base}) बेचते हैं", "ta": "இதை வழக்கமாக முழுதாக ({base}) விற்கிறீர்கள்", "te": "దీన్ని మీరు సాధారణంగా పూర్తిగా ({base}) అమ్ముతారు"},
+    "unit_usual_both": {"en": "You sell this both whole ({base}) and per {unit}", "hi": "आप इसे पूरा ({base}) और {unit} के हिसाब से, दोनों बेचते हैं", "ta": "இதை முழுதாக ({base}) மற்றும் {unit} கணக்கில் இரண்டும் விற்கிறீர்கள்", "te": "దీన్ని పూర్తిగా ({base}) మరియు {unit} లెక్కన రెండూ అమ్ముతారు"},
+    "sell_alt_f": {"en": "Selling price per {unit} ₹", "hi": "प्रति {unit} बिक्री दाम ₹", "ta": "ஒரு {unit} விற்பனை விலை ₹", "te": "ఒక్కో {unit} అమ్మకం ధర ₹"},
+    "sell_alt_f_tax": {"en": "Selling price per {unit} incl. GST ₹", "hi": "प्रति {unit} बिक्री दाम GST सहित ₹", "ta": "ஒரு {unit} விற்பனை விலை GST உடன் ₹", "te": "ఒక్కో {unit} అమ్మకం ధర GST తో ₹"},
+    "ln_profit_alt": {"en": "Profit {amt} per {unit} ({pct}%) on cost {cost} per {unit}", "hi": "मुनाफ़ा {amt} प्रति {unit} ({pct}%), लागत {cost} प्रति {unit}", "ta": "லாபம் ஒரு {unit}-க்கு {amt} ({pct}%), அடக்கம் ஒரு {unit}-க்கு {cost}", "te": "లాభం ఒక్కో {unit}కు {amt} ({pct}%), ఖర్చు ఒక్కో {unit}కు {cost}"},
+    "ln_loss_alt": {"en": "Loss {amt} per {unit} ({pct}%): cost is {cost} per {unit}", "hi": "घाटा {amt} प्रति {unit} ({pct}%): लागत {cost} प्रति {unit}", "ta": "நஷ்டம் ஒரு {unit}-க்கு {amt} ({pct}%): அடக்கம் ஒரு {unit}-க்கு {cost}", "te": "నష్టం ఒక్కో {unit}కు {amt} ({pct}%): ఖర్చు ఒక్కో {unit}కు {cost}"},
+    "ln_looks_alt": {"en": "This looks like a price per {unit}: it is kept as the price per {unit} (profit below).", "hi": "यह प्रति {unit} दाम लगता है: इसे प्रति {unit} दाम रखा जाएगा (मुनाफ़ा नीचे)।", "ta": "இது ஒரு {unit} விலை போலத் தெரிகிறது: ஒரு {unit} விலையாக வைக்கப்படும் (லாபம் கீழே).", "te": "ఇది ఒక్కో {unit} ధరలా ఉంది: ఒక్కో {unit} ధరగా ఉంచుతాం (లాభం కింద)."},
+    "unit_alt": {"en": "Also sold per (second unit)", "hi": "दूसरी इकाई में भी बेचें", "ta": "இரண்டாவது அலகிலும் விற்பனை", "te": "రెండో యూనిట్‌లో కూడా అమ్మకం"},
+    "unit_per": {"en": "How many in one {base}", "hi": "एक {base} में कितने", "ta": "ஒரு {base}-ல் எத்தனை", "te": "ఒక {base}లో ఎన్ని"},
+    "unit_alt_price": {"en": "Sale price per second unit", "hi": "दूसरी इकाई का बिक्री दाम", "ta": "இரண்டாவது அலகு விற்பனை விலை", "te": "రెండో యూనిట్ అమ్మకం ధర"},
+    "unit_bad_per": {"en": "Please say how many of the second unit are in one (like 40 for a 40 kg cylinder).", "hi": "कृपया बताएँ एक में दूसरी इकाई कितनी है (जैसे 40 kg सिलेंडर के लिए 40)।", "ta": "ஒன்றில் இரண்டாவது அலகு எத்தனை என்று சொல்லுங்கள் (40 kg சிலிண்டருக்கு 40 போல).", "te": "ఒకదానిలో రెండో యూనిట్ ఎన్ని అని చెప్పండి (40 kg సిలిండర్‌కు 40 లాగా)."},
 }
 
 

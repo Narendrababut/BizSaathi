@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.ai.bill_photo import MAX_LINES
-from app.engines import gst, stock
+from app.engines import gst, stock, units
 from app.models import Business, Item
 from app.money import parse_amount
 
@@ -40,9 +40,16 @@ def parse(form, db: Session, business: Business) -> Parsed:
         lot = stock.get_batch(db, business, int(batch)) if batch.isdigit() and batch != stock.OLD_STOCK else None
         if item is None or (batch != stock.OLD_STOCK and (lot is None or lot.item_id != item.id)):
             batch, lot = "", None  # a batch of another item, or none: the sale takes the oldest stock
+        # sales bill: the line's unit select (sunit<i>) says per kg (second unit) or per cylinder (stock unit)
+        conv = units.of(item) if f"sunit{i}" in form else None
+        alt = conv is not None and str(form.get(f"sunit{i}", "")) == units.ALT
         rate_raw = str(form.get(f"rate{i}", "")).strip()
-        rate = parse_amount(rate_raw) if rate_raw else (
-            (lot.sell_paise if lot is not None and lot.sell_paise else None) or (item.price_paise if item else None))
+        if alt:
+            rate = parse_amount(rate_raw) if rate_raw else (
+                (lot.sell_alt_paise if lot is not None and lot.sell_alt_paise else None) or item.alt_price_paise)
+        else:
+            lot_price = lot.sell_paise if lot is not None and lot.sell_paise else None
+            rate = parse_amount(rate_raw) if rate_raw else (lot_price or (item.price_paise if item else None))
         if not rate:
             continue  # a name without a rate: an empty row the owner started
         try:
@@ -60,9 +67,12 @@ def parse(form, db: Session, business: Business) -> Parsed:
             out.error = "bad_line"
             return out
         unit = str(form.get(f"unit{i}", "")).strip()[:10] or (item.unit if item else "") or ""
+        if conv is not None:  # the unit select decides: the second unit, or the unit stock is kept in
+            unit = conv.unit if alt else (item.unit or "")
         code = re.sub(r"[^A-Za-z0-9/._-]", "", str(form.get(f"code{i}", "")))[:40]  # supplier's code (purchases)
         lines.append(gst.LineIn(name, gst.qty_text(qty), rate, hsn, unit, gst_bp, disc, code,
-                                incl=bool(form.get("incl")), batch=batch))
+                                incl=bool(form.get("incl")), batch=batch,
+                                per=gst.qty_text(conv.per) if alt else ""))
     if not lines:
         out.error = "no_items"
         return out

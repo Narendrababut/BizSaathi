@@ -425,11 +425,54 @@
       var note = totBox.querySelector("[data-totnote]");
       if (note) { note.hidden = true; }  // the printed-total check is the server's, shown again after Save
     }
+    var UNITW = { kg: "kg", kgs: "kg", kilo: "kg", kilos: "kg", ltr: "ltr", ltrs: "ltr", lit: "ltr", litre: "ltr", litres: "ltr",
+      liter: "ltr", l: "ltr", m: "m", mtr: "m", mtrs: "m", meter: "m", metre: "m", meters: "m", metres: "m", ft: "ft", feet: "ft" };
+    function guessUnit(name, unit) {  // engines/units.guess: "R32 40Kg" -> kg, 40
+      var rx = /(\d+(?:\.\d+)?)\s*(kilos|kilo|kgs|kg|litres|liters|litre|liter|ltrs|ltr|lit|metres|meters|metre|meter|mtrs|mtr|feet|ft|l|m)(?![a-z])/gi, m, last = null;
+      while ((m = rx.exec(name || "")) !== null) {
+        var before = m.index ? name.charAt(m.index - 1) : "";
+        if (!/[\w.]/.test(before)) { last = m; }
+      }
+      if (!last) { return null; }
+      var per = parseFloat(last[1]), w = UNITW[last[2].toLowerCase()];
+      if (!(per > 1) || (unit && (UNITW[unit.toLowerCase()] || unit.toLowerCase()) === w)) { return null; }
+      return { unit: w, per: per };
+    }
+    function altOf(ln) {  // the purchase line's second selling unit: the item's, else the size in its name
+      var name = ln.querySelector(".ln-name").value.trim(), it = items[name.toLowerCase()];
+      if (it) { return it.alt ? { unit: it.alt, per: parseFloat(it.per) || 0 } : null; }
+      return guessUnit(name, val(ln, "unit"));
+    }
+    function looksPerAlt(sell, cost, per) {  // engines/units.looks_per_alt
+      if (!sell || !cost || !(per > 1)) { return false; }
+      var ac = cost / per;
+      return sell < cost / 2 && sell >= ac / 2 && sell <= ac * 5;
+    }
+    function altMargin(ln, cost, g, sellAlt) {  // profit per kg on the cost per kg
+      var box = ln.querySelector("[data-altbox]"), a = altOf(ln);
+      if (!box) { return; }
+      box.hidden = !a;
+      if (!a) { return; }
+      var lab = box.querySelector("[data-altlabel]");
+      if (lab) { lab.textContent = (lab.getAttribute("data-tpl") || "").replace("{unit}", a.unit); }
+      var out = box.querySelector("[data-lmargin-alt]"), sell = sellAlt || toPaise(val(ln, "sella"));
+      if (!out) { return; }
+      if (!sell || !cost || !(a.per > 0)) { out.textContent = ""; return; }
+      var ac = Math.round(cost / a.per), sNet = gstShop && g ? Math.round(sell * 100 / (100 + g)) : sell, m = sNet - ac;
+      var pct = String(Math.round(m * 1000 / ac) / 10);
+      out.textContent = tpl(m < 0 ? "data-tlossalt" : "data-tmgalt", "amt", inr(Math.abs(m))).replace("{pct}", pct).replace(/\{unit\}/g, a.unit).replace("{cost}", inr(ac));
+      out.classList.toggle("loss", m < 0);
+    }
     function finalRate(net, withTax, g) { return itc || !g ? net : withTax; }  // what one piece costs the shop
     function showMargin(ln, cost, g) {  // Sell at less the final purchase rate, per piece
       var out = ln.querySelector("[data-lmargin]");
       if (!out) { return; }
-      var sell = toPaise(val(ln, "sell"));
+      var sell = toPaise(val(ln, "sell")), a = altOf(ln), costIn = toPaise(val(ln, "cost"));
+      altMargin(ln, cost, g);
+      if (sell && a && looksPerAlt(sell, costIn || cost, a.per) && !val(ln, "sella")) {  // a price per kg typed here
+        out.textContent = box.getAttribute("data-tperalt").replace(/\{unit\}/g, a.unit);
+        out.classList.remove("loss"); altMargin(ln, cost, g, sell); return;
+      }
       if (!sell || !cost) { out.textContent = ""; return; }
       var sNet = gstShop && g ? Math.round(sell * 100 / (100 + g)) : sell, m = sNet - cost;  // shown with GST
       var pct = String(Math.round(m * 1000 / cost) / 10);
@@ -465,6 +508,33 @@
       if (img) { if (it && it.photo) { img.src = it.photo; img.hidden = false; } else { img.hidden = true; img.removeAttribute("src"); } }
       box.hidden = !lots.length && !(it && it.photo);
     }
+    function unitRate(ln, it) {  // the sale price for the unit picked: the batch's own, else the item's
+      var sel = field(ln, "sunit"), alt = sel && sel.value === "alt" && it && it.alt;
+      var b = field(ln, "batch"), o = b && b.selectedIndex > 0 ? b.options[b.selectedIndex] : null;
+      if (alt) { return (o && o.getAttribute("data-sella")) || it.altprice || ""; }
+      return (o && o.getAttribute("data-sell")) || (it && it.price) || "";
+    }
+    function unitsFor(ln, it, picked) {  // sales bill: sell per cylinder or per kg (the item's second unit)
+      var box = ln.querySelector("[data-unitbox]"), sel = field(ln, "sunit");
+      if (!box || !sel) { return; }
+      if (!it || !it.alt) { box.hidden = true; sel.value = "base"; return; }
+      box.hidden = false;
+      sel.options[0].textContent = it.base; sel.options[1].textContent = it.alt;
+      if (!picked) { return; }
+      sel.value = it.usual === "alt" ? "alt" : "base";  // the way the shop usually sells it
+      var hint = box.querySelector("[data-uhint]");
+      if (hint) { hint.textContent = it.usual ? (box.getAttribute("data-tu-" + it.usual) || "").replace("{unit}", it.alt).replace("{base}", it.base) : ""; }
+      var r = field(ln, "rate"), p = unitRate(ln, it);
+      if (r && p && (sel.value === "alt" || !r.value)) { r.value = p; }
+    }
+    function convHint(ln, it) {  // "= 0.25 cylinder" / "= 80 kg" beside the unit
+      var out = ln.querySelector("[data-uconv]"), sel = field(ln, "sunit"), box = ln.querySelector("[data-unitbox]");
+      if (!out || !sel || !it || !it.alt) { if (out) { out.textContent = ""; } return; }
+      var per = parseFloat(it.per) || 0, q = parseFloat(val(ln, "qty") || "1");
+      if (!(per > 0) || !(q > 0)) { out.textContent = ""; return; }
+      var alt = sel.value === "alt", n = alt ? q / per : q * per;
+      out.textContent = (box.getAttribute("data-tuhint") || "").replace("{qty}", String(Math.round(n * 1000) / 1000)).replace("{base}", alt ? it.base : it.alt);
+    }
     function update(ln, picked, init, keepCost, keepTotal) {
       var name = ln.querySelector(".ln-name").value.trim(), it = items[name.toLowerCase()];
       if (it && picked) {  // fill what the owner left empty from the item list
@@ -475,7 +545,8 @@
         var rate = field(ln, "rate");
         if (!purchase && rate && !rate.value && it.price) { rate.value = it.price; }
       }
-      if (!purchase && picked) { lotsFor(ln, it); }
+      if (!purchase && picked) { lotsFor(ln, it); unitsFor(ln, it, true); }
+      if (!purchase) { convHint(ln, it); }
       var more = ln.querySelector("[data-more]");
       if (more) {
         var bits = ["hsn", "unit"].map(function (f) { return val(ln, f); }).filter(Boolean);
@@ -515,6 +586,7 @@
         }
       }
       var costIn = field(ln, "cost"), cost = finalRate(net, withTax, g);
+      ln.dataset.basis = String(cost);
       if (costIn && !keepCost) { costIn.value = rupees(withTax); }
       // the line's discount, taxable value, GST and total (as engines/gst.py works them out), then the bill totals
       var grossP = Math.round(gross), offP = Math.min(Math.round(off), grossP), after = grossP - offP;
@@ -575,15 +647,19 @@
       var ln = e.target.closest("[data-ln]");
       if (!ln) { return; }
       var f = e.target.getAttribute("data-f");
+      if (f === "sella") {
+        var g1 = taxed ? parseFloat(val(ln, "gst") || "0") || 0 : 0;
+        showMargin(ln, parseInt(ln.dataset.basis || "0", 10), g1); return;
+      }
       if (f === "sell") {
         e.target.dataset.touched = "1"; e.target.classList.remove("sugg");
         var g0 = taxed ? parseFloat(val(ln, "gst") || "0") || 0 : 0;
         showMargin(ln, toPaise(val(ln, "cost")) || 0, g0); return;
       }
-      if (f === "batch") {  // a price batch picked: its own sale price goes into the rate
-        var o = e.target.options[e.target.selectedIndex], r = field(ln, "rate"), it0 = items[ln.querySelector(".ln-name").value.trim().toLowerCase()];
-        var sp = o && o.getAttribute("data-sell");
-        if (r) { r.value = sp || (it0 && it0.price) || r.value; }
+      if (f === "batch" || f === "sunit") {  // a price batch or the unit picked: its sale price goes into the rate
+        var r = field(ln, "rate"), it0 = items[ln.querySelector(".ln-name").value.trim().toLowerCase()];
+        var sp = unitRate(ln, it0);
+        if (r && sp) { r.value = sp; }
         update(ln, false); return;
       }
       if (f === "cost") { costTyped(ln); update(ln, false, false, true); return; }

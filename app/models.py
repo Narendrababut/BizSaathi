@@ -234,6 +234,11 @@ class Item(Base):
     # when a purchase brought it in (engines/item_images.py). photo_src owner | web | none (looked, nothing found)
     photo_id: Mapped[int | None] = mapped_column(ForeignKey("media_assets.id"))
     photo_src: Mapped[str | None] = mapped_column(String(8))
+    # a second selling unit (engines/units.py): bought per cylinder (unit), sold per kg too. alt_per = alt units in
+    # one unit ("40"), alt_price_paise = sale price per alt unit (stored like price_paise)
+    alt_unit: Mapped[str | None] = mapped_column(String(10))
+    alt_per: Mapped[str | None] = mapped_column(String(20))
+    alt_price_paise: Mapped[int | None] = mapped_column(Integer)
     active: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
@@ -288,6 +293,7 @@ class StockBatch(Base):
     cost_paise: Mapped[int] = mapped_column(Integer)  # final purchase rate per piece (as Item.cost_paise)
     cost_incl_gst: Mapped[bool] = mapped_column(default=False, server_default=false())
     sell_paise: Mapped[int | None] = mapped_column(Integer)
+    sell_alt_paise: Mapped[int | None] = mapped_column(Integer)  # sale price per second unit (Item.alt_unit)
     first_on: Mapped[date] = mapped_column(Date)  # date of the first purchase into it (oldest is sold first)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 

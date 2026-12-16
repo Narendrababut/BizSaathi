@@ -20,8 +20,8 @@
     <tr><th>{{ t('item') }}</th><th class="num">{{ t('it_sale_ex') if sale_ex else t('it_sale') }}</th>{% if v.is_owner %}<th class="num">{{ t('it_cost') }}</th><th class="num">{{ t('it_margin') }}</th><th class="num">{{ t('it_stock') }}</th><th></th>{% endif %}</tr>
     {% for it in items %}{% set x = info.get(it.id, {}) %}<tr>
       <td>{% if photos.get(it.id) %}<img class="ln-photo" src="{{ photos[it.id] }}" alt="" width="40" height="40" loading="lazy" style="float:left;margin-right:6px">{% endif %}<b>{{ it.name }}</b><br><span class="mut small">{% if it.brand %}<b>{{ it.brand }}</b> · {% endif %}{% if it.hsn %}HSN {{ it.hsn }} · {% endif %}GST {{ '%g' % (it.gst_bp / 100) }}%{% if it.unit %} · {{ it.unit }}{% endif %}{% if spots.get(it.place_id) %} · <a href="/app/places/{{ it.place_id }}">📍 {{ spots[it.place_id] }}</a>{% endif %}</span></td>
-      <td class="num">{{ inr(it.price_paise) if it.price_paise else '' }}{% if it.mrp_paise %}<br><span class="mut small">MRP {{ inr(it.mrp_paise) }}</span>{% endif %}</td>
-      {% if v.is_owner %}<td class="num">{{ x.cost }}</td><td class="num {{ 'cr' if x.loss else 'pd' }}">{{ x.margin }}</td><td class="num">{{ x.stock }}</td>
+      <td class="num">{{ inr(it.price_paise) if it.price_paise else '' }}{% if it.mrp_paise %}<br><span class="mut small">MRP {{ inr(it.mrp_paise) }}</span>{% endif %}{% if it.alt_price_paise and it.alt_unit %}<br><span class="mut small">{{ inr(it.alt_price_paise) }} / {{ it.alt_unit }}</span>{% endif %}</td>
+      {% if v.is_owner %}<td class="num">{{ x.cost }}</td><td class="num {{ 'cr' if x.loss else 'pd' }}">{{ x.margin }}</td><td class="num">{{ x.stock }}{% if x.stock_alt %}<br><span class="mut small">= {{ x.stock_alt }}</span>{% endif %}</td>
       <td><a href="/app/items/{{ it.id }}#item-form" aria-label="{{ t('it_edit') }} {{ it.name }}">✏️</a></td>{% endif %}
     </tr>{% endfor %}
   </table></div>
@@ -78,6 +78,10 @@
   <div><label for="iprice">{{ t('sale_rate') }}</label><input id="iprice" name="price" inputmode="decimal" value="{{ rupees(e.price_paise) if e else '' }}"></div>
   <div><label for="ipur">{{ t('purchase_rate') }}</label><input id="ipur" name="purchase" inputmode="decimal" value="{{ rupees(e.purchase_paise) if e else '' }}"></div>
   <div><label for="imrp">{{ t('ln_mrp') }}</label><input id="imrp" name="mrp" inputmode="decimal" value="{{ rupees(e.mrp_paise) if e else '' }}"></div>
+  {% set g = conv(e) if e else None %}
+  <div><label for="ialt">{{ t('unit_alt') }}</label><input id="ialt" name="alt_unit" maxlength="10" placeholder="kg / ltr / m" value="{{ g.unit if g else '' }}"></div>
+  <div><label for="iper">{{ t('unit_per', base=(e.unit if e and e.unit else 'pcs')) }}</label><input id="iper" name="alt_per" inputmode="decimal" placeholder="40" value="{{ qty(g.per) if g else '' }}"></div>
+  <div><label for="ialtp">{{ t('unit_alt_price') }}</label><input id="ialtp" name="alt_price" inputmode="decimal" value="{{ rupees(e.alt_price_paise) if e and e.alt_price_paise else '' }}"></div>
   <div><label for="iopen">{{ t('opening_stock') }}</label><input id="iopen" name="opening" inputmode="decimal" value="{{ e.opening_stock or '' if e else '' }}"></div>
   <div><label for="ireorder">{{ t('reorder_level') }}</label><input id="ireorder" name="reorder" inputmode="decimal" value="{{ e.reorder_level or '' if e else '' }}"></div>
   </div>

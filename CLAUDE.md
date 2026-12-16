@@ -446,8 +446,16 @@ only the files the task needs.
   app.js fills the rate). Item pictures: Item.photo_id/photo_src, engines/item_images.py (Brave Image Search with
   BRAVE_SEARCH_KEY else Openverse; https + public-IP + 4 MB + re-encode guards), job `item_images` queued on purchase
   Save, owner can upload or ask "another picture"; /app/items/photo/{token}. Sale by photo/video: POST /app/bills/snap
-  (shelf.see_items + places.match_seen -> New bill form). deps.back keeps #fragments after the message. sw.js v14.
+  (shelf.see_items + places.match_seen -> New bill form). deps.back keeps #fragments after the message. sw.js v15.
   NOT TRIED LIVE: Openverse/Brave from DigitalOcean, picture quality for Indian hardware names.
+- 2026-12-16: Second selling unit (founder: R32 40 kg cylinder bought per cylinder, sold per kg / whole / both; per-kg
+  price showed a false 97% loss): `engines/units.py` (guess() from the name's size, of() = Item.alt_unit/alt_per or
+  the guess unless alt_unit "-", to_base, per_alt, looks_per_alt, usual() = per kg | whole | both from the shop's last
+  300 bills). Item.alt_unit/alt_per/alt_price_paise + StockBatch.sell_alt_paise (migration 2c5ff1d1d712). Purchase
+  line: "Selling price per kg" (sella<i>) with profit on cost/per; a per-kg price typed in Sell at moves there
+  (purchases._alt_prices_typed, lines.rows_view, app.js looksPerAlt). Sales line: "Sell per" select sunit<i>
+  base|alt (default = usual), rate from the batch/item price per unit, bill line unit=alt + per -> stock._move divides
+  the qty (LineIn.per). Items/stock pages show "= 100 kg". sw.js v16.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

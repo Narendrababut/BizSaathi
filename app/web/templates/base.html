@@ -16,7 +16,7 @@
   <h1>{% block heading %}{{ v.business.name if v and v.business else t('app_name') }}{% endblock %}</h1>
   {% block topright %}{% endblock %}
   {% if v and v.role in ('owner', 'staff') and assistant_on(v) %}<a href="/app/assistant" class="mic" aria-label="{{ t('asst_title') }}" title="{{ t('asst_title') }}">✨</a>{% endif %}
-  {% if v and v.role in ('owner', 'staff') %}<a href="/app/voice" class="mic" data-voice-start aria-label="{{ t('voice_mic') }}" title="{{ t('voice_mic') }}">🎤</a>{% endif %}
+  {% if v and v.role in ('owner', 'staff') %}<a href="/app/voice" class="mic" data-voice-start aria-label="{{ t('voice_mic') }}" title="{{ t('voice_mic') }}">{% include "_mic.html" %}</a>{% endif %}
 </header>
 {% if v and v.role in ('owner', 'staff') %}
 {% set ai_langs = assistant_on(v) %}
@@ -32,7 +32,7 @@
       <button type="button" class="chip" data-voice-lang="{{ code }}" data-key="{{ key }}" aria-pressed="false">{{ label }}</button>
       {% endfor %}
     </div>
-    <button type="button" class="voice-mic" data-voice-toggle aria-label="{{ t('voice_mic') }}"><span aria-hidden="true">🎤</span></button>
+    <button type="button" class="voice-mic" data-voice-toggle aria-label="{{ t('voice_mic') }}">{% include "_mic.html" %}</button>
     <p class="voice-status" role="status" aria-live="polite">{{ t('voice_listening') }}</p>
     <p class="voice-live" aria-live="polite"></p>
     <p class="small mut voice-hint">{{ t('voice_hint') }}</p>
@@ -49,7 +49,7 @@
     <p class="small mut">{{ t('voice_privacy') }}{% if ai_langs %} {{ t('voice_lang_ai') }}{% endif %}</p>
   </div>
 </form>
-<a href="/app/voice" class="mic-fab" data-voice-start aria-label="{{ t('voice_mic') }}" title="{{ t('voice_mic') }}">🎤</a>
+<a href="/app/voice" class="mic-fab" data-voice-start aria-label="{{ t('voice_mic') }}" title="{{ t('voice_mic') }}">{% include "_mic.html" %}<span class="mic-fab-t">{{ t('voice_speak') }}</span></a>
 {% endif %}
 <main>
   {% if flash %}<div class="flash">{{ flash }}</div>{% endif %}

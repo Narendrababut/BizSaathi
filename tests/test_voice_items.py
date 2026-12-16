@@ -173,3 +173,14 @@ def test_ai_on_tidies_unknown_goods_and_falls_back_to_what_was_heard(web, fake_w
         assert 'value="tiles"' in r.text and 'value="grout"' in r.text  # then our own reading
     finally:
         app.dependency_overrides.pop(get_bill_ai, None)
+
+
+def test_mic_button_is_a_clear_icon_with_a_label(web, fake_wa):
+    """The floating mic was a small emoji on green (founder: "visibility is less"): white SVG + "Speak"."""
+    login(web, fake_wa, OWNER)
+    home = web.get("/app").text
+    fab = home[home.index('class="mic-fab"'):]
+    fab = fab[:fab.index("</a>")]
+    assert '<svg class="mic-svg"' in fab and ">Speak</span>" in fab and "🎤" not in fab
+    css = web.get("/static/web/app.css").text
+    assert ".mic-fab{" in css and "color:#fff" in css[css.index(".mic-fab{"):][:400]

@@ -104,6 +104,9 @@ def _customer_at(db: Session, v: Viewer, words: list[str], names: list[str], sta
             continue
         res = credit.resolve_contact(db, v.business, said)
         c = res.contact if res.status == "found" else None
+        if c is None and res.status == "ambiguous" and len(res.candidates or []) == 1 and \
+                res.candidates[0].name.lower().startswith(said.lower() + " "):
+            c = res.candidates[0]  # "Ramesh ko 5 mcb" with one Ramesh (Ramesh Kumar): only fills the bill form
         if c is None and not is_latin(said) and (base := _SUFFIX.sub("", said)) != said:  # "ரமேஷுக்கு" -> "ரமேஷ்"
             said = base
         if c is None and not is_latin(said):  # "रमेश" -> Ramesh: only when one name sounds like it
@@ -125,6 +128,43 @@ def _goods(db, v, words: list[str], names: list[str]):
     if c is None:
         c, rest = _customer_at(db, v, words, names, start=False)
     return c, spoken.parse(" ".join(rest), names)
+
+
+def _new_name(words: list[str], names: list[str]) -> tuple[str, list[str]]:
+    """A customer who isn't in the list yet, said with "ko" / "ke liye" / "for" / "க்கு"... -> (name, the goods
+    words). "Mohan ko 5 mcb" -> ("Mohan", "5 mcb"); "2 fan for Mohan Kumar" -> ("Mohan Kumar", "2 fan").
+    Never a name with digits or an item's name; ("", words) when no such name was said."""
+    low = [w.lower().strip(",.") for w in words]
+
+    def ok(part: list[str]) -> bool:
+        said = " ".join(part).strip(",.")
+        plain = [w.lower().strip(",.") for w in part]
+        if not said or any(ch.isdigit() for ch in said) or any(w in spoken.NUM_WORDS or w in spoken.UNITS
+                                                                for w in plain):
+            return False
+        return not spoken.match_item(part, names, fuzzy=False)
+
+    for k in range(1, min(len(words), 4)):  # "Mohan ko ...", "Mohan Kumar ke liye ..."
+        if low[k] in _TO_WORDS and ok(words[:k]):
+            rest = words[k:]
+            while rest and rest[0].lower().strip(",.") in _TO_WORDS:
+                rest = rest[1:]
+            return " ".join(words[:k]).strip(",."), rest
+    for k in range(len(words) - 2, max(len(words) - 5, 0), -1):  # "... for Mohan Kumar"
+        if low[k] in ("for", "to") and ok(words[k + 1:]):
+            return " ".join(words[k + 1:]).strip(",."), words[:k]
+    return "", words
+
+
+def _small_goods(cmd: C.Ledger, words: list[str]) -> bool:
+    """"Suresh 2 shampoo": a few pieces of something, not ₹2 of credit with a note. Only for an amount under
+    ₹100 with words after it that aren't udhaar / paid / filler words ("Ramesh 50 liye" stays a ledger entry)."""
+    if not cmd.note or cmd.amount is None or cmd.amount >= 100_00:
+        return False
+    after = [w.lower().strip(",.") for w in words[next((i for i, w in enumerate(words) if any(ch.isdigit()
+                                                         for ch in w)), len(words)) + 1:]]
+    skip = C.PAY_WORDS | C.CREDIT_WORDS | C.FILLER
+    return any(w and w not in skip and not any(ch.isdigit() for ch in w) for w in after)
 
 
 def _purchase_parts(heard: str, names: list[str]) -> tuple[str, spoken.Spoken]:
@@ -188,14 +228,26 @@ def plan(db: Session, v: Viewer, heard: str, now: datetime, ai_on: bool = False,
         return Plan("bill", contact=c, name=name, lines=sp.lines)
     cmd = intent.cmd
     money = any(w.lower().strip(",.") in MONEY_WORDS for w in words)
+    if (phone := _added_contact(heard, cmd)) is not None:  # "naya grahak Mohan 98765 43210", "Mohan 9876543210"
+        return Plan("command", cmd=phone)
     if isinstance(cmd, C.Ledger) and not money:  # "cement 10 bags" / "Ramesh ko 2 cement bag": goods, not ₹
         c, sp = _goods(db, v, words, names)
-        if sp.goods:
-            return _bill_plan(c, sp, ai_on)
+        name = ""
+        if c is None:
+            name, rest = _new_name(words, names)
+            if name:
+                sp = spoken.parse(" ".join(rest), names)
+        if sp.goods or (name and sp.lines) or (sp.lines and _small_goods(cmd, words)):
+            return _bill_plan(c, sp, ai_on, name)
     if isinstance(cmd, C.Unknown):
         c, sp = _goods(db, v, words, names)
-        if sp.lines and (sp.goods or sp.counted):
-            return _bill_plan(c, sp, ai_on)
+        name = ""
+        if c is None:
+            name, rest = _new_name(words, names)
+            if name:
+                sp = spoken.parse(" ".join(rest), names)
+        if sp.lines and (sp.goods or sp.counted or name):
+            return _bill_plan(c, sp, ai_on, name)
         if ai_on and voice.goods_said(heard):
             return Plan("ai", contact=c)
         return Plan("ask" if agent_on else "unknown")
@@ -221,10 +273,30 @@ def plan(db: Session, v: Viewer, heard: str, now: datetime, ai_on: bool = False,
     return Plan("command", cmd=cmd)
 
 
-def _bill_plan(c, sp: spoken.Spoken, ai_on: bool) -> Plan:
+def _bill_plan(c, sp: spoken.Spoken, ai_on: bool, name: str = "") -> Plan:
     if ai_on and not sp.listed:  # names not in the item list: the AI writes them as the list does
-        return Plan("ai", contact=c, lines=sp.lines)
-    return Plan("bill", contact=c, lines=sp.lines)
+        return Plan("ai", contact=c, name=name, lines=sp.lines)
+    return Plan("bill", contact=c, name=name, lines=sp.lines)
+
+
+_NEW_CUSTOMER = re.compile(r"^(?:naya\s+grahak|naye\s+grahak|new\s+customer|add\s+customer|customer|grahak|"
+                           r"नया\s+ग्राहक|ग्राहक|புதிய\s+வாடிக்கையாளர்|కొత్త\s+కస్టమర్)\s+", re.IGNORECASE)
+
+
+def _added_contact(heard: str, cmd) -> C.AddContact | None:
+    """A name and a mobile number and nothing else ("Mohan 98765 43210", "naya grahak Mohan 9876543210"): add the
+    customer. Never a quantity of 9876543210."""
+    if isinstance(cmd, C.AddContact):
+        return cmd
+    m = C._PHONE_ANY.search(heard)
+    if m is None:
+        return None
+    name = _NEW_CUSTOMER.sub("", (heard[:m.start()] + " " + heard[m.end():]).strip())
+    name = " ".join(w for w in name.split() if w.lower().strip(",.") not in C.FILLER and w.lower() not in (
+        "number", "no", "phone", "mobile", "नंबर", "नम्बर", "add", "save", "karo"))
+    if not name or any(ch.isdigit() for ch in name) or len(name.split()) > 4:
+        return None
+    return C.AddContact(name, m.group(0))
 
 
 MEASURES = {"kg", "g", "l", "ml", "m", "ft", "ton", "quintal"}
@@ -264,6 +336,8 @@ def _describe(v: Viewer, p: Plan) -> dict:
         out.update(say=t(key, name=name, amount=format_inr(p.cmd.amount)))
     elif p.kind == "ask":
         out.update(say=t("voice_u_ask"))
+    elif p.kind == "command" and isinstance(p.cmd, C.AddContact):
+        out.update(say=t("voice_u_add", name=p.cmd.name, phone=p.cmd.phone))
     elif p.kind == "command":
         out.update(say=t("voice_u_do"))
     else:

@@ -39,11 +39,15 @@ logging.basicConfig(level=logging.INFO)
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
+    import asyncio
+
+    from app.engines import bills
+
+    if bills.UNICODE:  # the bold PDF font takes seconds to make: make it now, not inside the first bill's Save
+        asyncio.get_running_loop().run_in_executor(None, bills._bold_font)
     task = None
     interval = get_settings().tick_interval
     if interval > 0:
-        import asyncio
-
         from app.ticker import run_forever
 
         task = asyncio.create_task(run_forever(interval))

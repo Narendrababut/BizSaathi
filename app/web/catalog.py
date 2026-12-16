@@ -225,22 +225,23 @@ def item_save(request: Request, item_id: str = Form(""), name: str = Form(""), h
               now: datetime = Depends(get_now)):
     name, hsn = " ".join(name.split())[:80], hsn.strip()
     bp = gst.parse_rate(gst_rate)
-    if not name or bp is None or (hsn and not gst.HSN_RX.match(hsn)):
-        raise back("/app/items", v.t("bad_line"))
     item = db.get(Item, int(item_id)) if item_id.isdigit() else None
     if item is not None and item.business_id != v.business.id:
         raise back("/app/items", v.t("not_found"))
+    form_at = f"/app/items/{item.id}#item-form" if item is not None else "/app/items#item-form"  # a problem: back to it
+    if not name or bp is None or (hsn and not gst.HSN_RX.match(hsn)):
+        raise back(form_at, v.t("bad_line"))
     same = db.scalar(select(Item).where(Item.business_id == v.business.id, Item.name == name))
     if item is None and same is None:  # "Cylinder 61 KG" when "Cylinder 61kg" exists: don't make a second item
         others = list(db.scalars(select(Item.name).where(Item.business_id == v.business.id, Item.active.is_(True))))
         m = matching.similar(name, others)
         if m is not None and m.same:
-            raise back("/app/items", v.t("item_same", name=m.name))
+            raise back(form_at, v.t("item_same", name=m.name))
     if item is None:
         item = same or Item(business_id=v.business.id, name=name, created_at=now)
         db.add(item)
     elif same is not None and same.id != item.id:
-        raise back("/app/items", v.t("item_exists"))
+        raise back(form_at, v.t("item_exists"))
     item.name, item.hsn, item.unit, item.gst_bp, item.active = name, hsn or None, unit.strip()[:10] or None, bp, True
     item.price_paise = parse_amount(price) if price.strip() else None
     item.purchase_paise = parse_amount(purchase) if purchase.strip() else None

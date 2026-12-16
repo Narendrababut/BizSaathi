@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% set back_to = ('/app/bills/' ~ edit.id) if edit else (('/app/customers/' ~ selected) if (selected and selected is number) else '/app/bills') %}
+{% set back_to = ('/app/bills/' ~ edit.id) if edit else (('/app/customers/' ~ selected) if (selected and selected is number) else '/app') %}
 {% from "_cancel.html" import cancel with context %}
 {% block content %}
 {% set rows = rows or [] %}{% set buyer = buyer or {} %}

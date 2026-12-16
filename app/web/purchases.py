@@ -173,8 +173,7 @@ def _saved_rows(rows: list[dict]) -> list[purchases.SavedRow]:
 def _price_changes(db: Session, business, form: dict) -> list[dict]:
     """The sale prices Save would put on items (new items too, when they are being added), for the owner to confirm
     first: name, the item list's price now and the new one, both as the form shows them (with GST when charged)."""
-    items = {i.name.lower(): i for i in db.scalars(select(Item).where(Item.business_id == business.id,
-                                                                      Item.active.is_(True)))}
+    items = stock._items(db, business, _line_names(form))
     adding = form.get("add_items") == "1"
     out = []
     for i in range(MAX_LINES):
@@ -196,10 +195,13 @@ def _price_changes(db: Session, business, form: dict) -> list[dict]:
     return out
 
 
+def _line_names(form: dict) -> list[str]:
+    return [str(form.get(f"item{i}", "") or "") for i in range(MAX_LINES)]
+
+
 def _save_prices(db: Session, business, form: dict) -> int:
     """The owner's "Sell at" (and MRP) per line onto the item it bought. -> items whose price was set."""
-    items = {i.name.lower(): i for i in db.scalars(select(Item).where(Item.business_id == business.id,
-                                                                      Item.active.is_(True)))}
+    items = stock._items(db, business, _line_names(form))
     n = 0
     for i in range(MAX_LINES):
         item = items.get(" ".join(str(form.get(f"item{i}", "") or "").split()).lower())
@@ -226,7 +228,7 @@ def _save_prices(db: Session, business, form: dict) -> int:
 def _alt_prices_typed(db: Session, business, form: dict) -> None:
     """A price per kg typed in the per-cylinder Sell at field (far below the cost, sensible per kg) moves to the
     line's "Selling price per kg" field, so it is neither a loss nor the cylinder's price."""
-    items = {i.name.lower(): i for i in db.scalars(select(Item).where(Item.business_id == business.id))}
+    items = stock._items(db, business, _line_names(form), active=False)
     for i in range(MAX_LINES):
         name = " ".join(str(form.get(f"item{i}", "") or "").split())
         sell = parse_amount(str(form.get(f"sell{i}", "") or "").strip() or "0")
@@ -254,8 +256,7 @@ def _conv_for(item, name: str, unit: str, hsn: str = ""):
 def _save_alt_units(db: Session, business, form: dict, set_prices: bool) -> dict[str, int]:
     """Each line's second selling unit onto its item (from the name when the item has none yet) and, when the
     owner keeps prices, its price per kg. -> item name lowercased -> price per kg as stored, for the batches."""
-    items = {i.name.lower(): i for i in db.scalars(select(Item).where(Item.business_id == business.id,
-                                                                      Item.active.is_(True)))}
+    items = stock._items(db, business, _line_names(form))
     out = {}
     for i in range(MAX_LINES):
         item = items.get(" ".join(str(form.get(f"item{i}", "") or "").split()).lower())
@@ -370,7 +371,7 @@ async def purchase_save(request: Request, v: Viewer = Depends(owner_post), db: S
     msg = v.t("pur_saved", total=format_inr(pb.total_paise))
     msg += " " + v.t("pur_items_added", n=len(added)) if added else ""
     msg += " " + v.t("pur_prices_saved", n=priced) if priced else ""
-    raise back(f"/app/purchases/{pb.id}", msg + (" " + v.t("pur_layout_kept") if learned else ""))
+    raise back(f"/app/purchases/{pb.id}?made=1", msg + (" " + v.t("pur_layout_kept") if learned else ""))
 
 
 def _shown_no(doc_no: str) -> str:
@@ -388,7 +389,8 @@ def purchase_view(bill_id: int, request: Request, v: Viewer = Depends(owner_view
     voucher = books.get_voucher(db, v.business, pb.voucher_id)
     moved, untracked = stock.effect(db, v.business, pb.lines, purchase_id=pb.id)
     return render(request, "purchase.html", v, tab="more", pb=pb, s=s, voucher=voucher, doc_no=_shown_no(pb.doc_no),
-                  moved=moved, untracked=untracked, qty=gst_qty)
+                  moved=moved, untracked=untracked, qty=gst_qty,
+                  made=request.query_params.get("made") == "1" and not pb.cancelled_at)
 
 
 @router.get("/purchases/{bill_id}/edit")
@@ -402,7 +404,7 @@ def purchase_edit(bill_id: int, request: Request, v: Viewer = Depends(owner_view
     if pb.cancelled_at is not None:
         raise back(f"/app/purchases/{bill_id}", v.t("pur_edit_cancelled"))
     s = purchases.get_supplier(db, v.business, pb.supplier_id)
-    items = {i.name.lower(): i for i in db.scalars(select(Item).where(Item.business_id == v.business.id))}
+    items = stock._items(db, v.business, [ln.get("name") for ln in pb.lines], active=False)
     incl = any(ln.get("mrp_paise") for ln in pb.lines)  # saved from GST-inclusive / MRP rates
     rows = [_edit_row(ln, incl, items.get(str(ln.get("name", "")).lower())) for ln in pb.lines]
     return _form(request, v, now, db, rows=rows, kind=pb.kind, s_name=s.name, s_gstin=s.gstin or "",

@@ -543,6 +543,17 @@ only the files the task needs.
   daybook,cashbook}.xlsx (day book file = every voucher of the period, the page shows 100). Help article 14 updated.
   Not changed (noted): a bill cancelled after its month's GSTR-1 was filed changes that month (a credit note is the
   filed-return way); imported sale prices are taken as before GST.
+- 2026-12-16: Where each save goes + faster Save (founder: "after making a bill it doesn't come back to billing; check
+  every save routes to the right page; why does submitting a bill take a while"). A saved sales bill (any customer)
+  opens /app/bills/{id}?made=1: "Bill saved" card with Next bill, Another bill for <customer>, Share bill (PDF via
+  data-share-file), Print / open PDF, customer, Home; a saved purchase opens /app/purchases/{id}?made=1 with Upload
+  next / Type next / Pay supplier (#pay). Cancel on New bill goes Home; an item edit with a problem goes back to the
+  item. app.js: a POST form's button says "Saving…" (body data-saving) and a second tap sends nothing (data-busy;
+  reset on pageshow / 20 s). Slow Save: billform.parse and stock._move loaded every Item as an object (twice; 10k items
+  = 1.1 s, purchase 1.9 s with _save_prices/_alt_prices_typed/_save_alt_units/add_new_items) -> stock._items(names=)
+  loads only the lines' items (0.2 s each). The bill PDF is made only when it really goes to the customer
+  (sending.send_bill takes a callable); the bold PDF font is made in the Docker build and at startup, not in the first
+  Save after a deploy. sw.js v24. Tests: tests/test_save_routes.py. Checked at 412 px in headless Chrome.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

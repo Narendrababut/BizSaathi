@@ -40,9 +40,22 @@ def dec(raw) -> Decimal:
         return Decimal(0)
 
 
-def _items(session: Session, business: Business) -> dict[str, Item]:
-    return {i.name.lower(): i for i in session.scalars(select(Item).where(Item.business_id == business.id,
-                                                                          Item.active.is_(True)))}
+def _items(session: Session, business: Business, names=None, active: bool = True) -> dict[str, Item]:
+    """Active (or, active=False, all) items by lower-case name. With `names`, only the items so named are loaded: a
+    bill touches a few items, and loading all 10,000 rows of a big shop as objects made every Save take seconds."""
+    q = select(Item).where(Item.business_id == business.id)
+    if active:
+        q = q.where(Item.active.is_(True))
+    if names is None:
+        return {i.name.lower(): i for i in session.scalars(q)}
+    want = {" ".join(str(n or "").split()).lower() for n in names} - {""}
+    if not want:
+        return {}
+    ids = [i for i, n in session.execute(q.with_only_columns(Item.id, Item.name))  # plain rows: cheap for 10k items
+           if n.lower() in want]
+    if not ids:
+        return {}
+    return {i.name.lower(): i for i in session.scalars(q.where(Item.id.in_(ids)).order_by(Item.id))}
 
 
 OLD_STOCK = "0"  # bill line batch_id for opening stock / stock from before batches
@@ -135,7 +148,7 @@ def _supplier_return_from(session: Session, business: Business, item: Item, cost
 
 def _move(session: Session, business: Business, lines: list[dict], kind: str, sign: int, on: date, at: datetime,
           cost_with_tax: bool = False, from_bill: int | None = None, **ref) -> None:
-    items = _items(session, business)
+    items = _items(session, business, [ln.get("name") for ln in lines])
     for ln in lines:
         item = items.get(str(ln.get("name", "")).lower())
         qty = dec(ln.get("qty"))
@@ -285,7 +298,7 @@ def add_new_items(session: Session, business: Business, lines: list[gst.LineIn],
                   ) -> list[str]:
     """A purchase's products that aren't in the item list yet become items (name, HSN, unit, GST, purchase rate), so
     the purchase that follows counts them in stock. Names already there, even switched off, are left alone."""
-    known = {i.name.lower() for i in session.scalars(select(Item).where(Item.business_id == business.id))}
+    known = {n.lower() for n in session.scalars(select(Item.name).where(Item.business_id == business.id))}
     added = []
     for ln in lines:
         name = " ".join(ln.name.split())[:80]

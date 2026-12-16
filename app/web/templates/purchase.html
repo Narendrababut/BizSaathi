@@ -1,6 +1,17 @@
 {% extends "base.html" %}
 {% set back_to = '/app/purchases' %}
 {% block content %}
+{% if made %}
+<div class="card next" id="next">
+  <h2>✅ {{ t('pur_saved_title') }} · {{ inr(pb.total_paise) }}</h2>
+  <a class="btn block" href="/app/purchases/upload">📄 {{ t('next_upload') }}</a>
+  <a class="btn alt block" href="/app/purchases/new">✍ {{ t('next_type') }}</a>
+  <div class="row2">
+    {% if pb.kind != 'return' %}<a class="btn alt" href="/app/suppliers/{{ s.id }}#pay">💸 {{ t('pay_supplier', name=s.name) }}</a>{% endif %}
+    <a class="btn alt" href="/app">🏠 {{ t('home') }}</a>
+  </div>
+</div>
+{% endif %}
 <div class="card">
   <p class="small"><a href="/app/purchases">← {{ t('purchases') }}</a></p>
   <h2>{{ t('pur_return_title') if pb.kind == 'return' else t('pur_bill_title') }} {{ doc_no }}</h2>

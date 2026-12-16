@@ -22,7 +22,7 @@ def _cancel(html: str) -> list[str]:
 
 
 @pytest.mark.parametrize("path, back, cancel", [
-    ("/app/bills/new", "/app/bills", "/app/bills"),
+    ("/app/bills/new", "/app", "/app"),  # New bill is on Home
     ("/app/bills/photo", "/app/bills", "/app/bills"),
     ("/app/purchases/new", "/app/purchases", "/app/purchases"),
     ("/app/purchases/upload", "/app/purchases", "/app/purchases"),

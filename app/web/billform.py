@@ -5,12 +5,11 @@ import re
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.ai.bill_photo import MAX_LINES
 from app.engines import gst, stock, units
-from app.models import Business, Item
+from app.models import Business
 from app.money import parse_amount
 
 
@@ -22,13 +21,8 @@ class Parsed:
     error: str | None = None  # web string key
 
 
-def _items(db: Session, business: Business) -> dict[str, Item]:
-    return {i.name.lower(): i for i in db.scalars(select(Item).where(Item.business_id == business.id,
-                                                                      Item.active.is_(True)))}
-
-
 def parse(form, db: Session, business: Business) -> Parsed:
-    master = _items(db, business)
+    master = stock._items(db, business, [str(form.get(f"item{i}", "")).strip()[:80] for i in range(MAX_LINES)])
     lines: list[gst.LineIn] = []
     out = Parsed(lines, 0, {})
     for i in range(MAX_LINES):

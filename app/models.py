@@ -103,6 +103,10 @@ class Business(Base):
     invoice_prefix: Mapped[str | None] = mapped_column(String(5))  # INV -> INV/26-27/0001
     bank_details: Mapped[str | None] = mapped_column(String(200))  # printed on invoices
     receipt_width: Mapped[int] = mapped_column(Integer, default=58, server_default="58")  # thermal paper, mm (58|80)
+    # default bill format for PDFs (WhatsApp / print): size 58 | 80 | a5 | a4, style simple | gst; None = automatic
+    # (A4 tax invoice for GST bills, A5 simple bill otherwise). engines/bills.render_pdf
+    bill_size: Mapped[str | None] = mapped_column(String(4))
+    bill_style: Mapped[str | None] = mapped_column(String(6))
     books_from: Mapped[date | None] = mapped_column(Date)  # accounting switched on (engines/books.py); None = off
     # digital visiting card (app/web/card.py): public page /card/{code}, off until the owner switches it on
     card_on: Mapped[bool] = mapped_column(default=False, server_default=false())

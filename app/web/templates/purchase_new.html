@@ -57,7 +57,8 @@
     <button class="block" name="confirm_prices" value="1">{{ t('pc_yes') }}</button>
     <button class="block alt" name="confirm_prices" value="no">{{ t('pc_no') }}</button>
   </div>
-  {% else %}<button class="block">{{ t('pur_save') }}</button>{% endif %}
+  {% else %}<div class="savebar" data-savebar><span class="savebar-tot" data-savetotal aria-live="polite">{{ (t('pur_total') ~ ' ' ~ totals.total) if totals and totals.total else '' }}</span>
+    <button class="savebar-btn">{{ t('pur_save') }}</button></div>{% endif %}
   {{ cancel() }}
 </form>
 {% endblock %}

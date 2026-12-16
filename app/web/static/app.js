@@ -614,6 +614,8 @@
       });
       var note = totBox.querySelector("[data-totnote]");
       if (note) { note.hidden = true; }  // the printed-total check is the server's, shown again after Save
+      var bar = form.querySelector("[data-savetotal]");  // the always-visible Make bill bar shows the total too
+      if (bar) { bar.textContent = any ? (totBox.querySelector("th") || {}).textContent + " " + inr(vals.total) : ""; }
     }
     var UNITW = { kg: "kg", kgs: "kg", kilo: "kg", kilos: "kg", ltr: "ltr", ltrs: "ltr", lit: "ltr", litre: "ltr", litres: "ltr",
       liter: "ltr", l: "ltr", m: "m", mtr: "m", mtrs: "m", meter: "m", metre: "m", meters: "m", metres: "m", ft: "ft", feet: "ft" };
@@ -1075,17 +1077,24 @@
     a.click();
     a.remove();
   }
-  document.addEventListener("click", function (e) {  // "Print receipt" on the Bill saved card: same as the printer card
-    if (!e.target.closest("[data-print-proxy]")) { return; }
-    var box = document.querySelector("[data-receipt]");
-    if (!box) { return; }
-    var main = box.querySelector("[data-print-bt]");
-    (main && !main.hidden ? main : box.querySelector("[data-print-rawbt]")).click();
-    var status = box.querySelector("[data-print-status]");
-    if (status) { status.scrollIntoView({ block: "center", behavior: "smooth" }); }
+  // Print or share card: the picked size + style go into the PDF / share / Bluetooth / preview links
+  document.querySelectorAll("[data-billout]").forEach(function (form) {
+    var base = form.getAttribute("data-bill"), rw = form.getAttribute("data-rw") || "58";
+    var pick = function (name) { var x = form.querySelector("input[name=" + name + "]:checked"); return x ? x.value : ""; };
+    form.addEventListener("change", function () {
+      var size = pick("size"), style = pick("style"), q = "size=" + size + (style ? "&style=" + style : "");
+      var w = size === "58" || size === "80" ? size : rw, rq = "w=" + w + (style ? "&style=" + style : "");
+      form.querySelectorAll(".pick label").forEach(function (l) { l.classList.toggle("on", l.querySelector("input").checked); });
+      form.querySelectorAll("[data-style-help]").forEach(function (p) { p.hidden = p.getAttribute("data-style-help") !== style; });
+      var pdf = form.querySelector("[data-out=pdf]");
+      if (pdf) { pdf.href = base + ".pdf?" + q; pdf.setAttribute("data-share-file", base + ".pdf?" + q); }
+      var png = form.querySelector("[data-out=png]");
+      if (png) { png.src = base + "/receipt.png?" + rq; }
+      form.setAttribute("data-receipt", base + "/receipt.bin?" + rq);
+    });
   });
   document.querySelectorAll("[data-receipt]").forEach(function (box) {
-    var url = box.getAttribute("data-receipt");
+    var url = function () { return box.getAttribute("data-receipt"); };
     var status = box.querySelector("[data-print-status]");
     var main = box.querySelector("[data-print-bt]");
     var alt = box.querySelector("[data-print-rawbt]");
@@ -1107,7 +1116,7 @@
     }
     if (main) {
       main.addEventListener("click", function () {
-        var bytes = receiptBytes(url);  // starts now; the chooser must open while the tap still counts
+        var bytes = receiptBytes(url());  // starts now; the chooser must open while the tap still counts
         main.disabled = true; say("connecting");
         knownPrinter().then(function (p) { return p || choosePrinter(); }).then(function (p) {
           say("printing", p.device.name);
@@ -1125,7 +1134,7 @@
       alt.addEventListener("click", function (e) {
         e.preventDefault();
         say("rawbt");
-        receiptBytes(url).then(rawbt).catch(function () { say("bt-failed"); });
+        receiptBytes(url()).then(rawbt).catch(function () { say("bt-failed"); });
       });
     }
   });

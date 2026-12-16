@@ -45,7 +45,10 @@
   <label for="bpaid">{{ t('paid_amount') }}</label><input id="bpaid" name="paid_amount" inputmode="decimal" value="{{ paid_amount or '' }}">
   {% endif %}
   <label class="check"><input type="checkbox" name="send" value="1" {{ '' if edit else 'checked' }}><span>{{ t('bill_edit_send') if edit else 'WhatsApp ✔' }}</span></label>
-  <button class="block">{{ t('bill_edit_save') if edit else t('make_bill') }}</button>
+  <div class="savebar" data-savebar>
+    <span class="savebar-tot" data-savetotal aria-live="polite">{{ (t('pur_total') ~ ' ' ~ totals.total) if totals and totals.total else '' }}</span>
+    <button class="savebar-btn">{{ t('bill_edit_save') if edit else t('make_bill') }}</button>
+  </div>
   {{ cancel() }}
 </form>
 {% endblock %}

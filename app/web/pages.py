@@ -630,36 +630,40 @@ BILL_PHOTO_BYTES = 12 * 1024 * 1024
 
 
 @router.get("/bills/{bill_id}.pdf")
-def bill_pdf(bill_id: int, v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session)):
+def bill_pdf(bill_id: int, size: str | None = None, style: str | None = None, v: Viewer = Depends(shop_viewer),
+             db: Session = Depends(get_session)):
+    """The bill in any format: ?size=58|80|a5|a4&style=simple|gst (else the shop's default, bills.bill_format)."""
     bill = db.get(Bill, bill_id)
     if bill is None or bill.business_id != v.business.id:
         raise HTTPException(404, v.t("not_found"))
-    pdf = bills.render_pdf(v.business, db.get(Contact, bill.contact_id), bill, bill.created_at)
+    pdf = bills.render_pdf(v.business, db.get(Contact, bill.contact_id), bill, bill.created_at, size=size,
+                           style=style)
     return Response(pdf, media_type="application/pdf",
                     headers={"Content-Disposition": f'inline; filename="Bill-{bill.number}.pdf"'})
 
 
-def _receipt_of(v, db, bill_id: int, w: str | None):
+def _receipt_of(v, db, bill_id: int, w: str | None, style: str | None = None):
     bill = db.get(Bill, bill_id)
     if bill is None or bill.business_id != v.business.id:
         raise HTTPException(404, v.t("not_found"))
     width = receipt.paper(w or v.business.receipt_width)
-    return receipt.build(v.business, db.get(Contact, bill.contact_id), bill, width), width
+    style = bills.bill_format(v.business, bill, None, style)[1]
+    return receipt.build(v.business, db.get(Contact, bill.contact_id), bill, width, style=style), width
 
 
 @router.get("/bills/{bill_id}/receipt.bin")
-def bill_receipt(bill_id: int, w: str | None = None, v: Viewer = Depends(shop_viewer),
+def bill_receipt(bill_id: int, w: str | None = None, style: str | None = None, v: Viewer = Depends(shop_viewer),
                  db: Session = Depends(get_session)):
     """ESC/POS bytes for a Bluetooth thermal printer (app.js sends them by Web Bluetooth or the RawBT app)."""
-    rows, width = _receipt_of(v, db, bill_id, w)
+    rows, width = _receipt_of(v, db, bill_id, w, style)
     return Response(receipt.escpos(rows, width), media_type="application/octet-stream",
                     headers={"Content-Disposition": f'attachment; filename="receipt-{bill_id}.bin"'})
 
 
 @router.get("/bills/{bill_id}/receipt.png")
-def bill_receipt_png(bill_id: int, w: str | None = None, v: Viewer = Depends(shop_viewer),
-                     db: Session = Depends(get_session)):
-    rows, width = _receipt_of(v, db, bill_id, w)
+def bill_receipt_png(bill_id: int, w: str | None = None, style: str | None = None,
+                     v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session)):
+    rows, width = _receipt_of(v, db, bill_id, w, style)
     return Response(receipt.preview(rows, width), media_type="image/png")
 
 
@@ -679,7 +683,7 @@ def _bill_page(request, v, db, bill_id, **kw):
     return render(request, "bill.html", v, tab="more", bill=bill, contact=db.get(Contact, bill.contact_id),
                   moved=moved, untracked=untracked, qty=gst_qty,
                   notes=returns.notes_of(db, bill), done=[gst_qty(q) for q in done], to_ist=to_ist,
-                  label=returns.label(bill), cash_name=credit.CASH_SALE,
+                  label=returns.label(bill), cash_name=credit.CASH_SALE, fmt=bills.bill_format(v.business, bill),
                   made=request.query_params.get("made") == "1" and not bill.cancelled_at, **kw)
 
 
@@ -1165,6 +1169,7 @@ def settings_save(request: Request, name: str = Form(""), city: str = Form(""), 
                   address: str = Form(""), state: str = Form(""), invoice_prefix: str = Form(""),
                   bank_details: str = Form(""), gst_scheme: str = Form(""), prices_incl_gst: str = Form(""),
                   ai_on: str = Form(""), ai_shown: str = Form(""), receipt_width: str = Form(""),
+                  bill_size: str = Form(""), bill_style: str = Form(""), bill_shown: str = Form(""),
                   v: Viewer = Depends(owner_post),
                   db: Session = Depends(get_session), now: datetime = Depends(get_now)):
     from app.engines import gst
@@ -1185,6 +1190,9 @@ def settings_save(request: Request, name: str = Form(""), city: str = Form(""), 
     b.prices_incl_gst = bool(prices_incl_gst)
     if receipt_width:
         b.receipt_width = receipt.paper(receipt_width)
+    if bill_shown:  # the bill format selects were on the page ("" = automatic)
+        b.bill_size = bill_size if bill_size in bills.SIZES else None
+        b.bill_style = bill_style if bill_style in bills.STYLES else None
     if ai_shown and bool(ai_on) != bool(b.ai_on):  # the switch is only on the page when the server has AI
         b.ai_on = bool(ai_on)
         audit(db, v, "ai_on" if b.ai_on else "ai_off", "", now)

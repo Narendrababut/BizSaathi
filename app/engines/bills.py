@@ -164,6 +164,30 @@ class _PDF(FPDF):
         return super().set_font(family, style, size)
 
 
+class _ScaledPDF(_PDF):
+    """The A4 invoice layout on any page: widths written for a 180 mm body are scaled to this page's body, and on a
+    smaller page the fonts and line heights shrink with it (A5 = 0.71 of the widths, 0.8 of the font)."""
+
+    k_w = k_f = 1
+
+    def __init__(self, **kw):
+        super().__init__(**kw)
+        self.k_w = (self.w - self.l_margin - self.r_margin) / 180
+        self.k_f = 1 if self.k_w > 0.95 else 0.8
+
+    def set_font(self, family=None, style="", size=0):
+        return super().set_font(family, style, size * self.k_f if size else size)
+
+    def cell(self, w=None, h=None, *args, **kw):
+        return super().cell(w * self.k_w if w else w, h * self.k_f if h else h, *args, **kw)
+
+    def multi_cell(self, w, h=None, *args, **kw):
+        return super().multi_cell(w * self.k_w if w else w, h * self.k_f if h else h, *args, **kw)
+
+    def ln(self, h=None):
+        return super().ln(h * self.k_f if h else h)
+
+
 def _rs(paise: int) -> str:
     return format_inr(paise) if UNICODE else format_inr(paise).replace("₹", "Rs. ")
 
@@ -172,40 +196,100 @@ def _latin(s: str) -> str:
     return s if UNICODE else s.encode("latin-1", "replace").decode("latin-1")
 
 
-def render_pdf(business: Business, contact: Contact, bill: Bill, created: datetime | None = None) -> bytes:
-    if bill.invoice_no:
-        return render_gst_pdf(business, contact, bill, created)
-    pdf = _PDF(format="A5")
+SIZES = ("58", "80", "a5", "a4")
+STYLES = ("simple", "gst")
+
+
+def bill_format(business: Business, bill: Bill, size: str | None = None, style: str | None = None) -> tuple[str, str]:
+    """The size and style a bill is drawn in: what was asked, else the shop's default, else automatic (A4 tax invoice
+    for a GST bill, A5 simple bill otherwise). A plain bill has no GST to show, so it is always simple."""
+    size = size if size in SIZES else business.bill_size if business.bill_size in SIZES else None
+    style = style if style in STYLES else business.bill_style if business.bill_style in STYLES else None
+    style = style or ("gst" if bill.invoice_no else "simple")
+    if not bill.invoice_no:
+        style = "simple"
+    return size or ("a4" if style == "gst" else "a5"), style
+
+
+def render_pdf(business: Business, contact: Contact, bill: Bill, created: datetime | None = None,
+               size: str | None = None, style: str | None = None) -> bytes:
+    """The bill as a PDF in any format (bill_format): 58/80 mm till roll (engines/receipt.py), A5 or A4 page;
+    simple = each line's final price (after discount, with GST) and the total; gst = the full tax invoice."""
+    size, style = bill_format(business, bill, size, style)
+    if size in ("58", "80"):
+        from app.engines import receipt
+
+        return receipt.pdf(receipt.build(business, contact, bill, int(size), style=style), int(size))
+    if style == "gst":
+        return render_gst_pdf(business, contact, bill, created, size=size)
+    return render_simple_pdf(business, contact, bill, created, size=size)
+
+
+def final_unit(it: dict) -> int:
+    """Price per unit the customer pays on a line (after discounts, with GST): the line total over the quantity,
+    for showing only (the bill's own amounts stay as engines/gst.py made them)."""
+    from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+
+    try:
+        q = Decimal(str(it.get("qty") or 0))
+    except InvalidOperation:
+        q = Decimal(0)
+    total = it.get("total_paise", 0)
+    return int((Decimal(total) / q).quantize(Decimal(1), ROUND_HALF_UP)) if q else total
+
+
+def render_simple_pdf(business: Business, contact: Contact, bill: Bill, created: datetime | None = None,
+                      size: str = "a5") -> bytes:
+    """Simple bill: item, qty, final price, amount, total. A GST bill keeps its invoice number and the shop's GSTIN
+    and says how much GST the total includes (one line, no tax table)."""
+    pdf = _ScaledPDF(format="A4" if size == "a4" else "A5")
     pdf.set_auto_page_break(True, 15)
     pdf.add_page()
+    pdf.k_f = 1  # this layout was made for A5: same font on both pages, widths spread to the page
+    pdf.k_w = (pdf.w - pdf.l_margin - pdf.r_margin) / 128
+    buyer = bill.buyer or {}
     pdf.set_font("Helvetica", "B", 16)
-    pdf.cell(0, 9, _latin(business.name or "Bill"), new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 9, _latin(business.legal_name or business.name or "Bill"), new_x="LMARGIN", new_y="NEXT")
     _cancelled_mark(pdf, bill)
     pdf.set_font("Helvetica", "", 9)
-    if business.city:
-        pdf.cell(0, 5, _latin(business.city), new_x="LMARGIN", new_y="NEXT")
+    for line in (business.address or business.city, f"GSTIN: {business.gstin}" if bill.invoice_no and business.gstin
+                 else ""):
+        if line:
+            pdf.cell(0, 5, _latin(line), new_x="LMARGIN", new_y="NEXT")
     pdf.ln(3)
     when = to_ist(created or bill.created_at).strftime("%d %b %Y, %I:%M %p")
     pdf.set_font("Helvetica", "", 10)
-    pdf.cell(0, 6, _latin(f"Bill no. {bill.number}    {when}"), new_x="LMARGIN", new_y="NEXT")
-    pdf.cell(0, 6, _latin(f"To: {contact.name}"), new_x="LMARGIN", new_y="NEXT")
+    no = f"Invoice no. {bill.invoice_no}" if bill.invoice_no else f"Bill no. {bill.number}"
+    pdf.cell(0, 6, _latin(f"{no}    {when}"), new_x="LMARGIN", new_y="NEXT")
+    if contact.name != credit.CASH_SALE:
+        pdf.cell(0, 6, _latin(f"To: {buyer.get('company') or contact.name}"), new_x="LMARGIN", new_y="NEXT")
+    if buyer.get("gstin"):
+        pdf.cell(0, 6, _latin(f"GSTIN: {buyer['gstin']}"), new_x="LMARGIN", new_y="NEXT")
     pdf.ln(3)
     widths = (62, 20, 23, 23)
     pdf.set_font("Helvetica", "B", 10)
-    for w, h, align in zip(widths, ("Item", "Qty", "Rate", "Amount"), "LRRR", strict=True):
+    for w, h, align in zip(widths, ("Item", "Qty", "Price", "Amount"), "LRRR", strict=True):
         pdf.cell(w, 7, h, border="B", align=align)
     pdf.ln()
     pdf.set_font("Helvetica", "", 10)
     for it in bill.items:
-        row = (_latin(it["name"])[:34], str(it["qty"]), _rs(it["price_paise"]), _rs(it["total_paise"]))
+        qty = f"{it['qty']} {it.get('unit') or ''}".strip()
+        row = (_latin(it["name"])[:34 if size == "a5" else 52], qty, _rs(final_unit(it)), _rs(it["total_paise"]))
         for w, v, align in zip(widths, row, "LRRR", strict=True):
             pdf.cell(w, 7, v, align=align)
         pdf.ln()
+    if bill.round_off_paise:
+        pdf.set_font("Helvetica", "", 9)
+        pdf.cell(sum(widths[:3]), 6, "Round off", align="R")
+        pdf.cell(widths[3], 6, _rs(bill.round_off_paise), align="R", new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "B", 11)
     pdf.cell(sum(widths[:3]), 9, "Total", border="T", align="R")
     pdf.cell(widths[3], 9, _rs(bill.total_paise), border="T", align="R")
-    pdf.ln(12)
+    pdf.ln(10)
     pdf.set_font("Helvetica", "", 9)
+    tax = bill.cgst_paise + bill.sgst_paise + bill.igst_paise
+    if tax:
+        pdf.cell(0, 5, _latin(f"Prices include GST {_rs(tax)}"), new_x="LMARGIN", new_y="NEXT")
     status = "PAID" if bill.paid else "Added to your account (unpaid)"
     if bill.paid_now_paise:
         status = f"Paid {_rs(bill.paid_now_paise)}, balance {_rs(bill.total_paise - bill.paid_now_paise)} due"
@@ -302,13 +386,15 @@ def _bp(bp: int) -> str:
     return f"{bp / 100:g}%"
 
 
-def render_gst_pdf(business: Business, contact: Contact, bill: Bill, created: datetime | None = None) -> bytes:
+def render_gst_pdf(business: Business, contact: Contact, bill: Bill, created: datetime | None = None,
+                   size: str = "a4") -> bytes:
     """Tax invoice (Rule 46 fields): supplier + buyer GSTIN and state, place of supply, invoice no/date, HSN,
-    taxable value, rate, CGST/SGST or IGST, discount, round-off, total in figures and words, HSN summary."""
+    taxable value, rate, CGST/SGST or IGST, discount, round-off, total in figures and words, HSN summary.
+    size a4 | a5: the A4 layout scaled to the page (column widths are millimetres of a 180 mm wide A4 body)."""
     buyer = bill.buyer or {}
     intra = bill.igst_paise == 0
     supply = bill.doc_kind == "bill_of_supply"  # composition dealer: no GST on the bill (Rule 49)
-    pdf = _PDF(format="A4")
+    pdf = _ScaledPDF(format="A5" if size == "a5" else "A4")
     pdf.set_auto_page_break(True, 15)
     pdf.add_page()
     pdf.set_font("Helvetica", "B", 14)
@@ -354,7 +440,8 @@ def render_gst_pdf(business: Business, contact: Contact, bill: Bill, created: da
     for n, it in enumerate(bill.items, 1):
         tax = it.get("cgst_paise", 0) + it.get("sgst_paise", 0) + it.get("igst_paise", 0)
         qty = f"{it['qty']} {it.get('unit') or ''}".strip()
-        row = (str(n), _latin(it["name"])[:32], it.get("hsn") or "", qty, _rs(it["price_paise"]),
+        name = _latin(it["name"])[:32 if pdf.k_f == 1 else 24]
+        row = (str(n), name, it.get("hsn") or "", qty, _rs(it["price_paise"]),
                _rs(it.get("discount_paise", 0)) if it.get("discount_paise") else "", _rs(it["taxable_paise"]),
                _bp(it.get("gst_bp", 0)), _rs(tax))
         for (_, w, align), v in zip(cols, row[:len(cols)], strict=True):

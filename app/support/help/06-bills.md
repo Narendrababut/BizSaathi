@@ -23,3 +23,9 @@
 - If your printer is not in Chrome's list or nothing prints (some printers only use "classic" Bluetooth), install the free *RawBT* app from the Play Store, pair the printer inside RawBT, then tap *Print with RawBT app*.
 - GST shops get a tax invoice receipt: GSTIN, invoice number, HSN, GST rate, CGST/SGST or IGST and the total in words. Names in Hindi, Tamil or Telugu print as a picture, so they come out right on any printer. An unpaid bill prints your UPI QR code so the customer can pay on the spot.
 - *See the receipt* on the bill page shows what will print.
+
+## Bill sizes and formats
+- Every saved bill has a *Print or share* box at the top. Pick the *Bill size* (58 mm or 80 mm till roll, A5 or A4 page) and, for GST shops, *Bill details*: *Simple* shows each item's final price (after discount, with GST) and the total; *With GST* is the full tax invoice with HSN and CGST + SGST for a customer in your state, or IGST when the customer's GSTIN or state is another state.
+- *WhatsApp / share PDF* opens your phone's share list (pick WhatsApp and the customer). *Print / open PDF* opens the PDF to print. *Print receipt* sends it to your Bluetooth printer.
+- Set the usual format in *Shop settings* > *Bill format*: bills sent on WhatsApp from BizSaathi use it. Keep the *With GST* bill as your tax invoice for GST records.
+- On the New bill page, *Make bill* and the total stay at the bottom of the screen while you add items.

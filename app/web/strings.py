@@ -1329,7 +1329,6 @@ W: dict[str, dict[str, str]] = {
                           "te": "ఈ నెల రిమైండర్లు, బిల్లులు అన్నీ వాడేశారు, అందుకే పంపలేదు. మరిన్ని → ప్లాన్: పెద్ద ప్లాన్ లేదా ₹50కి 100 అదనం."},
     # ---- receipt printer (Bluetooth thermal, ESC/POS) ----
     "receipt_title": {"en": "Receipt printer", "hi": "रसीद प्रिंटर", "ta": "ரசீது பிரிண்டர்", "te": "రసీదు ప్రింటర్"},
-    "receipt_short": {"en": "Receipt", "hi": "रसीद", "ta": "ரசீது", "te": "రసీదు"},
     "receipt_print": {"en": "Print receipt", "hi": "रसीद प्रिंट करें", "ta": "ரசீது அச்சிடு", "te": "రసీదు ప్రింట్ చేయండి"},
     "receipt_rawbt": {"en": "Print with RawBT app", "hi": "RawBT ऐप से प्रिंट करें", "ta": "RawBT செயலியில் அச்சிடு", "te": "RawBT యాప్‌తో ప్రింట్ చేయండి"},
     "receipt_forget": {"en": "Use another printer", "hi": "दूसरा प्रिंटर चुनें", "ta": "வேறு பிரிண்டர்", "te": "వేరే ప్రింటర్"},
@@ -1346,6 +1345,23 @@ W: dict[str, dict[str, str]] = {
     "receipt_opening_rawbt": {"en": "Opening RawBT…", "hi": "RawBT खुल रहा है…", "ta": "RawBT திறக்கிறது…", "te": "RawBT తెరుస్తోంది…"},
     "receipt_width": {"en": "Receipt paper width", "hi": "रसीद पेपर की चौड़ाई", "ta": "ரசீது காகித அகலம்", "te": "రసీదు పేపర్ వెడల్పు"},
     "receipt_width_help": {"en": "For Bluetooth thermal printers. Most small printers use 58 mm (2 inch) rolls; counter printers use 80 mm (3 inch).", "hi": "ब्लूटूथ थर्मल प्रिंटर के लिए। ज़्यादातर छोटे प्रिंटर 58 mm (2 इंच) रोल लेते हैं; काउंटर प्रिंटर 80 mm (3 इंच)।", "ta": "புளூடூத் தெர்மல் பிரிண்டர்களுக்கு. பெரும்பாலான சிறிய பிரிண்டர்கள் 58 mm (2 அங்குலம்) ரோல்; கவுண்டர் பிரிண்டர்கள் 80 mm (3 அங்குலம்).", "te": "బ్లూటూత్ థర్మల్ ప్రింటర్ల కోసం. చాలా చిన్న ప్రింటర్లు 58 mm (2 అంగుళాలు) రోల్; కౌంటర్ ప్రింటర్లు 80 mm (3 అంగుళాలు)."},
+    "bill_out_title": {"en": "Print or share", "hi": "प्रिंट या शेयर करें", "ta": "அச்சிடு அல்லது பகிர்", "te": "ప్రింట్ లేదా షేర్"},
+    "bill_paper": {"en": "Bill size", "hi": "बिल का साइज़", "ta": "பில் அளவு", "te": "బిల్లు సైజు"},
+    "size_58": {"en": "58 mm", "hi": "58 mm", "ta": "58 mm", "te": "58 mm"},
+    "size_80": {"en": "80 mm", "hi": "80 mm", "ta": "80 mm", "te": "80 mm"},
+    "size_a5": {"en": "A5", "hi": "A5", "ta": "A5", "te": "A5"},
+    "size_a4": {"en": "A4", "hi": "A4", "ta": "A4", "te": "A4"},
+    "bill_style": {"en": "Bill details", "hi": "बिल में क्या दिखे", "ta": "பில் விவரம்", "te": "బిల్లు వివరాలు"},
+    "style_simple": {"en": "Simple", "hi": "सादा", "ta": "எளிய", "te": "సాధారణ"},
+    "style_gst": {"en": "With GST", "hi": "GST के साथ", "ta": "GST உடன்", "te": "GST తో"},
+    "style_simple_help": {"en": "Each item's final price (after discount, with GST) and the total. Keep the With GST bill as your tax invoice for GST records.", "hi": "हर सामान की अंतिम कीमत (छूट के बाद, GST सहित) और कुल। GST रिकॉर्ड के लिए 'GST के साथ' वाला बिल टैक्स इनवॉइस है।", "ta": "ஒவ்வொரு பொருளின் இறுதி விலை (தள்ளுபடிக்குப் பின், GST உட்பட) மற்றும் மொத்தம். GST பதிவுகளுக்கு 'GST உடன்' பில்லே வரி விலைப்பட்டியல்.", "te": "ప్రతి వస్తువు చివరి ధర (డిస్కౌంట్ తర్వాత, GST తో) మరియు మొత్తం. GST రికార్డుల కోసం 'GST తో' బిల్లే టాక్స్ ఇన్వాయిస్."},
+    "cgst_help": {"en": "Customer in your state: CGST + SGST, with HSN, rates and the total in words.", "hi": "ग्राहक आपके राज्य का: CGST + SGST, HSN, दर और कुल शब्दों में।", "ta": "உங்கள் மாநில வாடிக்கையாளர்: CGST + SGST, HSN, விகிதங்கள், மொத்தம் சொற்களில்.", "te": "మీ రాష్ట్ర కస్టమర్: CGST + SGST, HSN, రేట్లు, మొత్తం అక్షరాల్లో."},
+    "igst_help": {"en": "Customer in another state (from their GSTIN or state): IGST, with HSN, rates and the total in words.", "hi": "ग्राहक दूसरे राज्य का (GSTIN या राज्य से): IGST, HSN, दर और कुल शब्दों में।", "ta": "வேறு மாநில வாடிக்கையாளர் (GSTIN அல்லது மாநிலத்திலிருந்து): IGST, HSN, விகிதங்கள், மொத்தம் சொற்களில்.", "te": "వేరే రాష్ట్ర కస్టమర్ (GSTIN లేదా రాష్ట్రం నుండి): IGST, HSN, రేట్లు, మొత్తం అక్షరాల్లో."},
+    "share_whatsapp": {"en": "WhatsApp / share PDF", "hi": "WhatsApp / PDF शेयर", "ta": "WhatsApp / PDF பகிர்", "te": "WhatsApp / PDF షేర్"},
+    "bill_preview": {"en": "See how the receipt prints", "hi": "देखें रसीद कैसी छपेगी", "ta": "ரசீது எப்படி அச்சாகும் எனப் பார்", "te": "రసీదు ఎలా ప్రింట్ అవుతుందో చూడండి"},
+    "bill_format": {"en": "Bill format", "hi": "बिल का फ़ॉर्मैट", "ta": "பில் வடிவம்", "te": "బిల్లు ఫార్మాట్"},
+    "bill_format_auto": {"en": "Automatic", "hi": "अपने आप", "ta": "தானாக", "te": "ఆటోమేటిక్"},
+    "bill_format_help": {"en": "Used for bills sent on WhatsApp and the first choice when you print. Automatic: A4 tax invoice for GST bills, A5 simple bill otherwise. You can pick another size on each bill.", "hi": "WhatsApp पर भेजे बिल और प्रिंट में पहली पसंद। अपने आप: GST बिल के लिए A4 टैक्स इनवॉइस, बाकी A5 सादा बिल। हर बिल पर दूसरा साइज़ चुन सकते हैं।", "ta": "WhatsApp-ல் அனுப்பும் பில்களுக்கும் அச்சிடும்போது முதல் தேர்வாகவும். தானாக: GST பில்லுக்கு A4 வரி விலைப்பட்டியல், மற்றவற்றுக்கு A5 எளிய பில். ஒவ்வொரு பில்லிலும் வேறு அளவு தேர்வு செய்யலாம்.", "te": "WhatsApp లో పంపే బిల్లులకు, ప్రింట్‌లో మొదటి ఎంపికగా. ఆటోమేటిక్: GST బిల్లుకు A4 టాక్స్ ఇన్వాయిస్, మిగతావాటికి A5 సాధారణ బిల్లు. ప్రతి బిల్లుపై వేరే సైజు ఎంచుకోవచ్చు."},
 }
 
 

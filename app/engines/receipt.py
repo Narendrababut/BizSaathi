@@ -74,9 +74,12 @@ def _bp(bp: int) -> str:
     return f"{bp / 100:g}%"
 
 
-def build(business, contact, bill, width: int = 58) -> list[Row]:
+def build(business, contact, bill, width: int = 58, style: str = "gst") -> list[Row]:
     """The receipt as rows. Same facts as the bill PDF: GST shops get the tax invoice fields that fit on a till
-    roll (GSTIN, invoice no/date, place of supply, buyer GSTIN, HSN, rate, CGST/SGST or IGST, total in words)."""
+    roll (GSTIN, invoice no/date, place of supply, buyer GSTIN, HSN, rate, CGST/SGST or IGST, total in words).
+    style "simple": each line's final price (after discount, with GST) and the total, no tax table."""
+    if style == "simple" or not bill.invoice_no:
+        return _simple(business, contact, bill, paper(width))
     from app.engines import gst
     from app.engines.credit import CASH_SALE
 
@@ -87,15 +90,8 @@ def build(business, contact, bill, width: int = 58) -> list[Row]:
     taxed_doc = bill.doc_kind == "tax_invoice" or (bill.invoice_no and bill.doc_kind is None)
     supply = bill.doc_kind == "bill_of_supply"
 
-    add(Row(business.legal_name or business.name or "Bill", align="C", bold=True, big=True))
-    if business.legal_name and business.name and business.legal_name != business.name:
-        add(Row(business.name, align="C"))
-    for line in (business.address or business.city, f"Ph: {business.card_phone[-10:]}" if business.card_phone else "",
-                 f"GSTIN: {business.gstin}" if business.gstin and bill.invoice_no else ""):
-        if line:
-            add(Row(line, align="C"))
-    add(Row(kind="rule"))
-    title = "TAX INVOICE" if taxed_doc else "BILL OF SUPPLY" if supply else "BILL"
+    _head(business, bill, add, gstin=True)
+    title = "TAX INVOICE" if taxed_doc else "BILL OF SUPPLY"
     add(Row(title, align="C", bold=True))
     if bill.cancelled_at:
         add(Row("*** CANCELLED ***", align="C", bold=True))
@@ -113,7 +109,7 @@ def build(business, contact, bill, width: int = 58) -> list[Row]:
     add(Row(kind="rule"))
     add(Row("Item / Qty x Rate", "Amount", bold=True))
     add(Row(kind="rule"))
-    tax_lines = bool(bill.invoice_no) and not supply
+    tax_lines = not supply
     for it in bill.items:
         add(Row(it.get("name") or ""))
         unit = f" {it['unit']}" if it.get("unit") else ""
@@ -125,32 +121,27 @@ def build(business, contact, bill, width: int = 58) -> list[Row]:
             bits = [f"HSN {it['hsn']}" if it.get("hsn") else "", f"GST {_bp(it.get('gst_bp', 0))}"]
             add(Row("  " + ", ".join(b for b in bits if b)))
     add(Row(kind="rule"))
-    if bill.invoice_no or bill.discount_paise:
-        if bill.taxable_paise is not None:
-            add(Row("Taxable value" if tax_lines else "Value", _n(bill.taxable_paise)))
-        if tax_lines:
-            intra = not bill.igst_paise
-            by_rate: dict[int, list[int]] = {}
-            for it in bill.items:
-                acc = by_rate.setdefault(it.get("gst_bp", 0), [0, 0, 0])
-                acc[0] += it.get("cgst_paise", 0)
-                acc[1] += it.get("sgst_paise", 0)
-                acc[2] += it.get("igst_paise", 0)
-            for bp, (c, s, i) in sorted(by_rate.items()):
-                if not bp:
-                    continue
-                if intra:
-                    add(Row(f"CGST @{_bp(bp // 2)}", _n(c)))
-                    add(Row(f"SGST @{_bp(bp - bp // 2)}", _n(s)))
-                else:
-                    add(Row(f"IGST @{_bp(bp)}", _n(i)))
-        if bill.round_off_paise:
-            add(Row("Round off", _n(bill.round_off_paise)))
-    total = _rs(bill.total_paise)
-    if width == 80 or len(f"TOTAL {total}") > COLS[width] // 2:
-        add(Row("TOTAL", total, bold=True, big=width == 80 and len(f"TOTAL {total}") <= COLS[80] // 2))
-    else:
-        add(Row(f"TOTAL {total}", align="C", bold=True, big=True))
+    if bill.taxable_paise is not None:
+        add(Row("Taxable value" if tax_lines else "Value", _n(bill.taxable_paise)))
+    if tax_lines:
+        intra = not bill.igst_paise
+        by_rate: dict[int, list[int]] = {}
+        for it in bill.items:
+            acc = by_rate.setdefault(it.get("gst_bp", 0), [0, 0, 0])
+            acc[0] += it.get("cgst_paise", 0)
+            acc[1] += it.get("sgst_paise", 0)
+            acc[2] += it.get("igst_paise", 0)
+        for bp, (c, s, i) in sorted(by_rate.items()):
+            if not bp:
+                continue
+            if intra:
+                add(Row(f"CGST @{_bp(bp // 2)}", _n(c)))
+                add(Row(f"SGST @{_bp(bp - bp // 2)}", _n(s)))
+            else:
+                add(Row(f"IGST @{_bp(bp)}", _n(i)))
+    if bill.round_off_paise:
+        add(Row("Round off", _n(bill.round_off_paise)))
+    _tail(business, bill, add, width)
     if bill.invoice_no:
         for part in textwrap.wrap(gst.amount_in_words(bill.total_paise), COLS[width]):
             add(Row(part))
@@ -158,6 +149,30 @@ def build(business, contact, bill, width: int = 58) -> list[Row]:
         add(Row("Composition taxable person, not eligible to collect tax on supplies"))
     elif bill.invoice_no:
         add(Row("Tax payable on reverse charge: No"))
+    _pay(business, bill, add)
+    return rows
+
+
+def _head(business, bill, add, gstin: bool) -> None:
+    add(Row(business.legal_name or business.name or "Bill", align="C", bold=True, big=True))
+    if business.legal_name and business.name and business.legal_name != business.name:
+        add(Row(business.name, align="C"))
+    for line in (business.address or business.city, f"Ph: {business.card_phone[-10:]}" if business.card_phone else "",
+                 f"GSTIN: {business.gstin}" if gstin and business.gstin else ""):
+        if line:
+            add(Row(line, align="C"))
+    add(Row(kind="rule"))
+
+
+def _tail(business, bill, add, width: int) -> None:
+    total = _rs(bill.total_paise)
+    if width == 80 or len(f"TOTAL {total}") > COLS[width] // 2:
+        add(Row("TOTAL", total, bold=True, big=width == 80 and len(f"TOTAL {total}") <= COLS[80] // 2))
+    else:
+        add(Row(f"TOTAL {total}", align="C", bold=True, big=True))
+
+
+def _pay(business, bill, add) -> None:
     add(Row(kind="rule"))
     if bill.paid:
         add(Row(f"PAID ({bill.paid_via.upper()})" if bill.paid_via else "PAID", align="C", bold=True))
@@ -174,6 +189,36 @@ def build(business, contact, bill, width: int = 58) -> list[Row]:
                                             f"Bill {bill.invoice_no or bill.number}")))
     add(Row("Thank you! Visit again", align="C"))
     add(Row(kind="feed"))
+
+
+def _simple(business, contact, bill, width: int) -> list[Row]:
+    from app.engines.bills import final_unit
+    from app.engines.credit import CASH_SALE
+
+    rows: list[Row] = []
+    add = rows.append
+    buyer = bill.buyer or {}
+    _head(business, bill, add, gstin=bool(bill.invoice_no))
+    add(Row("INVOICE" if bill.invoice_no else "BILL", align="C", bold=True))
+    if bill.cancelled_at:
+        add(Row("*** CANCELLED ***", align="C", bold=True))
+    add(Row(f"No: {bill.invoice_no or bill.number}", to_ist(bill.created_at).strftime("%d-%m-%Y %I:%M %p")))
+    name = buyer.get("company") or buyer.get("name") or (contact.name if contact else "")
+    if name and name != CASH_SALE:
+        add(Row(f"To: {name}"))
+    add(Row(kind="rule"))
+    for it in bill.items:
+        add(Row(it.get("name") or ""))
+        unit = f" {it['unit']}" if it.get("unit") else ""
+        add(Row(f"  {_qty(it.get('qty'))}{unit} x {_n(final_unit(it))}", _n(it.get("total_paise", 0))))
+    add(Row(kind="rule"))
+    if bill.round_off_paise:
+        add(Row("Round off", _n(bill.round_off_paise)))
+    _tail(business, bill, add, width)
+    tax = (bill.cgst_paise or 0) + (bill.sgst_paise or 0) + (bill.igst_paise or 0)
+    if tax:
+        add(Row(f"Prices include GST {_rs(tax)}", align="C"))
+    _pay(business, bill, add)
     return rows
 
 
@@ -367,3 +412,65 @@ def preview(rows: list[Row], width: int = 58) -> bytes:
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     return buf.getvalue()
+
+
+def pdf(rows: list[Row], width: int = 58) -> bytes:
+    """The receipt as a PDF page as wide as the roll and as long as the receipt (for WhatsApp, Android printing or
+    RawBT's PDF printing). Text in the Noto fonts with shaping, so Hindi/Tamil/Telugu print as letters here."""
+    width = paper(width)
+    height = _pdf(rows, width, 2000)[1]
+    return _pdf(rows, width, height + 4)[0]
+
+
+def _pdf(rows: list[Row], width: int, height: float) -> tuple[bytes, float]:
+    from app.engines.bills import _PDF
+
+    margin = 3 if width == 58 else 4
+    doc = _PDF(format=(width, max(height, 40)))
+    doc.set_margins(margin, margin, margin)
+    doc.set_auto_page_break(False)
+    doc.add_page()
+    body = width - 2 * margin
+    size = 8.5 if width == 58 else 9.5
+    for row in rows:
+        if row.kind == "rule":
+            y = doc.get_y() + 1.2
+            doc.set_draw_color(0)
+            doc.line(margin, y, width - margin, y)
+            doc.set_y(y + 1.4)
+            continue
+        if row.kind == "feed":
+            doc.ln(4)
+            continue
+        if row.kind == "qr":
+            import segno
+
+            buf = io.BytesIO()
+            segno.make(row.data, error="m").save(buf, kind="png", scale=6, border=2)
+            side = body * 0.62
+            buf.seek(0)
+            doc.image(buf, x=(width - side) / 2, y=doc.get_y() + 1, w=side, h=side)
+            doc.set_y(doc.get_y() + side + 2)
+            continue
+        doc.set_font("Helvetica", "B" if row.bold else "", size * (1.6 if row.big else 1))
+        line_h = size * (1.6 if row.big else 1) * 0.45
+        left, right = (row.left or "").strip(" "), (row.right or "")
+        indent = (len(row.left or "") - len((row.left or "").lstrip(" "))) * 1.2
+        if right and doc.get_string_width(left) + doc.get_string_width(right) + 2 + indent > body:
+            doc.set_x(margin + indent)  # no room on one line: the right part goes under, right-aligned
+            doc.multi_cell(body - indent, line_h, left, new_x="LMARGIN", new_y="NEXT")
+            doc.cell(body, line_h, right, align="R", new_x="LMARGIN", new_y="NEXT")
+        elif right:
+            rw = doc.get_string_width(right) + 1
+            start = doc.get_y()
+            doc.set_x(margin + indent)
+            doc.multi_cell(body - rw - indent, line_h, left, new_x="LMARGIN", new_y="NEXT")
+            end = doc.get_y()
+            doc.set_xy(width - margin - rw, end - line_h if end - line_h >= start else start)
+            doc.cell(rw, line_h, right, align="R", new_x="LMARGIN", new_y="NEXT")
+            doc.set_y(max(end, doc.get_y()))
+        else:
+            doc.set_x(margin + indent)
+            doc.multi_cell(body - indent, line_h, left, align={"L": "L", "C": "C", "R": "R"}[row.align],
+                           new_x="LMARGIN", new_y="NEXT")
+    return bytes(doc.output()), doc.get_y() + margin

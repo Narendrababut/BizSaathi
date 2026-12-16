@@ -178,6 +178,7 @@ def compute(lines: list[LineIn], bill_discount: int = 0, intra: bool = True, tax
         rate = x.gst_bp if taxed else 0
         cgst = sgst = igst = 0
         price = x.price
+        share = s  # this line's part of the bill discount (kept so an edit can split it back out)
         if x.incl and rate:  # amounts so far include GST: the line total stays exactly what the customer pays
             paid = taxable
             taxable = _rhu(Decimal(paid) * 10000 / (10000 + rate))
@@ -208,6 +209,8 @@ def compute(lines: list[LineIn], bill_discount: int = 0, intra: bool = True, tax
             line["disc_bp"] = x.discount[1]  # typed as a %, so an edit shows it as a % again
         if x.incl and rate:
             line["mrp_paise"] = x.price
+        if share:
+            line["bill_disc_paise"] = share
         t.lines.append(line)
         t.gross += g
         t.discount += d + s

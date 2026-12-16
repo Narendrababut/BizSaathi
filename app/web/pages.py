@@ -5,6 +5,7 @@ import csv
 import io
 import re
 from datetime import date, datetime, time, timedelta
+from decimal import Decimal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import RedirectResponse, Response
@@ -659,6 +660,137 @@ def bill_cancel(request: Request, bill_id: int, reason: str = Form(""), v: Viewe
     audit(db, v, "bill_cancelled", returns.label(bill), now)
     db.commit()
     raise back(f"/app/bills/{bill_id}", v.t("bill_cancelled", no=returns.label(bill)))
+
+
+def _owned_bill(db, v, bill_id: int) -> Bill:
+    bill = db.get(Bill, bill_id)
+    if bill is None or bill.business_id != v.business.id:
+        raise HTTPException(404, v.t("not_found"))
+    return bill
+
+
+def _edit_rows(bill: Bill) -> tuple[list[dict], str, bool]:
+    """A saved bill's lines back as the New bill form typed them: (rows, bill discount, rates incl. GST). A % discount
+    comes back as a %, a GST-inclusive rate with GST, and each line's share of the bill discount is taken out of its
+    own discount again (older bills kept no share: their whole discount stays on the line, the total is the same)."""
+    from app.engines.returns import _taxed
+    from app.money import line_total
+
+    incl = any(it.get("mrp_paise") for it in bill.items)
+    taxed = _taxed(bill)
+    rows, bill_disc = [], 0
+    for it in bill.items:
+        share = int(it.get("bill_disc_paise") or 0)
+        bill_disc += share
+        rate = it["mrp_paise"] if incl and it.get("mrp_paise") else it["price_paise"]
+        if it.get("disc_bp"):
+            disc = f"{(Decimal(it['disc_bp']) / 100).normalize():f}%"
+        else:
+            off = (line_total(it["qty"], rate) - it["total_paise"] if incl and it.get("mrp_paise")
+                   else it.get("discount_paise", 0)) - share
+            disc = _rupees(off) if off > 0 else ""
+        rows.append({"name": it["name"], "item": it["name"], "qty": str(it["qty"]), "rate": _rupees(rate),
+                     "disc": disc, "gst": f"{it.get('gst_bp', 0) / 100:g}" if taxed else "",
+                     "hsn": it.get("hsn") or "", "unit": it.get("unit") or "", "batch": str(it.get("batch_id") or ""),
+                     "sunit": "alt" if it.get("per") else "base"})
+    return rows, _rupees(bill_disc) if bill_disc else "", incl
+
+
+def _edit_form(request, v, db, bill: Bill, now, **kw):
+    from app.engines import returns
+
+    c = db.get(Contact, bill.contact_id)
+    buyer = dict(bill.buyer or {})
+    buyer["state"] = buyer.get("state_code") or ""
+    if "rows" not in kw:
+        rows, bill_disc, incl = _edit_rows(bill)
+        kw.update(rows=rows, bill_disc=bill_disc, incl=incl)
+    kw.setdefault("buyer", buyer)
+    return _bill_form(request, v, db, now=now, edit=bill, edit_contact=c, selected=bill.contact_id,
+                      bill_date=to_ist(bill.created_at).date().isoformat(),
+                      notes=[v.t("bill_editing", no=returns.label(bill))], **kw)
+
+
+def _edit_blocked(v, db, bill: Bill) -> str | None:
+    from app.engines import returns
+
+    if bill.cancelled_at is not None:
+        return v.t("bill_edit_cancelled")
+    if returns.notes_of(db, bill):
+        return v.t("bill_edit_has_returns")
+    return None
+
+
+@router.get("/bills/{bill_id}/edit")
+def bill_edit(request: Request, bill_id: int, v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session),
+              now: datetime = Depends(get_now)):
+    """The saved bill back in the bill form: remove a line, change a quantity or rate. Saving corrects the same bill
+    (returns.edit_bill): same number and date, stock, credit book and books taken back and posted again."""
+    bill = _owned_bill(db, v, bill_id)
+    blocked = _edit_blocked(v, db, bill)
+    if blocked:
+        raise back(f"/app/bills/{bill_id}", blocked)
+    return _edit_form(request, v, db, bill, now)
+
+
+@router.post("/bills/{bill_id}/edit")
+async def bill_edit_save(request: Request, bill_id: int, v: Viewer = Depends(owner_post),
+                         db: Session = Depends(get_session), now: datetime = Depends(get_now),
+                         wa=Depends(get_wa_client)):
+    from app.engines import gst, returns, stock
+    from app.web import billform
+
+    bill = _owned_bill(db, v, bill_id)
+    blocked = _edit_blocked(v, db, bill)
+    if blocked:
+        raise back(f"/app/bills/{bill_id}", blocked)
+    form = lines.merge_disc(await request.form(), bill_photo.MAX_LINES)
+    data, ask = lines.apply_matches(form, stock.item_names(db, v.business), bill_photo.MAX_LINES)
+    if ask:
+        return _edit_form(request, v, db, bill, now, error=v.t("match_ask"), **_edit_refill(form))
+    p = billform.parse(data, db, v.business)
+    if p.error:
+        return _edit_form(request, v, db, bill, now, error=v.t(p.error), **_edit_refill(form))
+    c = db.get(Contact, bill.contact_id)
+    if c.name == credit.CASH_SALE:  # a walk-in buyer's details stay on this bill only
+        buyer = {k: p.buyer.get(k) for k in ("company", "gstin", "address", "state_code", "email")}
+    else:
+        for key in ("company", "gstin", "address", "state_code", "email"):
+            if p.buyer.get(key):
+                setattr(c, key, p.buyer[key])
+        buyer = {k: getattr(c, k) for k in ("company", "gstin", "address", "state_code", "email")}
+    total = gst.compute(p.lines, p.bill_discount, taxed=returns._taxed(bill),
+                        round_rupee=True if bill.invoice_no else None).total
+    problem = gst.invoice_problem(v.business, p.lines, buyer, total) if returns._taxed(bill) else None
+    if problem:
+        db.rollback()
+        return _edit_form(request, v, db, db.get(Bill, bill_id), now, error=v.t(problem), **_edit_refill(form))
+    was = bill.total_paise
+    try:
+        returns.edit_bill(db, v.business, bill, p.lines, p.bill_discount, buyer, v.actor, now)
+    except returns.ReturnError as e:
+        db.rollback()
+        return _bill_page(request, v, db, bill_id, error=_ret_err(v, e.code))
+    label = returns.label(bill)
+    msg = v.t("bill_edited", no=label, total=format_inr(bill.total_paise))
+    if form.get("send"):
+        pdf = bills.render_pdf(v.business, c, bill, now)
+        ob = Outbox(db, wa, now)
+        fname = f"{(bill.invoice_no or f'Bill-{bill.number}').replace('/', '-')}.pdf"
+        status, notice = sending.send_bill(db, ob, v.business, c, bill, pdf, fname, now)
+        if status == "sent":
+            msg += v.t("bill_sent_web")
+            usage_notice(db, ob, v.business, notice, now)
+        else:
+            msg += " " + reason_text(status, c, v.lang)
+    audit(db, v, "bill_edited", f"{label} {c.name} {format_inr(was)} -> {format_inr(bill.total_paise)}", now)
+    db.commit()
+    raise back(f"/app/bills/{bill_id}", msg)
+
+
+def _edit_refill(form) -> dict:
+    r = _refill(form)
+    return {k: r[k] for k in ("rows", "buyer", "bill_disc", "incl")}
 
 
 @router.post("/bills/{bill_id}/return")

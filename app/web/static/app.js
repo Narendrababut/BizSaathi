@@ -677,11 +677,33 @@
     if (marginIn) { marginIn.addEventListener("input", function () { box.querySelectorAll("[data-ln]").forEach(function (ln) { update(ln, false); }); }); }
     box.querySelectorAll("[data-ln]").forEach(function (ln) { update(ln, false, true); });
     var add = form.querySelector("[data-addline]");
+    function renumber() {  // the cards still shown are numbered 1, 2, 3 ... again
+      var n = 0;
+      box.querySelectorAll("[data-ln]").forEach(function (ln) { if (!ln.hidden) { n += 1; var no = ln.querySelector(".ln-no"); if (no) { no.textContent = n; } } });
+    }
+    box.addEventListener("click", function (e) {  // ✕ on a line: empty it and put it away (asks first when it has anything in it)
+      var rm = e.target.closest("[data-rmline]");
+      if (!rm) { return; }
+      var ln = rm.closest("[data-ln]"), name = ln.querySelector(".ln-name");
+      var typed = Array.prototype.some.call(ln.querySelectorAll("input:not([type=hidden])"), function (x) { return x.value.trim(); });
+      if (typed && !window.confirm(box.getAttribute("data-trm") || "Remove this line?")) { return; }
+      ln.querySelectorAll("input").forEach(function (x) { x.value = ""; delete x.dataset.touched; x.classList.remove("sugg"); });
+      ln.querySelectorAll("select").forEach(function (x) { x.selectedIndex = 0; });
+      ln.querySelectorAll(".ln-tags, .ln-match").forEach(function (x) { x.remove(); });
+      ln.querySelectorAll("[data-lotbox], [data-unitbox], [data-altbox]").forEach(function (x) { x.hidden = true; });
+      ln.querySelectorAll("[data-lmargin], [data-lmargin-alt], [data-sugg], [data-more]").forEach(function (x) { x.textContent = ""; });
+      update(ln, false);
+      name.dispatchEvent(new Event("change", { bubbles: true }));  // the form now has unsaved changes
+      var shown = box.querySelectorAll("[data-ln]:not([hidden])").length;
+      if (shown > 1) { ln.hidden = true; box.appendChild(ln); }
+      renumber();
+      if (add) { add.hidden = !box.querySelector("[data-ln][hidden]"); }
+    });
     if (add) {
       add.hidden = !box.querySelector("[data-ln][hidden]");
       add.addEventListener("click", function () {
         var next = box.querySelector("[data-ln][hidden]");
-        if (next) { next.hidden = false; next.querySelector(".ln-name").focus(); }
+        if (next) { next.hidden = false; renumber(); next.querySelector(".ln-name").focus(); }
         add.hidden = !box.querySelector("[data-ln][hidden]");
       });
     }

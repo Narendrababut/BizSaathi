@@ -105,7 +105,8 @@ header.top .mic{font-size:20px;line-height:1;padding:6px 8px;margin-left:8px;bor
 .ln{border:1px solid var(--line);border-radius:10px;padding:10px;background:#fbfcfb}
 .ln-top{display:flex;align-items:center;gap:8px}
 .ln-no{flex:none;width:26px;height:26px;border-radius:99px;background:var(--g2);color:var(--g);font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center}
-.ln-name{font-weight:600}
+.ln-name{font-weight:600;flex:1;min-width:0}
+.ln-rm{flex:none;width:40px;height:40px;padding:0;border-radius:99px;background:#fbe9e7;color:var(--red);font-size:16px;line-height:1}
 .ln-tags{margin:4px 0 0 34px;display:flex;flex-wrap:wrap;gap:4px}
 .ln-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}
 @media (min-width:520px){.ln-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}

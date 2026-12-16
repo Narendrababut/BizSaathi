@@ -56,7 +56,8 @@ only the files the task needs.
 - `app/engines/credit.py` — contacts (resolve/create, phone normalize), ledger, balance, undo, FIFO ageing, dues
 - `app/engines/schedule.py` — jobs table: schedule/cancel/claim (conditional UPDATE)/finish with retries
 - `app/engines/leads.py` — enquiries: add, follow-up jobs, won (→ Contact) / lost
-- `app/engines/bills.py` — create bill (unpaid → credit entry), render PDF
+- `app/engines/bills.py` — create bill (unpaid → credit entry), render PDF; `app/engines/returns.py` — cancel, credit note,
+  edit_bill (saved sales bill corrected in place: same number/date, voucher + credit row + stock reversed and posted again)
 - `app/payments/upi.py` — upi:// URI, PayLink, `/pay/{token}` page with button + QR
 - `app/bot/router.py` — Inbound parsing, record_inbound (idempotent), dispatch: customer buttons → owner → customer → onboarding
 - `app/bot/onboarding.py` — 3 questions (type list, name, city) → 14-day trial

@@ -19,6 +19,7 @@
 </ul></div>
 {% endif %}
 {% if v.is_owner and not bill.cancelled_at %}
+{% if not notes %}<p><a class="btn block" href="/app/bills/{{ bill.id }}/edit">✏️ {{ t('bill_edit') }}</a></p>{% endif %}
 <form method="post" action="/app/bills/{{ bill.id }}/return" class="card">
   <h2>↩ {{ t('return_items') }}</h2>
   <input type="hidden" name="csrf" value="{{ csrf }}">

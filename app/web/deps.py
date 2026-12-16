@@ -36,6 +36,16 @@ def support_contact() -> dict | None:
 templates.env.globals["support_contact"] = support_contact
 
 
+def assistant_on() -> bool:
+    """The assistant box (/app/assistant) needs the AI: hidden everywhere when AI_ENABLED is false."""
+    from app.config import get_settings
+
+    return bool(get_settings().ai_enabled)
+
+
+templates.env.globals["assistant_on"] = assistant_on
+
+
 def get_now() -> datetime:
     """Overridden in tests."""
     return utcnow()

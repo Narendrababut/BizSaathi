@@ -35,6 +35,7 @@ model or outside service. `[x]` = in place and tested, `[ ]` = open (owner and p
 | `POST /logout`, `/logout-all` | session + CSRF | revokes the session row(s) |
 | `/app/*` | session cookie (HttpOnly, Secure outside dev, SameSite=Lax, 30 days; stored as keyed hash) + CSRF token on every POST | owner/staff; every query filters on the session's business_id; owner-only pages 403 for staff; `Cache-Control: no-store` |
 | `POST /app/bills/photo`, `/app/customers/scan`, `/app/import` | session + CSRF (import: owner only) | 12 MB upload cap; type from bytes; zip-bomb + defusedxml guards; document not stored; import preview saved as ImportBatch, applied once, 404 for other businesses |
+| `GET/POST /app/assistant`, `POST /app/assistant/open`, `/app/assistant/price` | session + CSRF (price: owner only) | only when AI is on; 1 `ai` unit per question; tools scoped to the session's business, owner-only tools not even offered to staff; change tools only return cards: saving goes through the normal endpoints (`/app/customers/{id}/entry`, `/remind`, bill/purchase forms) or the owner-only price POST; card payloads are re-parsed as untrusted form data; request and tool results marked as data in the prompt |
 | `/admin/*` | founder session (code + PIN) + CSRF | 403 for owners/staff |
 | `GET /app/media/{token}` | session, same business | posters/videos/photos |
 | `GET /m/{token}` | 192-bit random token, only `public=True` assets | posters the owner chose to post on Facebook/Instagram |

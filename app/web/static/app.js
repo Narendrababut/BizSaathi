@@ -356,8 +356,14 @@
         var said = (finalText || vText.textContent).trim();
         if (said && !sent) {
           sent = true; vSay("working");
-          voiceForm.querySelector("[name=text]").value = said.slice(0, 200);
-          voiceForm.submit();
+          var askForm = document.querySelector("[data-assistant-voice]");  // assistant page: ask it instead
+          if (askForm) {
+            askForm.querySelector("[name=text]").value = said.slice(0, 500);
+            askForm.submit();
+          } else {
+            voiceForm.querySelector("[name=text]").value = said.slice(0, 200);
+            voiceForm.submit();
+          }
         } else if (!said && !voiceForm.hidden && vStatus.textContent === voiceForm.getAttribute("data-listening")) {
           vSay("no-speech");
         }

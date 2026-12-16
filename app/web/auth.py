@@ -363,8 +363,10 @@ def setup(request: Request, name: str = Form(""), city: str = Form(""), segment:
     if not (2 <= len(name.strip()) <= 80 and 2 <= len(city.strip()) <= 60 and segment in PACKS):
         return _setup_page(request, v, "details", error=v.t("setup_fill"), **again)
     scheme = gst_scheme if gst_scheme in gst.SCHEMES else "unregistered"
-    g = gst.clean_gstin(gstin) if scheme != "unregistered" and gstin.strip() else None
-    if scheme != "unregistered" and g is None:
+    g = gst.clean_gstin(gstin) if gstin.strip() else None
+    if g and scheme == "unregistered":  # a GSTIN typed means the shop is registered: never drop it silently
+        scheme = "regular"
+    if (scheme != "unregistered" or gstin.strip()) and g is None:
         return _setup_page(request, v, "details", error=v.t("bad_gstin" if gstin.strip() else "gstin_needed"),
                            **again)
     b = acc.create_business(db, user, name, city, segment, now)

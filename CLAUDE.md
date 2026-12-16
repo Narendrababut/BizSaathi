@@ -589,6 +589,10 @@ only the files the task needs.
   they can't charge GST; staff told to ask the owner. GST shop: GST bill | Simple bill = print style only (GST still
   recorded), saved bill opens ?made=1&style=simple; live CGST+SGST vs IGST note from the customer GSTIN/state
   (app.js [data-gst-pick]). sw.js v28. Tests: tests/test_bill_gst_choice.py.
+- 2026-12-16: GSTIN from Settings (founder: "GST not fetched from shop setting"): Settings and first setup threw a
+  typed GSTIN away when GST type was left on "Not registered"; now a newly typed GSTIN makes the shop regular (an
+  existing GSTIN with "Not registered" picked is still taken off), a bad GSTIN is an error, not dropped; New bill's
+  GST switch uses a stored GSTIN; floating Speak button hidden on pages with the save bar (header mic stays). sw.js v29.
 - 2026-12-17: Fixing mistakes (founder: "delete the mistake so sales and stock reverse", "date change to enter missed
   old bills", "auto stock reset based on current stock"). Delete = the existing cancel, made obvious: "Delete this
   bill (made by mistake)" under the bill title and "Delete this purchase entry" -> confirm page (delete_confirm.html,

@@ -1162,6 +1162,7 @@ W: dict[str, dict[str, str]] = {
     "voice_u_ai_bill": {"en": "A bill with these goods (AI will tidy the item names)", "hi": "इस सामान का बिल (AI सामान के नाम ठीक करेगा)", "ta": "இந்தப் பொருட்களுக்கு பில் (பொருள் பெயர்களை AI சரிசெய்யும்)", "te": "ఈ సరుకులతో బిల్లు (సరుకుల పేర్లను AI సరిచేస్తుంది)"},
     "voice_u_ai_purchase": {"en": "A purchase bill from {who} (AI will tidy the item names)", "hi": "{who} से ख़रीद बिल (AI सामान के नाम ठीक करेगा)", "ta": "{who} இடமிருந்து கொள்முதல் பில் (பொருள் பெயர்களை AI சரிசெய்யும்)", "te": "{who} నుండి కొనుగోలు బిల్లు (సరుకుల పేర్లను AI సరిచేస్తుంది)"},
     "voice_u_ask": {"en": "Ask the shop assistant", "hi": "दुकान सहायक से पूछें", "ta": "கடை உதவியாளரிடம் கேள்", "te": "షాప్ అసిస్టెంట్‌ను అడగాలి"},
+    "voice_u_add": {"en": "Add customer {name} ({phone})", "hi": "नया ग्राहक {name} ({phone}) जोड़ें", "ta": "புதிய வாடிக்கையாளர் {name} ({phone}) சேர்", "te": "కొత్త కస్టమర్ {name} ({phone}) చేర్చాలి"},
     "voice_u_do": {"en": "Do this command", "hi": "यह कमांड चलाएँ", "ta": "இந்தக் கட்டளையைச் செய்", "te": "ఈ ఆదేశం చేయాలి"},
     "voice_u_note": {"en": "Nothing is saved yet: the next screen shows everything to check.", "hi": "अभी कुछ सेव नहीं हुआ: अगली स्क्रीन पर सब जाँच लें।", "ta": "இன்னும் எதுவும் சேமிக்கப்படவில்லை: அடுத்த திரையில் எல்லாவற்றையும் சரிபாருங்கள்.", "te": "ఇంకా ఏదీ సేవ్ కాలేదు: తర్వాతి స్క్రీన్‌లో అన్నీ చూడండి."},
     "voice_yes_go": {"en": "Yes, continue", "hi": "हाँ, आगे बढ़ें", "ta": "ஆம், தொடர்", "te": "అవును, కొనసాగించు"},

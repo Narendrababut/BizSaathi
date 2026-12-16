@@ -62,6 +62,13 @@ PAGES: dict[str, tuple[str, ...]] = {
     "/app/import": ("import", "move in", "tally import", "इम्पोर्ट", "இறக்குமதி", "దిగుమతి"),
     "/app/places": ("places", "where things are", "racks", "shelves", "locations", "rack list", "जगहें",
                     "सामान कहाँ रखा है", "रैक", "இடங்கள்", "ரேக்", "అలమారాలు", "స్థలాలు", "ర్యాక్"),
+    "/app/gst": ("gst", "gst report", "gst reports", "gst page", "gstr", "gstr1", "gstr 1", "gstr-1",
+                 "gstr 3b", "gstr3b", "जीएसटी", "जीएसटी रिपोर्ट", "ஜிஎஸ்டி", "ஜி.எஸ்.டி", "జీఎస్టీ"),
+    "/app/stock": ("stock value", "stock report", "stock summary", "स्टॉक रिपोर्ट", "ஸ்டாக் மதிப்பு", "స్టాక్ విలువ"),
+    "/app/wanted": ("wanted list", "wanted", "order list", "to order", "shortage", "shortage list", "low stock",
+                    "मंगाना है", "कमी की लिस्ट", "தேவைப் பட்டியல்", "కావలసిన జాబితా"),
+    "/app/card": ("card", "my card", "digital card", "business card", "shop card", "मेरा कार्ड",
+                  "என் கார்டு", "నా కార్డ్"),
     "/app/more": ("more", "menu", "और", "மேலும்", "మరిన్ని"),
 }
 _PAGE_OF = {name: path for path, names in PAGES.items() for name in names}

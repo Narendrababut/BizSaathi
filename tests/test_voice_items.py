@@ -184,3 +184,59 @@ def test_mic_button_is_a_clear_icon_with_a_label(web, fake_wa):
     assert '<svg class="mic-svg"' in fab and ">Speak</span>" in fab and "🎤" not in fab
     css = web.get("/static/web/app.css").text
     assert ".mic-fab{" in css and "color:#fff" in css[css.index(".mic-fab{"):][:400]
+
+
+# ---------------- phone test pass 2026-12-17: names, small quantities, phone numbers ----------------
+
+def test_new_customer_said_with_ko_or_for(web, fake_wa, db):
+    """Before: 'Mohan ko 5 cement bag' (Mohan not a customer yet) made a line '5 × Mohan ko'."""
+    _items(db)
+    login(web, fake_wa, OWNER)
+    for said, who in (("Mohan ko 5 cement bag", "Mohan"), ("Mohan Kumar ke liye 2 wall putty", "Mohan Kumar"),
+                      ("2 cement bags for Mohan", "Mohan")):
+        d = _understand(web, said)
+        assert d["kind"] == "bill" and d["say"] == f"New bill for {who}", said
+        assert not any("Mohan" in ln for ln in d["lines"]), said
+    r = _say(web, "Mohan ko 5 cement bag")
+    assert 'name="new_name"' in r.text and 'value="Mohan"' in r.text and 'value="Cement bag"' in r.text
+    assert db.scalar(select(func.count(Contact.id))) == 0  # nothing saved before Make bill
+
+
+def test_first_name_of_the_only_matching_customer(web, fake_wa, db):
+    _items(db)
+    c = _customer(db, "Ramesh Kumar")
+    login(web, fake_wa, OWNER)
+    assert _understand(web, "Ramesh ko 2 cement bag")["say"] == "New bill for Ramesh Kumar"
+    assert f'<option value="{c.id}" selected' in _say(web, "Ramesh ko 2 cement bag").text
+
+
+def test_few_pieces_of_an_unlisted_thing_are_a_bill_not_rupees(web, fake_wa, db):
+    """Before: 'Suresh ko 2 shampoo' was 'Write ₹2 as udhaar for Suresh' (shampoo not in the item list)."""
+    _customer(db, "Suresh")
+    login(web, fake_wa, OWNER)
+    for said in ("Suresh ko 2 shampoo", "Suresh 2 shampoo", "सुरेश को 2 एलईडी बल्ब"):
+        d = _understand(web, said)
+        assert d["kind"] == "bill" and d["say"] == "New bill for Suresh", said
+    assert _understand(web, "Suresh 500")["kind"] == "ledger"
+    assert _understand(web, "Suresh 50 liye")["kind"] == "ledger"
+    assert _understand(web, "Suresh 500 udhaar")["kind"] == "ledger"
+    assert _entries(db) == 0
+
+
+def test_name_and_mobile_number_adds_a_customer(web, fake_wa, db):
+    """Before: 'Mohan 9876543210' made a bill line of 9876543210 × Mohan."""
+    login(web, fake_wa, OWNER)
+    for said in ("Mohan 9876543210", "naya grahak Mohan 98765 43210", "new customer Mohan 9876543210"):
+        d = _understand(web, said)
+        assert d["kind"] == "command" and d["say"].startswith("Add customer Mohan ("), said
+    r = _say(web, "naya grahak Mohan 9876543210")
+    assert r.status_code == 200 and 'value="Mohan"' in r.text and "9876543210" in r.text
+    assert db.scalar(select(func.count(Contact.id))) == 0
+
+
+@pytest.mark.parametrize("said, path", [("gst report", "/app/gst"), ("open gst", "/app/gst"),
+                                        ("wanted list", "/app/wanted"), ("my card", "/app/card"),
+                                        ("stock value", "/app/stock")])
+def test_more_pages_by_voice(web, fake_wa, said, path):
+    login(web, fake_wa, OWNER)
+    assert _say(web, said).headers["location"] == path

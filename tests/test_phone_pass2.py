@@ -84,3 +84,20 @@ def test_bill_for_a_customer_with_a_number_but_no_consent_still_says_that(web, f
     login(web, fake_wa, OWNER)
     r = _bill(web, new_name="", contact_id=str(c.id), send="1")
     assert "agreed to WhatsApp" in web.get(r.headers["location"]).text
+
+
+def test_paid_more_than_owed_shows_an_advance_not_minus(web, fake_wa, db):
+    """Before: 'Balance due -₹750' on the customer page and the list."""
+    from test_web import page_csrf
+
+    login(web, fake_wa, OWNER)
+    b = biz(db)
+    c = Contact(business_id=b.id, name="Kannan")
+    db.add(c)
+    db.commit()
+    csrf = page_csrf(web, f"/app/customers/{c.id}")
+    web.post(f"/app/customers/{c.id}/entry", data={"kind": "credit", "amount": "1250", "csrf": csrf})
+    r = web.post(f"/app/customers/{c.id}/entry", data={"kind": "payment", "amount": "2000", "csrf": csrf})
+    assert "They have now paid ₹750 in advance" in r.text and "-₹750" not in r.text
+    assert "Paid in advance (you owe them)" in r.text
+    assert "Advance ₹750" in web.get("/app/customers").text

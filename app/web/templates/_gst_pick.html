@@ -1,0 +1,34 @@
+{# Simple or GST bill, chosen on the New bill form (founder: "based on selection at bill generation, show SGST CGST
+   IGST"). A shop without a GSTIN can switch to GST bills right here (owner: the GSTIN is saved to Settings and the
+   form comes back with what was typed). A GST shop picks how the saved bill prints: with GST, or final prices only. #}
+{% set scheme = gst_scheme %}
+<fieldset class="gstpick" data-gst-pick data-shop-state="{{ v.business.state_code or '' }}">
+  <legend class="small b">{{ t('bill_kind') }}</legend>
+  <div class="seg pick" role="radiogroup" aria-label="{{ t('bill_kind') }}">
+    {% if taxed %}
+    <label class="{{ 'on' if print_style != 'simple' }}"><input type="radio" name="print_style" value="gst" {{ 'checked' if print_style != 'simple' }}>{{ t('kind_gst') }}</label>
+    <label class="{{ 'on' if print_style == 'simple' }}"><input type="radio" name="print_style" value="simple" {{ 'checked' if print_style == 'simple' }}>{{ t('kind_simple') }}</label>
+    {% else %}
+    <label class="{{ 'on' if not want_gst }}"><input type="radio" name="want_gst" value="" {{ 'checked' if not want_gst }}>{{ t('kind_simple') }}</label>
+    <label class="{{ 'on' if want_gst }}"><input type="radio" name="want_gst" value="1" {{ 'checked' if want_gst }}>{{ t('kind_gst') }}</label>
+    {% endif %}
+  </div>
+  {% if taxed %}
+  <p class="mut small" data-split="intra">{{ t('split_intra') }}</p>
+  <p class="mut small" data-split="inter" hidden>{{ t('split_inter') }}</p>
+  <p class="mut small" data-kind-help="simple" {{ 'hidden' if print_style != 'simple' }}>{{ t('kind_simple_gst_help') }}</p>
+  {% elif scheme == 'composition' %}
+  <div data-gst-box {{ 'hidden' if not want_gst }}><p class="warn small">{{ t('kind_composition') }}</p></div>
+  {% elif v.is_owner %}
+  <div data-gst-box {{ 'hidden' if not want_gst }}>
+    <p class="mut small">{{ t('kind_need_gstin') }}</p>
+    <label for="shop_gstin">{{ t('your_gstin') }}</label>
+    <input id="shop_gstin" name="shop_gstin" maxlength="15" value="{{ shop_gstin or '' }}" placeholder="33ABCDE1234F1Z5" autocapitalize="characters">
+    <label for="shop_legal">{{ t('legal_name') }}</label>
+    <input id="shop_legal" name="shop_legal" maxlength="120" value="{{ v.business.legal_name or '' }}">
+    <button class="block" formaction="/app/bills/gst-on" formnovalidate>{{ t('kind_switch') }}</button>
+  </div>
+  {% else %}
+  <div data-gst-box {{ 'hidden' if not want_gst }}><p class="warn small">{{ t('kind_staff') }}</p></div>
+  {% endif %}
+</fieldset>

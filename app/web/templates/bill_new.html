@@ -15,7 +15,7 @@
   {% if not edit %}{% set bill_type = 'sales' %}{% include "_bill_type.html" %}{% endif %}
   <h2>{% if edit %}✏️ {{ t('bill_edit_title') }}{% else %}{{ t('tax_invoice') if taxed else t('new_bill') }}{% endif %}</h2>
   {% for n in notes or [] %}<p class="{{ 'mut small' if loop.first else 'warn small' }}">{{ n }}</p>{% endfor %}
-  {% if not edit %}<p class="small"><a href="/app/bills/photo">📄 {{ t('fill_from_doc') }}</a>{% if not v.business.gstin and v.is_owner %} · <a href="/app/settings">{{ t('add_gstin_hint') }}</a>{% endif %}</p>{% endif %}
+  {% if not edit %}<p class="small"><a href="/app/bills/photo">📄 {{ t('fill_from_doc') }}</a></p>{% endif %}
   {% if edit %}<p><b>{{ t('customer') }}:</b> {{ edit_contact.name }}<input type="hidden" name="contact_id" value="{{ edit_contact.id }}"></p>
   {% else %}<label for="contact_id">{{ t('customer') }}</label>
   <select id="contact_id" name="contact_id"><option value="">—</option><option value="walkin" {{ 'selected' if selected == 'walkin' }}>🚶 {{ t('walkin') }}</option>
@@ -31,6 +31,7 @@
     <label for="b_email">{{ t('email') }}</label><input id="b_email" name="b_email" type="email" maxlength="254" value="{{ buyer.email or '' }}">
     <p class="mut small">{{ t('buyer_help') }}</p>
   </details>
+  {% if not edit %}{% include "_gst_pick.html" %}{% endif %}
   {% set purchase = False %}{% include "_lines.html" %}
   <p class="mut small">{{ t('items_help_gst') if taxed else t('items_help') }}</p>
   {% if taxed %}<label class="check"><input type="checkbox" data-inclbox name="incl" value="1" {{ 'checked' if (incl if incl is defined else v.business.prices_incl_gst) }}><span>{{ t('rates_incl_gst') }}</span></label>{% endif %}

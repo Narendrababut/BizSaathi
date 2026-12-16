@@ -1078,6 +1078,23 @@
     a.remove();
   }
   // Print or share card: the picked size + style go into the PDF / share / Bluetooth / preview links
+  document.querySelectorAll("[data-gst-pick]").forEach(function (box) {
+    var form = box.form || box.closest("form"), shop = box.getAttribute("data-shop-state");
+    var sync = function () {
+      var on = box.querySelector("input[type=radio]:checked"), v = on ? on.value : "";
+      box.querySelectorAll(".pick label").forEach(function (l) { l.classList.toggle("on", l.querySelector("input").checked); });
+      var g = box.querySelector("[data-gst-box]");
+      if (g) { g.hidden = on && on.name === "want_gst" ? v !== "1" : true; }
+      box.querySelectorAll("[data-kind-help]").forEach(function (p) { p.hidden = p.getAttribute("data-kind-help") !== v; });
+      var gi = form && form.querySelector("[name=b_gstin]"), st = form && form.querySelector("[name=b_state]");
+      var cust = gi && /^[0-9]{2}/.test(gi.value.trim()) ? gi.value.trim().slice(0, 2) : (st ? st.value : "");
+      var inter = !!(shop && cust && cust !== shop);
+      box.querySelectorAll("[data-split]").forEach(function (p) { p.hidden = p.getAttribute("data-split") !== (inter ? "inter" : "intra"); });
+    };
+    box.addEventListener("change", sync);
+    if (form) { ["b_gstin", "b_state"].forEach(function (n) { var el = form.querySelector("[name=" + n + "]"); if (el) { el.addEventListener("input", sync); el.addEventListener("change", sync); } }); }
+    sync();
+  });
   document.querySelectorAll("[data-billout]").forEach(function (form) {
     var base = form.getAttribute("data-bill"), rw = form.getAttribute("data-rw") || "58";
     var pick = function (name) { var x = form.querySelector("input[name=" + name + "]:checked"); return x ? x.value : ""; };

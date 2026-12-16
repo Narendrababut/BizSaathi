@@ -346,6 +346,7 @@ def _bill_form(request, v, db, **kw):
     from types import SimpleNamespace
 
     pricer = SimpleNamespace(sold=sold, costs=pricing.last_costs(db, v.business, [it.id for it in used]))
+    kw.setdefault("gst_scheme", gst_engine.scheme_of(v.business))
     return render(request, "bill_new.html", v, tab="more", contacts=contacts, states=STATES,
                   item_list=lines.item_data(used, pricer, lots, v.t, photos, convs),
                   conv_of={by_id[i]: c for i, c in convs.items()},
@@ -367,6 +368,12 @@ async def bill_create(request: Request, v: Viewer = Depends(shop_post), db: Sess
     from app.web import billform, lines
 
     form = lines.merge_disc(await request.form(), bill_photo.MAX_LINES)
+    from app.engines import gst as gst_engine
+
+    if form.get("want_gst") and not gst_engine.charges_gst(v.business):  # GST bill picked, shop has no GSTIN yet
+        if not v.is_owner:
+            return _bill_form(request, v, db, now=now, error=v.t("kind_staff"), **_refill(form))
+        return _gst_on(request, v, db, now, form)
     data, ask = lines.apply_matches(form, stock.item_names(db, v.business), bill_photo.MAX_LINES)
     if ask:  # a line looks like an item the shop already has: the owner says same or new before the bill is made
         return _bill_form(request, v, db, now=now, error=v.t("match_ask"), **_refill(form))
@@ -441,7 +448,38 @@ async def bill_create(request: Request, v: Viewer = Depends(shop_post), db: Sess
             msg += " " + _why(status, c, v)
     audit(db, v, "bill", f"{label} {c.name} {format_inr(bill.total_paise)}", now)
     db.commit()
-    raise back(f"/app/bills/{bill.id}?made=1", msg)  # the bill, with Next bill / Share / customer buttons
+    style = "&style=simple" if form.get("print_style") == "simple" else ""  # Simple bill picked on the form
+    raise back(f"/app/bills/{bill.id}?made=1{style}", msg)  # the bill, with Next bill / Share / customer buttons
+
+
+@router.post("/bills/gst-on")
+async def bill_gst_on(request: Request, v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
+                      now: datetime = Depends(get_now)):
+    """GST bill picked on New bill by a shop without a GSTIN: save the GSTIN (regular dealer, state from the
+    GSTIN, as Settings does) and give the form back as a tax invoice with everything typed kept."""
+    from app.web import lines
+
+    return _gst_on(request, v, db, now, lines.merge_disc(await request.form(), bill_photo.MAX_LINES))
+
+
+def _gst_on(request, v, db, now, form):
+    from app.engines import gst
+
+    raw = str(form.get("shop_gstin", "")).strip()
+    g = gst.clean_gstin(raw) if raw else None
+    again = _refill(form) | {"want_gst": True, "shop_gstin": raw}
+    if gst.scheme_of(v.business) == "composition":
+        return _bill_form(request, v, db, now=now, error=v.t("kind_composition"), **again)
+    if g is None:
+        return _bill_form(request, v, db, now=now, error=v.t("bad_gstin" if raw else "kind_need_gstin"), **again)
+    b = v.business
+    b.gstin, b.gst_scheme, b.state_code = g, "regular", g[:2]
+    legal = str(form.get("shop_legal", "")).strip()[:120]
+    if legal:
+        b.legal_name = legal
+    audit(db, v, "gst_on", g, now)
+    db.commit()
+    return _bill_form(request, v, db, now=now, notes=[v.t("gst_switched")], **_refill(form))
 
 
 def _refill(form) -> dict:
@@ -459,7 +497,8 @@ def _refill(form) -> dict:
             "selected": int(sel) if sel.isdigit() else (sel or None),
             "bill_disc": str(form.get("bill_disc", "")), "paid": bool(form.get("paid")),
             "pay": str(form.get("pay", "")), "paid_amount": str(form.get("paid_amount", "")),
-            "bill_date": str(form.get("bill_date", "")), "incl": bool(form.get("incl"))}
+            "bill_date": str(form.get("bill_date", "")), "incl": bool(form.get("incl")),
+            "print_style": str(form.get("print_style", "")), "want_gst": bool(form.get("want_gst"))}
 
 
 def get_bill_ai(v: Viewer = Depends(viewer)):
@@ -683,7 +722,8 @@ def _bill_page(request, v, db, bill_id, **kw):
     return render(request, "bill.html", v, tab="more", bill=bill, contact=db.get(Contact, bill.contact_id),
                   moved=moved, untracked=untracked, qty=gst_qty,
                   notes=returns.notes_of(db, bill), done=[gst_qty(q) for q in done], to_ist=to_ist,
-                  label=returns.label(bill), cash_name=credit.CASH_SALE, fmt=bills.bill_format(v.business, bill),
+                  label=returns.label(bill), cash_name=credit.CASH_SALE,
+                  fmt=bills.bill_format(v.business, bill, style=request.query_params.get("style")),
                   made=request.query_params.get("made") == "1" and not bill.cancelled_at, **kw)
 
 

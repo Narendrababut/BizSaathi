@@ -221,3 +221,5 @@ details.more-actions>summary{cursor:pointer;color:var(--g);font-weight:600;paddi
 .cancelform{border-top:1px solid var(--line);margin-top:16px;padding-top:8px}
 .billout .row2+.row2,.billout .row2+button,.billout button+.row2{margin-top:8px}
 .gstsplit li.b{font-weight:700}
+.gstpick{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:12px 0}
+.gstpick legend{padding:0 4px}

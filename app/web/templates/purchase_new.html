@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% set back_to = ('/app/purchases/' ~ edit_of) if edit_of else '/app/purchases' %}
+{% from "_cancel.html" import cancel with context %}
 {% block content %}
 {% set rows = rows or [] %}
 {% if not books_on %}<div class="card"><p class="warn">{{ t('pur_books_needed') }}</p><p><a href="/app/books">📚 {{ t('books_title') }}</a></p></div>{% endif %}
@@ -56,5 +58,6 @@
     <button class="block alt" name="confirm_prices" value="no">{{ t('pc_no') }}</button>
   </div>
   {% else %}<button class="block">{{ t('pur_save') }}</button>{% endif %}
+  {{ cancel() }}
 </form>
 {% endblock %}

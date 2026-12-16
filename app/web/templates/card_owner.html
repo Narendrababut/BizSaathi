@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% set back_to = '/app/more' %}
+{% from "_cancel.html" import cancel with context %}
 {% block content %}
 <div class="card">
   <h2>📇 {{ t('card_title') }}</h2>
@@ -36,6 +38,7 @@
   <label for="cmap">{{ t('card_map') }}</label><input id="cmap" name="map_url" type="url" maxlength="300" value="{{ v.business.card_map_url or '' }}" placeholder="https://maps.app.goo.gl/...">
   <p class="mut small">{{ t('card_address_help') }}</p>
   <button class="block">{{ t('save') }}</button>
+  {{ cancel() }}
 </form>
 {% endif %}
 {% endblock %}

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% set back_to = '/app/more' %}
 {% block content %}
 <div class="card"><h2>{{ t('your_plan', plan=v.business.plan|capitalize) }}</h2>
 {% if until %}<p class="mut small">{{ t('valid_until', date=to_ist(until).strftime('%d %b %Y')) }}</p>{% endif %}

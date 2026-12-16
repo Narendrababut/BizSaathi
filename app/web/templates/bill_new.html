@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% set back_to = ('/app/customers/' ~ selected) if (selected and selected is number) else '/app/bills' %}
+{% from "_cancel.html" import cancel with context %}
 {% block content %}
 {% set rows = rows or [] %}{% set buyer = buyer or {} %}
 <form method="post" action="/app/bills/new" class="card wideform billform" data-billform data-taxed="{{ '1' if taxed else '' }}">
@@ -34,5 +36,6 @@
   <label for="bpaid">{{ t('paid_amount') }}</label><input id="bpaid" name="paid_amount" inputmode="decimal" value="{{ paid_amount or '' }}">
   <label class="check"><input type="checkbox" name="send" value="1" checked><span>WhatsApp ✔</span></label>
   <button class="block">{{ t('make_bill') }}</button>
+  {{ cancel() }}
 </form>
 {% endblock %}

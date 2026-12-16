@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% set back_to = '/app/more' %}
+{% from "_cancel.html" import cancel with context %}
 {% block content %}
 <div class="card">
   <h2>📚 {{ t('books_title') }}</h2>
@@ -30,5 +32,6 @@
   <label for="agroup">{{ t('group') }}</label>
   <select id="agroup" name="group">{% for key, (label, nature, parent) in all_groups.items() if key not in ('sundry_debtors', 'sundry_creditors') %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
   <button class="block">{{ t('save') }}</button>
+  {{ cancel(reset=True) }}
 </form>
 {% endblock %}

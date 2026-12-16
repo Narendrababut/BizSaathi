@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% set back_to = '/app/more' %}
+{% from "_cancel.html" import cancel with context %}
 {% block content %}
 <p class="mut small">{{ t('staff_help', n=allowed) }}</p>
 <div class="card"><ul class="list">
@@ -12,6 +14,7 @@
   <label for="stname">{{ t('name') }}</label><input id="stname" name="name" required maxlength="80">
   <label for="stphone">{{ t('phone') }}</label><input id="stphone" name="phone" inputmode="numeric" required>
   <button class="block">{{ t('save') }}</button>
+  {{ cancel(reset=True) }}
 </form>
 {% else %}<p class="mut">{{ t('staff_full') }}</p>{% endif %}
 {% endblock %}

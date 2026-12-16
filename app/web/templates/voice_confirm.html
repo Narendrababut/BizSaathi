@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% set back_to = '/app/customers/' ~ c.id %}
 {% block heading %}{{ t('voice_title') }}{% endblock %}
 {% block content %}
 {% if heard %}<p class="mut">{{ t('voice_heard', heard=heard) }}</p>{% endif %}
@@ -12,6 +13,6 @@
   <label for="vnote">{{ t('note') }}</label>
   <input id="vnote" name="note" maxlength="200" value="{{ entry.note }}">
   <button class="block {{ 'bad' if entry.kind == 'credit' }}">{{ t('voice_yes') }}</button>
-  <a class="btn alt block" href="/app/customers/{{ c.id }}">{{ t('cancel') }}</a>
+  <a class="btn alt block" href="/app/customers/{{ c.id }}" data-cancel>{{ t('cancel') }}</a>
 </form>
 {% endblock %}

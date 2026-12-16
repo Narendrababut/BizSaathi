@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_cancel.html" import cancel with context %}
 {% block content %}
 <p class="mut">{{ t('promote_intro') }}</p>
 <form method="post" action="/app/promote" enctype="multipart/form-data" class="card">
@@ -11,6 +12,7 @@
   <label for="plang">{{ t('language') }}</label>
   <select id="plang" name="language">{% for code, name in LANGS %}<option value="{{ code }}" {{ 'selected' if v.business.language == code }}>{{ name }}</option>{% endfor %}</select>
   <button class="block">✍ {{ t('draft_text') }}</button>
+  {{ cancel(reset=True) }}
 </form>
 <div class="card">
 {% if rows %}<ul class="list">

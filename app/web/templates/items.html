@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% set back_to = '/app/items' if edit else '/app/more' %}
+{% from "_cancel.html" import cancel with context %}
 {% block content %}
 <div class="card wideform">
   <h2>📦 {{ t('items_title') }} <span class="mut small">({{ count }})</span></h2>
@@ -48,7 +50,7 @@
   </div>
   <p class="mut small">{{ t('item_help') }}</p>
   <button class="block">{{ t('save') }}</button>
-  {% if e %}<p class="small"><a href="/app/items">{{ t('it_cancel_edit') }}</a></p>{% endif %}
+  {% if e %}{{ cancel('/app/items') }}{% else %}{{ cancel(reset=True) }}{% endif %}
 </form>
 {% endif %}
 {% endblock %}

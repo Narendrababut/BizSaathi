@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% set back_to = '/app/customers' %}
+{% from "_cancel.html" import cancel with context %}
 {% block heading %}{{ c.name }}{% endblock %}
 {% block content %}
 <div class="card">
@@ -43,6 +45,7 @@
   <select id="cstate" name="state"><option value="">—</option>{% for code, name in states.items() %}<option value="{{ code }}" {{ 'selected' if c.state_code == code }}>{{ name }}</option>{% endfor %}</select>
   <label for="cmail">{{ t('email') }}</label><input id="cmail" name="email" type="email" maxlength="254" value="{{ c.email or '' }}">
   <button class="alt block">{{ t('save') }}</button>
+  {{ cancel(reset=True) }}
 </form>
 <div class="card"><h2>{{ t('phone') }}</h2>
 <form method="post" action="/app/customers/{{ c.id }}/phone">

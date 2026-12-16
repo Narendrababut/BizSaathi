@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% set back_to = '/app/books' %}
 {% macro section(title, lines) %}{% if lines %}<tr><th colspan="2" class="small mut">{{ title }}</th></tr>
 {% for x in lines %}<tr><td>{{ x.name }}</td><td>{{ inr(x.amount) }}</td></tr>{% endfor %}{% endif %}{% endmacro %}
 {% block content %}

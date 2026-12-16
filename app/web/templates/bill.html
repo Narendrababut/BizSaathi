@@ -2,35 +2,29 @@
 {% set back_to = '/app/bills' %}
 {% block content %}
 {% set walkin = contact.name == cash_name %}
-{% set fname = (bill.invoice_no or ('Bill-' ~ bill.number))|replace('/', '-') %}
 {% if made %}
 <div class="card next" id="next">
   <h2>✅ {{ t('bill_saved_title') }} · {{ inr(bill.total_paise) }}</h2>
   <a class="btn block" href="/app/bills/new">➕ {{ t('next_bill') }}</a>
   {% if not walkin %}<a class="btn alt block" href="/app/bills/new?contact={{ contact.id }}">➕ {{ t('next_bill_for', name=contact.name) }}</a>{% endif %}
-  <button type="button" class="alt block" data-print-proxy>🧾 {{ t('receipt_print') }}</button>
-  <div class="row2">
-    <a class="btn alt" href="/app/bills/{{ bill.id }}.pdf" data-share-file="/app/bills/{{ bill.id }}.pdf" data-name="{{ fname }}" data-share-text="{{ label }} · {{ inr(bill.total_paise) }}">📤 {{ t('share_bill') }}</a>
-    <a class="btn alt" href="/app/bills/{{ bill.id }}.pdf" target="_blank" rel="noopener">🖨 {{ t('print_bill') }}</a>
-  </div>
   <div class="row2">
     {% if not walkin %}<a class="btn alt" href="/app/customers/{{ contact.id }}">👤 {{ t('open_customer', name=contact.name) }}</a>{% endif %}
     <a class="btn alt" href="/app">🏠 {{ t('home') }}</a>
   </div>
 </div>
 {% endif %}
+{% include "_bill_out.html" %}
 <div class="card">
   <p class="small"><a href="/app/bills">← {{ t('bills') }}</a></p>
   <h2>{{ label }} · {{ contact.name }}</h2>
   {% if bill.cancelled_at %}<p class="warn">{{ t('cancelled_tag') }} {{ to_ist(bill.cancelled_at).strftime('%d %b %Y') }}{% if bill.cancel_reason %}: {{ bill.cancel_reason }}{% endif %}</p>{% endif %}
-  <p class="small mut">{{ to_ist(bill.created_at).strftime('%d %b %Y, %I:%M %p') }} · <a href="/app/bills/{{ bill.id }}.pdf">PDF</a> · <a href="#receipt">🧾 {{ t('receipt_short') }}</a>{% if not made %} · <a href="/app/bills/{{ bill.id }}.pdf" data-share-file="/app/bills/{{ bill.id }}.pdf" data-name="{{ fname }}">📤 {{ t('share') }}</a>{% if not walkin %} · <a href="/app/customers/{{ contact.id }}">👤 {{ contact.name }}</a>{% endif %}{% endif %}</p>
+  <p class="small mut">{{ to_ist(bill.created_at).strftime('%d %b %Y, %I:%M %p') }}{% if not made and not walkin %} · <a href="/app/customers/{{ contact.id }}">👤 {{ contact.name }}</a>{% endif %}</p>
   <div class="scroll"><table>
     <tr><th>{{ t('item') }}</th><th>{{ t('qty') }}</th><th>{{ t('rate') }}</th><th>{{ t('pur_total') }}</th>{% if notes %}<th>{{ t('returned') }}</th>{% endif %}</tr>
     {% for it in bill['items'] %}<tr><td>{{ it.name }}</td><td>{{ it.qty }} {{ it.unit or '' }}</td><td>{{ inr(it.price_paise) }}</td><td>{{ inr(it.total_paise) }}</td>{% if notes %}<td>{{ done[loop.index0] }}</td>{% endif %}</tr>{% endfor %}
     <tr><th colspan="3">{{ t('pur_total') }}</th><th>{{ inr(bill.total_paise) }}</th>{% if notes %}<th></th>{% endif %}</tr>
   </table></div>
 </div>
-{% include "_receipt.html" %}
 {% with help_key = "stock_help_sale" %}{% include "_stock_effect.html" %}{% endwith %}
 {% if notes %}
 <div class="card"><h2>{{ t('credit_notes') }}</h2><ul class="list">

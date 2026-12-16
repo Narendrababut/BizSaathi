@@ -1,0 +1,34 @@
+{# Print or share a saved bill in any format (paper 58 / 80 mm, A5, A4; simple or with GST). Without JavaScript the
+   form opens the PDF; app.js [data-billout] keeps the Share / Bluetooth / preview links on the picked format. #}
+{% set size, style = fmt %}{% set rw = v.business.receipt_width or 58 %}
+{% set fname = (bill.invoice_no or ('Bill-' ~ bill.number))|replace('/', '-') %}
+<form class="card billout" id="receipt" method="get" action="/app/bills/{{ bill.id }}.pdf" target="_blank" data-billout
+     data-bill="/app/bills/{{ bill.id }}" data-rw="{{ rw }}" data-receipt="/app/bills/{{ bill.id }}/receipt.bin?w={{ size if size in ('58', '80') else rw }}&amp;style={{ style }}"
+     data-no-bt="{{ t('receipt_no_bt') }}" data-paired="{{ t('receipt_paired') }}" data-connecting="{{ t('receipt_connecting') }}"
+     data-printing="{{ t('receipt_printing') }}" data-printed="{{ t('receipt_printed') }}" data-cancelled="{{ t('receipt_cancelled') }}"
+     data-bt-failed="{{ t('receipt_failed') }}" data-forgot="{{ t('receipt_forgot') }}" data-rawbt="{{ t('receipt_opening_rawbt') }}">
+  <h2>🧾 {{ t('bill_out_title') }}</h2>
+  <p class="small b">{{ t('bill_paper') }}</p>
+  <div class="seg pick" role="radiogroup" aria-label="{{ t('bill_paper') }}">
+    {% for key in ('58', '80', 'a5', 'a4') %}<label class="{{ 'on' if size == key }}"><input type="radio" name="size" value="{{ key }}" {{ 'checked' if size == key }}>{{ t('size_' + key) }}</label>{% endfor %}
+  </div>
+  {% if bill.invoice_no %}
+  <p class="small b">{{ t('bill_style') }}</p>
+  <div class="seg pick" role="radiogroup" aria-label="{{ t('bill_style') }}">
+    {% for key in ('simple', 'gst') %}<label class="{{ 'on' if style == key }}"><input type="radio" name="style" value="{{ key }}" {{ 'checked' if style == key }}>{{ t('style_' + key) }}</label>{% endfor %}
+  </div>
+  <p class="mut small" data-style-help="simple" {{ 'hidden' if style != 'simple' }}>{{ t('style_simple_help') }}</p>
+  <p class="mut small" data-style-help="gst" {{ 'hidden' if style != 'gst' }}>{{ t('igst_help') if bill.igst_paise else t('cgst_help') }}</p>
+  {% endif %}
+  <div class="row2">
+    <a class="btn" href="/app/bills/{{ bill.id }}.pdf?size={{ size }}&amp;style={{ style }}" data-out="pdf" data-share-file="/app/bills/{{ bill.id }}.pdf?size={{ size }}&amp;style={{ style }}" data-name="{{ fname }}" data-share-text="{{ label }} · {{ inr(bill.total_paise) }}">📤 {{ t('share_whatsapp') }}</a>
+    <button class="alt">📄 {{ t('print_bill') }}</button>
+  </div>
+  <button type="button" class="block" data-print-bt>🖨 {{ t('receipt_print') }}</button>
+  <p class="row2"><a class="btn alt" href="/app/bills/{{ bill.id }}/receipt.bin" data-print-rawbt>{{ t('receipt_rawbt') }}</a>
+    <button type="button" class="alt" data-print-forget hidden>{{ t('receipt_forget') }}</button></p>
+  <p class="small" data-print-status aria-live="polite"></p>
+  <details><summary>{{ t('bill_preview') }}</summary>
+    <p><img src="/app/bills/{{ bill.id }}/receipt.png?w={{ size if size in ('58', '80') else rw }}&amp;style={{ style }}" alt="{{ t('bill_preview') }}" loading="lazy" class="receipt-img" data-out="png"></p></details>
+  <p class="mut small">{{ t('receipt_help') }}</p>
+</form>

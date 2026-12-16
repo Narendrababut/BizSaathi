@@ -23,6 +23,13 @@
   <select id="sstate" name="state"><option value="">—</option>{% for code, name in states.items() %}<option value="{{ code }}" {{ 'selected' if v.business.state_code == code }}>{{ name }}</option>{% endfor %}</select>
   <label for="sprefix">{{ t('invoice_prefix') }}</label><input id="sprefix" name="invoice_prefix" value="{{ v.business.invoice_prefix or '' }}" maxlength="5" placeholder="INV">
   <label for="sbank">{{ t('bank_details') }}</label><input id="sbank" name="bank_details" value="{{ v.business.bank_details or '' }}" maxlength="200" placeholder="HDFC Bank, A/c 1234567890, IFSC HDFC0001234">
+  <h2>🧾 {{ t('bill_format') }}</h2>
+  <label for="sbsize">{{ t('bill_paper') }}</label>
+  <select id="sbsize" name="bill_size"><option value="">{{ t('bill_format_auto') }}</option>{% for key in ('58', '80', 'a5', 'a4') %}<option value="{{ key }}" {{ 'selected' if v.business.bill_size == key }}>{{ t('size_' + key) }}</option>{% endfor %}</select>
+  {% if scheme != 'unregistered' %}<label for="sbstyle">{{ t('bill_style') }}</label>
+  <select id="sbstyle" name="bill_style"><option value="">{{ t('bill_format_auto') }}</option>{% for key in ('simple', 'gst') %}<option value="{{ key }}" {{ 'selected' if v.business.bill_style == key }}>{{ t('style_' + key) }}</option>{% endfor %}</select>{% endif %}
+  <input type="hidden" name="bill_shown" value="1">
+  <p class="mut small">{{ t('bill_format_help') }}</p>
   <label for="srw">🖨 {{ t('receipt_width') }}</label>
   <select id="srw" name="receipt_width">{% for w in (58, 80) %}<option value="{{ w }}" {{ 'selected' if (v.business.receipt_width or 58) == w }}>{{ w }} mm</option>{% endfor %}</select>
   <p class="mut small">{{ t('receipt_width_help') }}</p>

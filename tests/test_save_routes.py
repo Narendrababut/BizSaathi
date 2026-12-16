@@ -34,7 +34,8 @@ def test_saved_bill_offers_the_next_bill(web, fake_wa, db):
     assert "Bill saved" in html and "Bill #1 made" in html  # the flash message still says what was saved
     assert re.search(r'<a class="btn block" href="/app/bills/new">➕ Next bill</a>', html)
     assert f'href="/app/bills/new?contact={bill.contact_id}">➕ Another bill for Ramesh' in html
-    assert f'data-share-file="/app/bills/{bill.id}.pdf"' in html and f'href="/app/customers/{bill.contact_id}"' in html
+    assert f'data-share-file="/app/bills/{bill.id}.pdf?size=' in html
+    assert f'href="/app/customers/{bill.contact_id}"' in html
     assert web.get(f"/app/bills/{bill.id}").text.count("Next bill") == 0  # opened later: just the bill
 
 

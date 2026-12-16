@@ -566,6 +566,17 @@ only the files the task needs.
   refuses unknown commands/over-wide lines, printed UPI QR scanned back with OpenCV); headless Chrome with a fake
   navigator.bluetooth got byte-identical output. NOT TRIED on a real printer: if the Shreyans is classic-Bluetooth
   only, RawBT is the way; if long receipts come out garbled over BLE, lower the chunk size in app.js sendBytes.
+- 2026-12-16: Bill formats (founder: "multiple bill formats, 58 mm up to A4, PDF to WhatsApp or print, simple bill with
+  final price only, GST bill with CGST/SGST/IGST by the customer's GST details"; "Make bill is at the end"):
+  bills.bill_format(business, bill, size, style) = asked -> Business.bill_size/bill_style (Settings "Bill format",
+  migration b3f7d2e914a6; None = auto: A4 gst for invoices, A5 simple otherwise; plain bills always simple).
+  bills.render_pdf(size=58|80|a5|a4, style=simple|gst): 58/80 -> receipt.pdf (page as wide as the roll, two-pass
+  height, Noto fonts), gst -> render_gst_pdf on _ScaledPDF (A4 layout widths scaled; A5 fonts x0.8), simple ->
+  render_simple_pdf (final_unit = line total / qty incl. GST, one "Prices include GST" line). receipt.build(style=).
+  GET /app/bills/{id}.pdf?size=&style=, receipt.bin|png?w=&style=. bill.html: `_bill_out.html` "Print or share" card
+  right under the Bill saved card (size + style radios, WhatsApp/share PDF, open PDF, Bluetooth, RawBT, preview;
+  app.js [data-billout] rewrites the links). New bill + purchase forms: sticky `.savebar` (total + Make bill / Save)
+  above the tabs. sw.js v26. Tests: tests/test_bill_print_formats.py.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

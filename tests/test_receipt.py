@@ -159,8 +159,8 @@ def test_bill_page_has_print_card_and_endpoints(web, fake_wa, db):
     c, bill = _plain_bill(db, b)
     db.commit()
     page = web.get(f"/app/bills/{bill.id}")
-    assert f'data-receipt="/app/bills/{bill.id}/receipt.bin"' in page.text and "Print receipt" in page.text
-    assert "Print with RawBT app" in page.text and "58 mm paper" in page.text
+    assert f'data-receipt="/app/bills/{bill.id}/receipt.bin?w=58&amp;style=simple"' in page.text
+    assert "Print receipt" in page.text and "Print with RawBT app" in page.text and "Print or share" in page.text
     assert "bluetooth=(self)" in page.headers["Permissions-Policy"]
     r = web.get(f"/app/bills/{bill.id}/receipt.bin")
     assert r.status_code == 200 and r.headers["content-type"] == "application/octet-stream"
@@ -182,7 +182,7 @@ def test_paper_width_setting_is_used(web, fake_wa, db):
             "language": "en", "gst_scheme": "unregistered", "receipt_width": "80"}
     web.post("/app/settings", data=data)
     assert biz(db).receipt_width == 80
-    assert "80 mm paper" in web.get(f"/app/bills/{bill.id}").text
+    assert "receipt.bin?w=80&amp;style=simple" in web.get(f"/app/bills/{bill.id}").text
     Printer.mm(80).feed(web.get(f"/app/bills/{bill.id}/receipt.bin").content)  # 48 columns, 576-dot pictures
     web.post("/app/settings", data=data | {"receipt_width": "99", "csrf": page_csrf(web, "/app/settings")})
     assert biz(db).receipt_width == 58
@@ -214,12 +214,13 @@ def test_item_detail_lines_are_indented(web, db):
     assert qty.startswith("  2 bag x 420.00") and qty.endswith("840.00") and len(qty) == 32
 
 
-def test_bill_saved_card_has_one_tap_print(web, fake_wa, db):
+def test_print_card_sits_above_the_items(web, fake_wa, db):
     login(web, fake_wa, OWNER)
     b = biz(db)
     _, bill = _plain_bill(db, b)
     db.commit()
+    for url in (f"/app/bills/{bill.id}?made=1", f"/app/bills/{bill.id}"):
+        page = web.get(url).text
+        assert page.index("data-billout") < page.index("<table") and "data-print-bt" in page
     made = web.get(f"/app/bills/{bill.id}?made=1").text
-    assert "data-print-proxy" in made and made.index("data-print-proxy") < made.index("data-receipt=")
-    later = web.get(f"/app/bills/{bill.id}").text
-    assert 'href="#receipt"' in later and "data-print-proxy" not in later
+    assert made.index("Next bill") < made.index("data-billout")

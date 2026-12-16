@@ -554,6 +554,18 @@ only the files the task needs.
   loads only the lines' items (0.2 s each). The bill PDF is made only when it really goes to the customer
   (sending.send_bill takes a callable); the bold PDF font is made in the Docker build and at startup, not in the first
   Save after a deploy. sw.js v24. Tests: tests/test_save_routes.py. Checked at 412 px in headless Chrome.
+- 2026-12-16: Bluetooth receipt printing (founder: Shreyans 58 mm Bluetooth thermal printer, Chrome on Android):
+  `app/engines/receipt.py` build() = bill -> rows (GST fields for tax invoices / bill of supply, UPI QR when unpaid,
+  CANCELLED mark), escpos() = ESC/POS bytes (ASCII rows as printer text, 32/48 columns; rows with Indic or other
+  non-ASCII letters drawn with the Noto fonts per script run and sent as GS v 0 rasters, 384/576 dots), preview() =
+  PNG. Business.receipt_width 58|80 (Settings; migration 8e4c2a91b7d3). GET /app/bills/{id}/receipt.bin|.png (?w=,
+  owner + staff). bill.html includes `_receipt.html`; app.js [data-receipt]: Web Bluetooth (acceptAllDevices + 8
+  common printer service UUIDs, first writable characteristic, 100-byte writes; printer id in localStorage
+  bs-printer, getDevices() reconnects without the chooser) else RawBT intent (intent:base64,...;scheme=rawbt).
+  Permissions-Policy bluetooth=(self). sw.js v25. Tests: tests/test_receipt.py with a simulated printer (tests/escpos_sim.py:
+  refuses unknown commands/over-wide lines, printed UPI QR scanned back with OpenCV); headless Chrome with a fake
+  navigator.bluetooth got byte-identical output. NOT TRIED on a real printer: if the Shreyans is classic-Bluetooth
+  only, RawBT is the way; if long receipts come out garbled over BLE, lower the chunk size in app.js sendBytes.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

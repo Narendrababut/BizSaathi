@@ -734,6 +734,18 @@ only the files the task needs.
   customer | day) + /app/reports.xlsx (3 sheets, audited); /app/customers/{id}/statement (+ .pdf, owner + staff;
   default this FY) with Share PDF; customer page has Statement + Quotation buttons; More > Accounts + Home link.
   Tests: tests/test_sales_reports.py.
+- 2026-12-17: Customer upload made easy (founder: "Customer data upload"). importer: parse_vcf (phone contacts .vcf,
+  quoted-printable names, CELL number first), parse_text (pasted lines "name mobile amount" or copied cells with
+  headings; files that aren't lists of people are refused via need_phones), _guess_columns (no headings: the mostly-
+  mobile column + first letters column), finish() = _dedupe (same mobile/GSTIN/name in one file once, blanks filled),
+  phone_of (first valid mobile in "a / b", Excel 9876543210.0), hi/ta/te + Google Contacts + Khatabook get/give +
+  credit limit/days headings (Contact.credit_limit_paise / credit_days set on apply), _norm drops dots ("Phone No."),
+  Total rows skipped, ImportData.used_cols/unused_cols shown in the preview, bad mobiles warned. Web: /app/import
+  customers section first (📱 Pick from phone contacts = Contact Picker in app.js -> tab rows in `pasted`, src=contacts;
+  file incl. .vcf; paste box), /app/import/template-customers.xlsx (Customers + "How to fill" sheet in the shop's
+  language, never read back: importer.HELP_SHEET), Customers page link for owners, share target takes .vcf. sw.js v35.
+  Tests: tests/test_customer_upload.py; checked at 412 px in headless Chrome with a stand-in contact picker. NOT
+  TRIED on a real Android phone's contact picker. Import warnings are still English only.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

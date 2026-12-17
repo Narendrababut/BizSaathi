@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% set back_to = ('/app/purchases/' ~ purchase) if purchase else ('/app/items/' ~ id ~ '#item-form' if id and v.is_owner else '/app/items') %}
+{% block content %}
+<div class="card wideform">
+  <h2>🏷 {{ t('lb_title') }}</h2>
+  <p class="mut small">{{ t('lb_help') }}</p>
+  {% if missing and v.is_owner %}
+  <form method="post" action="/app/items/barcodes" class="notice">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <p class="small">{{ t('lb_make_help') }}</p>
+    <button class="block">▥ {{ t('lb_make', n=missing) }}</button>
+  </form>
+  {% elif missing %}<p class="notice small">{{ t('lb_missing_staff', n=missing) }}</p>{% endif %}
+  {% if not purchase and not id %}
+  <form method="get" action="/app/items/labels" class="fields">
+    <div><label for="lq">{{ t('it_search') }}</label><input id="lq" name="q" value="{{ q }}" placeholder="{{ t('search') }}"></div>
+    <div><label for="lcat">{{ t('it_category') }}</label><select id="lcat" name="cat">
+      <option value="">{{ t('it_all') }}</option>
+      {% for c in categories %}<option value="{{ c }}" {{ 'selected' if cat == c }}>{{ c }}</option>{% endfor %}
+      <option value="-" {{ 'selected' if cat == '-' }}>{{ t('it_no_category') }}</option></select></div>
+    <div><button class="alt block">{{ t('it_show') }}</button></div>
+    <div><button type="button" class="alt block" data-scan="labels" data-scan-default>📷 {{ t('scan_btn') }}</button></div>
+  </form>
+  {% elif purchase %}<p class="small">{{ t('lb_from_purchase') }}</p>{% endif %}
+</div>
+<form class="card wideform" method="get" action="/app/items/labels.pdf" target="_blank" data-labelform
+     data-receipt="/app/items/labels.bin?size={{ rw }}" data-rw="{{ rw }}"
+     data-no-bt="{{ t('receipt_no_bt') }}" data-paired="{{ t('receipt_paired') }}" data-connecting="{{ t('receipt_connecting') }}"
+     data-printing="{{ t('receipt_printing') }}" data-printed="{{ t('receipt_printed') }}" data-cancelled="{{ t('receipt_cancelled') }}"
+     data-bt-failed="{{ t('receipt_failed') }}" data-forgot="{{ t('receipt_forgot') }}" data-rawbt="{{ t('receipt_opening_rawbt') }}">
+  <input type="hidden" name="set" value="1">
+  {% if rows %}
+  <div class="row2">
+    <button type="button" class="alt" data-copies="1">{{ t('lb_one_each') }}</button>
+    <button type="button" class="alt" data-copies="stock">{{ t('lb_by_stock') }}</button>
+  </div>
+  <div class="scroll"><table class="items">
+    <tr><th>{{ t('item') }}</th><th class="num">{{ t('it_stock') }}</th><th class="num">{{ t('lb_copies') }}</th></tr>
+    {% for it in rows %}<tr>
+      <td><b>{{ it.name }}</b><br><span class="mut small">{% if it.barcode %}▥ {{ it.barcode }}{% else %}<span class="cr">{{ t('lb_no_code') }}</span>{% endif %}{% set p = price_of(it) %}{% if p %} · {{ p }}{% endif %}</span></td>
+      <td class="num">{{ stock.get(it.id, '') }}</td>
+      <td class="num">{% if it.barcode %}<input name="n{{ it.id }}" type="number" min="0" max="200" inputmode="numeric" class="copies" data-code="{{ it.barcode }}" value="{{ preset.get(it.id, 0) }}" data-stock="{{ stock.get(it.id, 0) }}" aria-label="{{ t('lb_copies') }}: {{ it.name }}">{% endif %}</td>
+    </tr>{% endfor %}
+  </table></div>
+  {% if rows|length >= shown_max %}<p class="mut small">{{ t('lb_more', n=shown_max) }}</p>{% endif %}
+  <p class="small b" data-label-count data-one="{{ t('lb_count_one') }}" data-many="{{ t('lb_count') }}"></p>
+  <p class="small b">{{ t('bill_paper') }}</p>
+  <div class="seg pick" role="radiogroup" aria-label="{{ t('bill_paper') }}">
+    {% for key in sizes %}<label class="{{ 'on' if key == 'a4' }}"><input type="radio" name="size" value="{{ key }}" {{ 'checked' if key == 'a4' }}>{{ t('lb_a4') if key == 'a4' else t('size_' + key) }}</label>{% endfor %}
+  </div>
+  <p class="small">
+    <label><input type="checkbox" name="price" value="1" checked> {{ t('lb_price') }}</label>
+    <label><input type="checkbox" name="mrp" value="1" checked> MRP</label>
+    <label data-a4-only><input type="checkbox" name="shop" value="1" checked> {{ t('lb_shop') }}</label>
+  </p>
+  <div class="row2">
+    <button>📄 {{ t('lb_open') }}</button>
+    <a class="btn alt" href="/app/items/labels.pdf" data-out="pdf" data-share-file="/app/items/labels.pdf" data-name="barcode-labels">📤 {{ t('share_whatsapp') }}</a>
+  </div>
+  <button type="button" class="block" data-print-bt>🖨 {{ t('lb_print_bt') }}</button>
+  <div class="row2">
+    <a class="btn alt" href="/app/items/labels.bin" data-print-rawbt>{{ t('receipt_rawbt') }}</a>
+    <button type="button" class="alt" data-print-forget hidden>{{ t('receipt_forget') }}</button>
+  </div>
+  <p class="small" data-print-status aria-live="polite"></p>
+  <p class="mut small">{{ t('lb_bt_help') }}</p>
+  {% else %}<p class="mut">{{ t('lb_none') }}</p>{% endif %}
+</form>
+{% endblock %}

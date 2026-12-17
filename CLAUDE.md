@@ -761,6 +761,17 @@ only the files the task needs.
   bizsaathi-shell-<VERSION>, Cache-Control no-cache, install fetches with cache "reload"). No more manual sw.js
   version bumps. Home: bigger 3-column tiles + a Speak tile; the floating Speak button is hidden on Home.
   Tests: tests/test_static_version.py.
+- 2026-12-17: Automatic barcodes + labels (founder: "Automatic barcode generation for the materials"): an item with no
+  barcode gets the shop's own EAN-13 `21` + item id (10 digits) + check digit (barcodes.assign / assign_missing; GS1
+  in-store range, only valid in the shop) when made in the item form, purchases (stock.add_new_items) or import; a real
+  pack code typed/scanned on the item replaces it (purchases._save_barcodes replaces barcodes.generated() codes; blank
+  box in the item form keeps the code). Bars drawn in code (barcodes.modules: EAN-13/EAN-8, else Code 128 B/C;
+  image() for the printer, draw_pdf() for PDFs; checked by decoding with zxing-cpp). `app/engines/labels.py` (A4 3 x 8
+  sticker sheet, 58/80 mm roll rows: name, bars, price with GST as the shop shows it + MRP); receipt Row kind
+  `barcode`. `app/web/labels.py`: /app/items/labels (owner + staff; ?id= one item, ?purchase= qty bought rounded up,
+  search/category/scan = +1), labels.pdf|bin|png?n<id>=copies&size=a4|58|80&set=1&price=&mrp=&shop=, POST
+  /app/items/barcodes (owner: codes for all items without one). Links: Items page, item edit, saved purchase.
+  Help article 06. Tests: tests/test_barcode_labels.py. NOT TRIED on real sticker paper / label printer.
 - 2026-12-17: GST inclusive / extra (founder: "Including GST, GST extra options are not working properly"; "sales rate
   after GST entered -> before GST filled automatically"). Item sale prices are kept before GST unless prices_incl_gst,
   but New bill / quote / edit filled them raw whatever the "Rates include GST" tick said (₹100 + GST item billed ₹100

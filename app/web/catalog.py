@@ -293,7 +293,8 @@ def item_save(request: Request, item_id: str = Form(""), name: str = Form(""), h
     item.mrp_paise = parse_amount(mrp) if mrp.strip() else item.mrp_paise
     item.category = " ".join(category.split())[:60] or None
     item.brand = " ".join(brand.split())[:60] or None
-    item.barcode = code
+    if code:
+        item.barcode = code
     alt_unit = " ".join(alt_unit.split())[:10]
     per = units.dec(alt_per) if alt_per.strip() else None
     if alt_unit and alt_unit != units.NONE and (per is None or per <= 0):
@@ -303,6 +304,7 @@ def item_save(request: Request, item_id: str = Form(""), name: str = Form(""), h
     item.alt_price_paise = parse_amount(alt_price) if alt_unit and alt_price.strip() else None
     item.opening_stock = _qty(opening) or item.opening_stock
     item.reorder_level = _qty(reorder) or item.reorder_level
+    barcodes.assign(db, item)  # no barcode on the pack: the shop's own one, to print on a label
     audit(db, v, "item", name, now)
     db.commit()
     raise back("/app/items", v.t("saved"))

@@ -743,6 +743,18 @@ only the files the task needs.
   the figures' end) -> year_end=bounds end, and "Balances on <day> (so far)" until the year is over. sw.js v35.
   Tests: tests/test_quick_fixes.py. Next from the review: searchable customer picker + items-first New bill, search
   as you type (no Show buttons), item/stock cards 30 at a time, books on for older shops' Expense/Purchase.
+- 2026-12-17: Customer upload made easy (founder: "Customer data upload"). importer: parse_vcf (phone contacts .vcf,
+  quoted-printable names, CELL number first), parse_text (pasted lines "name mobile amount" or copied cells with
+  headings; files that aren't lists of people are refused via need_phones), _guess_columns (no headings: the mostly-
+  mobile column + first letters column), finish() = _dedupe (same mobile/GSTIN/name in one file once, blanks filled),
+  phone_of (first valid mobile in "a / b", Excel 9876543210.0), hi/ta/te + Google Contacts + Khatabook get/give +
+  credit limit/days headings (Contact.credit_limit_paise / credit_days set on apply), _norm drops dots ("Phone No."),
+  Total rows skipped, ImportData.used_cols/unused_cols shown in the preview, bad mobiles warned. Web: /app/import
+  customers section first (📱 Pick from phone contacts = Contact Picker in app.js -> tab rows in `pasted`, src=contacts;
+  file incl. .vcf; paste box), /app/import/template-customers.xlsx (Customers + "How to fill" sheet in the shop's
+  language, never read back: importer.HELP_SHEET), Customers page link for owners, share target takes .vcf. sw.js v36.
+  Tests: tests/test_customer_upload.py; checked at 412 px in headless Chrome with a stand-in contact picker. NOT
+  TRIED on a real Android phone's contact picker. Import warnings are still English only.
 - 2026-12-17: Home buttons showed as plain links on a phone (founder screenshot): the service worker served the old
   app.css from its cache (cache-first, same link every version). `app/web/assets.py` VERSION = hash of app.css/app.js/
   sw.js/offline.html; base.html links app.css?v= / app.js?v=; /sw.js is served with VERSION filled in (cache name

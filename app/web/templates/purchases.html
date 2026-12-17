@@ -3,7 +3,7 @@
 {% block content %}
 <div class="card">
   <h2>{{ t('purchases') }}</h2>
-  {% if not books_on %}<p class="warn small">{{ t('pur_books_needed') }} <a href="/app/books">📚 {{ t('books_title') }}</a></p>{% endif %}
+  {% if not books_on %}<form method="post" action="/app/books/enable" class="warn small"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/app/purchases">{{ t('pur_books_needed') }} <button class="alt" data-confirm="{{ t('books_enable_confirm') }}">📚 {{ t('books_enable') }}</button></form>{% endif %}
   {% if not gstin %}<p class="mut small">{{ t('pur_gstin_hint') }} <a href="/app/settings">⚙ {{ t('settings') }}</a></p>{% endif %}
   <p><a class="btn" href="/app/purchases/upload">📄 {{ t('pur_upload_title') }}</a> <a class="btn alt" href="/app/purchases/new">✍ {{ t('pur_type') }}</a></p>
   <p class="small"><a href="/app/suppliers">🏭 {{ t('suppliers') }}</a></p>

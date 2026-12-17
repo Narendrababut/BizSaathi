@@ -171,7 +171,7 @@ def test_voice_bill_fills_form(web, fake_wa, db):
     login(web, fake_wa, OWNER)
     r = _say(web, "bill Ramesh Kumar sugar 2 into 45 rice 1 x 60")
     assert r.status_code == 200 and "Check every line before saving" in r.text
-    assert f'<option value="{c.id}" selected' in r.text
+    assert f'name="contact_id" value="{c.id}"' in r.text
     assert 'value="sugar"' in r.text and 'value="45"' in r.text and 'value="rice"' in r.text
     assert db.scalar(select(func.count()).select_from(LedgerEntry)) == 0
 

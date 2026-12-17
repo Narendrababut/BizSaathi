@@ -5,7 +5,7 @@
 {% if step == 'enter' %}
 <div class="card">
   <h2>🧾 {{ t('adj_title') }}</h2>
-  <p class="mut small">{{ t('adj_help') }}</p>
+  <details class="hint"><summary class="mut small">{{ t('how_it_works') }}</summary><p class="mut small">{{ t('adj_help') }}</p></details>
   <form method="get" action="/app/stock/adjust">
     <input type="hidden" name="reason" value="{{ reason }}">
     <input name="q" value="{{ q }}" placeholder="{{ t('count_search') }}" aria-label="{{ t('count_search') }}">

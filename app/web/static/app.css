@@ -296,3 +296,18 @@ ul.list li .right{text-align:right}
 .today .stat b{font-size:17px;overflow-wrap:anywhere}
 .today .stat:active{transform:scale(.98)}
 .undo-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#ecfdf3;border:1px solid #a7e3c2;border-radius:var(--r);padding:8px 12px;margin-bottom:12px}
+.cpick .chips{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
+.chip{min-height:40px;padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:15px;font-weight:500;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff}
+details.hint{margin:2px 0 6px}details.hint>summary{cursor:pointer;list-style:none}details.hint>summary::before{content:"ⓘ "}
+/* Items as cards on a phone (review 2026-12-17: the 5-column table was cut off at 390 px) */
+@media (max-width:600px){
+  table.items{min-width:0;width:100%}
+  table.items tr:first-child{display:none}
+  table.items tr{display:grid;grid-template-columns:repeat(4,auto) 1fr;gap:2px 14px;padding:10px 0;border-bottom:1px solid var(--line)}
+  table.items td{display:block;border:0;padding:0;text-align:left}
+  table.items td:first-child{grid-column:1/-1}
+  table.items td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:var(--mut);font-weight:400}
+  table.items td.ed{justify-self:end;align-self:center;font-size:20px}
+}
+[data-live-results][aria-busy=true]{opacity:.6;transition:opacity .15s}

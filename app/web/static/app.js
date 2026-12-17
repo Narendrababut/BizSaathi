@@ -591,13 +591,13 @@
       .then(function (r) { return r.ok ? r.json() : { items: [] }; })
       .then(function (j) {
         var list = (j && j.items) || [];
-        list.forEach(function (d) { itemInfo[d.name.toLowerCase()] = d; });
+        list.forEach(function (d) { if (!d.cust) { itemInfo[d.name.toLowerCase()] = d; } });
         finder.cache[key] = list; done(list);
       })
       .catch(function () {});
   }
   function finderPick(input, d) {
-    itemInfo[d.name.toLowerCase()] = d;
+    if (!d.cust) { itemInfo[d.name.toLowerCase()] = d; }
     input.value = d.name;
     finderHide();
     input.dispatchEvent(new CustomEvent("itempick", { bubbles: true, detail: d }));
@@ -640,7 +640,7 @@
       finderFetch(input, q, function (list) {
         if (input.value.trim() !== q) { return; }
         finderShow(input, list);
-        if (itemInfo[q.toLowerCase()]) { input.dispatchEvent(new CustomEvent("itemknown", { bubbles: true })); }
+        if (!input.closest("[data-cpick]") && itemInfo[q.toLowerCase()]) { input.dispatchEvent(new CustomEvent("itemknown", { bubbles: true })); }
       });
     }, now ? 0 : 150);
   }
@@ -1536,4 +1536,71 @@
     }
   });
 
+})();
+
+// Customer box on New bill / quotation (review 2026-12-17): type a few letters and pick (the hidden contact_id), or
+// keep the typed name for a new customer; Walk-in is one tap. Works without JS too: the name alone makes a customer.
+(function () {
+  document.querySelectorAll("[data-cpick]").forEach(function (box) {
+    var id = box.querySelector("input[name=contact_id]"), name = box.querySelector("input[name=new_name]"),
+      walk = box.querySelector("[data-walkin]"), note = box.querySelector("[data-cp-new]");
+    if (!id || !name) { return; }
+    // "new customer" only when nothing typed matches: hidden while suggestions are open
+    function showNote() { if (note) { note.hidden = !(name.value.trim() && !id.value && name.getAttribute("aria-expanded") !== "true"); } }
+    if (window.MutationObserver) { new MutationObserver(showNote).observe(name, { attributes: true, attributeFilter: ["aria-expanded"] }); }
+    box.addEventListener("itempick", function (e) {
+      if (e.detail && e.detail.id) { id.value = String(e.detail.id); }
+      showNote();
+    });
+    name.addEventListener("input", function (e) { if (e.isTrusted !== false) { id.value = ""; } showNote(); });
+    if (walk) {
+      walk.addEventListener("click", function () {
+        var on = walk.getAttribute("aria-pressed") !== "true";
+        walk.setAttribute("aria-pressed", on ? "true" : "false");
+        id.value = on ? "walkin" : "";
+        name.hidden = on;
+        if (on) { name.value = ""; } else { name.focus(); }
+        showNote();
+        id.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+    }
+  });
+})();
+
+// Lists that filter as you type (review 2026-12-17): a GET form with data-live fetches its own page in the background
+// and swaps the [data-live-results] blocks, so the keyboard stays open; the Show / search button stays for no-JS.
+(function () {
+  var forms = document.querySelectorAll("form[data-live]");
+  if (!forms.length || !window.fetch || !window.DOMParser) { return; }
+  forms.forEach(function (form) {
+    form.querySelectorAll("[data-live-hide]").forEach(function (b) { b.hidden = true; });
+    var timer = null, ctl = null, last = "";
+    function run() {
+      var qs = new URLSearchParams(new FormData(form)).toString(), url = form.action.split("?")[0] + (qs ? "?" + qs : "");
+      if (url === last) { return; }
+      last = url;
+      if (ctl) { ctl.abort(); }
+      ctl = window.AbortController ? new AbortController() : null;
+      document.querySelectorAll("[data-live-results]").forEach(function (el) { el.setAttribute("aria-busy", "true"); });
+      fetch(url, { credentials: "same-origin", signal: ctl ? ctl.signal : undefined })
+        .then(function (r) { return r.ok ? r.text() : null; })
+        .then(function (html) {
+          if (!html) { window.location = url; return; }
+          var doc = new DOMParser().parseFromString(html, "text/html");
+          document.querySelectorAll("[data-live-results]").forEach(function (el) {
+            var fresh = el.id && doc.getElementById(el.id);
+            if (fresh) { el.innerHTML = fresh.innerHTML; }
+            el.removeAttribute("aria-busy");
+          });
+          if (window.history && history.replaceState) { history.replaceState(null, "", url); }
+        })
+        .catch(function () {});
+    }
+    form.addEventListener("input", function (e) {
+      if (!e.target.matches("input[type=search],input[type=text],input:not([type])")) { return; }
+      clearTimeout(timer); timer = setTimeout(run, 300);
+    });
+    form.addEventListener("change", function (e) { if (e.target.matches("select")) { clearTimeout(timer); run(); } });
+    form.addEventListener("submit", function (e) { e.preventDefault(); clearTimeout(timer); run(); });
+  });
 })();

@@ -20,12 +20,18 @@
   {% elif not edit %}<p class="small"><a href="/app/bills/photo">📄 {{ t('fill_from_doc') }}</a>{% if not from_quote %} · <a href="/app/quotes/new">📝 {{ t('qt_instead') }}</a>{% endif %}</p>{% endif %}
   {% if quote_mode %}<label for="qvalid">📅 {{ t('qt_valid_days') }}</label><input id="qvalid" name="valid_days" inputmode="numeric" maxlength="3" value="{{ valid_days }}" required>
   {% else %}<div class="datefield"><label for="bdate">📅 {{ t('bill_date') }}</label><input id="bdate" name="bill_date" type="date" value="{{ bill_date or today }}" max="{{ today }}" min="{{ earliest }}" required>
-  <p class="mut small">{{ t('bill_date_help', day=earliest_shown) }}</p></div>{% endif %}
+  <details class="hint"><summary class="mut small">{{ t('bill_date_old_q') }}</summary><p class="mut small">{{ t('bill_date_help', day=earliest_shown) }}</p></details></div>{% endif %}
   {% if edit %}<p><b>{{ t('customer') }}:</b> {{ edit_contact.name }}<input type="hidden" name="contact_id" value="{{ edit_contact.id }}"></p>
-  {% else %}<label for="contact_id">{{ t('customer') }}</label>
-  <select id="contact_id" name="contact_id"><option value="">—</option>{% if not quote_mode %}<option value="walkin" {{ 'selected' if selected == 'walkin' }}>🚶 {{ t('walkin') }}</option>{% endif %}
-  {% for c in contacts %}<option value="{{ c.id }}" {{ 'selected' if selected == c.id }}>{{ c.name }}{% if c.company %} ({{ c.company }}){% endif %}</option>{% endfor %}</select>
-  <input name="new_name" aria-label="{{ t('new_customer_name') }}" placeholder="{{ t('new_customer_name') }}" maxlength="120" value="{{ new_name or '' }}">{% endif %}
+  {% else %}{# one search box: type a few letters, pick, or keep the typed name for a new customer (review 2026-12-17:
+     the dropdown listed every customer). contact_id wins over new_name on the server. #}
+  <label for="cname">{{ t('customer') }}</label>
+  <div class="cpick" data-cpick>
+    <input type="hidden" id="contact_id" name="contact_id" value="{{ selected if selected else '' }}">
+    <div data-findbox><input id="cname" name="new_name" maxlength="120" data-find="/app/customers/find" autocomplete="off"
+      placeholder="{{ t('cp_ph') }}" aria-label="{{ t('customer') }}" value="{{ picked.name if picked else ('' if selected == 'walkin' else (new_name or '')) }}"{{ ' hidden' if selected == 'walkin' }}></div>
+    {% if not quote_mode %}<div class="chips"><button type="button" class="chip" data-walkin aria-pressed="{{ 'true' if selected == 'walkin' else 'false' }}">🚶 {{ t('walkin') }}</button></div>{% endif %}
+    <p class="mut small" data-cp-new hidden>{{ t('cp_new') }}</p>
+  </div>{% endif %}
   <details {{ 'open' if buyer.gstin or buyer.company or buyer.address }}>
     <summary>{{ t('buyer_details') }}</summary>
     <label for="b_company">{{ t('company') }}</label><input id="b_company" name="b_company" maxlength="120" value="{{ buyer.company or '' }}">

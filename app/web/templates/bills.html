@@ -3,14 +3,15 @@
 <div class="row2"><a class="btn" href="/app/bills/new">+ {{ t('new_bill') }}</a><a class="btn alt" href="/app/quotes">📝 {{ t('qt_list') }}</a></div>
 <p class="small"><a href="/app/bills/photo">📷 {{ t('photo_bill_title') }}</a></p>
 <br>
-<form method="get" action="/app/bills" class="card">
+<form method="get" action="/app/bills" class="card" data-live>
   <div class="row2">
-    <input name="q" value="{{ q }}" placeholder="{{ t('bl_search') }}" aria-label="{{ t('bl_search') }}">
+    <input name="q" type="search" autocomplete="off" value="{{ q }}" placeholder="{{ t('bl_search') }}" aria-label="{{ t('bl_search') }}">
     <select name="month" aria-label="{{ t('bl_month') }}">{% for m in months %}<option value="{{ m.strftime('%Y-%m') }}"{% if m == month %} selected{% endif %}>{{ m.strftime('%b %Y') }}</option>{% endfor %}</select>
   </div>
   <input type="hidden" name="status" value="{{ status }}">
-  <button class="alt block">🔍 {{ t('bl_show') }}</button>
+  <button class="alt block" data-live-hide>🔍 {{ t('bl_show') }}</button>
 </form>
+<div data-live-results id="lr-bills">
 {% set mq = 'month=' ~ month.strftime('%Y-%m') ~ ('&q=' ~ q|urlencode if q else '') %}
 <div class="chips" role="group">
   <a href="/app/bills?{{ mq }}" class="{{ 'on' if not status }}">{{ t('bl_all') }}</a>
@@ -22,5 +23,6 @@
 {% if rows %}<ul class="list">
 {% for b in rows %}{% set st = state(b) %}<li><span><a href="/app/bills/{{ b.id }}">{{ b.invoice_no or '#' ~ b.number }}</a> · {{ names.get(b.contact_id, '') }}{% if b.cancelled_at %} <span class="tag due">{{ t('cancelled_tag') }}</span>{% else %} <span class="tag {{ st }}">{{ t('bl_' ~ st) }}</span>{% endif %}<br><span class="mut small">{{ to_ist(b.created_at).strftime('%d %b %Y') }}</span></span><span><span class="amt">{{ inr(b.total_paise) }}</span> <a href="/app/bills/{{ b.id }}.pdf">PDF</a></span></li>{% endfor %}
 </ul>{% else %}<p class="empty">{{ t('bl_none') }}</p>{% endif %}
+</div>
 </div>
 {% endblock %}

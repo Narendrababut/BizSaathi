@@ -3,7 +3,7 @@
 {% from "_cancel.html" import cancel with context %}
 {% block content %}
 {% set rows = rows or [] %}
-{% if not books_on %}<div class="card"><p class="warn">{{ t('pur_books_needed') }}</p><p><a href="/app/books">📚 {{ t('books_title') }}</a></p></div>{% endif %}
+{% if not books_on %}{% set books_msg = 'pur_books_needed' %}{% include "_books_start.html" %}{% endif %}
 <form method="post" action="/app/purchases" class="card wideform billform" data-billform data-purchase="1" data-taxed="1" data-incl="{{ '1' if sell_incl else '' }}" data-itc="{{ '1' if itc else '' }}" data-gstshop="{{ '1' if gst_shop else '' }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% if read_id %}<input type="hidden" name="read_id" value="{{ read_id }}">{% endif %}

@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_session
-from app.engines import gst, item_images, item_search, matching, places, pricing, stock, units
+from app.engines import barcodes, gst, item_images, item_search, matching, places, pricing, stock, units
 from app.models import Item, MediaAsset
 from app.money import format_inr, parse_amount
 from app.web.deps import Viewer, audit, back, fail, get_now, owner_viewer, render, shop_viewer
@@ -118,34 +118,47 @@ async def item_batches(item_id: int, request: Request, v: Viewer = Depends(owner
 
 
 @router.get("/items/find")
-def item_find(q: str = "", kind: str = Query("sale", alias="for"), v: Viewer = Depends(shop_viewer),
+def item_find(q: str = "", code: str = "", kind: str = Query("sale", alias="for"), v: Viewer = Depends(shop_viewer),
               db: Session = Depends(get_session)):
     """Items for the bill / purchase line being typed, best first (engines/item_search: short forms, other spellings,
-    sounds), each with what the form needs to fill the line. Only these few items are looked up."""
+    sounds), each with what the form needs to fill the line. Only these few items are looked up.
+    code= a scanned barcode: that one item or none; a q that is a barcode puts its item first."""
     from app.web import lines
 
-    hits = item_search.find(db, v.business.id, q[:80], limit=FIND_LIMIT)
-    found = {it.id: it for it in db.scalars(select(Item).where(Item.business_id == v.business.id,
-                                                               Item.id.in_([h.id for h in hits])))} if hits else {}
-    items = [found[h.id] for h in hits if h.id in found]
+    if code:
+        hit = barcodes.find(db, v.business.id, code[:80])
+        items = [hit] if hit is not None else []
+    else:
+        hits = item_search.find(db, v.business.id, q[:80], limit=FIND_LIMIT)
+        found = {it.id: it for it in db.scalars(select(Item).where(Item.business_id == v.business.id,
+                                                                   Item.id.in_([h.id for h in hits])))} if hits else {}
+        items = [found[h.id] for h in hits if h.id in found]
+        if barcodes.looks_like(q):
+            hit = barcodes.find(db, v.business.id, q[:80])
+            if hit is not None:
+                items = [hit] + [it for it in items if it.id != hit.id][:FIND_LIMIT - 1]
     qty = stock.on_hand(db, v.business, items)
-    if kind == "name":  # wanted list / places: names only, no money
-        found = [{"name": it.name, "unit": it.unit or "", "stock": gst.qty_text(qty[it.id])} for it in items]
-        return JSONResponse({"q": q, "items": found}, headers={"Cache-Control": "no-store"})
+    clean = barcodes.clean(code) if code else None
+    if kind == "name":  # wanted list / places / stock count: names only, no money
+        found = [{"id": it.id, "name": it.name, "unit": it.unit or "", "stock": gst.qty_text(qty[it.id])}
+                 for it in items]
+        return JSONResponse({"q": q, "code": clean or "", "items": found}, headers={"Cache-Control": "no-store"})
     purchase = kind == "purchase" and v.is_owner
     data = lines.form_items(db, v.business, items, purchase=purchase, t=v.t)
     for it, d in zip(items, data, strict=True):
         d["stock"] = gst.qty_text(qty[it.id]) if it.id in qty else ""
         d["show"] = format_inr(it.price_paise) if it.price_paise else ""
+        d["barcode"] = it.barcode or ""
         if not v.is_owner:
             d["cost"] = ""
-    return JSONResponse({"q": q, "items": data}, headers={"Cache-Control": "no-store"})
+    return JSONResponse({"q": q, "code": clean or "", "items": data}, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/items")
-def item_list(request: Request, q: str = "", cat: str = "", v: Viewer = Depends(shop_viewer),
-              db: Session = Depends(get_session)):
-    return _items_page(request, v, db, q, cat)
+def item_list(request: Request, q: str = "", cat: str = "", scan: str = "", barcode: str = "",
+              v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session)):
+    """scan=1: q is a scanned barcode (letters too); barcode= fills the add form's Barcode box."""
+    return _items_page(request, v, db, q, cat, scan=scan == "1", barcode=barcodes.clean(barcode) if barcode else None)
 
 
 @router.get("/items/{item_id:int}")
@@ -169,7 +182,14 @@ def _items_page(request: Request, v: Viewer, db: Session, q: str, cat: str, edit
         rows = [i for i in rows if not i.category]
     elif cat:
         rows = [i for i in rows if (i.category or "").lower() == cat.lower()]
-    if q.strip():  # best matches first: short forms, other spellings, sounds (engines/item_search); HSN as typed
+    scanned = barcodes.find(db, v.business.id, q) if barcodes.looks_like(q) or kw.get("scan") else None
+    new_code = None
+    if scanned is not None:  # a barcode scanned or typed into the search: its item
+        rows = [scanned]
+    elif q.strip() and (barcodes.looks_like(q) or kw.get("scan")) and barcodes.clean(q):
+        new_code = barcodes.clean(q)  # nobody has it: offer to add an item with it
+        rows = [i for i in rows if new_code in (i.hsn or "")]
+    elif q.strip():  # best matches first: short forms, other spellings, sounds (engines/item_search); HSN as typed
         n = q.strip().lower()[:40]
         rank = {h.id: k for k, h in enumerate(item_search.find(db, v.business.id, n, limit=300))}
         rows = sorted((i for i in rows if i.id in rank or n in (i.hsn or "")), key=lambda i: rank.get(i.id, 999))
@@ -199,8 +219,10 @@ def _items_page(request: Request, v: Viewer, db: Session, q: str, cat: str, edit
         ordered = sorted(groups.items(), key=lambda g: first[g[0]])
     spots = {p.id: p.name for p in places.places(db, v.business)}
     photos = photo_urls(db, v.business, rows + ([edit] if edit is not None else []))
+    kw.pop("scan", None)
+    kw.setdefault("new_barcode", kw.pop("barcode", None) or new_code)
     return render(request, "items.html", v, tab="more", groups=ordered, count=len(rows), q=q, cat=cat, photos=photos,
-                  qty=gst.qty_text, conv=units.of, **kw,
+                  qty=gst.qty_text, conv=units.of, **kw, no_code=new_code,
                   categories=categories, brands=brands, info=info, rupees=_rupees, edit=edit, spots=spots,
                   sale_ex=gst.charges_gst(v.business) and not pricing.incl_prices(v.business))
 
@@ -220,7 +242,7 @@ def item_save(request: Request, item_id: str = Form(""), name: str = Form(""), h
               unit: str = Form(""), gst_rate: str = Form(""), price: str = Form(""), purchase: str = Form(""),
               mrp: str = Form(""), opening: str = Form(""), reorder: str = Form(""), category: str = Form(""),
               brand: str = Form(""), alt_unit: str = Form(""), alt_per: str = Form(""), alt_price: str = Form(""),
-              v: Viewer = Depends(owner_post),
+              barcode: str = Form(""), v: Viewer = Depends(owner_post),
               db: Session = Depends(get_session),
               now: datetime = Depends(get_now)):
     name, hsn = " ".join(name.split())[:80], hsn.strip()
@@ -231,6 +253,18 @@ def item_save(request: Request, item_id: str = Form(""), name: str = Form(""), h
     form_at = f"/app/items/{item.id}#item-form" if item is not None else "/app/items#item-form"  # a problem: back to it
     if not name or bp is None or (hsn and not gst.HSN_RX.match(hsn)):
         raise fail(form_at, v.t("bad_line"))
+    code = None
+    if barcode.strip():
+        why = barcodes.problem(barcode)
+        if why:
+            raise fail(form_at, v.t(f"barcode_{why}"))
+        code = barcodes.clean(barcode)
+        holder = barcodes.owner_of(db, v.business.id, code)
+        if holder is not None and holder.id != (item.id if item is not None else None) and holder.name != name:
+            if holder.active:
+                raise fail(form_at, v.t("barcode_taken", code=code, name=holder.name))
+            holder.barcode = None  # a removed item gives its code up
+            db.flush()
     same = db.scalar(select(Item).where(Item.business_id == v.business.id, Item.name == name))
     if item is None and same is None:  # "Cylinder 61 KG" when "Cylinder 61kg" exists: don't make a second item
         others = list(db.scalars(select(Item.name).where(Item.business_id == v.business.id, Item.active.is_(True))))
@@ -248,6 +282,7 @@ def item_save(request: Request, item_id: str = Form(""), name: str = Form(""), h
     item.mrp_paise = parse_amount(mrp) if mrp.strip() else item.mrp_paise
     item.category = " ".join(category.split())[:60] or None
     item.brand = " ".join(brand.split())[:60] or None
+    item.barcode = code
     alt_unit = " ".join(alt_unit.split())[:10]
     per = units.dec(alt_per) if alt_per.strip() else None
     if alt_unit and alt_unit != units.NONE and (per is None or per <= 0):

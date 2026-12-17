@@ -37,6 +37,14 @@ recorded, the printed bill shows only final prices.
 - Set the usual format in *Shop settings* > *Bill format*: bills sent on WhatsApp from BizSaathi use it. Keep the *With GST* bill as your tax invoice for GST records.
 - On the New bill page, *Make bill* and the total stay at the bottom of the screen while you add items.
 
+## Barcodes: scan items
+- Give an item its barcode in *Items* > ✏️ > *Barcode*: tap 📷 and point the phone camera at the pack, or type the digits under the bars. A wrong digit is caught before saving.
+- On a purchase bill, a barcode scanned for a new item is saved with that item when you save the bill (also under *More details* > *Barcode* on each line).
+- On *New bill* and *Purchase bill*, tap *📷 Scan barcode*: each scan adds the item with its price, and scanning the same item again adds one more. The camera stays open, so you can scan the whole basket and tap *Done*.
+- *Stock count*: tap *📷 Scan barcode* and scan every piece; each scan adds 1 to *Counted*. Then *Check changes* and save as usual.
+- *Items* page: scan a pack to find its item. If no item has that code, BizSaathi offers to add a new item with it.
+- A USB or Bluetooth barcode scanner (the gun type that types the code) works on all these pages without tapping anything: just scan. Camera scanning needs Chrome on an Android phone; on other browsers type the code, or use a scanner.
+
 ## Your own bill design
 - *Shop settings* > *Bill format* > *Customise bill design* (owner only). Switch each part of the bill on or off: logo, shop address, phone, shop GSTIN; customer name, phone, address, GSTIN, place of supply; item columns (#, HSN/SAC, unit, rate, discount, GST %); round off, "prices include GST", CGST/SGST/IGST split, total in words; payment mode, paid/balance, UPI ID, UPI QR, bank details; terms, signature, closing line, "Made with BizSaathi".
 - Add your own words: a heading for simple bills (Estimate, Cash memo), a line under the shop name, a contact line, up to 6 terms & conditions, the closing line and the words under the signature. Upload a logo and a photo of your signature or stamp (on white paper). Pick the text size (small, normal, large) and the heading colour.

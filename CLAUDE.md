@@ -662,6 +662,22 @@ only the files the task needs.
   (`app/web/bill_design.py`, owner only): switches, words, images, Preview (formtarget _blank, sample() = made-up
   bill never saved) in any size/style, Save, Reset (images kept). app.js: a submit to a new tab isn't "Saving…" and
   doesn't stop the unsaved-changes check. Help article 06. sw.js v32. Tests: tests/test_bill_design.py.
+- 2026-12-17: Barcode scanning (founder: "barcode facility for materials to scan"): Item.barcode (one per item,
+  unique per shop; migration 9b4e1f6a2c83), `app/engines/barcodes.py` (clean: spaces/dashes dropped, UPC-A stored as
+  EAN-13 "0..."; problem: short/long/check digit for EAN-8/UPC-A/EAN-13/GTIN-14; find/owner_of; looks_like = 6+ digits).
+  Items form Barcode box + 📷 (refuses a code on another active item; a removed item gives it up); /app/items?scan=1&q=
+  finds the item or offers "Add a new item with this barcode" (?barcode= prefills). GET /app/items/find?code= = that
+  item (q that is a barcode puts it first; for=name results now carry id). Bill + purchase forms: "📷 Scan barcode"
+  above the lines (form.bsScan: item onto the first empty line with qty 1, same item again = qty + 1; purchase of an
+  unknown code -> line's bc<i> "Barcode" box under More details, saved onto the new item by purchases._save_barcodes
+  when it has none and no other item holds it; a mistyped bc<i> is refused). Stock count: scan = +1 Counted (row added
+  on top when the item isn't on the page); count search matches the barcode. `_scan.html` (in base.html) = camera sheet
+  via the browser BarcodeDetector (Chrome Android; EAN/UPC/Code128/39/93/ITF/Codabar/QR/DataMatrix), typed-code box,
+  beep + vibrate; app.js catches USB/Bluetooth scanners on any page (6+ keys < 35 ms apart + Enter, capture phase:
+  the code is taken back out of the box it landed in) -> a focused [data-barcode-field] box, else the page's
+  [data-scan-default] use. No new dependency. sw.js v33. Help article 06. Tests: tests/test_barcodes.py; checked at
+  412 px in headless Chrome with a stand-in BarcodeDetector + camera and fast-typed scanner keys. NOT TRIED on a real
+  phone camera or a real scanner; iPhone Safari has no BarcodeDetector (type the code or use a scanner there).
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

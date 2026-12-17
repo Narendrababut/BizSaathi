@@ -49,6 +49,7 @@
     <p class="small mut">{{ t('voice_privacy') }}{% if ai_langs %} {{ t('voice_lang_ai') }}{% endif %}</p>
   </div>
 </form>
+{% include "_scan.html" %}
 <a href="/app/voice" class="mic-fab" data-voice-start aria-label="{{ t('voice_mic') }}" title="{{ t('voice_mic') }}">{% include "_mic.html" %}<span class="mic-fab-t">{{ t('voice_speak') }}</span></a>
 {% endif %}
 <main>

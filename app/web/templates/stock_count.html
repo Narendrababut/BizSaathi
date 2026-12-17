@@ -12,14 +12,15 @@
     {% if cats %}<select name="cat" aria-label="{{ t('count_cat') }}"><option value="">{{ t('count_all_cats') }}</option>{% for c in cats %}<option value="{{ c }}" {{ 'selected' if c == cat }}>{{ c }}</option>{% endfor %}</select>{% endif %}
     <button class="alt">{{ t('count_show') }}</button></div>
   </form>
+  <div class="scanrow"><button type="button" class="alt" data-scan="count" data-scan-default>📷 {{ t('scan_btn') }}</button><span class="small mut">{{ t('scan_count_help') }}</span></div>
   <form method="post" action="/app/stock/count" data-countform>
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <div class="scroll"><table class="counttable">
+    <div class="scroll"><table class="counttable" data-counttable>
       <tr><th>{{ t('item') }}</th><th>{{ t('count_in_app') }}</th><th>{{ t('count_counted') }}</th></tr>
       {% for it in items %}<tr><td>{{ it.name }}{% if it.category and not cat %}<br><span class="mut small">{{ it.category }}</span>{% endif %}</td>
         <td>{{ qty(have[it.id]) }} {{ it.unit or '' }}{% set c = conv(it) %}{% if c %}<br><span class="mut small">= {{ qty(have[it.id] * c.per) }} {{ c.unit }}</span>{% endif %}</td>
-        <td><input name="c{{ it.id }}" inputmode="decimal" size="5" autocomplete="off" aria-label="{{ t('count_counted') }}: {{ it.name }}"></td></tr>
-      {% else %}<tr><td colspan="3" class="mut">{{ t('no_items_yet') }}</td></tr>{% endfor %}
+        <td><input name="c{{ it.id }}" data-count-for="{{ it.id }}" inputmode="decimal" size="5" autocomplete="off" aria-label="{{ t('count_counted') }}: {{ it.name }}"></td></tr>
+      {% else %}<tr data-count-empty><td colspan="3" class="mut">{{ t('no_items_yet') }}</td></tr>{% endfor %}
     </table></div>
     {% if pages > 1 %}<p class="small">{% if page > 1 %}<a href="?q={{ q|urlencode }}&cat={{ cat|urlencode }}&page={{ page - 1 }}">← {{ t('count_prev') }}</a> · {% endif %}{{ t('count_page', page=page, pages=pages, n=n) }}{% if page < pages %} · <a href="?q={{ q|urlencode }}&cat={{ cat|urlencode }}&page={{ page + 1 }}">{{ t('count_next') }} →</a>{% endif %}</p>
     <p class="mut small">{{ t('count_page_help') }}</p>{% endif %}

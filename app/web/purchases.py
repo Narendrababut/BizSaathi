@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.ai.bill_photo import MAX_LINES
 from app.dates import to_ist
 from app.db import get_session
-from app.engines import books, gst, item_images, pricing, purchases, reports, stock, units
+from app.engines import barcodes, books, gst, item_images, pricing, purchases, reports, stock, units
 from app.engines.purchases import PurchaseError
 from app.models import Account, Item
 from app.money import format_inr, line_total, parse_amount
@@ -142,7 +142,8 @@ async def purchase_upload(request: Request, photo: list[UploadFile] | None = Fil
     return await read_purchase(request, photo, v, db, now, ai, "/app/purchases/upload", source)
 
 
-ROW_FIELDS = ("qty", "rate", "hsn", "unit", "disc", "gst", "code", "vname", "sell", "mrp", "cost", "sella", "noalt")
+ROW_FIELDS = ("qty", "rate", "hsn", "unit", "disc", "gst", "code", "vname", "sell", "mrp", "cost", "sella", "noalt",
+              "bc")
 
 
 def _refill(form) -> dict:
@@ -281,6 +282,32 @@ def _save_alt_units(db: Session, business, form: dict, set_prices: bool) -> dict
     return out
 
 
+def _barcode_problem(form: dict) -> tuple[str, str] | None:
+    """(why, field) for the first line whose Barcode box can't be a real code (a digit typed wrong...)."""
+    for i in range(MAX_LINES):
+        raw = str(form.get(f"bc{i}", "") or "").strip()
+        if raw and str(form.get(f"item{i}", "") or "").strip() and barcodes.problem(raw):
+            return barcodes.problem(raw), f"bc{i}"
+    return None
+
+
+def _save_barcodes(db: Session, business, form: dict) -> int:
+    """A barcode scanned onto a purchase line goes onto its item, when the item has none yet and no other item of
+    the shop has that code. -> items that got one."""
+    items = stock._items(db, business, _line_names(form))
+    n = 0
+    for i in range(MAX_LINES):
+        code = barcodes.clean(str(form.get(f"bc{i}", "") or ""))
+        item = items.get(" ".join(str(form.get(f"item{i}", "") or "").split()).lower())
+        if code is None or item is None or item.barcode == code or item.barcode:
+            continue
+        if barcodes.owner_of(db, business.id, code) is None:
+            item.barcode = code
+            db.flush()
+            n += 1
+    return n
+
+
 def _batch_sells(business, form: dict) -> dict[str, int]:
     """Sell at per line (item name lowercased -> price stored like Item.price_paise), for the price batches."""
     out = {}
@@ -317,6 +344,9 @@ async def purchase_save(request: Request, v: Viewer = Depends(owner_post), db: S
     p = billform.parse(form, db, v.business)
     if p.error:
         return _form(request, v, now, db, error=v.t(p.error), **again)
+    bad_code = _barcode_problem(form)
+    if bad_code:
+        return _form(request, v, now, db, error=v.t(f"barcode_{bad_code[0]}"), error_field=bad_code[1], **again)
     try:
         doc_date = date.fromisoformat(str(form.get("doc_date", "")))
     except ValueError:
@@ -351,6 +381,7 @@ async def purchase_save(request: Request, v: Viewer = Depends(owner_post), db: S
         pb = (purchases.edit(db, v.business, old, pin, v.actor, now) if old is not None
               else purchases.record(db, v.business, pin, v.actor, now))
         priced = _save_prices(db, v.business, form) if set_prices else 0
+        coded = _save_barcodes(db, v.business, form) if kind == "purchase" else 0
         if kind == "purchase":  # each line's Sell at is the sale price of the price batch it filled
             alts = _save_alt_units(db, v.business, form, set_prices)
             stock.set_batch_prices(db, v.business, pb.id, _batch_sells(v.business, form), alts)
@@ -371,6 +402,7 @@ async def purchase_save(request: Request, v: Viewer = Depends(owner_post), db: S
     msg = v.t("pur_saved", total=format_inr(pb.total_paise))
     msg += " " + v.t("pur_items_added", n=len(added)) if added else ""
     msg += " " + v.t("pur_prices_saved", n=priced) if priced else ""
+    msg += " " + v.t("pur_barcodes_saved", n=coded) if coded else ""
     raise back(f"/app/purchases/{pb.id}?made=1", msg + (" " + v.t("pur_layout_kept") if learned else ""))
 
 

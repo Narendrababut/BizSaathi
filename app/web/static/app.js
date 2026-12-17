@@ -959,7 +959,7 @@
       ln.querySelectorAll(".ln-tags, .ln-match, [data-picks]").forEach(function (x) { x.remove(); });
       update(ln, true);
       var q = field(ln, "qty");
-      if (q && !q.value) { q.focus(); }
+      if (q && !q.value && !(scanBox && !scanBox.hidden)) { q.focus(); }
     });
     box.addEventListener("itemknown", function (e) {  // the name typed in full is an item: fill the line as a pick would
       var ln = e.target.closest("[data-ln]");
@@ -1018,7 +1018,226 @@
         add.hidden = !box.querySelector("[data-ln][hidden]");
       });
     }
+    form.bsScan = function (code) {  // a scanned barcode (app.js "Barcode scanning"): its item onto a line
+      var url = "/app/items/find?code=" + encodeURIComponent(code) + (purchase ? "&for=purchase" : "");
+      return fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" } })
+        .then(function (r) { return r.ok ? r.json() : { items: [] }; })
+        .then(function (j) {
+          var d = (j.items || [])[0], shownCode = j.code || code;
+          var lines = Array.prototype.slice.call(box.querySelectorAll("[data-ln]"));
+          var nameOf = function (ln) { return ln.querySelector(".ln-name").value.trim().toLowerCase(); };
+          if (d) {
+            itemInfo[d.name.toLowerCase()] = d;
+            var same = lines.filter(function (ln) { return !ln.hidden && nameOf(ln) === d.name.toLowerCase(); })[0];
+            if (same) {  // on the bill already: one more of it
+              var q0 = field(same, "qty"), n = (parseFloat(q0.value) || 1) + 1;
+              q0.value = String(Math.round(n * 1000) / 1000);
+              q0.dispatchEvent(new Event("input", { bubbles: true }));
+              scanMark(same);
+              return { text: scanText("more", { name: d.name, qty: q0.value }) };
+            }
+          } else if (!purchase) {
+            return { text: scanText("unknown", { code: shownCode }), bad: true };
+          }
+          var ln = lines.filter(function (x) { return !x.hidden && !nameOf(x); })[0] || lines.filter(function (x) { return x.hidden; })[0];
+          if (!ln) { return { text: scanText("full"), bad: true }; }
+          ln.hidden = false; renumber();
+          if (add) { add.hidden = !box.querySelector("[data-ln][hidden]"); }
+          var no = (ln.querySelector(".ln-no") || {}).textContent || "";
+          var bc = field(ln, "bc");
+          if (!d) {  // a purchase of something new: the code waits on the line for its name, saved with the item
+            if (bc) { bc.value = shownCode; bc.dispatchEvent(new Event("input", { bubbles: true })); }
+            scanMark(ln);
+            return { text: scanText("unknown-pur", { code: shownCode, n: no }), bad: true, close: true, focus: ln.querySelector(".ln-name") };
+          }
+          var q = field(ln, "qty");
+          if (q && !q.value) { q.value = "1"; }
+          if (bc && !bc.value && d.barcode) { bc.value = d.barcode; }
+          finderPick(ln.querySelector(".ln-name"), d);
+          scanMark(ln);
+          return { text: scanText("added", { name: d.name }) };
+        });
+    };
   });
+
+  // Barcode scanning. [data-scan] buttons open the camera (_scan.html), read with the browser's BarcodeDetector
+  // (Chrome on Android; nothing is sent anywhere but the code), or the code is typed there. USB / Bluetooth scanners
+  // type the code + Enter like a very fast keyboard: that burst is caught on any page and goes to the box it was typed
+  // in when that is a Barcode box ([data-barcode-field]), else to the page's [data-scan-default] button's use.
+  // Uses (data-scan): field = fill the box named by data-scan-to · lines = the item onto a bill / purchase line (one
+  // more of it when already there; form.bsScan) · count = +1 on the stock count · find = the item on the Items page.
+  var scanBox = document.querySelector("[data-scanbox]");
+  var FORMATS = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "code_93", "itf", "codabar", "qr_code", "data_matrix"];
+  var scan = { mode: null, btn: null, stream: null, timer: null, last: "", lastAt: 0, busy: false, detector: null };
+  function scanText(key, vals) {
+    var s = scanBox ? scanBox.getAttribute("data-" + key) || "" : "";
+    Object.keys(vals || {}).forEach(function (k) { s = s.split("{" + k + "}").join(vals[k]); });
+    return s;
+  }
+  function scanSay(text, bad) {
+    var st = scanBox && scanBox.querySelector("[data-scan-status]");
+    if (scanBox && !scanBox.hidden && st) { st.textContent = text; st.classList.toggle("bad", !!bad); } else { toast(text); }
+  }
+  function scanMark(el) {
+    el.classList.add("scanned");
+    setTimeout(function () { el.classList.remove("scanned"); }, 1500);
+    if (!scanBox || scanBox.hidden) { el.scrollIntoView({ block: "nearest" }); }
+  }
+  function beep(bad) {
+    try { if (navigator.vibrate) { navigator.vibrate(bad ? [60, 60, 60] : 70); } } catch (e) { /* no vibration */ }
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) { return; }
+      scan.audio = scan.audio || new Ctx();
+      var o = scan.audio.createOscillator(), g = scan.audio.createGain();
+      o.frequency.value = bad ? 300 : 1200; g.gain.value = 0.08;
+      o.connect(g); g.connect(scan.audio.destination); o.start(); o.stop(scan.audio.currentTime + (bad ? 0.25 : 0.09));
+    } catch (e) { /* no sound */ }
+  }
+  function countScan(code) {
+    var table = document.querySelector("[data-counttable]");
+    if (!table) { return Promise.resolve({ text: "" }); }
+    return fetch("/app/items/find?for=name&code=" + encodeURIComponent(code), { credentials: "same-origin", headers: { Accept: "application/json" } })
+      .then(function (r) { return r.ok ? r.json() : { items: [] }; })
+      .then(function (j) {
+        var d = (j.items || [])[0];
+        if (!d) { return { text: scanText("unknown", { code: j.code || code }), bad: true }; }
+        var input = table.querySelector("[data-count-for='" + d.id + "']");
+        if (!input) {  // not on this page of the list: its row goes on top
+          var tr = document.createElement("tr"), a = document.createElement("td"), b = document.createElement("td"), c = document.createElement("td");
+          a.textContent = d.name; b.textContent = (d.stock || "0") + (d.unit ? " " + d.unit : "");
+          input = document.createElement("input");
+          input.name = "c" + d.id; input.setAttribute("data-count-for", d.id); input.setAttribute("inputmode", "decimal");
+          input.size = 5; input.autocomplete = "off"; input.setAttribute("aria-label", d.name);
+          c.appendChild(input); tr.appendChild(a); tr.appendChild(b); tr.appendChild(c);
+          var empty = table.querySelector("[data-count-empty]");
+          if (empty) { empty.remove(); }
+          table.querySelector("tr").insertAdjacentElement("afterend", tr);
+        }
+        input.value = String(Math.round(((parseFloat(input.value) || 0) + 1) * 1000) / 1000);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        scanMark(input.closest("tr"));
+        return { text: scanText("more", { name: d.name, qty: input.value }) };
+      });
+  }
+  function scanUse(mode, btn, code) {  // -> Promise of { text, bad, close, focus }
+    if (mode === "field") {
+      var to = btn && btn.getAttribute("data-scan-to") ? document.querySelector(btn.getAttribute("data-scan-to")) : btn;
+      if (to) { to.value = code; to.dispatchEvent(new Event("input", { bubbles: true })); to.dispatchEvent(new Event("change", { bubbles: true })); }
+      return Promise.resolve({ text: scanText("got", { code: code }), close: true });
+    }
+    if (mode === "lines") {
+      var f = btn && btn.closest("form[data-billform]");
+      return f && f.bsScan ? f.bsScan(code) : Promise.resolve({ text: "" });
+    }
+    if (mode === "count") { return countScan(code); }
+    if (mode === "find") {
+      window.location.href = "/app/items?scan=1&q=" + encodeURIComponent(code);
+      return Promise.resolve({ text: scanText("got", { code: code }), close: true });
+    }
+    return Promise.resolve({ text: "" });
+  }
+  function scanStop() {
+    clearTimeout(scan.timer); scan.timer = null;
+    if (scan.stream) { scan.stream.getTracks().forEach(function (t) { t.stop(); }); }
+    scan.stream = null;
+    if (scanBox) {
+      var vid = scanBox.querySelector("[data-scan-video]");
+      if (vid) { vid.srcObject = null; }
+      scanBox.querySelector("[data-scan-view]").hidden = true;
+    }
+  }
+  function scanClose() { scanStop(); if (scanBox) { scanBox.hidden = true; } }
+  function gotCode(raw, mode, btn, camera) {
+    var code = String(raw || "").trim();
+    if (!code || scan.busy) { return; }
+    var now = Date.now();
+    if (camera && code === scan.last && now - scan.lastAt < 2500) { return; }  // the same pack still in front of the camera
+    scan.last = code; scan.lastAt = now; scan.busy = true;
+    scanUse(mode, btn, code).then(function (res) {
+      if (res.text) { beep(res.bad); scanSay(res.text, res.bad); }
+      if (res.close && scanBox && !scanBox.hidden) { scanClose(); if (res.text) { toast(res.text); } }
+      if (res.focus) { res.focus.focus(); }
+    }).catch(function () { beep(true); }).finally(function () { scan.busy = false; });
+  }
+  function scanLoop(vid) {
+    scan.timer = setTimeout(function () {
+      if (!scan.stream) { return; }
+      if (vid.readyState < 2 || scan.busy) { scanLoop(vid); return; }
+      scan.detector.detect(vid).then(function (codes) {
+        var c = codes && codes[0] && codes[0].rawValue;
+        if (c) { gotCode(c, scan.mode, scan.btn, true); }
+      }).catch(function () {}).then(function () { if (scan.stream) { scanLoop(vid); } });
+    }, 160);
+  }
+  function scanOpen(btn) {
+    scan.btn = btn; scan.mode = btn.getAttribute("data-scan"); scan.last = "";
+    scanBox.hidden = false;
+    var typed = scanBox.querySelector("[data-scan-typed]"), vid = scanBox.querySelector("[data-scan-video]");
+    typed.value = ""; scanSay("");
+    var noDetect = function () { scanSay(scanText("no-detect"), true); typed.focus(); };
+    if (!("BarcodeDetector" in window)) { noDetect(); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { scanSay(scanText("no-cam"), true); typed.focus(); return; }
+    var formats = window.BarcodeDetector.getSupportedFormats ? window.BarcodeDetector.getSupportedFormats() : Promise.resolve(FORMATS);
+    formats.then(function (have) {
+      var want = FORMATS.filter(function (f) { return (have || []).indexOf(f) >= 0; });
+      if (!want.length) { throw new Error("no formats"); }
+      scan.detector = new window.BarcodeDetector({ formats: want });
+      return navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false }).catch(function () {
+        scanSay(scanText("no-cam"), true); typed.focus(); return null;
+      });
+    }).then(function (s) {
+      if (!s) { return; }
+      if (scanBox.hidden) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
+      scan.stream = s; vid.srcObject = s;
+      scanBox.querySelector("[data-scan-view]").hidden = false;
+      var p = vid.play(); if (p && p.catch) { p.catch(function () {}); }
+      scanSay(scanText("looking")); scanLoop(vid);
+    }).catch(noDetect);
+  }
+  if (scanBox) {
+    document.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-scan]");
+      if (b) { e.preventDefault(); scanOpen(b); return; }
+      if (e.target.closest("[data-scan-close]")) { scanClose(); }
+      if (e.target.closest("[data-scan-ok]")) {
+        var t = scanBox.querySelector("[data-scan-typed]");
+        gotCode(t.value, scan.mode, scan.btn); t.value = ""; t.focus();
+      }
+    });
+    scanBox.querySelector("[data-scan-typed]").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); gotCode(e.target.value, scan.mode, scan.btn); e.target.value = ""; }
+    });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !scanBox.hidden) { scanClose(); } });
+    window.addEventListener("pagehide", scanStop);
+    document.addEventListener("visibilitychange", function () { if (document.hidden && !scanBox.hidden) { scanClose(); } });
+  }
+  var burst = { s: "", at: 0, start: 0 };  // keys typed by a scanner: < 35 ms apart, then Enter
+  document.addEventListener("keydown", function (e) {
+    if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing) { return; }
+    var now = Date.now();
+    if (e.key === "Enter") {
+      var s = burst.s, quick = s.length >= 6 && now - burst.at < 100 && (burst.at - burst.start) / (s.length - 1) < 35;
+      burst.s = "";
+      var el = e.target, typedBox = scanBox && scanBox.querySelector("[data-scan-typed]");
+      if (!quick || el === typedBox) { return; }
+      var inField = el && el.matches && el.matches("[data-barcode-field]");
+      var open = scanBox && !scanBox.hidden, def = document.querySelector("[data-scan-default]");
+      if (!inField && !open && !def) { return; }
+      e.preventDefault(); e.stopPropagation();
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA") && el.value.slice(-s.length) === s) {
+        el.value = el.value.slice(0, el.value.length - s.length);  // the code typed into the box goes to its use
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      if (inField) { gotCode(s, "field", el); }
+      else if (open) { gotCode(s, scan.mode, scan.btn); }
+      else { gotCode(s, def.getAttribute("data-scan"), def); }
+      return;
+    }
+    if (!e.key || e.key.length !== 1) { if (e.key !== "Shift") { burst.s = ""; } return; }
+    if (now - burst.at > 50) { burst.s = ""; burst.start = now; }
+    burst.s += e.key; burst.at = now;
+  }, true);
 
   // Cancel / Back: a form with a Cancel button (or data-guard) remembers when something was typed; then Cancel,
   // the header ← Back and leaving the page ask before the typed text is lost. Save clears the warning.

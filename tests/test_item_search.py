@@ -102,7 +102,7 @@ def test_find_sends_only_the_items_found(web, fake_wa, db):
     assert d["stock"] == "3" and d["show"].startswith("₹") and d["price"] and d["unit"] == "pcs"
     assert "Stabilizer other shop" not in r.text  # another shop's items never come
     names_only = web.get("/app/items/find", params={"q": "stab", "for": "name"}).json()["items"]
-    assert names_only and set(names_only[0]) == {"name", "unit", "stock"}  # wanted list / places: no money
+    assert names_only and set(names_only[0]) == {"id", "name", "unit", "stock"}  # wanted list / places / count: no ₹
 
 
 def test_staff_gets_no_cost(web, fake_wa, db):

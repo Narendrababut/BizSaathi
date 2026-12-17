@@ -248,3 +248,18 @@ details.more-actions>summary{cursor:pointer;color:var(--g);font-weight:600;paddi
 .gstsplit li.b{font-weight:700}
 .gstpick{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:12px 0}
 .gstpick legend{padding:0 4px}
+/* barcode scanning (_scan.html, app.js "Barcode scanning") */
+.scanfield{display:flex;gap:6px;align-items:stretch}
+.scanfield input{flex:1;min-width:0}
+.scanfield button{width:auto;flex:none;padding:0 14px;margin:0}
+.scan .voice-box h2{margin:4px 40px 10px}
+.scan-view{position:relative;margin:0 auto 8px;max-width:420px;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4/3}
+.scan-view video{width:100%;height:100%;object-fit:cover;display:block}
+.scan-line{position:absolute;left:10%;right:10%;top:50%;height:2px;background:var(--red);box-shadow:0 0 8px var(--red)}
+.scan-status{font-weight:700;min-height:1.4em;margin:6px 0;color:var(--g)}
+.scan-status.bad{color:var(--red)}
+.scanrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+.scanrow button{width:auto}
+.scanrow .small{flex:1;min-width:180px}
+tr.scanned td{background:var(--g2)}
+.ln.scanned{box-shadow:0 0 0 2px var(--g)}

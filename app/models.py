@@ -239,7 +239,8 @@ class Item(Base):
     """Product/service master: name, HSN/SAC, unit, GST rate (basis points), prices. Fills invoice lines."""
 
     __tablename__ = "items"
-    __table_args__ = (UniqueConstraint("business_id", "name"),)
+    __table_args__ = (UniqueConstraint("business_id", "name"),
+                      UniqueConstraint("business_id", "barcode", name="uq_items_business_barcode"))
     id: Mapped[int] = mapped_column(primary_key=True)
     business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
     name: Mapped[str] = mapped_column(String(80))
@@ -251,6 +252,9 @@ class Item(Base):
     mrp_paise: Mapped[int | None] = mapped_column(Integer)  # printed MRP (GST included), optional; caps suggestions
     category: Mapped[str | None] = mapped_column(String(60))  # owner's own grouping ("Fans", "Wires"), optional
     brand: Mapped[str | None] = mapped_column(String(60))
+    # the code printed under the bars on the pack (EAN-13 / UPC / Code 128 ...), scanned with the phone camera or a
+    # USB / Bluetooth scanner to find the item on a bill, purchase or stock count (engines/barcodes.py). One per item
+    barcode: Mapped[str | None] = mapped_column(String(48))
     # final purchase rate per piece on the latest purchase bill (after discounts; with GST when it can't be claimed
     # back, cost_incl_gst): the cost price that margins are worked out on. Set by stock.on_purchase only
     cost_paise: Mapped[int | None] = mapped_column(Integer)

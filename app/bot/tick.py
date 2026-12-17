@@ -16,6 +16,7 @@ from app.bot.owner import promise_due_lines, summary_text
 from app.dates import fmt_date, ist_today, to_ist
 from app.engines.schedule import claim_due, finish
 from app.founder.brief import send_daily_brief
+from app.founder.growth import send_weekly_growth
 from app.i18n import tr
 from app.models import (
     AppState,
@@ -42,6 +43,7 @@ class TickResult:
     delivery_alerts: int = 0
     nudges: int = 0
     brief: bool = False
+    growth_report: bool = False
     purged: int = 0
     growth: int = 0
 
@@ -63,6 +65,7 @@ def run_tick(session: Session, sender: Sender, now: datetime) -> TickResult:
     out.delivery_alerts = _delivery_alerts(session, ob, now)
     out.nudges = _billing_nudges(session, ob, now)
     out.brief = send_daily_brief(session, ob, now)
+    out.growth_report = send_weekly_growth(session, ob, now)
     out.purged = purge_old_bodies(session, now)
     out.growth = growth.run_daily(session, ob, now)
     if to_ist(now).hour >= SUMMARY_HOUR:

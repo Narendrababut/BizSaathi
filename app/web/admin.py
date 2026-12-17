@@ -1,18 +1,24 @@
 """Founder admin web (/admin). Login = founder WhatsApp number + code + PIN. Reuses the founder console logic so
 WhatsApp and web decisions behave the same. English only (founder-facing; see CLAUDE.md invariant 10)."""
 
-from datetime import datetime
+from datetime import date, datetime
 
+import segno
 from fastapi import APIRouter, Depends, Form, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.billing.costs import all_costs
+from app.billing.plans import PAID
 from app.bot.outbox import Outbox
+from app.config import get_settings
+from app.dates import ist_today
 from app.db import get_session
-from app.founder import console
+from app.engines import referrals
+from app.engines.credit import normalize_phone
+from app.founder import console, growth
 from app.founder.brief import brief_text, mrr_paise
-from app.models import Approval, Business, SupportTicket
+from app.models import Approval, Business, Prospect, SupportTicket
 from app.web.deps import Viewer, audit, back, csrf_ok, fail, founder_viewer, get_now, render
 from app.whatsapp.webhook import get_wa_client
 
@@ -60,3 +66,84 @@ def pause_resume(business_id: int, action: str, reason: str = Form(""), v: Viewe
     audit(db, v, action, f"business {business_id}", now)
     db.commit()
     raise back("/admin", msg.replace("*", ""))
+
+
+# ---------------- growth: the road to the first paying shops (app/founder/growth.py) ----------------
+
+def _day(raw: str) -> date | None:
+    try:
+        return date.fromisoformat(raw.strip()) if raw.strip() else None
+    except ValueError:
+        return None
+
+
+@router.get("/growth")
+def growth_page(request: Request, stage: str = "", v: Viewer = Depends(founder_viewer),
+                db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    f = growth.funnel(db, now)
+    today = ist_today(now)
+    q = select(Prospect).order_by(Prospect.next_on.is_(None), Prospect.next_on, Prospect.id.desc())
+    if stage == "due":
+        rows = growth.due(db, today)
+    else:
+        rows = db.scalars(q.where(Prospect.stage == stage) if stage in growth.STAGES else
+                          q.where(Prospect.stage.in_(growth.OPEN))).all()
+    prospects = [(p, {lang: growth.wa_link(p, growth.draft(p, lang=lang)) for lang in growth.DRAFT_LANGS},
+                  {lang: growth.draft(p, lang=lang) for lang in growth.DRAFT_LANGS}) for p in rows[:200]]
+    return render(request, "admin_growth.html", v, f=f, prospects=prospects, stage=stage, today=today,
+                  counts=growth.stage_counts(db), due_n=len(growth.due(db, today)), stages=growth.STAGES,
+                  labels=growth.STAGE_LABEL, sources=growth.PROSPECT_SOURCES, report=growth.weekly_text(db, now),
+                  qr_sources=referrals.SOURCES, back_to="/admin")
+
+
+@router.post("/prospects")
+def prospect_add(name: str = Form(""), owner_name: str = Form(""), phone: str = Form(""), area: str = Form(""),
+                 kind: str = Form(""), source: str = Form("visit"), lang: str = Form("ta"), next_on: str = Form(""),
+                 note: str = Form(""), v: Viewer = Depends(founder_post), db: Session = Depends(get_session),
+                 now: datetime = Depends(get_now)):
+    if not 2 <= len(name.strip()) <= 120:
+        raise fail("/admin/growth#add", "Type the shop's name.")
+    wa = normalize_phone(phone) if phone.strip() else None
+    if phone.strip() and wa is None:
+        raise fail("/admin/growth#add", "That mobile number doesn't look right (10 digits).")
+    if wa and db.scalar(select(Prospect.id).where(Prospect.phone == wa)):
+        raise fail("/admin/growth#add", "That number is already on the list.")
+    p = Prospect(name=name.strip()[:120], owner_name=owner_name.strip()[:80] or None, phone=wa,
+                 area=area.strip()[:80] or None, kind=kind.strip()[:40] or None,
+                 source=source if source in growth.PROSPECT_SOURCES else "other",
+                 lang=lang if lang in growth.DRAFT_LANGS else "ta", next_on=_day(next_on) or ist_today(now),
+                 note=note.strip()[:500] or None, created_at=now, updated_at=now)
+    if wa and (b := db.scalar(select(Business).where(Business.owner_wa_id == wa))):  # already a BizSaathi shop
+        p.business_id, p.stage = b.id, "paying" if b.plan in PAID else "trial"
+    db.add(p)
+    audit(db, v, "prospect_added", p.name, now)
+    db.commit()
+    raise back("/admin/growth", f"Added {p.name}.")
+
+
+@router.post("/prospects/{prospect_id}")
+def prospect_update(prospect_id: int, stage: str = Form(""), next_on: str = Form(""), note: str = Form(""),
+                    lang: str = Form(""), v: Viewer = Depends(founder_post), db: Session = Depends(get_session),
+                    now: datetime = Depends(get_now)):
+    p = db.get(Prospect, prospect_id)
+    if p is None:
+        raise fail("/admin/growth", "That shop is not on the list.")
+    if stage in growth.STAGES:
+        p.stage = stage
+    p.next_on = None if stage in ("paying", "not_now") and not next_on.strip() else _day(next_on)
+    p.note = note.strip()[:500] or None
+    if lang in growth.DRAFT_LANGS:
+        p.lang = lang
+    p.updated_at = now
+    audit(db, v, "prospect_updated", f"{p.name}: {p.stage}", now)
+    db.commit()
+    raise back("/admin/growth", f"Saved {p.name}.")
+
+
+@router.get("/growth/qr")
+def growth_qr(request: Request, src: str = "standee", tag: str = "", v: Viewer = Depends(founder_viewer)):
+    came = referrals.clean(src, tag)
+    base = get_settings().public_base_url.rstrip("/")
+    url = f"{base}/?src={came.source or 'standee'}" + (f"&tag={came.tag}" if came.tag else "")
+    qr = segno.make(url, error="m").svg_inline(scale=10, border=2)
+    return render(request, "admin_standee.html", v, url=url, qr=qr, back_to="/admin/growth")

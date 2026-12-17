@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block heading %}Growth{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>🎯 {{ f.paying }} of {{ f.goal }} paying shops</h2>
+  <div class="bar" role="progressbar" aria-valuenow="{{ f.pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Progress to the goal"><i class="w{{ (f.pct / 10)|round(0, "ceil")|int * 10 }}"></i></div>
+  <p class="small mut">{{ f.pct }}% of the goal · {{ f.shops }} shops signed up · {{ f.new_week }} new this week · {{ f.trials }} on trial ({{ f.trials_ending }} ending in 7 days)</p>
+</div>
+<div class="card"><h2>Where shops come from</h2>
+<table><tr><th>Source</th><th>Shops</th><th>Paying</th></tr>
+{% for src, n, p in f.by_source %}<tr><td>{{ src }}</td><td>{{ n }}</td><td>{{ p }}</td></tr>
+{% else %}<tr><td colspan="3" class="mut">No shops yet.</td></tr>{% endfor %}</table>
+{% if f.inviters %}<h3>Top inviting shops</h3><ul class="list">
+{% for b, n, p in f.inviters %}<li><span>{{ b.name or ('#' ~ b.id) }} · {{ b.city or '' }}</span><span>{{ n }} invited · {{ p }} paying</span></li>{% endfor %}
+</ul>{% endif %}
+</div>
+
+<div class="card"><h2>Shops to bring on</h2>
+<nav class="chips">
+  <a class="chip" href="/admin/growth"{% if not stage %} aria-current="true"{% endif %}>Open</a>
+  <a class="chip" href="/admin/growth?stage=due"{% if stage == 'due' %} aria-current="true"{% endif %}>Due today ({{ due_n }})</a>
+  {% for s in stages %}<a class="chip" href="/admin/growth?stage={{ s }}"{% if stage == s %} aria-current="true"{% endif %}>{{ labels[s] }} ({{ counts[s] }})</a>{% endfor %}
+</nav>
+{% for p, links, texts in prospects %}
+<div class="card">
+  <b>{{ p.name }}</b>{% if p.owner_name %} · {{ p.owner_name }}{% endif %}{% if p.area %} · {{ p.area }}{% endif %}{% if p.kind %} · {{ p.kind }}{% endif %}<br>
+  <span class="small mut">{{ labels[p.stage] }} · from {{ p.source }}{% if p.phone %} · +{{ p.phone }}{% endif %}{% if p.next_on %} · follow up {{ p.next_on.strftime('%d %b') }}{% if p.next_on < today %} (late){% endif %}{% endif %}{% if p.business_id %} · shop #{{ p.business_id }}{% endif %}</span>
+  {% if p.note %}<p class="small">{{ p.note }}</p>{% endif %}
+  {% if p.phone %}<div class="actions">
+    <a class="btn small" href="{{ links['ta'] }}" target="_blank" rel="noopener">💬 Tamil message</a>
+    <a class="btn alt small" href="{{ links['en'] }}" target="_blank" rel="noopener">💬 English message</a>
+  </div>{% endif %}
+  <details class="hint"><summary class="small">See the message / update</summary>
+    <p class="small pre">{{ texts[p.lang if p.lang in texts else 'ta'] }}</p>
+    <form method="post" action="/admin/prospects/{{ p.id }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="row2">
+        <div><label for="st{{ p.id }}">Stage</label>
+        <select id="st{{ p.id }}" name="stage">{% for s in stages %}<option value="{{ s }}"{% if s == p.stage %} selected{% endif %}>{{ labels[s] }}</option>{% endfor %}</select></div>
+        <div><label for="nx{{ p.id }}">Next follow-up</label><input id="nx{{ p.id }}" type="date" name="next_on" value="{{ p.next_on or '' }}"></div>
+      </div>
+      <label for="lg{{ p.id }}">Message language</label>
+      <select id="lg{{ p.id }}" name="lang"><option value="ta"{% if p.lang == 'ta' %} selected{% endif %}>Tamil</option><option value="en"{% if p.lang == 'en' %} selected{% endif %}>English</option></select>
+      <label for="nt{{ p.id }}">Note</label><input id="nt{{ p.id }}" name="note" value="{{ p.note or '' }}" maxlength="500">
+      <button class="small">Save</button>
+    </form>
+  </details>
+</div>
+{% else %}<p class="mut">Nothing here. Add the shops you plan to visit or call below.</p>{% endfor %}
+<p class="small mut">Messages open your own WhatsApp with the text typed in. Send them one at a time to people you have met or who expect to hear from you: WhatsApp blocks numbers that send many unwanted messages.</p>
+</div>
+
+<div class="card" id="add"><h2>Add a shop</h2>
+<form method="post" action="/admin/prospects">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label for="pn">Shop name</label><input id="pn" name="name" maxlength="120" required>
+  <div class="row2">
+    <div><label for="po">Owner's name</label><input id="po" name="owner_name" maxlength="80"></div>
+    <div><label for="pp">Mobile</label><input id="pp" name="phone" inputmode="tel" maxlength="20"></div>
+  </div>
+  <div class="row2">
+    <div><label for="pa">Area / town</label><input id="pa" name="area" maxlength="80"></div>
+    <div><label for="pk">Type of shop</label><input id="pk" name="kind" maxlength="40" placeholder="hardware, electrical, kirana"></div>
+  </div>
+  <div class="row2">
+    <div><label for="ps">How you found them</label><select id="ps" name="source">{% for s in sources %}<option>{{ s }}</option>{% endfor %}</select></div>
+    <div><label for="pl">Message language</label><select id="pl" name="lang"><option value="ta">Tamil</option><option value="en">English</option></select></div>
+  </div>
+  <label for="pd">First follow-up</label><input id="pd" type="date" name="next_on" value="{{ today }}">
+  <label for="pnt">Note</label><input id="pnt" name="note" maxlength="500">
+  <button class="block">Add</button>
+</form></div>
+
+<div class="card"><h2>QR for a standee or poster</h2>
+<p class="small mut">Each QR opens the landing page and remembers where the shop came from, so the table above shows which places work. Use a tag per wholesaler or market, e.g. <code>ramesh-traders</code>.</p>
+<form method="get" action="/admin/growth/qr">
+  <div class="row2">
+    <div><label for="qs">Source</label><select id="qs" name="src">{% for s in qr_sources if s != 'invite' %}<option>{{ s }}</option>{% endfor %}</select></div>
+    <div><label for="qt">Tag (letters, digits, dashes)</label><input id="qt" name="tag" maxlength="30" pattern="[a-z0-9-]*"></div>
+  </div>
+  <button class="alt">Make QR</button>
+</form></div>
+
+<div class="card"><h2>Monday report (preview)</h2><p class="small pre">{{ report|replace('*','') }}</p>
+<p class="small mut">Sent to your WhatsApp every Monday after 9 am.</p></div>
+{% endblock %}

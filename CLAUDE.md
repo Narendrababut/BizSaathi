@@ -47,6 +47,14 @@ only the files the task needs.
   today_actions; `app/engines/festivals.py` — festival dates (RECHECK EVERY DECEMBER);
   `app/bot/growth.py` — daily run 10-20 h IST from tick (festival drafts, auto reminders gentle->firm->call,
   thank-you+review, reorder alert, Sunday weekly summary), send_reorder, lead reply nudge (job `lead_nudge`)
+- Growth agent (founder: "agent to reach the first 100 paying shops"): `app/engines/referrals.py` (sources ?src=&tag=
+  kept in cookie bs_src until /setup -> Business.signup_source/signup_tag; /join/<Business.code> invite ->
+  Business.referred_by_id; on_first_payment from billing.service.apply_event = REFERRAL_REWARD_DAYS free days to the
+  inviter (and the invited shop if REFERRAL_REWARD_BOTH), Business.bonus_days when the plan is over, apply_bonus on the
+  next paid period); `app/web/growth.py` (public landing page `/`, Tamil first, logged-in -> /app; /join/{code};
+  owner /app/invite); `app/founder/growth.py` (funnel vs GROWTH_GOAL, Prospect list + stages, Tamil/English drafts
+  opened as wa.me links from the FOUNDER's own phone, never sent by BizSaathi; Monday 9 am IST report from tick);
+  /admin/growth (+ /admin/prospects, /admin/growth/qr standee QR with source + tag)
 - `AGENT.md` — charter for the daily product agent (ethics rules, approval gates, PR template)
 - `SECURITY.md` — release checklist + open security/DPDP items
 - `app/main.py` — FastAPI app, `/health`; routers: webhook, `/pay/{token}`, `/internal/tick`
@@ -784,6 +792,14 @@ only the files the task needs.
   stock adjust + count (both steps; "n items typed" via data-savecount), Settings, Bill design (Preview + Save), item
   form, visiting card, expense, opening balances, voucher. Item edit (/app/items/{id}) shows the form first and no
   item list. Tests: tests/test_savebar.py (every new long form needs a savebar).
+- 2026-12-17: Growth agent (founder: "I need agent to achieve this milestone" = first 100 paying shops): landing page
+  (/, 4 languages, Tamil default) with sign-up source tracking (?src=&tag=, QR standees per wholesaler from
+  /admin/growth/qr), shop-invites-shop (/join/<code>, owner page /app/invite with QR + share; reward chosen by founder:
+  30 free days for BOTH shops once the invited shop first pays, once per shop, days only), founder /admin/growth
+  (progress bar to 100, sources, top inviters, prospect list with stages/follow-ups and wa.me drafts in Tamil/English),
+  Monday WhatsApp growth report. Migration f7e083695db4 (Prospect table, Business.signup_source/signup_tag/
+  referred_by_id/bonus_days/referral_rewarded_at). Help article 13. Tests: tests/test_growth_agent.py. Shops that start
+  on the WhatsApp bot have no source (shown as whatsapp_bot). Tamil drafts need a native-speaker check.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

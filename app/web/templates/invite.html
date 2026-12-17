@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>🤝 {{ t('inv_title') }}</h2>
+  <p>{{ t('inv_help', days=days) if days and both else (t('inv_help_one', days=days) if days else t('inv_help_none')) }}</p>
+  <div class="center">{{ qr|safe }}</div>
+  <p class="center"><code>{{ url }}</code></p>
+  <div class="actions">
+    <a class="btn" href="https://wa.me/?text={{ (t('inv_share', link=url))|urlencode }}" data-share-url="{{ url }}" data-share-title="BizSaathi" data-share-text="{{ t('inv_share', link='') }}" data-copied="{{ t('copied') }}">📤 {{ t('share') }}</a>
+  </div>
+  <p class="small mut">{{ t('inv_qr_tip') }}</p>
+</div>
+<div class="grid3">
+  <div class="stat"><span class="mut small">{{ t('inv_joined') }}</span><b>{{ st.joined }}</b></div>
+  <div class="stat"><span class="mut small">{{ t('inv_paid') }}</span><b>{{ st.paid }}</b></div>
+  <div class="stat"><span class="mut small">{{ t('inv_days') }}</span><b>{{ st.days }}</b></div>
+</div>
+{% if bonus %}<p class="notice">{{ t('inv_bonus', days=bonus) }}</p>{% endif %}
+{% endblock %}

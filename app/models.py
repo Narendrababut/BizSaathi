@@ -123,6 +123,13 @@ class Business(Base):
     card_map_url: Mapped[str | None] = mapped_column(String(300))  # Google Maps link for directions
     # WhatsApp group / channel invite link shown after a visitor joins the offers list from the card
     card_group_link: Mapped[str | None] = mapped_column(String(300))
+    # growth (engines/referrals.py): where the shop came from, the shop that invited it (/join/<code>), free days
+    # earned from invites waiting for the next paid plan, and when this shop's own first payment rewarded its inviter
+    signup_source: Mapped[str | None] = mapped_column(String(20))  # invite | standee | whatsapp | visit | ...
+    signup_tag: Mapped[str | None] = mapped_column(String(30))  # e.g. which wholesaler's counter QR
+    referred_by_id: Mapped[int | None] = mapped_column(ForeignKey("businesses.id"), index=True)
+    bonus_days: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    referral_rewarded_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
@@ -748,6 +755,28 @@ class Approval(Base):
     note: Mapped[str | None] = mapped_column(String(300))
     decided_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class Prospect(Base):
+    """A shop the founder wants to bring onto BizSaathi (founder's own sales list, /admin/growth). Not tenant data:
+    no business_id scoping; business_id is set once the prospect's mobile signs up."""
+
+    __tablename__ = "prospects"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))  # shop name
+    owner_name: Mapped[str | None] = mapped_column(String(80))
+    phone: Mapped[str | None] = mapped_column(String(20), index=True)  # 91XXXXXXXXXX
+    area: Mapped[str | None] = mapped_column(String(80))  # street / town
+    kind: Mapped[str | None] = mapped_column(String(40))  # hardware, electrical, kirana...
+    source: Mapped[str] = mapped_column(String(20), default="visit")  # visit | wholesaler | referral | whatsapp | ...
+    stage: Mapped[str] = mapped_column(String(12), default="new", index=True)  # founder.growth.STAGES
+    lang: Mapped[str] = mapped_column(String(4), default="ta")  # language of the message drafts
+    next_on: Mapped[date | None] = mapped_column(Date, index=True)  # next follow-up day (IST)
+    note: Mapped[str | None] = mapped_column(String(500))
+    business_id: Mapped[int | None] = mapped_column(ForeignKey("businesses.id"))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
 class AppState(Base):

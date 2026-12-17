@@ -36,6 +36,7 @@ from app.web.deps import (
     back,
     csrf_ok,
     get_now,
+    gstin_error,
     owner_viewer,
     render,
     shop_ai_client,
@@ -182,7 +183,7 @@ def customer_create(request: Request, name: str = Form(...), phone: str = Form("
         return render(request, "customer_new.html", v, tab="customers", error=v.t("name"), **again)
     g = gst.clean_gstin(gstin) if gstin.strip() else None
     if gstin.strip() and g is None:
-        return render(request, "customer_new.html", v, tab="customers", error=v.t("bad_gstin"), **again)
+        return render(request, "customer_new.html", v, tab="customers", error=gstin_error(v, gstin), **again)
     wa_id = None
     if phone.strip():
         wa_id = credit.normalize_phone(phone)
@@ -487,7 +488,8 @@ def _gst_on(request, v, db, now, form):
     if gst.scheme_of(v.business) == "composition":
         return _bill_form(request, v, db, now=now, error=v.t("kind_composition"), **again)
     if g is None:
-        return _bill_form(request, v, db, now=now, error=v.t("bad_gstin" if raw else "kind_need_gstin"), **again)
+        err = gstin_error(v, raw) if raw else v.t("kind_need_gstin")
+        return _bill_form(request, v, db, now=now, error=err, **again)
     b = v.business
     b.gstin, b.gst_scheme, b.state_code = g, "regular", g[:2]
     legal = str(form.get("shop_legal", "")).strip()[:120]
@@ -1324,7 +1326,7 @@ def settings_save(request: Request, name: str = Form(""), city: str = Form(""), 
     scheme = gst_scheme if gst_scheme in gst.SCHEMES else ("regular" if gstin.strip() else "unregistered")
     g = gst.clean_gstin(gstin) if gstin.strip() else None
     if gstin.strip() and g is None:
-        return _settings(request, v, error=v.t("bad_gstin"))
+        return _settings(request, v, error=gstin_error(v, gstin))
     if g and scheme == "unregistered" and not b.gstin:  # a new GSTIN typed = registered (left on "Not registered")
         scheme = "regular"
     if scheme == "unregistered":

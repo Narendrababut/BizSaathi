@@ -634,6 +634,11 @@ only the files the task needs.
   channel invite, validated GROUP_RX; migration 7e3b5a9c1d42) shown as "Join our WhatsApp group". Owner /app/card
   shows the sign-up QR + how many customers get offers. New sales bill payment mode defaults to Cash (founder).
   Tests: tests/test_card_offers.py. Checked at 412 px in headless Chrome.
+- 2026-12-17: GSTIN check (founder: "That GSTIN isn't valid" in Settings): gst.clean_gstin now drops spaces, dashes,
+  dots, zero-width and full-width characters (NFKC), upper-cases, and fixes look-alikes by position (O/0, I/1, S/5,
+  B/8, Z/2...) only when the result passes the checksum; gst.gstin_problem + deps.gstin_error say why one is refused
+  (length / state code / layout / check character; strings gstin_*). GSTIN boxes maxlength 15 -> 24 (a pasted
+  "33 ABCDE 1234 F1Z5" was cut off), no spellcheck/autocomplete, capitals. Tests: tests/test_gstin_validation.py.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

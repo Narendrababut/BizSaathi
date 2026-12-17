@@ -18,7 +18,7 @@ from app.config import get_settings
 from app.db import get_session
 from app.models import User, WebSession
 from app.web import security
-from app.web.deps import Viewer, csrf_ok, get_now, render, viewer
+from app.web.deps import Viewer, csrf_ok, get_now, gstin_error, render, viewer
 from app.web.strings import t as wt
 from app.whatsapp.webhook import get_wa_client
 
@@ -367,7 +367,7 @@ def setup(request: Request, name: str = Form(""), city: str = Form(""), segment:
     if g and scheme == "unregistered":  # a GSTIN typed means the shop is registered: never drop it silently
         scheme = "regular"
     if (scheme != "unregistered" or gstin.strip()) and g is None:
-        return _setup_page(request, v, "details", error=v.t("bad_gstin" if gstin.strip() else "gstin_needed"),
+        return _setup_page(request, v, "details", error=gstin_error(v, gstin) if gstin.strip() else v.t("gstin_needed"),
                            **again)
     b = acc.create_business(db, user, name, city, segment, now)
     b.gst_scheme, b.gstin = scheme, g

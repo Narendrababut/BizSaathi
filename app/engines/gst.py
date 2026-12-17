@@ -22,6 +22,7 @@ STATES = {
     "35": "Andaman and Nicobar Islands", "36": "Telangana", "37": "Andhra Pradesh", "38": "Ladakh",
     "97": "Other Territory",
 }
+GSTIN_STATES = STATES  # first two characters of a GSTIN = the state code
 GSTIN_RX = re.compile(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")
 _CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 HSN_RX = re.compile(r"^[0-9]{4,8}$")
@@ -78,12 +79,62 @@ def gstin_checksum(first14: str) -> str:
     return _CHARS[(36 - total % 36) % 36]
 
 
+# Positions in a GSTIN that hold digits (state code, PAN digits) and letters (PAN letters); 12th = entity number,
+# 13th = "Z", 14th = check character. Phone keyboards and photos mix up these look-alikes.
+_DIGIT_AT = (0, 1, 7, 8, 9, 10)
+_LETTER_AT = (2, 3, 4, 5, 6, 11)
+_TO_DIGIT = str.maketrans("OQDILZSBG", "000112589")
+_TO_LETTER = str.maketrans("0125869", "OIZSBGG")
+
+
+def _squeeze(raw: str | None) -> str:
+    """Letters and digits only, upper case: drops spaces, dashes, dots, zero-width marks; full-width -> plain."""
+    import unicodedata
+
+    return re.sub(r"[^0-9A-Z]", "", unicodedata.normalize("NFKC", raw or "").upper())
+
+
+def _fix_lookalikes(g: str) -> str:
+    """O typed for 0 in the digit places, 0 for O in the letter places, and so on; Z place 13 (2 -> Z)."""
+    chars = list(g)
+    for i in _DIGIT_AT:
+        chars[i] = chars[i].translate(_TO_DIGIT)
+    for i in _LETTER_AT:
+        chars[i] = chars[i].translate(_TO_LETTER)
+    if chars[13] == "2":
+        chars[13] = "Z"
+    return "".join(chars)
+
+
+def _valid(g: str) -> bool:
+    return bool(GSTIN_RX.match(g)) and g[:2] in GSTIN_STATES and gstin_checksum(g[:14]) == g[14]
+
+
 def clean_gstin(raw: str | None) -> str | None:
-    """Upper-cased valid GSTIN, or None if empty or invalid (format + check digit + known state)."""
-    g = re.sub(r"\s", "", raw or "").upper()
-    if not GSTIN_RX.match(g) or g[:2] not in STATES or gstin_checksum(g[:14]) != g[14]:
+    """Upper-cased valid GSTIN, or None if empty or invalid (format + check digit + known state code). Spaces,
+    dashes and look-alike characters in the wrong place (O/0, I/1, S/5...) are fixed only when the result passes
+    the check digit, so a real typo is never turned into somebody else's GSTIN."""
+    g = _squeeze(raw)
+    if len(g) != 15:
         return None
-    return g
+    if _valid(g):
+        return g
+    fixed = _fix_lookalikes(g)
+    return fixed if _valid(fixed) else None
+
+
+def gstin_problem(raw: str | None) -> tuple[str, dict]:
+    """Why a GSTIN was refused, for the owner: (string key, values). Keys: gstin_len, gstin_state, gstin_format,
+    gstin_check."""
+    g = _squeeze(raw)
+    if len(g) != 15:
+        return "gstin_len", {"n": len(g)}
+    f = _fix_lookalikes(g)
+    if f[:2] not in GSTIN_STATES:
+        return "gstin_state", {"code": g[:2]}
+    if not GSTIN_RX.match(f):
+        return "gstin_format", {}
+    return "gstin_check", {}
 
 
 def qty_text(q: Decimal) -> str:

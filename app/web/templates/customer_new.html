@@ -12,7 +12,7 @@
   <label class="check"><input type="checkbox" name="agreed" value="1"><span>{{ t('consent_box') }}</span></label>
   <details {{ 'open' if company or gstin or address or email }}><summary>{{ t('buyer_details') }}</summary>
   <label for="company">{{ t('company') }}</label><input id="company" name="company" maxlength="120" value="{{ company or '' }}">
-  <label for="gstin">GSTIN</label><input id="gstin" name="gstin" maxlength="15" value="{{ gstin or '' }}">
+  <label for="gstin">GSTIN</label><input id="gstin" name="gstin" maxlength="24" spellcheck="false" autocomplete="off" autocapitalize="characters" value="{{ gstin or '' }}">
   <label for="address">{{ t('address') }}</label><input id="address" name="address" maxlength="300" value="{{ address or '' }}">
   <label for="state">{{ t('state') }}</label>
   <select id="state" name="state"><option value="">—</option>{% for code, sname in (states or {}).items() %}<option value="{{ code }}" {{ 'selected' if state == code }}>{{ sname }}</option>{% endfor %}</select>

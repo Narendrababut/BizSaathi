@@ -152,3 +152,11 @@ def back(to: str, msg: str | None = None) -> HTTPException:
     if not msg:
         return _redirect(to + hash_ + frag)
     return _redirect(f"{to}{sep}msg={quote(msg)}&s={security.keyed_hash('flash:' + msg)[:20]}{hash_}{frag}")
+
+
+def gstin_error(v, raw: str) -> str:
+    """The owner-facing reason a typed GSTIN was refused (length, state code, layout or check character)."""
+    from app.engines.gst import gstin_problem
+
+    key, values = gstin_problem(raw)
+    return v.t(key, **values)

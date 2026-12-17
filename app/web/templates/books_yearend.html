@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% set back_to = '/app/books' %}
+{% block content %}
+<div class="card">
+  <h2>📅 {{ t('ye_title') }} {{ fy }}</h2>
+  <p class="mut small">{{ t('ye_help') }}</p>
+  {% if years|length > 1 %}<p class="picks">{% for y in years %}<a class="chip{{ ' on' if y == fy }}" href="/app/books/year-end?fy={{ y }}"{% if y == fy %} aria-current="true"{% endif %}>{{ y }}</a>{% endfor %}</p>{% endif %}
+  {% if closed %}
+  <p class="notice">🔒 {{ t('ye_is_closed', day=s.end.strftime('%d %b %Y')) }}{% if yc %} · {{ t('ye_closed_by', who=yc.actor, at=to_ist(yc.created_at).strftime('%d %b %Y')) }}{% endif %}</p>
+  {% elif not over %}
+  <p class="notice">{{ t('ye_not_over', day=s.end.strftime('%d %b %Y')) }}</p>
+  {% elif to_close and to_close != fy %}
+  <p class="notice">{{ t('ye_first', fy=to_close) }} <a href="/app/books/year-end?fy={{ to_close }}">{{ to_close }} →</a></p>
+  {% endif %}
+  <h3>{{ t('ye_year_figures') }}{% if not over %} ({{ t('ye_so_far') }}){% endif %}</h3>
+  <table>
+    <tr><td>{{ t('ye_sales') }}</td><td class="num">{{ inr(s.sales) }}</td></tr>
+    <tr><td>{{ t('ye_purchases') }}</td><td class="num">{{ inr(s.purchases) }}</td></tr>
+    <tr><td>{{ t('pnl_opening_stock') }}</td><td class="num">{{ inr(s.opening_stock) }}</td></tr>
+    <tr><td>{{ t('pnl_closing_stock') }}</td><td class="num">{{ inr(s.closing_stock) }}</td></tr>
+    <tr><th>{{ t('gross_profit') }}</th><th class="num">{{ inr(s.gross_profit) }}</th></tr>
+    {% if s.other_income %}<tr><td>{{ t('ye_other_income') }}</td><td class="num">{{ inr(s.other_income) }}</td></tr>{% endif %}
+    {% if s.direct_expenses or s.indirect_expenses %}<tr><td>{{ t('ye_expenses') }}</td><td class="num">{{ inr(s.direct_expenses + s.indirect_expenses) }}</td></tr>{% endif %}
+    <tr><th>{{ t('net_profit') }}</th><th class="num {{ 'bad' if s.net_profit < 0 }}">{{ inr(s.net_profit) }}</th></tr>
+    {% if s.gst_collected or s.gst_paid_on_buying %}
+    <tr><td>{{ t('ye_gst_out') }}</td><td class="num">{{ inr(s.gst_collected) }}</td></tr>
+    <tr><td>{{ t('ye_gst_in') }}</td><td class="num">{{ inr(s.gst_paid_on_buying) }}</td></tr>
+    {% endif %}
+    {% if s.written_off %}<tr><td>{{ t('ye_written_off') }}</td><td class="num">{{ inr(s.written_off) }}</td></tr>{% endif %}
+  </table>
+  <h3>{{ t('ye_carried', day=s.end.strftime('%d %b %Y'), next=next_fy) }}</h3>
+  <table>
+    <tr><td>{{ t('ye_cash') }}</td><td class="num {{ 'bad' if s.cash < 0 }}">{{ inr(s.cash) }}</td></tr>
+    <tr><td>{{ t('ye_bank') }}</td><td class="num">{{ inr(s.bank) }}</td></tr>
+    <tr><td>{{ t('ye_customers_owe') }}</td><td class="num">{{ inr(s.customers_owe) }}</td></tr>
+    <tr><td>{{ t('ye_you_owe') }}</td><td class="num">{{ inr(s.owed_to_suppliers) }}</td></tr>
+    <tr><td>{{ t('pnl_closing_stock') }}</td><td class="num">{{ inr(s.closing_stock) }}</td></tr>
+  </table>
+  <p class="mut small">{{ t('ye_carry_help', next=next_fy) }}</p>
+  <p class="small"><a href="/app/books/pnl?start={{ s.start.isoformat() }}&amp;end={{ s.end.isoformat() }}">{{ t('pnl_title') }}</a> · <a href="/app/books/balance-sheet?upto={{ s.end.isoformat() }}">{{ t('bs_title') }}</a> · <a href="/app/books/year-end.xlsx?fy={{ fy }}">⬇ {{ t('download_xlsx') }}</a></p>
+</div>
+{% if not closed %}
+<div class="card">
+  <h3>{{ t('ye_checks') }}</h3>
+  {% if s.negative_items %}<p class="warn small">⚠ {{ t('ye_negative', n=s.negative_items|length, names=s.negative_items[:5]|join(', ')) }} <a href="/app/stock/count">🔢 {{ t('count_open') }}</a></p>{% endif %}
+  {% if not s.balanced %}<p class="bad small">⚠ {{ t('ye_unbalanced') }}</p>{% endif %}
+  {% if s.cash < 0 %}<p class="warn small">⚠ {{ t('ye_cash_negative') }}</p>{% endif %}
+  <ul class="small">
+    <li>{{ t('ye_check_bills') }}</li>
+    <li>{{ t('ye_check_stock') }} <a href="/app/stock/adjust">{{ t('adj_title') }}</a></li>
+    <li>{{ t('ye_check_cash') }} <a href="/app/books/cashbook">{{ t('cashbook') }}</a></li>
+  </ul>
+  {% if over and (not to_close or to_close == fy) %}
+  <form method="post" action="/app/books/year-end/close">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="fy" value="{{ fy }}">
+    <p class="small">{{ t('ye_close_does', day=s.end.strftime('%d %b %Y')) }}</p>
+    <button class="block" data-confirm="{{ t('ye_close_q', fy=fy) }}">🔒 {{ t('ye_close_btn', fy=fy) }}</button>
+  </form>
+  {% endif %}
+</div>
+{% elif last_closed %}
+<details class="card"><summary>🔓 {{ t('ye_reopen_title') }}</summary>
+  <p class="small mut">{{ t('ye_reopen_help') }}</p>
+  <form method="post" action="/app/books/year-end/reopen">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="fy" value="{{ fy }}">
+    <label for="yereason">{{ t('ye_reopen_reason') }}</label><input id="yereason" name="reason" maxlength="200" required>
+    <button class="bad block" data-confirm="{{ t('ye_reopen_q', fy=fy) }}">🔓 {{ t('ye_reopen_btn', fy=fy) }}</button>
+  </form>
+</details>
+{% endif %}
+{% endblock %}

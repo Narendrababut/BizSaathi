@@ -12,7 +12,9 @@
   <table>
     <tr><th colspan="2">{{ t('bs_capital') }}</th></tr>
     {% for x in bs.capital %}<tr><td>{{ x.name }}</td><td>{{ inr(x.amount) }}</td></tr>{% endfor %}
-    <tr><td>{{ t('bs_profit') }}</td><td>{{ inr(bs.profit) }}</td></tr>
+    {% if bs.earlier_profit is not none %}<tr><td>{{ t('bs_profit_closed', day=bs.closed_upto.strftime('%d %b %Y')) }}</td><td>{{ inr(bs.earlier_profit) }}</td></tr>
+    <tr><td>{{ t('bs_profit_after') }}</td><td>{{ inr(bs.profit - bs.earlier_profit) }}</td></tr>
+    {% else %}<tr><td>{{ t('bs_profit') }}</td><td>{{ inr(bs.profit) }}</td></tr>{% endif %}
     <tr><th colspan="2">{{ t('bs_liabilities') }}</th></tr>
     {% for x in bs.liabilities %}<tr><td>{{ x.name }}</td><td>{{ inr(x.amount) }}</td></tr>{% endfor %}
     <tr><th>{{ t('total_col') }}</th><th>{{ inr(bs.total_liabilities) }}</th></tr>

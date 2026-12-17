@@ -25,7 +25,8 @@ router = APIRouter(prefix="/app", tags=["web-purchases"])
 
 ERRORS = {"books_off": "books_off", "doc_no_needed": "pur_err_doc_no", "duplicate": "pur_err_duplicate",
           "future_date": "pur_err_date", "bad_gstin": "bad_gstin", "name_needed": "pur_err_supplier",
-          "no_lines": "no_items", "zero_total": "no_items", "bad_amount": "bad_amount"}
+          "no_lines": "no_items", "zero_total": "no_items", "bad_amount": "bad_amount",
+          "year_closed": "year_closed_date"}
 KIND_OF_DRAFT = {"purchase": "purchase", "purchase_return": "return"}
 
 

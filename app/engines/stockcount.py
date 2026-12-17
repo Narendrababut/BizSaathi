@@ -23,7 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.dates import to_ist
-from app.engines import barcodes, gst, stock
+from app.engines import barcodes, books, gst, stock
 from app.models import Business, Item, StockCount, StockMove, utcnow
 
 MAX_LINES = 2000  # items in one count
@@ -126,7 +126,8 @@ def record(session: Session, business: Business, counted: dict[int, Decimal], ac
     if not moved:
         return None
     on: date = to_ist(at).date()
-    sc = StockCount(business_id=business.id, on=on, note=(note or "").strip()[:200] or None, actor=actor[:40],
+    sc = StockCount(business_id=business.id, kind="count", on=on, note=(note or "").strip()[:200] or None,
+                    actor=actor[:40],
                     created_at=at, lines=[{"item_id": c.item.id, "name": c.item.name, "unit": c.item.unit or "",
                                            "was": gst.qty_text(c.was), "counted": gst.qty_text(c.counted)}
                                           for c in found])
@@ -154,6 +155,8 @@ def cancel(session: Session, business: Business, sc: StockCount, at: datetime | 
         raise CountError("not_found")
     if sc.cancelled_at is not None:
         raise CountError("already_cancelled")
+    if books.year_closed(business, sc.on):
+        raise CountError("year_closed")
     at = at or utcnow()
     stock.reverse(session, business, at, count_id=sc.id, on=sc.on)
     sc.cancelled_at = at
@@ -161,8 +164,9 @@ def cancel(session: Session, business: Business, sc: StockCount, at: datetime | 
     return sc
 
 
-def recent(session: Session, business: Business, limit: int = 20) -> list[StockCount]:
-    return list(session.scalars(select(StockCount).where(StockCount.business_id == business.id)
+def recent(session: Session, business: Business, limit: int = 20, kind: str = "count") -> list[StockCount]:
+    return list(session.scalars(select(StockCount).where(StockCount.business_id == business.id,
+                                                         StockCount.kind == kind)
                                 .order_by(StockCount.id.desc()).limit(limit)))
 
 

@@ -182,6 +182,8 @@ def record(session: Session, business: Business, p: PurchaseIn, actor: str = "ow
     at = at or utcnow()
     if p.doc_date > to_ist(at).date():
         raise PurchaseError("future_date")
+    if books.year_closed(business, p.doc_date):
+        raise PurchaseError("year_closed")
     w = work_out(business, p.supplier_gstin, p.lines, p.written_paise)
     s = supplier_for(session, business, p.supplier_name, p.supplier_gstin, p.supplier_address)
     if is_duplicate(session, business, s, p.kind, doc_no):
@@ -240,6 +242,8 @@ def cancel(session: Session, business: Business, pb: PurchaseBill, actor: str = 
         raise PurchaseError("no_bill")
     if pb.cancelled_at is not None:
         raise PurchaseError("already_cancelled")
+    if books.year_closed(business, pb.doc_date):
+        raise PurchaseError("year_closed")
     at = at or utcnow()
     voucher = books.get_voucher(session, business, pb.voucher_id)
     v = books.cancel(session, business, voucher, actor, at, reason or None, on=voucher.on)
@@ -260,6 +264,8 @@ def edit(session: Session, business: Business, old: PurchaseBill, p: PurchaseIn,
         raise PurchaseError("no_bill")
     if old.cancelled_at is not None:
         raise PurchaseError("already_cancelled")
+    if books.year_closed(business, old.doc_date) or books.year_closed(business, p.doc_date):
+        raise PurchaseError("year_closed")
     at = at or utcnow()
     cancel(session, business, old, actor, at)
     return record(session, business, p, actor, at)

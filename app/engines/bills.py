@@ -2,7 +2,7 @@
 with HarfBuzz shaping, so names in Hindi, Tamil and Telugu and the ₹ sign print correctly. If the fonts or uharfbuzz
 are missing, PDFs fall back to Helvetica with 'Rs.' and Latin-1 text."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 
@@ -59,17 +59,23 @@ def bill_time(day, now: datetime) -> datetime:
     return datetime.combine(day, time(12, 0), IST).astimezone(now.tzinfo)
 
 
-def earliest_bill_date(now: datetime):
+def earliest_bill_date(now: datetime, business: Business | None = None):
     """The oldest date a bill may carry: the 1st of April of last financial year, so bills missed earlier (this
-    year or last year, before the books for last year are closed) can still be entered with their real date."""
+    year or last year, before the books for last year are closed) can still be entered with their real date. Once
+    a year is closed (engines/yearend.py), the day after it at the earliest."""
     today = to_ist(now).date()
     start = today.year if today.month >= 4 else today.year - 1
-    return today.replace(year=start - 1, month=4, day=1)
+    first = today.replace(year=start - 1, month=4, day=1)
+    if business is not None and business.books_closed_upto is not None:
+        first = max(first, business.books_closed_upto + timedelta(days=1))
+    return first
 
 
-def date_problem(day, now: datetime) -> str | None:
+def date_problem(day, now: datetime, business: Business | None = None) -> str | None:
     """Bills may be dated back to the start of last financial year (missed bills entered late), never in the
-    future."""
+    future, and never in a closed year."""
+    if business is not None and books.year_closed(business, day):
+        return "year_closed_date"
     if day > to_ist(now).date() or day < earliest_bill_date(now):
         return "bad_bill_date"
     return None

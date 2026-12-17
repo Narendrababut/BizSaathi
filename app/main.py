@@ -26,6 +26,7 @@ from app.web.imports import router as import_router
 from app.web.pages import router as web_router
 from app.web.phone import router as phone_router
 from app.web.places import router as places_router
+from app.web.prices import router as prices_router
 from app.web.promote import router as promote_router
 from app.web.public import SecurityHeaders
 from app.web.public import router as web_public_router
@@ -74,6 +75,7 @@ app.include_router(books_router)
 app.include_router(purchases_router)
 app.include_router(wanted_router)
 app.include_router(stock_count_router)
+app.include_router(prices_router)
 app.include_router(places_router)
 app.include_router(bill_design_router)
 app.include_router(import_router)

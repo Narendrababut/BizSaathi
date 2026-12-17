@@ -26,7 +26,8 @@ router = APIRouter(prefix="/app/books", tags=["web-books"])
 MANUAL_TYPES = ("receipt", "payment", "contra", "journal")
 FORM_ROWS = 6
 ERRORS = {"unbalanced": "books_err_unbalanced", "too_few_lines": "books_err_lines", "zero_line": "books_err_lines",
-          "name_taken": "books_err_name_taken", "name_needed": "books_err_name", "bad_group": "books_err_name"}
+          "name_taken": "books_err_name_taken", "name_needed": "books_err_name", "bad_group": "books_err_name",
+          "year_closed": "year_closed_date"}
 
 
 def _err(v: Viewer, e: BooksError) -> str:
@@ -416,3 +417,108 @@ async def opening_save(request: Request, v: Viewer = Depends(owner_post), db: Se
     audit(db, v, "opening_balances", "", now)
     db.commit()
     raise back("/app/books/opening", v.t("saved"))
+
+
+# ---------------- year-end closing (engines/yearend.py) ----------------
+
+def _year_of(v: Viewer, db: Session, fy: str, today: date) -> str:
+    from app.engines import yearend
+
+    choices = yearend.years(db, v.business, today)
+    if fy in choices:
+        return fy
+    want = yearend.to_close(db, v.business)
+    if want in choices and yearend.bounds(want)[1] < today:
+        return want  # the year waiting to be closed first
+    return choices[0]
+
+
+@router.get("/year-end")
+def year_end(request: Request, fy: str = "", v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session),
+             now: datetime = Depends(get_now)):
+    from app.engines import yearend
+
+    _need_on(v)
+    today = _today(now)
+    fy = _year_of(v, db, fy, today)
+    start, end = yearend.bounds(fy)
+    closed = yearend.is_closed(v.business, fy)
+    yc = yearend.last_close(db, v.business, fy) if closed else None
+    s = yearend.Summary.from_dict(yc.summary) if yc is not None else yearend.summary(db, v.business, fy,
+                                                                                   upto=min(end, today))
+    return render(request, "books_yearend.html", v, tab="more", fy=fy, s=s, years=yearend.years(db, v.business, today),
+                  closed=closed, yc=yc, over=end < today, to_close=yearend.to_close(db, v.business),
+                  last_closed=v.business.books_closed_upto == end, next_fy=yearend.next_fy(fy), to_ist=to_ist)
+
+
+@router.post("/year-end/close")
+def year_end_close(fy: str = Form(""), v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
+                   now: datetime = Depends(get_now)):
+    from app.engines import yearend
+
+    _need_on(v)
+    try:
+        yc = yearend.close(db, v.business, fy, v.actor, now)
+    except yearend.YearError as e:
+        db.rollback()
+        raise fail(f"/app/books/year-end?fy={fy[:7]}", v.t(f"ye_err_{e.code}", what=e.detail)) from None
+    s = yc.summary
+    audit(db, v, "year_closed", f"{fy}: sales {s['sales']}, net profit {s['net_profit']}, "
+                                f"closing stock {s['closing_stock']}", now)
+    db.commit()
+    raise back(f"/app/books/year-end?fy={fy}", v.t("ye_closed_msg", fy=fy, next=yearend.next_fy(fy)))
+
+
+@router.post("/year-end/reopen")
+def year_end_reopen(fy: str = Form(""), reason: str = Form(""), v: Viewer = Depends(owner_post),
+                    db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    from app.engines import yearend
+
+    _need_on(v)
+    reason = reason.strip()[:200]
+    if not reason:
+        raise fail(f"/app/books/year-end?fy={fy[:7]}", v.t("ye_reason_needed"))
+    try:
+        yearend.reopen(db, v.business, fy, v.actor, now)
+    except yearend.YearError as e:
+        db.rollback()
+        raise fail(f"/app/books/year-end?fy={fy[:7]}", v.t(f"ye_err_{e.code}", what=e.detail)) from None
+    audit(db, v, "year_reopened", f"{fy}: {reason}", now)
+    db.commit()
+    raise back(f"/app/books/year-end?fy={fy}", v.t("ye_reopened_msg", fy=fy), "info")
+
+
+@router.get("/year-end.xlsx")
+def year_end_xlsx(fy: str = "", v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session),
+                  now: datetime = Depends(get_now)):
+    """The year's summary, then every item's closing stock on 31 March (qty, average cost, value)."""
+    from app.engines import yearend
+
+    _need_on(v)
+    today = _today(now)
+    fy = _year_of(v, db, fy, today)
+    start, end = yearend.bounds(fy)
+    upto = min(end, today)
+    yc = yearend.last_close(db, v.business, fy) if yearend.is_closed(v.business, fy) else None
+    s = yearend.Summary.from_dict(yc.summary) if yc is not None else yearend.summary(db, v.business, fy, upto=upto)
+    sh = sheets.Sheet(f"Year end {fy}", _name(v), sheets.period(start, upto))
+    sh.heading("", "Rs")
+    for label, amount in (("Sales (net of returns, before GST)", s.sales), ("Purchases (net of returns)", s.purchases),
+                          ("Opening stock", s.opening_stock), ("Closing stock", s.closing_stock),
+                          ("Direct expenses", s.direct_expenses), ("Gross profit", s.gross_profit),
+                          ("Other income", s.other_income), ("Indirect expenses", s.indirect_expenses),
+                          ("Net profit", s.net_profit), ("GST collected on sales", s.gst_collected),
+                          ("GST paid on purchases (claimed)", s.gst_paid_on_buying),
+                          ("Stock written off (damaged, expired, lost, free, own use)", s.written_off)):
+        sh.row(label, sheets.rs(amount))
+    sh.blank()
+    sh.heading(f"On {s.end.strftime('%d %b %Y')} (opening balances of {yearend.next_fy(fy)})", "Rs")
+    for label, amount in (("Cash", s.cash), ("Bank", s.bank), ("Customers owe you", s.customers_owe),
+                          ("You owe suppliers", s.owed_to_suppliers), ("Closing stock", s.closing_stock)):
+        sh.row(label, sheets.rs(amount))
+    sh.new_sheet("Closing stock")
+    sh.heading("Item", "Unit", "Qty", "Average cost (Rs)", "Value (Rs)")
+    for r in stock.summary(db, v.business, s.end):
+        if r.qty:
+            sh.row(r.item.name, r.item.unit or "", float(r.qty), sheets.rs(r.avg_paise), sheets.rs(r.value_paise))
+    return _xlsx(sh, f"year-end-{fy}", s.end, v, db, now)

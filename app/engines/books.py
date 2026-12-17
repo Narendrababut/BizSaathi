@@ -97,6 +97,13 @@ def is_on(business: Business) -> bool:
     return business.books_from is not None
 
 
+def year_closed(business: Business, day: date | None) -> bool:
+    """The day falls in a financial year the owner has closed (engines/yearend.py): nothing dated then may be
+    added, changed or deleted."""
+    upto = business.books_closed_upto
+    return upto is not None and day is not None and day <= upto
+
+
 # ---------------- chart of accounts ----------------
 
 def seed_chart(session: Session, business: Business) -> None:
@@ -205,6 +212,8 @@ def post(session: Session, business: Business, vtype: str, lines: list[tuple[Acc
     at = at or utcnow()
     day = on or to_ist(at).date()
     fy = _fy(day)
+    if year_closed(business, day):
+        raise BooksError("year_closed", fy)
     seq = (session.scalar(select(func.max(Voucher.seq)).where(
         Voucher.business_id == business.id, Voucher.vtype == vtype, Voucher.fy == fy)) or 0) + 1
     v = Voucher(business_id=business.id, vtype=vtype, fy=fy, seq=seq,

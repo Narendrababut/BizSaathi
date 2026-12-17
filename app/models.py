@@ -109,6 +109,8 @@ class Business(Base):
     bill_style: Mapped[str | None] = mapped_column(String(6))
     bill_design: Mapped[dict | None] = mapped_column(JSON)  # how bills look (engines/bill_design.py); None = default
     books_from: Mapped[date | None] = mapped_column(Date)  # accounting switched on (engines/books.py); None = off
+    # year-end closing (engines/yearend.py): nothing dated on or before this day can be added, changed or deleted
+    books_closed_upto: Mapped[date | None] = mapped_column(Date)
     # digital visiting card (app/web/card.py): public page /card/{code}, off until the owner switches it on
     card_on: Mapped[bool] = mapped_column(default=False, server_default=false())
     card_phone: Mapped[str | None] = mapped_column(String(20))  # public call/WhatsApp number (91XXXXXXXXXX): follow-up
@@ -299,7 +301,7 @@ class StockMove(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
     item_id: Mapped[int] = mapped_column(ForeignKey("items.id"), index=True)
-    kind: Mapped[str] = mapped_column(String(16))  # sale | sale_return | purchase | purchase_return | count
+    kind: Mapped[str] = mapped_column(String(16))  # sale | sale_return | purchase | purchase_return | count | adjust
     qty: Mapped[str] = mapped_column(String(20))  # signed decimal as text, like bill lines
     value_paise: Mapped[int] = mapped_column(BigInteger, default=0)
     bill_id: Mapped[int | None] = mapped_column(ForeignKey("bills.id"))
@@ -322,6 +324,10 @@ class StockCount(Base):
     __tablename__ = "stock_counts"
     id: Mapped[int] = mapped_column(primary_key=True)
     business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    # count = set to what was counted; adjust = a stock adjustment (engines/stockadjust.py): so many pieces
+    # damaged / expired / lost / given free / used in the shop / found, lines then also carry qty (signed) + value
+    kind: Mapped[str] = mapped_column(String(10), default="count", server_default="count")
+    reason: Mapped[str | None] = mapped_column(String(20))  # adjust only: stockadjust.REASONS key
     on: Mapped[date] = mapped_column(Date)
     note: Mapped[str | None] = mapped_column(String(200))
     lines: Mapped[list] = mapped_column(JSON)
@@ -345,6 +351,40 @@ class StockBatch(Base):
     sell_paise: Mapped[int | None] = mapped_column(Integer)
     sell_alt_paise: Mapped[int | None] = mapped_column(Integer)  # sale price per second unit (Item.alt_unit)
     first_on: Mapped[date] = mapped_column(Date)  # date of the first purchase into it (oldest is sold first)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class PriceChange(Base):
+    """A price adjustment (engines/repricing.py): many items' sale price or MRP changed at once (by %, by Rs, or to
+    a margin on cost). lines = [{item_id, name, old, new, old_alt, new_alt, batches: [{id, old, new}]}] as saved;
+    Undo puts the old prices back on items still at the new price (cancelled_at)."""
+
+    __tablename__ = "price_changes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    field: Mapped[str] = mapped_column(String(8))  # sale | mrp
+    how: Mapped[str] = mapped_column(String(12))  # up_pct | down_pct | up_amt | down_amt | margin
+    value: Mapped[str] = mapped_column(String(20))  # the % or Rs typed, as text
+    rounding: Mapped[int] = mapped_column(Integer, default=0)  # paise: 0 = none, 100 = Rs 1, 500, 1000
+    which: Mapped[str | None] = mapped_column(String(200))  # the filter as words ("Category Fans, brand Havells")
+    note: Mapped[str | None] = mapped_column(String(200))
+    lines: Mapped[list] = mapped_column(JSON)
+    actor: Mapped[str] = mapped_column(String(40), default="owner")
+    cancelled_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class YearClose(Base):
+    """A financial year closed (engines/yearend.py): its figures as they were when closed (summary JSON), and
+    reopened_at when the owner opened it again. Business.books_closed_upto is the lock itself."""
+
+    __tablename__ = "year_closes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    fy: Mapped[str] = mapped_column(String(7))  # "2025-26"
+    summary: Mapped[dict] = mapped_column(JSON)
+    actor: Mapped[str] = mapped_column(String(40), default="owner")
+    reopened_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 

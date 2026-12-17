@@ -792,11 +792,11 @@ only the files the task needs.
   stock adjust + count (both steps; "n items typed" via data-savecount), Settings, Bill design (Preview + Save), item
   form, visiting card, expense, opening balances, voucher. Item edit (/app/items/{id}) shows the form first and no
   item list. Tests: tests/test_savebar.py (every new long form needs a savebar).
-- 2026-12-17: Growth agent (founder: "I need agent to achieve this milestone" = first 100 paying shops): landing page
+- 2026-12-17: Growth agent (founder: "I need agent to achieve this milestone" = first 100 paying shops, then 250+): landing page
   (/, 4 languages, Tamil default) with sign-up source tracking (?src=&tag=, QR standees per wholesaler from
   /admin/growth/qr), shop-invites-shop (/join/<code>, owner page /app/invite with QR + share; reward chosen by founder:
   30 free days for BOTH shops once the invited shop first pays, once per shop, days only), founder /admin/growth
-  (progress bar to 100, sources, top inviters, prospect list with stages/follow-ups and wa.me drafts in Tamil/English),
+  (progress bar to GROWTH_GOAL=250, sources, top inviters, prospect list with stages/follow-ups and wa.me drafts in Tamil/English),
   Monday WhatsApp growth report. Migration f7e083695db4 (Prospect table, Business.signup_source/signup_tag/
   referred_by_id/bonus_days/referral_rewarded_at). Help article 13. Tests: tests/test_growth_agent.py. Shops that start
   on the WhatsApp bot have no source (shown as whatsapp_bot). Tamil drafts need a native-speaker check.

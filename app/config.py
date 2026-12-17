@@ -63,7 +63,7 @@ class Settings(BaseSettings):
     # Growth (engines/referrals.py, founder/growth.py): the paying-shops goal on /admin/growth and the Monday report,
     # and the reward for a shop that invites another shop: free days added once the invited shop first pays.
     # 0 days = invites are only counted. referral_reward_both = the invited shop gets the same days too.
-    growth_goal: int = 100
+    growth_goal: int = 250
     referral_reward_days: int = 30
     referral_reward_both: bool = True
 

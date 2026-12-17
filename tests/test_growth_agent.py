@@ -161,7 +161,7 @@ def founder(web, fake_wa, monkeypatch):  # noqa: F811
 
 def test_growth_page_prospects_and_messages(founder, db, fake_wa):
     page = founder.get("/admin/growth")
-    assert "0 of 100 paying shops" in page.text
+    assert "0 of 250 paying shops" in page.text
     r = founder.post("/admin/prospects", data={"csrf": csrf_of(page.text), "name": "Selvam Electricals",
                                                 "owner_name": "Selvam", "phone": "98000 00077", "area": "Simmakkal",
                                                 "source": "visit", "lang": "ta"})
@@ -216,7 +216,7 @@ def test_monday_report_once_a_week(db, fake_wa, web, monkeypatch):  # noqa: F811
     assert not run_tick(db, fake_wa, monday - timedelta(hours=2)).growth_report  # Monday 07:30 IST
     assert run_tick(db, fake_wa, monday).growth_report
     text = " ".join(_templates(fake_wa, FOUNDER) + fake_wa.texts(FOUNDER))
-    assert "of 100" in text and "Due Shop" in text
+    assert "of 250" in text and "Due Shop" in text
     assert not run_tick(db, fake_wa, monday + timedelta(hours=3)).growth_report
     assert run_tick(db, fake_wa, monday + timedelta(days=7)).growth_report
     assert "+0 this week" in growth.weekly_text(db, monday, last_paying=0)

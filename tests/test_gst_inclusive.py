@@ -124,3 +124,58 @@ def test_purchase_line_without_rate_takes_the_purchase_rate_not_the_sale_price(w
     db.expire_all()
     ln = db.scalar(select(PurchaseBill)).lines[0]
     assert (ln["taxable_paise"], ln["total_paise"]) == (20000, 23600)  # 2 x ₹100 before GST, not 2 x ₹200
+
+
+# ---------------- sale rate before GST <-> with GST ----------------
+
+def test_with_gst_prefers_the_whole_rupee():
+    assert pricing.with_gst(8475, 1800) == 10000  # ₹100 typed with GST, kept as ₹84.75: shows ₹100, not ₹100.01
+    assert pricing.with_gst(10000, 1800) == 11800
+    assert pricing.with_gst(9999, 1800) == 11799
+    assert pricing.with_gst(10000, 0) == 10000
+
+
+def test_sale_price_typed_either_box():
+    excl_shop = Business(gstin=KA, gst_scheme="regular", prices_incl_gst=False)
+    incl_shop = Business(gstin=KA, gst_scheme="regular", prices_incl_gst=True)
+    assert pricing.sale_price_typed(None, 11800, 1800, excl_shop) == 10000
+    assert pricing.sale_price_typed(10000, None, 1800, excl_shop) == 10000
+    assert pricing.sale_price_typed(10000, None, 1800, incl_shop) == 11800
+    assert pricing.sale_price_typed(None, 11800, 1800, incl_shop) == 11800
+    assert pricing.sale_prices(10000, 1800, excl_shop) == (10000, 11800)
+    assert pricing.sale_prices(11800, 1800, incl_shop) == (10000, 11800)
+
+
+def _save_item(web, **data):
+    return web.post("/app/items", data={"csrf": page_csrf(web, "/app/items"), "name": "Iron", "gst_rate": "18"} | data)
+
+
+def test_item_form_takes_the_rate_with_gst(web, fake_wa, db):
+    b = _shop(web, fake_wa, db, incl=False)
+    page = web.get("/app/items").text
+    assert 'name="price_gst"' in page and "Sale rate (₹, with GST)" in page
+    _save_item(web, price_gst="118")
+    db.expire_all()
+    it = db.scalar(select(Item).where(Item.business_id == b.id, Item.name == "Iron"))
+    assert it.price_paise == 10000  # kept before GST
+    page = web.get(f"/app/items/{it.id}").text
+    assert 'name="price" inputmode="decimal" data-pair="ex" value="100"' in page
+    assert 'name="price_gst" inputmode="decimal" data-pair="in" value="118"' in page
+    assert _bill(web, db, item0="Iron").total_paise == 11800
+
+
+def test_item_form_in_a_shop_with_gst_inclusive_prices(web, fake_wa, db):
+    b = _shop(web, fake_wa, db, incl=True)
+    _save_item(web, price="100")  # typed before GST only
+    db.expire_all()
+    it = db.scalar(select(Item).where(Item.business_id == b.id, Item.name == "Iron"))
+    assert it.price_paise == 11800
+
+
+def test_purchase_selling_price_before_gst_fills_the_one_with_gst(web, fake_wa, db):
+    b = _web_shop(db)
+    login(web, fake_wa, OWNER)
+    _post(web, [{"item": "Heater", "qty": "1", "rate": "500", "gst": "18", "sellx": "1000"}])
+    db.expire_all()
+    it = db.scalar(select(Item).where(Item.business_id == b.id, Item.name == "Heater"))
+    assert it.price_paise == 100000  # ₹1,000 before GST (= ₹1,180 with GST) on the item list

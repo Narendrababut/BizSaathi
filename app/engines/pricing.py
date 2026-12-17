@@ -243,7 +243,35 @@ def for_bill(paise: int, gst_bp: int, business: Business, bill_incl: bool) -> in
     stored_incl = incl_prices(business)
     if not gst_bp or not gst.charges_gst(business) or bill_incl == stored_incl:
         return paise
-    return _rhu(Decimal(paise) * (10000 + gst_bp) / 10000) if bill_incl else _ex_gst(paise, gst_bp)
+    return with_gst(paise, gst_bp) if bill_incl else _ex_gst(paise, gst_bp)
+
+
+def with_gst(paise: int, gst_bp: int) -> int:
+    """A price before GST with the GST added. When a whole-rupee price gives back the same price before GST, that is
+    the one: ₹100 typed with GST is kept as ₹84.75 before GST, which must show as ₹100 again, not ₹100.01."""
+    if not gst_bp:
+        return paise
+    exact = _rhu(Decimal(paise) * (10000 + gst_bp) / 10000)
+    whole = to_rupee(exact)
+    return whole if _ex_gst(whole, gst_bp) == paise else exact
+
+
+def sale_prices(paise: int | None, gst_bp: int, business: Business) -> tuple[int | None, int | None]:
+    """An item's sale price as (before GST, with GST), from the way the shop keeps it (incl_prices)."""
+    if paise is None:
+        return None, None
+    if incl_prices(business):
+        return _ex_gst(paise, gst_bp), paise
+    return paise, with_gst(paise, gst_bp)
+
+
+def sale_price_typed(before: int | None, with_tax: int | None, gst_bp: int, business: Business) -> int | None:
+    """The sale price to keep on the item from the two boxes "before GST" and "with GST" (the page keeps them in step;
+    when only one is filled the other is worked out from the item's GST %). Kept the shop's way: with GST when the shop
+    types GST-inclusive prices, else before GST. Both filled: the shop's own way wins."""
+    if incl_prices(business):
+        return with_tax if with_tax else (with_gst(before, gst_bp) if before else None)
+    return before if before else (_ex_gst(with_tax, gst_bp) if with_tax else None)
 
 
 def shown_sell(paise: int, gst_bp: int, business: Business) -> int:

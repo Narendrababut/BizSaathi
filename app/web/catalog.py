@@ -224,7 +224,10 @@ def _items_page(request: Request, v: Viewer, db: Session, q: str, cat: str, edit
     return render(request, "items.html", v, tab="more", groups=ordered, count=len(rows), q=q, cat=cat, photos=photos,
                   qty=gst.qty_text, conv=units.of, **kw, no_code=new_code,
                   categories=categories, brands=brands, info=info, rupees=_rupees, edit=edit, spots=spots,
-                  sale_ex=gst.charges_gst(v.business) and not pricing.incl_prices(v.business))
+                  sale_ex=gst.charges_gst(v.business) and not pricing.incl_prices(v.business),
+                  gst_shop=gst.charges_gst(v.business),
+                  edit_prices=pricing.sale_prices(edit.price_paise, edit.gst_bp or 0, v.business)
+                  if edit is not None else (None, None))
 
 
 def _qty(raw: str) -> str | None:
@@ -239,7 +242,8 @@ def _qty(raw: str) -> str | None:
 
 @router.post("/items")
 def item_save(request: Request, item_id: str = Form(""), name: str = Form(""), hsn: str = Form(""),
-              unit: str = Form(""), gst_rate: str = Form(""), price: str = Form(""), purchase: str = Form(""),
+              unit: str = Form(""), gst_rate: str = Form(""), price: str = Form(""), price_gst: str = Form(""),
+              purchase: str = Form(""),
               mrp: str = Form(""), opening: str = Form(""), reorder: str = Form(""), category: str = Form(""),
               brand: str = Form(""), alt_unit: str = Form(""), alt_per: str = Form(""), alt_price: str = Form(""),
               barcode: str = Form(""), v: Viewer = Depends(owner_post),
@@ -277,7 +281,14 @@ def item_save(request: Request, item_id: str = Form(""), name: str = Form(""), h
     elif same is not None and same.id != item.id:
         raise fail(form_at, v.t("item_exists"))
     item.name, item.hsn, item.unit, item.gst_bp, item.active = name, hsn or None, unit.strip()[:10] or None, bp, True
-    item.price_paise = parse_amount(price) if price.strip() else None
+    before = parse_amount(price) if price.strip() else None
+    with_tax = parse_amount(price_gst) if price_gst.strip() else None
+    if (price.strip() and not before) or (price_gst.strip() and not with_tax):
+        raise fail(form_at, v.t("bad_line"))
+    if gst.charges_gst(v.business) and bp:  # "Sale rate before GST" + "Sale rate with GST": either one is enough
+        item.price_paise = pricing.sale_price_typed(before, with_tax, bp, v.business)
+    else:
+        item.price_paise = before or with_tax
     item.purchase_paise = parse_amount(purchase) if purchase.strip() else None
     item.mrp_paise = parse_amount(mrp) if mrp.strip() else item.mrp_paise
     item.category = " ".join(category.split())[:60] or None

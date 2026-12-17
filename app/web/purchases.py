@@ -329,6 +329,11 @@ async def purchase_save(request: Request, v: Viewer = Depends(owner_post), db: S
     form = lines.merge_disc(await request.form(), MAX_LINES)
     if form.get("kind") != "return":  # every purchase line is an item of the item list (new ones are added)
         form["add_items"] = "1"
+    for i in range(MAX_LINES):  # only "Selling price before GST" filled: the price with GST from it
+        sx = str(form.get(f"sellx{i}", "") or "").strip()
+        if sx and not str(form.get(f"sell{i}", "") or "").strip() and (px := parse_amount(sx)):
+            bp = gst.parse_rate(str(form.get(f"gst{i}", "") or "")) or 0
+            form[f"sell{i}"] = lines._rupees(pricing.with_gst(px, bp) if gst.charges_gst(v.business) else px)
     mode = str(form.get("price_mode", ""))
     form["incl"] = "1" if mode in ("incl", "mrp") else ""  # rates typed with GST in them: GST is backed out
     if mode == "mrp":  # the rate typed is the MRP: keep it as the item's MRP too

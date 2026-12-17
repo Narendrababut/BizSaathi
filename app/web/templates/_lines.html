@@ -26,7 +26,7 @@
   </div>
   <div class="ln-cost{{ ' one' if kind == 'return' }}">
     <div><label for="f-cost{{ i }}">{{ t('cost_f_tax') }}</label><input id="f-cost{{ i }}" class="num" name="cost{{ i }}" inputmode="decimal" value="{{ r.cost or '' }}" data-f="cost" aria-describedby="cost-help">{% if r.cost %}<input type="hidden" name="cost_was{{ i }}" value="{{ r.cost }}">{% endif %}</div>
-    {% if kind != 'return' %}<div><label for="f-sell{{ i }}">{{ t('sell_f_tax') if sell_tax else t('sell_f') }}</label><input id="f-sell{{ i }}" class="num{{ ' sugg' if r.sell_src }}" name="sell{{ i }}" inputmode="decimal" value="{{ r.sell or '' }}" data-f="sell"></div>{% endif %}
+    {% if kind != 'return' %}<div><label for="f-sell{{ i }}">{{ t('sell_f_tax') if sell_tax else t('sell_f') }}</label><input id="f-sell{{ i }}" class="num{{ ' sugg' if r.sell_src }}" name="sell{{ i }}" inputmode="decimal" value="{{ r.sell or '' }}" data-f="sell">{% if sell_tax %}<label for="f-sellx{{ i }}" class="small mut">{{ t('sell_f_ex') }}</label><input id="f-sellx{{ i }}" class="num" name="sellx{{ i }}" inputmode="decimal" value="{{ r.sellx or '' }}" data-f="sellx">{% endif %}</div>{% endif %}
   </div>
   {% if kind != 'return' %}<p class="ln-margin{{ ' loss' if r.loss }}" data-lmargin>{{ r.margin or '' }}</p>
   <div class="ln-alt" data-altbox data-per="{{ r.alt_per or '' }}" data-unit="{{ r.alt_unit or '' }}"{% if not r.alt_unit %} hidden{% endif %}>

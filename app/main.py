@@ -22,6 +22,7 @@ from app.web.books import router as books_router
 from app.web.card import owner_router as card_owner_router
 from app.web.card import router as card_router
 from app.web.catalog import router as catalog_router
+from app.web.expenses import router as expenses_router
 from app.web.imports import router as import_router
 from app.web.pages import router as web_router
 from app.web.phone import router as phone_router
@@ -77,6 +78,7 @@ app.include_router(purchases_router)
 app.include_router(wanted_router)
 app.include_router(stock_count_router)
 app.include_router(prices_router)
+app.include_router(expenses_router)
 app.include_router(quotes_router)
 app.include_router(places_router)
 app.include_router(bill_design_router)

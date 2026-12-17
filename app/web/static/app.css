@@ -275,3 +275,12 @@ tr.scanned td{background:var(--g2)}
 .chips a{padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:#fff;color:var(--ink);text-decoration:none;font-size:14px}
 .chips a.on{background:var(--g);border-color:var(--g);color:#fff}
 .tag.paid{background:var(--g2);color:var(--g)}.tag.part{background:#fff4d6;color:var(--amb)}.tag.unpaid{background:#fbe9e7;color:var(--red)}
+.chips.radio label{position:relative;margin:0}
+.chips.radio input{position:absolute;opacity:0;width:1px;height:1px}
+.chips.radio span{display:inline-block;padding:7px 12px;border-radius:99px;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:14px;cursor:pointer}
+.chips.radio input:checked+span{background:var(--g);border-color:var(--g);color:#fff}
+.chips.radio input:focus-visible+span{box-shadow:0 0 0 3px rgba(11,122,75,.3)}
+fieldset.pick{border:0;padding:0;margin:10px 0 0}fieldset.pick legend{font-size:14px;color:var(--mut);margin-bottom:6px;padding:0}
+input.bigin{font-size:24px;font-weight:700}
+.catbar{display:flex;justify-content:space-between;margin-top:8px;font-size:14px}
+form.inline{display:inline;margin-left:6px}

@@ -1,0 +1,111 @@
+"""/app/expenses (owner): quick expense entry + the month's expenses by category (engines/expenses.py). Each one is
+a payment voucher, so the books, cash/bank book and P&L follow by themselves."""
+
+from datetime import date, datetime, timedelta
+
+from fastapi import APIRouter, Depends, Request
+from sqlalchemy.orm import Session
+
+from app.dates import to_ist
+from app.db import get_session
+from app.engines import books, expenses
+from app.engines.expenses import ExpenseError
+from app.money import format_inr, parse_amount
+from app.web.deps import Viewer, audit, back, fail, get_now, owner_viewer, render
+from app.web.pages import owner_post
+
+router = APIRouter(prefix="/app", tags=["web-expenses"])
+
+ERR = {"bad_cat": "ex_err_cat", "bad_amount": "bad_amount", "bad_via": "ex_err_via", "future": "ex_err_future",
+       "too_old": "ex_err_old", "year_closed": "year_closed_date", "books_off": "books_off",
+       "name_taken": "books_err_name_taken", "name_needed": "ex_err_new_name", "not_found": "not_found"}
+FIELD = {"bad_cat": "cat", "bad_amount": "amount", "future": "day", "too_old": "day", "year_closed": "day",
+         "name_taken": "new_cat", "name_needed": "new_cat"}
+
+
+def _month(month: str, today: date) -> date:
+    try:
+        return date(int(month[:4]), int(month[5:7]), 1)
+    except ValueError:
+        return today.replace(day=1)
+
+
+def _page(request: Request, v: Viewer, db: Session, now: datetime, month: str = "", **kw):
+    today = to_ist(now).date()
+    first = _month(month, today)
+    last = (first.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+    items = expenses.rows(db, v.business, first, last)
+    cats = expenses.by_category(items)
+    months, m = [], today.replace(day=1)
+    for _ in range(12):
+        months.append(m)
+        m = (m - timedelta(days=1)).replace(day=1)
+    kw.setdefault("f", {})
+    return render(request, "expenses.html", v, tab="more", items=items, cats=cats, total=sum(n for _, n in cats),
+                  top=max((n for _, n in cats), default=0), month=first, months=months, today=today.isoformat(),
+                  keys=list(expenses.CATS), own=expenses.own_ledgers(db, v.business), books_on=books.is_on(v.business),
+                  **kw)
+
+
+@router.get("/expenses")
+def expense_page(request: Request, month: str = "", v: Viewer = Depends(owner_viewer),
+                 db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    return _page(request, v, db, now, month)
+
+
+@router.post("/expenses")
+async def expense_add(request: Request, v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
+                      now: datetime = Depends(get_now)):
+    form = await request.form()
+    f = {k: str(form.get(k, "")).strip() for k in ("amount", "cat", "new_cat", "via", "day", "note")}
+
+    def again(code: str):
+        db.rollback()
+        return _page(request, v, db, now, error=v.t(ERR.get(code, "ex_err_cat")), error_field=FIELD.get(code, ""),
+                     f=f)
+
+    amount = parse_amount(f["amount"]) if f["amount"] else None
+    if amount is None:
+        return again("bad_amount")
+    try:
+        day = date.fromisoformat(f["day"]) if f["day"] else to_ist(now).date()
+    except ValueError:
+        return again("future")
+    try:
+        cat = f["cat"]
+        if cat == "new":
+            acc = expenses.new_category(db, v.business, f["new_cat"])
+        elif cat.startswith("a") and cat[1:].isdigit():
+            acc = books.get_account(db, v.business, int(cat[1:]))
+        else:
+            acc = expenses.ledger(db, v.business, cat)
+        vch = expenses.add(db, v.business, acc, amount, f["via"] or "cash", day, f["note"], v.actor, now)
+    except ExpenseError as e:
+        return again(e.code)
+    except books.BooksError as e:
+        return again("year_closed" if e.code == "year_closed" else "bad_cat")
+    audit(db, v, "expense", f"{vch.number} {acc.name} {format_inr(amount)}", now)
+    db.commit()
+    raise back(f"/app/expenses?month={day.strftime('%Y-%m')}",
+               v.t("ex_saved", what=format_inr(amount), cat=acc.name))
+
+
+@router.post("/expenses/{voucher_id:int}/delete")
+def expense_delete(voucher_id: int, v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
+                   now: datetime = Depends(get_now)):
+    from app.models import Voucher
+
+    vch = db.get(Voucher, voucher_id)
+    if vch is None or vch.business_id != v.business.id:
+        raise fail("/app/expenses", v.t("not_found"))
+    to = f"/app/expenses?month={vch.on.strftime('%Y-%m')}"
+    try:
+        expenses.cancel(db, v.business, vch, v.actor, now)
+    except ExpenseError as e:
+        db.rollback()
+        raise fail(to, v.t(ERR.get(e.code, "not_found"))) from None
+    audit(db, v, "expense_deleted", vch.number, now)
+    db.commit()
+    raise back(to, v.t("ex_deleted"))
+
+

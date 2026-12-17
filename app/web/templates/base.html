@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b7a4b">
 <title>{% block title %}{{ t('app_name') }}{% endblock %}</title>
-<link rel="stylesheet" href="/static/web/app.css">
+<link rel="stylesheet" href="/static/web/app.css?v={{ asset_v }}">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/static/web/icon-192.png">
-<script src="/static/web/app.js" defer></script>
+<script src="/static/web/app.js?v={{ asset_v }}" defer></script>
 </head>
 <body data-unsaved="{{ t('unsaved_q') }}" data-saving="{{ t('saving') }}">
 <header class="top">
@@ -51,7 +51,8 @@
 </form>
 {% include "_scan.html" %}
 {# The big Speak button only on Home: on other pages it sat over Save buttons and amounts (review 2026-12-17);
-   the round mic in the top bar is on every page. #}
+   the round mic in the top bar is on every page. Home's CSS hides it too when Home has its Speak tile
+   (body:has(nav.quick)), so it never covers the cards there. #}
 {% if request.url.path == '/app' %}<a href="/app/voice" class="mic-fab" data-voice-start aria-label="{{ t('voice_mic') }}" title="{{ t('voice_mic') }}">{% include "_mic.html" %}<span class="mic-fab-t">{{ t('voice_speak') }}</span></a>{% endif %}
 {% endif %}
 <main>

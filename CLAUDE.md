@@ -784,6 +784,16 @@ only the files the task needs.
   stock adjust + count (both steps; "n items typed" via data-savecount), Settings, Bill design (Preview + Save), item
   form, visiting card, expense, opening balances, voucher. Item edit (/app/items/{id}) shows the form first and no
   item list. Tests: tests/test_savebar.py (every new long form needs a savebar).
+- 2026-12-17: GST inclusive / extra (founder: "Including GST, GST extra options are not working properly"; "sales rate
+  after GST entered -> before GST filled automatically"). Item sale prices are kept before GST unless prices_incl_gst,
+  but New bill / quote / edit filled them raw whatever the "Rates include GST" tick said (₹100 + GST item billed ₹100
+  in all when ticked; a ₹118 MRP item billed ₹139.24 when not): pricing.for_bill() in billform.parse for rates not
+  typed, app.js forBill on fill / batch / unit pick, and a tick change moves rates still equal to the item price (typed
+  rates stay). Tick now sits above the lines with a worked example (rates_incl_help). Purchase lines with no rate took
+  the item's SALE price (billform.parse(purchase=True) -> purchase_paise). Item form: "Sale rate before GST" + "with
+  GST" (price / price_gst, pricing.sale_prices / sale_price_typed, kept in step in app.js from the GST % box);
+  purchase lines: "Selling price before GST" (sellx<i>) beside Sell at. pricing.with_gst prefers the whole rupee
+  (₹84.75 -> ₹100, not ₹100.01). Tests: tests/test_gst_inclusive.py. Checked in headless Chrome.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

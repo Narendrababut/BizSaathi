@@ -35,7 +35,7 @@
 </div>
 {% endif %}
 {% if v.is_owner %}{% set e = edit %}
-<form method="post" action="/app/items" class="card wideform" id="item-form">
+<form method="post" action="/app/items" class="card wideform" id="item-form" data-storeincl="{{ '1' if gst_shop and not sale_ex }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% if e %}<input type="hidden" name="item_id" value="{{ e.id }}">{% endif %}
   <h2>{{ ('✏️ ' ~ t('it_edit') ~ ': ' ~ e.name) if e else ('➕ ' ~ t('add_item')) }}</h2>
@@ -51,7 +51,10 @@
   <div><label for="ihsn">HSN/SAC</label><input id="ihsn" name="hsn" inputmode="numeric" maxlength="8" value="{{ e.hsn or '' if e else '' }}"></div>
   <div><label for="iunit">{{ t('unit') }}</label><input id="iunit" name="unit" maxlength="10" placeholder="pcs / kg / box" value="{{ e.unit or '' if e else '' }}"></div>
   <div><label for="igst">GST %</label><input id="igst" name="gst_rate" inputmode="decimal" placeholder="0" value="{{ ('%g' % (e.gst_bp / 100)) if e else '' }}"></div>
-  <div><label for="iprice">{{ t('sale_rate') }}</label><input id="iprice" name="price" inputmode="decimal" value="{{ rupees(e.price_paise) if e else '' }}"></div>
+  {% if gst_shop %}{% set pe, pi = edit_prices %}
+  <div data-gstpair data-gst="#igst"><label for="iprice">{{ t('sale_rate') }}</label><input id="iprice" name="price" inputmode="decimal" data-pair="ex" value="{{ rupees(pe) if pe else '' }}"></div>
+  <div data-gstpair data-gst="#igst"><label for="iprice_gst">{{ t('sale_rate_gst') }}</label><input id="iprice_gst" name="price_gst" inputmode="decimal" data-pair="in" value="{{ rupees(pi) if pi else '' }}"></div>
+  {% else %}<div><label for="iprice">{{ t('sale_rate_plain') }}</label><input id="iprice" name="price" inputmode="decimal" value="{{ rupees(e.price_paise) if e and e.price_paise else '' }}"></div>{% endif %}
   <div><label for="ipur">{{ t('purchase_rate') }}</label><input id="ipur" name="purchase" inputmode="decimal" value="{{ rupees(e.purchase_paise) if e else '' }}"></div>
   <div><label for="imrp">{{ t('ln_mrp') }}</label><input id="imrp" name="mrp" inputmode="decimal" value="{{ rupees(e.mrp_paise) if e else '' }}"></div>
   {% set g = conv(e) if e else None %}

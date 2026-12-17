@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b7a4b">
 <title>{% block title %}{{ t('app_name') }}{% endblock %}</title>
-<link rel="stylesheet" href="/static/web/app.css">
+<link rel="stylesheet" href="/static/web/app.css?v={{ asset_v }}">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/static/web/icon-192.png">
-<script src="/static/web/app.js" defer></script>
+<script src="/static/web/app.js?v={{ asset_v }}" defer></script>
 </head>
 <body data-unsaved="{{ t('unsaved_q') }}" data-saving="{{ t('saving') }}">
 <header class="top">

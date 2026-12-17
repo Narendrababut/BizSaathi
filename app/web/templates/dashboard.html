@@ -17,6 +17,7 @@
     ('/app/stock', '📊', t('stock_title'), o, False), ('/app/quotes/new', '📝', t('qt_short'), True, False)] if show %}
   <a class="tile{{ ' main' if main }}" href="{{ href }}"><span class="ti" aria-hidden="true">{{ icon }}</span><span>{{ label }}</span></a>
   {% endfor %}
+  <a class="tile" href="/app/voice" data-voice-start><span class="ti" aria-hidden="true">{% include "_mic.html" %}</span><span>{{ t('voice_speak') }}</span></a>
 </nav>
 {% if actions %}
 <div class="card"><h2>✅ {{ t('today_actions') }}</h2>

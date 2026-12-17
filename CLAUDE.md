@@ -734,6 +734,12 @@ only the files the task needs.
   customer | day) + /app/reports.xlsx (3 sheets, audited); /app/customers/{id}/statement (+ .pdf, owner + staff;
   default this FY) with Share PDF; customer page has Statement + Quotation buttons; More > Accounts + Home link.
   Tests: tests/test_sales_reports.py.
+- 2026-12-17: Home buttons showed as plain links on a phone (founder screenshot): the service worker served the old
+  app.css from its cache (cache-first, same link every version). `app/web/assets.py` VERSION = hash of app.css/app.js/
+  sw.js/offline.html; base.html links app.css?v= / app.js?v=; /sw.js is served with VERSION filled in (cache name
+  bizsaathi-shell-<VERSION>, Cache-Control no-cache, install fetches with cache "reload"). No more manual sw.js
+  version bumps. Home: bigger 3-column tiles + a Speak tile; the floating Speak button is hidden on Home.
+  Tests: tests/test_static_version.py.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

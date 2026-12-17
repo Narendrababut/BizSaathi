@@ -42,7 +42,7 @@ def test_gst_bill_without_gstin_asks_for_it_and_keeps_lines(web, fake_wa, db):
     assert r.status_code == 200 and "needs your shop" in r.text and 'value="Drill"' in r.text
     assert db.scalar(select(Bill)) is None
     r = _post(web, "/app/bills/gst-on", want_gst="1", shop_gstin="33ABCDE")
-    assert "GSTIN isn" in r.text and biz(db).gstin is None
+    assert "has 7 letters" in r.text and biz(db).gstin is None
     r = _post(web, "/app/bills/gst-on", want_gst="1", shop_gstin=TN.lower(), shop_legal="Sahana Enterprises")
     b = biz(db)
     db.refresh(b)
@@ -122,7 +122,7 @@ def test_bad_gstin_in_settings_is_not_dropped_silently(web, fake_wa, db):
     login(web, fake_wa, OWNER)
     r = web.post("/app/settings", data={"csrf": page_csrf(web, "/app/settings"), "gst_scheme": "unregistered",
                                         "gstin": "33ABCDE"})
-    assert "GSTIN isn" in r.text
+    assert "has 7 letters" in r.text
 
 
 def test_stored_gstin_is_used_when_gst_bill_is_picked(web, fake_wa, db):

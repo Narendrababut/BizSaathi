@@ -26,7 +26,7 @@
   <details {{ 'open' if buyer.gstin or buyer.company or buyer.address }}>
     <summary>{{ t('buyer_details') }}</summary>
     <label for="b_company">{{ t('company') }}</label><input id="b_company" name="b_company" maxlength="120" value="{{ buyer.company or '' }}">
-    <label for="b_gstin">GSTIN</label><input id="b_gstin" name="b_gstin" maxlength="15" value="{{ buyer.gstin or '' }}" placeholder="33ABCDE1234F1Z5">
+    <label for="b_gstin">GSTIN</label><input id="b_gstin" name="b_gstin" maxlength="24" spellcheck="false" autocomplete="off" autocapitalize="characters" value="{{ buyer.gstin or '' }}" placeholder="33ABCDE1234F1Z5">
     <label for="b_address">{{ t('address') }}</label><input id="b_address" name="b_address" maxlength="300" value="{{ buyer.address or '' }}">
     <label for="b_state">{{ t('state') }}</label>
     <select id="b_state" name="b_state"><option value="">—</option>{% for code, name in states.items() %}<option value="{{ code }}" {{ 'selected' if buyer.state == code }}>{{ name }}</option>{% endfor %}</select>

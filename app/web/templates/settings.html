@@ -16,7 +16,7 @@
   <label class="check"><input type="checkbox" name="prices_incl_gst" value="1" {{ 'checked' if v.business.prices_incl_gst }}> {{ t('prices_incl_gst') }}</label>
   <p class="mut small">{{ t('prices_incl_help') }}</p>
   <label for="slegal">{{ t('legal_name') }}</label><input id="slegal" name="legal_name" value="{{ v.business.legal_name or '' }}" maxlength="120">
-  <label for="sgstin">GSTIN</label><input id="sgstin" name="gstin" value="{{ v.business.gstin or '' }}" maxlength="15" placeholder="33ABCDE1234F1Z5">
+  <label for="sgstin">GSTIN</label><input id="sgstin" name="gstin" value="{{ v.business.gstin or '' }}" maxlength="24" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="33ABCDE1234F1Z5">
   <p class="mut small">{{ t('gstin_help') }}</p>
   <label for="saddr">{{ t('address') }}</label><input id="saddr" name="address" value="{{ v.business.address or '' }}" maxlength="300">
   <label for="sstate">{{ t('state') }}</label>

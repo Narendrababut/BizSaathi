@@ -79,7 +79,7 @@ def gst_shop(web, db, fake_wa):
 def test_settings_refuse_bad_gstin(web, fake_wa, db):
     login(web, fake_wa, OWNER)
     r = web.post("/app/settings", data={"csrf": page_csrf(web, "/app/settings"), "gstin": "33AAPFU0939F1ZX"})
-    assert "isn" in r.text and biz(db).gstin is None
+    assert "check code" in r.text and biz(db).gstin is None
 
 
 def test_gst_invoice_from_web_with_item_master_and_buyer(web, fake_wa, db):

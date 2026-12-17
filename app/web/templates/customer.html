@@ -42,7 +42,7 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <h2>{{ t('buyer_details') }}</h2>
   <label for="ccomp">{{ t('company') }}</label><input id="ccomp" name="company" maxlength="120" value="{{ c.company or '' }}">
-  <label for="cgst">GSTIN</label><input id="cgst" name="gstin" maxlength="15" value="{{ c.gstin or '' }}">
+  <label for="cgst">GSTIN</label><input id="cgst" name="gstin" maxlength="24" spellcheck="false" autocomplete="off" autocapitalize="characters" value="{{ c.gstin or '' }}">
   <label for="caddr">{{ t('address') }}</label><input id="caddr" name="address" maxlength="300" value="{{ c.address or '' }}">
   <label for="cstate">{{ t('state') }}</label>
   <select id="cstate" name="state"><option value="">—</option>{% for code, name in states.items() %}<option value="{{ code }}" {{ 'selected' if c.state_code == code }}>{{ name }}</option>{% endfor %}</select>

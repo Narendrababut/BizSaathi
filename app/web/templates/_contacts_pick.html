@@ -1,0 +1,10 @@
+{# Contact Picker (Chrome on Android): app.js shows the button where the browser has it, writes the picked
+   names + numbers into `pasted` as tab-separated rows and sends the form to the normal import preview. #}
+<form method="post" action="/app/import" enctype="multipart/form-data" data-contacts-form>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="src" value="contacts">
+  <input type="hidden" name="pasted" value="">
+  <button type="button" class="block" data-pick-contacts hidden>{{ t('import_pick_contacts') }}</button>
+  <p class="mut small" data-pick-help hidden>{{ t('import_pick_help') }}</p>
+  <p class="mut small" data-no-picker>{{ t('import_no_picker') }}</p>
+</form>

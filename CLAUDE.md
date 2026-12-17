@@ -743,6 +743,18 @@ only the files the task needs.
   the figures' end) -> year_end=bounds end, and "Balances on <day> (so far)" until the year is over. sw.js v35.
   Tests: tests/test_quick_fixes.py. Next from the review: searchable customer picker + items-first New bill, search
   as you type (no Show buttons), item/stock cards 30 at a time, books on for older shops' Expense/Purchase.
+- 2026-12-17: Customer upload made easy (founder: "Customer data upload"). importer: parse_vcf (phone contacts .vcf,
+  quoted-printable names, CELL number first), parse_text (pasted lines "name mobile amount" or copied cells with
+  headings; files that aren't lists of people are refused via need_phones), _guess_columns (no headings: the mostly-
+  mobile column + first letters column), finish() = _dedupe (same mobile/GSTIN/name in one file once, blanks filled),
+  phone_of (first valid mobile in "a / b", Excel 9876543210.0), hi/ta/te + Google Contacts + Khatabook get/give +
+  credit limit/days headings (Contact.credit_limit_paise / credit_days set on apply), _norm drops dots ("Phone No."),
+  Total rows skipped, ImportData.used_cols/unused_cols shown in the preview, bad mobiles warned. Web: /app/import
+  customers section first (📱 Pick from phone contacts = Contact Picker in app.js -> tab rows in `pasted`, src=contacts;
+  file incl. .vcf; paste box), /app/import/template-customers.xlsx (Customers + "How to fill" sheet in the shop's
+  language, never read back: importer.HELP_SHEET), Customers page link for owners, share target takes .vcf. sw.js v36.
+  Tests: tests/test_customer_upload.py; checked at 412 px in headless Chrome with a stand-in contact picker. NOT
+  TRIED on a real Android phone's contact picker. Import warnings are still English only.
 - 2026-12-17: GST inclusive / extra (founder: "Including GST, GST extra options are not working properly"; "sales rate
   after GST entered -> before GST filled automatically"). Item sale prices are kept before GST unless prices_incl_gst,
   but New bill / quote / edit filled them raw whatever the "Rates include GST" tick said (₹100 + GST item billed ₹100
@@ -752,7 +764,7 @@ only the files the task needs.
   the item's SALE price (billform.parse(purchase=True) -> purchase_paise). Item form: "Sale rate before GST" + "with
   GST" (price / price_gst, pricing.sale_prices / sale_price_typed, kept in step in app.js from the GST % box);
   purchase lines: "Selling price before GST" (sellx<i>) beside Sell at. pricing.with_gst prefers the whole rupee
-  (₹84.75 -> ₹100, not ₹100.01). sw.js v36. Tests: tests/test_gst_inclusive.py. Checked in headless Chrome.
+  (₹84.75 -> ₹100, not ₹100.01). sw.js v37. Tests: tests/test_gst_inclusive.py. Checked in headless Chrome.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

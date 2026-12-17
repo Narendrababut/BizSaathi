@@ -734,6 +734,15 @@ only the files the task needs.
   customer | day) + /app/reports.xlsx (3 sheets, audited); /app/customers/{id}/statement (+ .pdf, owner + staff;
   default this FY) with Share PDF; customer page has Statement + Quotation buttons; More > Accounts + Home link.
   Tests: tests/test_sales_reports.py.
+- 2026-12-17: Screen-by-screen review (founder: "detail analysis screen by screen ... keep it very simple, user
+  friendly and very fast"; review doc with top-10 list). First five fixes: floating Speak button only on Home (it
+  covered Save expense, Clear, History amounts; top-bar mic stays everywhere); customer credit/payment save without the
+  browser confirm and the page after shows an Undo bar (?added=1 + undo_entry); Home starts with a Sold today /
+  Collected today / Due strip (owner); top bar shows the page name (deps.PAGE_TITLES / TITLE_SECTIONS -> page_title,
+  Home keeps the shop name, a template's own heading block wins); Year-end said "This year ends on <today>" (s.end is
+  the figures' end) -> year_end=bounds end, and "Balances on <day> (so far)" until the year is over. sw.js v35.
+  Tests: tests/test_quick_fixes.py. Next from the review: searchable customer picker + items-first New bill, search
+  as you type (no Show buttons), item/stock cards 30 at a time, books on for older shops' Expense/Purchase.
 - 2026-12-17: Customer upload made easy (founder: "Customer data upload"). importer: parse_vcf (phone contacts .vcf,
   quoted-printable names, CELL number first), parse_text (pasted lines "name mobile amount" or copied cells with
   headings; files that aren't lists of people are refused via need_phones), _guess_columns (no headings: the mostly-
@@ -743,7 +752,7 @@ only the files the task needs.
   Total rows skipped, ImportData.used_cols/unused_cols shown in the preview, bad mobiles warned. Web: /app/import
   customers section first (📱 Pick from phone contacts = Contact Picker in app.js -> tab rows in `pasted`, src=contacts;
   file incl. .vcf; paste box), /app/import/template-customers.xlsx (Customers + "How to fill" sheet in the shop's
-  language, never read back: importer.HELP_SHEET), Customers page link for owners, share target takes .vcf. sw.js v35.
+  language, never read back: importer.HELP_SHEET), Customers page link for owners, share target takes .vcf. sw.js v36.
   Tests: tests/test_customer_upload.py; checked at 412 px in headless Chrome with a stand-in contact picker. NOT
   TRIED on a real Android phone's contact picker. Import warnings are still English only.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`

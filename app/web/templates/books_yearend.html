@@ -8,7 +8,7 @@
   {% if closed %}
   <p class="notice">🔒 {{ t('ye_is_closed', day=s.end.strftime('%d %b %Y')) }}{% if yc %} · {{ t('ye_closed_by', who=yc.actor, at=to_ist(yc.created_at).strftime('%d %b %Y')) }}{% endif %}</p>
   {% elif not over %}
-  <p class="notice">{{ t('ye_not_over', day=s.end.strftime('%d %b %Y')) }}</p>
+  <p class="notice">{{ t('ye_not_over', day=year_end.strftime('%d %b %Y')) }}</p>
   {% elif to_close and to_close != fy %}
   <p class="notice">{{ t('ye_first', fy=to_close) }} <a href="/app/books/year-end?fy={{ to_close }}">{{ to_close }} →</a></p>
   {% endif %}
@@ -28,7 +28,7 @@
     {% endif %}
     {% if s.written_off %}<tr><td>{{ t('ye_written_off') }}</td><td class="num">{{ inr(s.written_off) }}</td></tr>{% endif %}
   </table>
-  <h3>{{ t('ye_carried', day=s.end.strftime('%d %b %Y'), next=next_fy) }}</h3>
+  <h3>{% if over or closed %}{{ t('ye_carried', day=s.end.strftime('%d %b %Y'), next=next_fy) }}{% else %}{{ t('ye_balances_now', day=s.end.strftime('%d %b %Y')) }}{% endif %}</h3>
   <table>
     <tr><td>{{ t('ye_cash') }}</td><td class="num {{ 'bad' if s.cash < 0 }}">{{ inr(s.cash) }}</td></tr>
     <tr><td>{{ t('ye_bank') }}</td><td class="num">{{ inr(s.bank) }}</td></tr>

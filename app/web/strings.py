@@ -505,6 +505,7 @@ W: dict[str, dict[str, str]] = {
     "poster_offer": {"en": "Send OFFER {code} on WhatsApp", "hi": "WhatsApp पर OFFER {code} भेजें",
                      "ta": "WhatsApp-ல் OFFER {code} அனுப்பவும்", "te": "WhatsApp లో OFFER {code} పంపండి"},
     # ---- growth ----
+    "today_money": {"en": "Today's money", "hi": "आज का हिसाब", "ta": "இன்றைய பணம்", "te": "ఈరోజు డబ్బు"},
     "today_actions": {"en": "Today's top actions", "hi": "आज के ज़रूरी काम", "ta": "இன்றைய முக்கிய வேலைகள்",
                       "te": "ఈరోజు ముఖ్యమైన పనులు"},
     "send": {"en": "Send", "hi": "भेजें", "ta": "அனுப்பு", "te": "పంపండి"},
@@ -1705,6 +1706,7 @@ W: dict[str, dict[str, str]] = {
     "ye_gst_out": {"en": "GST collected on sales", "hi": "बिक्री पर लिया GST", "ta": "விற்பனையில் வசூலித்த GST", "te": "అమ్మకాలపై వసూలు చేసిన GST"},
     "ye_gst_in": {"en": "GST paid on purchases (claimed)", "hi": "खरीद पर दिया GST (क्लेम किया)", "ta": "கொள்முதலில் செலுத்திய GST (கோரியது)", "te": "కొనుగోళ్లపై చెల్లించిన GST (క్లెయిమ్)"},
     "ye_written_off": {"en": "Stock written off (damaged, expired, lost, free)", "hi": "स्टॉक घटाया (टूटा, एक्सपायर, खोया, मुफ़्त)", "ta": "தள்ளுபடி ஸ்டாக் (சேதம், காலாவதி, தொலைந்தது, இலவசம்)", "te": "రాసివేసిన స్టాక్ (పాడైనది, గడువు ముగిసినది, పోయినది, ఉచితం)"},
+    "ye_balances_now": {"en": "Balances on {day} (so far)", "hi": "{day} को बैलेंस (अब तक)", "ta": "{day} அன்று இருப்புகள் (இதுவரை)", "te": "{day} నాటికి బ్యాలెన్స్‌లు (ఇప్పటివరకు)"},
     "ye_carried": {"en": "On {day}: opening balances of {next}", "hi": "{day} को: {next} के शुरुआती बैलेंस", "ta": "{day} அன்று: {next} தொடக்க இருப்புகள்", "te": "{day} న: {next} ప్రారంభ నిల్వలు"},
     "ye_cash": {"en": "Cash", "hi": "नकद", "ta": "ரொக்கம்", "te": "నగదు"},
     "ye_bank": {"en": "Bank", "hi": "बैंक", "ta": "வங்கி", "te": "బ్యాంక్"},

@@ -44,3 +44,9 @@ recorded, the printed bill shows only final prices.
 - *Stock count*: tap *📷 Scan barcode* and scan every piece; each scan adds 1 to *Counted*. Then *Check changes* and save as usual.
 - *Items* page: scan a pack to find its item. If no item has that code, BizSaathi offers to add a new item with it.
 - A USB or Bluetooth barcode scanner (the gun type that types the code) works on all these pages without tapping anything: just scan. Camera scanning needs Chrome on an Android phone; on other browsers type the code, or use a scanner.
+
+## Your own bill design
+- *Shop settings* > *Bill format* > *Customise bill design* (owner only). Switch each part of the bill on or off: logo, shop address, phone, shop GSTIN; customer name, phone, address, GSTIN, place of supply; item columns (#, HSN/SAC, unit, rate, discount, GST %); round off, "prices include GST", CGST/SGST/IGST split, total in words; payment mode, paid/balance, UPI ID, UPI QR, bank details; terms, signature, closing line, "Made with BizSaathi".
+- Add your own words: a heading for simple bills (Estimate, Cash memo), a line under the shop name, a contact line, up to 6 terms & conditions, the closing line and the words under the signature. Upload a logo and a photo of your signature or stamp (on white paper). Pick the text size (small, normal, large) and the heading colour.
+- *Preview* opens a sample bill with what you typed in any size (58 mm, 80 mm, A5, A4) without saving. *Save* uses the design for every bill, PDF and Bluetooth receipt. *Back to the standard design* undoes it (logo and signature kept).
+- A GST tax invoice always keeps what the GST law needs (GSTINs, addresses, HSN, rate, discount, taxable value, CGST/SGST or IGST, place of supply, total in words, signatory), whatever you switch off.

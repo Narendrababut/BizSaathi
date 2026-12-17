@@ -1,7 +1,7 @@
 """item barcode
 
 Revision ID: 9b4e1f6a2c83
-Revises: 7e3b5a9c1d42
+Revises: 9c2e4b7d1a53
 Create Date: 2026-12-17 14:00:00
 """
 
@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = '9b4e1f6a2c83'
-down_revision = '7e3b5a9c1d42'
+down_revision = '9c2e4b7d1a53'
 branch_labels = None
 depends_on = None
 

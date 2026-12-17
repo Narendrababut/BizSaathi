@@ -30,6 +30,7 @@
   <select id="sbstyle" name="bill_style"><option value="">{{ t('bill_format_auto') }}</option>{% for key in ('simple', 'gst') %}<option value="{{ key }}" {{ 'selected' if cur.bill_style == key }}>{{ t('style_' + key) }}</option>{% endfor %}</select>{% endif %}
   <input type="hidden" name="bill_shown" value="1">
   <p class="mut small">{{ t('bill_format_help') }}</p>
+  <p><a class="btn alt" href="/app/settings/bill">🎨 {{ t('bd_link') }}</a></p>
   <label for="srw">🖨 {{ t('receipt_width') }}</label>
   <select id="srw" name="receipt_width">{% for w in (58, 80) %}<option value="{{ w }}" {{ 'selected' if cur.receipt_width == w|string }}>{{ w }} mm</option>{% endfor %}</select>
   <p class="mut small">{{ t('receipt_width_help') }}</p>

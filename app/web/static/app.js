@@ -1248,7 +1248,9 @@
   ["input", "change"].forEach(function (ev) {
     document.addEventListener(ev, function (e) { if (e.target && e.target.form) { mark(e.target.form); } });
   });
-  document.addEventListener("submit", function () { leaving = true; });
+  document.addEventListener("submit", function (e) {
+    if (!(e.submitter && e.submitter.getAttribute("formtarget") === "_blank")) { leaving = true; }
+  });
 
   // Save takes a moment on a slow connection: the button says "Saving…" and a second tap doesn't send the form
   // again (two taps made two bills). Back to normal if the page comes back (Back button) or after 20 s.
@@ -1256,6 +1258,7 @@
   document.addEventListener("submit", function (e) {
     var f = e.target;
     if (!f || (f.getAttribute("method") || "get").toLowerCase() !== "post" || f.target === "_blank") { return; }
+    if (e.submitter && e.submitter.getAttribute("formtarget") === "_blank") { return; }  // a preview in a new tab
     if (e.defaultPrevented) { return; }
     if (f.getAttribute("data-busy")) { e.preventDefault(); return; }
     f.setAttribute("data-busy", "1");

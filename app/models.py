@@ -107,6 +107,7 @@ class Business(Base):
     # (A4 tax invoice for GST bills, A5 simple bill otherwise). engines/bills.render_pdf
     bill_size: Mapped[str | None] = mapped_column(String(4))
     bill_style: Mapped[str | None] = mapped_column(String(6))
+    bill_design: Mapped[dict | None] = mapped_column(JSON)  # how bills look (engines/bill_design.py); None = default
     books_from: Mapped[date | None] = mapped_column(Date)  # accounting switched on (engines/books.py); None = off
     # digital visiting card (app/web/card.py): public page /card/{code}, off until the owner switches it on
     card_on: Mapped[bool] = mapped_column(default=False, server_default=false())

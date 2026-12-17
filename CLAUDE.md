@@ -57,7 +57,7 @@ only the files the task needs.
 - `app/engines/credit.py` — contacts (resolve/create, phone normalize), ledger, balance, undo, FIFO ageing, dues
 - `app/engines/schedule.py` — jobs table: schedule/cancel/claim (conditional UPDATE)/finish with retries
 - `app/engines/leads.py` — enquiries: add, follow-up jobs, won (→ Contact) / lost
-- `app/engines/bills.py` — create bill (unpaid → credit entry), render PDF; `app/engines/returns.py` — cancel, credit note,
+- `app/engines/bills.py` — create bill (unpaid → credit entry), render PDF (look from `engines/bill_design.py`); `app/engines/returns.py` — cancel, credit note,
   edit_bill (saved sales bill corrected in place: same number/date, voucher + credit row + stock reversed and posted again)
 - `app/payments/upi.py` — upi:// URI, PayLink, `/pay/{token}` page with button + QR
 - `app/bot/router.py` — Inbound parsing, record_inbound (idempotent), dispatch: customer buttons → owner → customer → onboarding
@@ -651,6 +651,17 @@ only the files the task needs.
   app.js keeps a POSTed form's typed text for 60 s in sessionStorage and puts it back into that form's empty boxes
   when the page after a redirect shows a refusal. Login/setup notes = .notice. sw.js v31.
   Tests: tests/test_save_messages.py.
+- 2026-12-17: Bill design per shop (founder: "bill format customise option as per the user requirements"; "make sure
+  all the fields are available"): `app/engines/bill_design.py` Design in Business.bill_design JSON (migration
+  9c2e4b7d1a53): PARTS = 28 switches in 6 groups (shop / buyer / lines / totals / pay / end), texts (title for simple
+  bills, tagline, contact, terms <= 6 lines, footer, sign_label), font small|normal|large (PDF k_f), heading colour,
+  logo + signature = MediaAsset kind logo|sign (prepare_image: white background, trimmed, PNG). REQUIRED_GST parts
+  (Rule 46) always print on tax invoices / bills of supply (Design.on(part, gst_doc)). bills.render_* + receipt.build
+  take design= (None = saved; bills._head/_buyer_lines/_pay_lines/_end shared); UPI QR now also on A4/A5 (right of
+  the payment lines); receipts print the logo/signature as 1-bit rasters (Row kind img). Web /app/settings/bill
+  (`app/web/bill_design.py`, owner only): switches, words, images, Preview (formtarget _blank, sample() = made-up
+  bill never saved) in any size/style, Save, Reset (images kept). app.js: a submit to a new tab isn't "Saving…" and
+  doesn't stop the unsaved-changes check. Help article 06. sw.js v32. Tests: tests/test_bill_design.py.
 - 2026-12-17: Barcode scanning (founder: "barcode facility for materials to scan"): Item.barcode (one per item,
   unique per shop; migration 9b4e1f6a2c83), `app/engines/barcodes.py` (clean: spaces/dashes dropped, UPC-A stored as
   EAN-13 "0..."; problem: short/long/check digit for EAN-8/UPC-A/EAN-13/GTIN-14; find/owner_of; looks_like = 6+ digits).
@@ -664,7 +675,7 @@ only the files the task needs.
   via the browser BarcodeDetector (Chrome Android; EAN/UPC/Code128/39/93/ITF/Codabar/QR/DataMatrix), typed-code box,
   beep + vibrate; app.js catches USB/Bluetooth scanners on any page (6+ keys < 35 ms apart + Enter, capture phase:
   the code is taken back out of the box it landed in) -> a focused [data-barcode-field] box, else the page's
-  [data-scan-default] use. No new dependency. sw.js v32. Help article 06. Tests: tests/test_barcodes.py; checked at
+  [data-scan-default] use. No new dependency. sw.js v33. Help article 06. Tests: tests/test_barcodes.py; checked at
   412 px in headless Chrome with a stand-in BarcodeDetector + camera and fast-typed scanner keys. NOT TRIED on a real
   phone camera or a real scanner; iPhone Safari has no BarcodeDetector (type the code or use a scanner there).
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`

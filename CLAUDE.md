@@ -717,6 +717,13 @@ only the files the task needs.
   from the owner's phone, Make bill, lost/reopen), /{id}.pdf (a4|a5), /{id}/bill -> New bill form filled in
   (from_quote hidden; pages._quote_billed marks it billed once). Nothing posted until the bill. Owner + staff.
   Links: Sales list, More > Sales, Home tile. Tests: tests/test_quotes.py.
+- 2026-12-17: Quick expenses (gap study item 3): `app/engines/expenses.py` (no table: each expense = payment voucher
+  Dr expense ledger / Cr Cash or Bank (UPI -> Bank), narration "Expense: <ledger> - <note>"; ledgers made on first
+  use under Indirect Expenses with keys exp_rent|salary|power|transport|shop|food|phone|repair|ads|bank|other, or the
+  owner's own expense ledgers / "+ New category"; rows() reads them back from 2-line payment vouchers; delete =
+  books.cancel dated the expense's day). `app/web/expenses.py` /app/expenses (owner): add form (amount, category
+  chips, cash/UPI/bank, date up to ~400 days back and not in a closed year, note), month total + by-category bars,
+  list with delete. Home tile "Expense" (replaces Add item), More > Accounts. Tests: tests/test_expenses.py.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

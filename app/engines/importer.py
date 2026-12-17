@@ -393,6 +393,9 @@ def apply(db: Session, business: Business, data: ImportData, now: datetime) -> R
         item.opening_stock = p.stock or item.opening_stock
         item.mrp_paise = p.mrp if p.mrp else item.mrp_paise
     db.flush()
+    from app.engines import barcodes
+
+    barcodes.assign_missing(db, business.id)  # imported items get the shop's own barcode, ready for labels
     if data.suppliers:
         _suppliers(db, business, data.suppliers[:MAX_ROWS], res, now)
     if data.items and books.is_on(business):

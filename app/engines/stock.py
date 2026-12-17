@@ -329,7 +329,7 @@ def add_new_items(session: Session, business: Business, lines: list[gst.LineIn],
     """A purchase's products that aren't in the item list yet become items (name, HSN, unit, GST, purchase rate), so
     the purchase that follows counts them in stock. Names already there, even switched off, are left alone."""
     known = {n.lower() for n in session.scalars(select(Item.name).where(Item.business_id == business.id))}
-    added = []
+    added, made = [], []
     for ln in lines:
         name = " ".join(ln.name.split())[:80]
         if not name or name.lower() in known or dec(ln.qty) <= 0:
@@ -337,11 +337,17 @@ def add_new_items(session: Session, business: Business, lines: list[gst.LineIn],
         known.add(name.lower())
         rate = _ex_gst(ln.price, ln.gst_bp) if ln.incl else ln.price  # the purchase rate is kept before GST
         alt = units.guess(name, ln.unit, ln.hsn)  # "R32 40Kg": sold per kg too, 40 kg in one
-        session.add(Item(business_id=business.id, name=name, hsn=ln.hsn or None, unit=ln.unit or None,
-                         alt_unit=alt[0] if alt else None, alt_per=gst.qty_text(alt[1]) if alt else None,
-                         gst_bp=ln.gst_bp, purchase_paise=rate, created_at=at or utcnow()))
+        new = Item(business_id=business.id, name=name, hsn=ln.hsn or None, unit=ln.unit or None,
+                   alt_unit=alt[0] if alt else None, alt_per=gst.qty_text(alt[1]) if alt else None,
+                   gst_bp=ln.gst_bp, purchase_paise=rate, created_at=at or utcnow())
+        session.add(new)
+        made.append(new)
         added.append(name)
     session.flush()
+    from app.engines import barcodes
+
+    for it in made:  # the shop's own barcode, to print on a label (a pack's own code scanned on the line replaces it)
+        barcodes.assign(session, it)
     return added
 
 

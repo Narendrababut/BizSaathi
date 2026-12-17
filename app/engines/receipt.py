@@ -36,8 +36,8 @@ class Row:
     align: str = "L"  # L | C | R (for rows without a right part)
     bold: bool = False
     big: bool = False  # double width + height
-    kind: str = "text"  # text | rule | qr | feed | img
-    data: str = ""  # qr: the text to encode
+    kind: str = "text"  # text | rule | qr | feed | img | barcode
+    data: str = ""  # qr: the text to encode; barcode: the item's code
     image: bytes | None = None  # img: a logo / signature (PNG), drawn 1-bit
 
 
@@ -378,6 +378,10 @@ def row_image(row: Row, width: int) -> Image.Image:
         img = Image.new("1", (dots, code.height), 1)
         img.paste(code, ((dots - code.width) // 2, 0))
         return img
+    if row.kind == "barcode":
+        from app.engines.barcodes import image
+
+        return image(row.data, dots, 120 if width == 58 else 150)
     if row.kind == "img":
         from app.engines.bill_design import thermal
 
@@ -433,7 +437,7 @@ def escpos(rows: list[Row], width: int = 58) -> bytes:
     out = bytearray(ESC + b"@")  # reset
     out += ESC + b"t\x00"  # code page 437: plain ASCII only is sent as text
     for row in rows:
-        if row.kind in ("qr", "feed", "img") or not (_ascii(_clean(row.left)) and _ascii(_clean(row.right))):
+        if row.kind in ("qr", "feed", "img", "barcode") or not (_ascii(_clean(row.left)) and _ascii(_clean(row.right))):
             if row.kind == "feed":
                 out += ESC + b"d\x04"
                 continue
@@ -503,6 +507,12 @@ def _pdf(rows: list[Row], width: int, height: float) -> tuple[bytes, float]:
             k = min(body * 0.66 / iw, 20 / ih)
             doc.image(io.BytesIO(row.image), x=(width - iw * k) / 2, y=doc.get_y() + 1, w=iw * k, h=ih * k)
             doc.set_y(doc.get_y() + ih * k + 2)
+            continue
+        if row.kind == "barcode":
+            from app.engines.barcodes import draw_pdf
+
+            draw_pdf(doc, row.data, margin, doc.get_y() + 1, body, 14 if width == 58 else 17)
+            doc.set_y(doc.get_y() + (16 if width == 58 else 19))
             continue
         if row.kind == "qr":
             import segno

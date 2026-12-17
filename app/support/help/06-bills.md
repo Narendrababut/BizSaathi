@@ -45,6 +45,13 @@ recorded, the printed bill shows only final prices.
 - *Items* page: scan a pack to find its item. If no item has that code, BizSaathi offers to add a new item with it.
 - A USB or Bluetooth barcode scanner (the gun type that types the code) works on all these pages without tapping anything: just scan. Camera scanning needs Chrome on an Android phone; on other browsers type the code, or use a scanner.
 
+## Barcodes made for you, and labels
+- An item without a barcode gets one of your shop's own as soon as it is added (typed in *Items*, bought on a purchase bill, or imported). These codes start with 21 and only work in your shop. If the pack has its own printed barcode, scan or type it on the item: it takes the place of ours.
+- Items you added before: *Items* > *🏷 Print barcode labels* > *Make barcodes for … items without one* (owner).
+- *Print barcode labels*: type how many labels you want for each item (or tap *1 of each* / *As many as in stock*), pick *A4 sheet (24 labels)* or the 58 / 80 mm roll, and choose whether the selling price, MRP and shop name are printed. Then *Open labels PDF* (print or share it), or *Print on Bluetooth printer* / *Print with RawBT app*.
+- After saving a purchase, *🏷 Print barcode labels* fills in one label for each piece that came in. On an item's page, the same link prints labels for that item.
+- A4 labels fit the common sticker paper with 24 labels a sheet (3 across, 8 down, 70 x 37 mm).
+
 ## Your own bill design
 - *Shop settings* > *Bill format* > *Customise bill design* (owner only). Switch each part of the bill on or off: logo, shop address, phone, shop GSTIN; customer name, phone, address, GSTIN, place of supply; item columns (#, HSN/SAC, unit, rate, discount, GST %); round off, "prices include GST", CGST/SGST/IGST split, total in words; payment mode, paid/balance, UPI ID, UPI QR, bank details; terms, signature, closing line, "Made with BizSaathi".
 - Add your own words: a heading for simple bills (Estimate, Cash memo), a line under the shop name, a contact line, up to 6 terms & conditions, the closing line and the words under the signature. Upload a logo and a photo of your signature or stamp (on white paper). Pick the text size (small, normal, large) and the heading colour.

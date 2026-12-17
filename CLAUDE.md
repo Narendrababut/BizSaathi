@@ -625,6 +625,15 @@ only the files the task needs.
   403s, Cancel/Back warnings. Known, not changed: a purchase rate typed incl. GST in "before GST" mode shows
   "5 x Rs 2,000.01" and a preview total Rs 10,499.98 (saved total rounds to Rs 10,500); public card price form
   suggests only the first 200 item names A-Z; import warnings ("GSTIN skipped ...") are English only.
+- 2026-12-17: Card QR -> offers list (founder: "when the visiting card QR is scanned they should be added to the
+  WhatsApp promotion group automatically"). WhatsApp has no way for an app to add someone to a group (Cloud API groups
+  need the person to accept an invite; the regular app has no API), so: /card/{code}/join (🎁 button on the card,
+  own QR qr.png?to=join, and an `offers` tick on every request form) = name + WhatsApp number + required tick ->
+  card.subscribe(): new Contact or existing one opted in, opt_in_source "card" (a number that sent STOP stays out) ->
+  Promote / price-list broadcasts reach them; owner alert `card_new_member`; then Business.card_group_link (group or
+  channel invite, validated GROUP_RX; migration 7e3b5a9c1d42) shown as "Join our WhatsApp group". Owner /app/card
+  shows the sign-up QR + how many customers get offers. New sales bill payment mode defaults to Cash (founder).
+  Tests: tests/test_card_offers.py. Checked at 412 px in headless Chrome.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

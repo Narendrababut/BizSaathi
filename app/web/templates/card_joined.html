@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% set back_to = '/card/' ~ code ~ '?lang=' ~ lang %}
+{% block title %}{{ b.name or t('card_the_shop') }}{% endblock %}
+{% block heading %}{{ b.name or t('card_the_shop') }}{% endblock %}
+{% block content %}
+<div class="card center">
+  <h2>✅ {{ t('card_thanks', name=visitor) }}</h2>
+  {% include "_card_joined_note.html" %}
+  {% if chat %}<a class="btn alt block" href="{{ chat }}">💬 {{ t('card_join_say_hi') }}</a>{% endif %}
+  <a class="btn alt block" href="/card/{{ code }}/contact.vcf">👤 {{ t('card_save_contact') }}</a>
+</div>
+<p class="center"><a href="/card/{{ code }}?lang={{ lang }}">← {{ t('card_back') }}</a></p>
+{% endblock %}

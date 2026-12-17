@@ -276,4 +276,4 @@ def test_whatsapp_only_or_whatsapp_and_calls(web, fake_wa, db):  # noqa: F811
 
 def _qrs(page: str) -> int:
     """QR codes on a page (the mic buttons are SVG icons too)."""
-    return page.count("<svg") - page.count('<svg class="mic-svg"')
+    return page.count("<svg") - page.count('<svg class="mic-svg"') - page.count('class="joinqr"')

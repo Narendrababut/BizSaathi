@@ -6,6 +6,7 @@
 <div class="card center">
   <h2>✅ {{ t('card_thanks', name=visitor) }}</h2>
   <p>{{ t('card_thanks_body', shop=b.name or t('card_the_shop')) }}</p>
+  {% if joined %}{% include "_card_joined_note.html" %}{% endif %}
   {% if chat %}<p class="small">{{ t('card_faster') }}</p>
   <a class="btn block" href="{{ chat }}">💬 {{ t('card_wa_now') }}</a>{% endif %}
   {% if call %}<a class="btn alt block" href="tel:+{{ call }}">📞 {{ t('card_call') }}</a>{% endif %}

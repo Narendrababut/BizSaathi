@@ -724,6 +724,16 @@ only the files the task needs.
   books.cancel dated the expense's day). `app/web/expenses.py` /app/expenses (owner): add form (amount, category
   chips, cash/UPI/bank, date up to ~400 days back and not in a closed year, note), month total + by-category bars,
   list with delete. Home tile "Expense" (replaces Add item), More > Accounts. Tests: tests/test_expenses.py.
+- 2026-12-17: Sales reports + customer statement (gap study item 4). `app/engines/salesreport.py` (read-only):
+  bills not cancelled in the period less credit notes in the period -> by item (name+unit: qty, sales with GST,
+  taxable, cost, profit, margin %), by customer (bills, sales, due now), by day, totals (avg bill, GST). Cost = the
+  sale/return stock moves' batch cost_paise (else Item.cost_paise) x qty, cancelled moves left out; an item sold in
+  two units shares its cost by value; lines with no item/cost -> profit None + Report.unknown_cost (never guessed).
+  `app/engines/statement.py`: credit-book statement (b/f, rows with running balance, closing) + A4 PDF.
+  `app/web/reports.py`: /app/reports (owner; Today / This month / Last month / This year or dates, By item |
+  customer | day) + /app/reports.xlsx (3 sheets, audited); /app/customers/{id}/statement (+ .pdf, owner + staff;
+  default this FY) with Share PDF; customer page has Statement + Quotation buttons; More > Accounts + Home link.
+  Tests: tests/test_sales_reports.py.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

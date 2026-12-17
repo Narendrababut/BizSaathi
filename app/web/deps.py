@@ -139,6 +139,40 @@ NAV_OF = (("/app/bills", "bills"), ("/app/credit-notes", "bills"), ("/app/quotes
           ("/app/wanted", "items"), ("/app/prices", "items"))
 
 
+# The name in the green top bar (founder review 2026-12-17: every page said the shop's name, so the owner couldn't
+# tell where they were). Exact paths first, then the section a deeper page belongs to; Home keeps the shop's name,
+# and a template's own {% block heading %} (customer name, voice, card) still wins.
+PAGE_TITLES = {
+    "/app/bills": "bills", "/app/bills/new": "new_bill", "/app/bills/photo": "photo_bill_title",
+    "/app/quotes": "qt_list", "/app/quotes/new": "qt_new", "/app/pricelist": "pricelist",
+    "/app/purchases": "purchases", "/app/purchases/new": "pur_new_title", "/app/purchases/upload": "purchases",
+    "/app/suppliers": "suppliers", "/app/items": "items_title", "/app/stock": "stock_title",
+    "/app/stock/count": "count_title", "/app/stock/adjust": "adj_title", "/app/prices": "rp_title",
+    "/app/wanted": "wanted_title", "/app/places": "places_title", "/app/find": "places_title", "/app/leads": "leads",
+    "/app/promote": "promote", "/app/card": "card_title", "/app/reports": "rpt_title", "/app/expenses": "ex_title",
+    "/app/books": "books_title", "/app/books/daybook": "daybook", "/app/books/trial": "trial_balance",
+    "/app/books/pnl": "pnl_title", "/app/books/balance-sheet": "bs_title", "/app/books/cashbook": "cashbook",
+    "/app/books/opening": "opening_title", "/app/books/voucher/new": "new_voucher", "/app/books/year-end": "ye_title",
+    "/app/gst": "gst_title", "/app/settings": "settings", "/app/settings/bill": "bd_title", "/app/staff": "staff",
+    "/app/plan": "plan", "/app/import": "import_title", "/app/customers": "customers",
+    "/app/customers/new": "add_customer", "/app/customers/scan": "add_customer", "/app/more": "more",
+}
+TITLE_SECTIONS = (("/app/bills/", "bills"), ("/app/credit-notes/", "bills"), ("/app/quotes/", "qt_list"),
+                  ("/app/purchases/", "purchases"), ("/app/suppliers/", "suppliers"), ("/app/items/", "items_title"),
+                  ("/app/stock/", "stock_title"), ("/app/places/", "places_title"), ("/app/promote/", "promote"),
+                  ("/app/books/", "books_title"), ("/app/customers/", "customers"))
+
+
+def page_title(path: str) -> str | None:
+    """The string key of the page's name for the top bar, or None (Home and pages outside the shop app)."""
+    if path in PAGE_TITLES:
+        return PAGE_TITLES[path]
+    for start, key in TITLE_SECTIONS:
+        if path.startswith(start):
+            return key
+    return None
+
+
 def nav_tab(path: str, tab: str | None) -> str | None:
     if tab in (None, "more"):
         for start, name in NAV_OF:
@@ -150,6 +184,8 @@ def nav_tab(path: str, tab: str | None) -> str | None:
 def render(request: Request, name: str, v: Viewer | None, lang: str = "en", **ctx):
     lang = v.lang if v else lang
     ctx["tab"] = nav_tab(request.url.path, ctx.get("tab"))
+    if v and v.business and "page_title" not in ctx and (key := page_title(request.url.path)):
+        ctx["page_title"] = wt(key, lang)
     ctx.update(request=request, v=v, lang=lang, t=lambda key, **kw: wt(key, lang, **kw),
                csrf=v.row.csrf if v else ctx.get("csrf", ""))
     ctx["flash"], ctx["flash_kind"] = _flash(request)

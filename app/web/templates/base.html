@@ -13,7 +13,7 @@
 <body data-unsaved="{{ t('unsaved_q') }}" data-saving="{{ t('saving') }}">
 <header class="top">
   {% if back_to %}<a href="{{ back_to }}" class="back" data-back aria-label="{{ t('back') }}" title="{{ t('back') }}">←</a>{% endif %}
-  <h1>{% block heading %}{{ v.business.name if v and v.business else t('app_name') }}{% endblock %}</h1>
+  <h1>{% block heading %}{{ page_title or (v.business.name if v and v.business else t('app_name')) }}{% endblock %}</h1>
   {% block topright %}{% endblock %}
   {% if v and v.role in ('owner', 'staff') and assistant_on(v) %}<a href="/app/assistant" class="mic" aria-label="{{ t('asst_title') }}" title="{{ t('asst_title') }}">✨</a>{% endif %}
   {% if v and v.role in ('owner', 'staff') %}<a href="/app/voice" class="mic" data-voice-start aria-label="{{ t('voice_mic') }}" title="{{ t('voice_mic') }}">{% include "_mic.html" %}</a>{% endif %}
@@ -50,7 +50,10 @@
   </div>
 </form>
 {% include "_scan.html" %}
-<a href="/app/voice" class="mic-fab" data-voice-start aria-label="{{ t('voice_mic') }}" title="{{ t('voice_mic') }}">{% include "_mic.html" %}<span class="mic-fab-t">{{ t('voice_speak') }}</span></a>
+{# The big Speak button only on Home: on other pages it sat over Save buttons and amounts (review 2026-12-17);
+   the round mic in the top bar is on every page. Home's CSS hides it too when Home has its Speak tile
+   (body:has(nav.quick)), so it never covers the cards there. #}
+{% if request.url.path == '/app' %}<a href="/app/voice" class="mic-fab" data-voice-start aria-label="{{ t('voice_mic') }}" title="{{ t('voice_mic') }}">{% include "_mic.html" %}<span class="mic-fab-t">{{ t('voice_speak') }}</span></a>{% endif %}
 {% endif %}
 <main>
   {% if error %}<div class="alert" role="alert" tabindex="-1" data-error{% if error_field %} data-field="{{ error_field }}"{% endif %}><span class="alert-i" aria-hidden="true">!</span><div class="alert-m">{% if error_title %}<b>{{ error_title }}</b>{% endif %}<span data-error-text>{{ error }}</span></div></div>{% endif %}

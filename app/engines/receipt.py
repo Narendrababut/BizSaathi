@@ -36,8 +36,9 @@ class Row:
     align: str = "L"  # L | C | R (for rows without a right part)
     bold: bool = False
     big: bool = False  # double width + height
-    kind: str = "text"  # text | rule | qr | feed
+    kind: str = "text"  # text | rule | qr | feed | img
     data: str = ""  # qr: the text to encode
+    image: bytes | None = None  # img: a logo / signature (PNG), drawn 1-bit
 
 
 def paper(width) -> int:
@@ -74,23 +75,26 @@ def _bp(bp: int) -> str:
     return f"{bp / 100:g}%"
 
 
-def build(business, contact, bill, width: int = 58, style: str = "gst") -> list[Row]:
+def build(business, contact, bill, width: int = 58, style: str = "gst", design=None) -> list[Row]:
     """The receipt as rows. Same facts as the bill PDF: GST shops get the tax invoice fields that fit on a till
     roll (GSTIN, invoice no/date, place of supply, buyer GSTIN, HSN, rate, CGST/SGST or IGST, total in words).
-    style "simple": each line's final price (after discount, with GST) and the total, no tax table."""
+    style "simple": each line's final price (after discount, with GST) and the total, no tax table.
+    design: the shop's bill design (engines/bill_design.py; None = the saved one): logo, tagline, contact, customer
+    details, payment lines, UPI QR, terms, signature and closing line."""
+    from app.engines import bill_design
+
+    d = design if design is not None else bill_design.of(business)
     if style == "simple" or not bill.invoice_no:
-        return _simple(business, contact, bill, paper(width))
+        return _simple(business, contact, bill, paper(width), d)
     from app.engines import gst
-    from app.engines.credit import CASH_SALE
 
     width = paper(width)
-    buyer = bill.buyer or {}
     rows: list[Row] = []
     add = rows.append
     taxed_doc = bill.doc_kind == "tax_invoice" or (bill.invoice_no and bill.doc_kind is None)
     supply = bill.doc_kind == "bill_of_supply"
 
-    _head(business, bill, add, gstin=True)
+    _head(business, bill, add, d, gstin=True, gst_doc=True)
     title = "TAX INVOICE" if taxed_doc else "BILL OF SUPPLY"
     add(Row(title, align="C", bold=True))
     if bill.cancelled_at:
@@ -99,13 +103,7 @@ def build(business, contact, bill, width: int = 58, style: str = "gst") -> list[
     add(Row(f"No: {bill.invoice_no or bill.number}", when.strftime("%d-%m-%Y %I:%M %p")))
     if bill.invoice_no and bill.place_of_supply:
         add(Row(f"Place of supply: {gst.STATES.get(bill.place_of_supply, '')} ({bill.place_of_supply})"))
-    name = buyer.get("name") or (contact.name if contact else "")
-    if name and name != CASH_SALE:
-        add(Row(f"To: {name}"))
-    if buyer.get("company") and buyer.get("company") != name:
-        add(Row(buyer["company"]))
-    if buyer.get("gstin"):
-        add(Row(f"GSTIN: {buyer['gstin']}"))
+    _buyer(contact, bill, add, d, gst_doc=True)
     add(Row(kind="rule"))
     add(Row("Item / Qty x Rate", "Amount", bold=True))
     add(Row(kind="rule"))
@@ -149,19 +147,36 @@ def build(business, contact, bill, width: int = 58, style: str = "gst") -> list[
         add(Row("Composition taxable person, not eligible to collect tax on supplies"))
     elif bill.invoice_no:
         add(Row("Tax payable on reverse charge: No"))
-    _pay(business, bill, add)
+    _pay(business, bill, add, d, gst_doc=True)
     return rows
 
 
-def _head(business, bill, add, gstin: bool) -> None:
+def _head(business, bill, add, d, gstin: bool, gst_doc: bool = False) -> None:
+    if d.logo and d.on("logo"):
+        add(Row(kind="img", image=d.logo))
     add(Row(business.legal_name or business.name or "Bill", align="C", bold=True, big=True))
     if business.legal_name and business.name and business.legal_name != business.name:
         add(Row(business.name, align="C"))
-    for line in (business.address or business.city, f"Ph: {business.card_phone[-10:]}" if business.card_phone else "",
-                 f"GSTIN: {business.gstin}" if gstin and business.gstin else ""):
+    if d.tagline:
+        add(Row(d.tagline, align="C"))
+    contact = d.contact or (f"Ph: {business.card_phone[-10:]}" if business.card_phone else "")
+    for line in (business.address or business.city if d.on("address", gst_doc) else "",
+                 contact if d.on("contact") else "",
+                 f"GSTIN: {business.gstin}" if gstin and business.gstin and d.on("shop_gstin", gst_doc) else ""):
         if line:
             add(Row(line, align="C"))
     add(Row(kind="rule"))
+
+
+def _buyer(contact, bill, add, d, gst_doc: bool) -> None:
+    from app.engines.bills import _buyer_lines
+
+    for n, line in enumerate(_buyer_lines(contact, bill, d, gst_doc)):
+        add(Row(f"To: {line}" if n == 0 else line))
+    if bill.place_of_supply and not gst_doc and d.on("place_supply"):
+        from app.engines import gst
+
+        add(Row(f"Place of supply: {gst.STATES.get(bill.place_of_supply, '')} ({bill.place_of_supply})"))
 
 
 def _tail(business, bill, add, width: int) -> None:
@@ -172,53 +187,87 @@ def _tail(business, bill, add, width: int) -> None:
         add(Row(f"TOTAL {total}", align="C", bold=True, big=True))
 
 
-def _pay(business, bill, add) -> None:
+def _pay(business, bill, add, d, gst_doc: bool = False) -> None:
     add(Row(kind="rule"))
     if bill.paid:
-        add(Row(f"PAID ({bill.paid_via.upper()})" if bill.paid_via else "PAID", align="C", bold=True))
+        if d.on("balance") or d.on("pay_mode"):
+            mode = f" ({bill.paid_via.upper()})" if bill.paid_via and d.on("pay_mode") else ""
+            add(Row(f"PAID{mode}", align="C", bold=True))
     else:
         due = bill.total_paise - (bill.paid_now_paise or 0)
-        if bill.paid_now_paise:
-            add(Row("Paid now", _n(bill.paid_now_paise)))
-        add(Row("Balance due", _rs(due), bold=True))
+        if d.on("balance"):
+            if bill.paid_now_paise:
+                add(Row("Paid now", _n(bill.paid_now_paise)))
+            add(Row("Balance due", _rs(due), bold=True))
         if business.upi_vpa and due > 0 and not bill.cancelled_at:
             from app.payments.upi import upi_uri
 
-            add(Row(f"Pay by UPI: {business.upi_vpa}", align="C"))
-            add(Row(kind="qr", data=upi_uri(business.upi_vpa, business.name or "", due,
-                                            f"Bill {bill.invoice_no or bill.number}")))
-    add(Row("Thank you! Visit again", align="C"))
+            if d.on("upi_id"):
+                add(Row(f"Pay by UPI: {business.upi_vpa}", align="C"))
+            if d.on("upi_qr"):
+                add(Row(kind="qr", data=upi_uri(business.upi_vpa, business.name or "", due,
+                                                f"Bill {bill.invoice_no or bill.number}")))
+    if business.bank_details and d.on("bank"):
+        add(Row(f"Bank: {business.bank_details}"))
+    terms = d.terms_lines() if d.on("terms") else []
+    if terms:
+        add(Row(kind="rule"))
+        add(Row("Terms & conditions", bold=True))
+        for n, line in enumerate(terms, 1):
+            add(Row(f"{n}. {line}" if len(terms) > 1 else line))
+    if d.on("signature", gst_doc):
+        add(Row(kind="feed"))
+        if d.sign:
+            add(Row(kind="img", image=d.sign))
+        add(Row(d.sign_label or "Authorised signatory", align="R"))
+    if d.footer and d.on("footer"):
+        add(Row(d.footer, align="C"))
     add(Row(kind="feed"))
 
 
-def _simple(business, contact, bill, width: int) -> list[Row]:
+def _simple(business, contact, bill, width: int, d) -> list[Row]:
     from app.engines.bills import final_unit
-    from app.engines.credit import CASH_SALE
 
     rows: list[Row] = []
     add = rows.append
-    buyer = bill.buyer or {}
-    _head(business, bill, add, gstin=bool(bill.invoice_no))
-    add(Row("INVOICE" if bill.invoice_no else "BILL", align="C", bold=True))
+    _head(business, bill, add, d, gstin=bool(bill.invoice_no))
+    add(Row(d.title or ("INVOICE" if bill.invoice_no else "BILL"), align="C", bold=True))
     if bill.cancelled_at:
         add(Row("*** CANCELLED ***", align="C", bold=True))
     add(Row(f"No: {bill.invoice_no or bill.number}", to_ist(bill.created_at).strftime("%d-%m-%Y %I:%M %p")))
-    name = buyer.get("company") or buyer.get("name") or (contact.name if contact else "")
-    if name and name != CASH_SALE:
-        add(Row(f"To: {name}"))
+    _buyer(contact, bill, add, d, gst_doc=False)
     add(Row(kind="rule"))
-    for it in bill.items:
-        add(Row(it.get("name") or ""))
-        unit = f" {it['unit']}" if it.get("unit") else ""
-        add(Row(f"  {_qty(it.get('qty'))}{unit} x {_n(final_unit(it))}", _n(it.get("total_paise", 0))))
+    detail = d.on("discount") or d.on("gst_rate")
+    for n, it in enumerate(bill.items, 1):
+        bits = [f"HSN {it['hsn']}" if d.on("hsn") and it.get("hsn") else "",
+                f"GST {_bp(it['gst_bp'])}" if d.on("gst_rate") and it.get("gst_bp") else ""]
+        add(Row((f"{n}. " if d.on("serial") else "") + (it.get("name") or "")))
+        unit = f" {it['unit']}" if it.get("unit") and d.on("unit") else ""
+        rate = it.get("price_paise", 0) if detail else final_unit(it)
+        qty = f"  {_qty(it.get('qty'))}{unit}" + (f" x {_n(rate)}" if d.on("rate") else "")
+        add(Row(qty, _n(it.get("total_paise", 0))))
+        if d.on("discount") and it.get("discount_paise"):
+            add(Row("  Discount", _n(-it["discount_paise"])))
+        if any(bits):
+            add(Row("  " + ", ".join(b for b in bits if b)))
     add(Row(kind="rule"))
-    if bill.round_off_paise:
+    tax = (bill.cgst_paise or 0) + (bill.sgst_paise or 0) + (bill.igst_paise or 0)
+    if tax and d.on("tax_split"):
+        add(Row("Taxable value", _n(bill.taxable_paise or 0)))
+        for label, amount in (("IGST", bill.igst_paise),) if bill.igst_paise else (("CGST", bill.cgst_paise),
+                                                                                     ("SGST", bill.sgst_paise)):
+            add(Row(label, _n(amount or 0)))
+    if bill.round_off_paise and d.on("round_off"):
         add(Row("Round off", _n(bill.round_off_paise)))
     _tail(business, bill, add, width)
-    tax = (bill.cgst_paise or 0) + (bill.sgst_paise or 0) + (bill.igst_paise or 0)
-    if tax:
+    if d.on("words"):
+        from app.engines import gst
+
+        for part in textwrap.wrap(gst.amount_in_words(bill.total_paise), COLS[width]):
+            add(Row(part))
+    if tax and d.on("gst_note") and not d.on("tax_split"):
         add(Row(f"Prices include GST {_rs(tax)}", align="C"))
-    _pay(business, bill, add)
+    _pay(business, bill, add, d)
     return rows
 
 
@@ -329,6 +378,10 @@ def row_image(row: Row, width: int) -> Image.Image:
         img = Image.new("1", (dots, code.height), 1)
         img.paste(code, ((dots - code.width) // 2, 0))
         return img
+    if row.kind == "img":
+        from app.engines.bill_design import thermal
+
+        return thermal(row.image, dots, 120)
     if row.kind == "rule":
         img = Image.new("1", (dots, CHAR_H), 1)
         ImageDraw.Draw(img).line((0, CHAR_H // 2, dots, CHAR_H // 2), fill=0, width=2)
@@ -380,7 +433,7 @@ def escpos(rows: list[Row], width: int = 58) -> bytes:
     out = bytearray(ESC + b"@")  # reset
     out += ESC + b"t\x00"  # code page 437: plain ASCII only is sent as text
     for row in rows:
-        if row.kind in ("qr", "feed") or not (_ascii(_clean(row.left)) and _ascii(_clean(row.right))):
+        if row.kind in ("qr", "feed", "img") or not (_ascii(_clean(row.left)) and _ascii(_clean(row.right))):
             if row.kind == "feed":
                 out += ESC + b"d\x04"
                 continue
@@ -441,6 +494,15 @@ def _pdf(rows: list[Row], width: int, height: float) -> tuple[bytes, float]:
             continue
         if row.kind == "feed":
             doc.ln(4)
+            continue
+        if row.kind == "img":
+            from PIL import Image as _Img
+
+            with _Img.open(io.BytesIO(row.image)) as im:
+                iw, ih = im.size
+            k = min(body * 0.66 / iw, 20 / ih)
+            doc.image(io.BytesIO(row.image), x=(width - iw * k) / 2, y=doc.get_y() + 1, w=iw * k, h=ih * k)
+            doc.set_y(doc.get_y() + ih * k + 2)
             continue
         if row.kind == "qr":
             import segno

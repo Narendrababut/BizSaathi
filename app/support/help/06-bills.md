@@ -36,3 +36,9 @@ recorded, the printed bill shows only final prices.
 - *WhatsApp / share PDF* opens your phone's share list (pick WhatsApp and the customer). *Print / open PDF* opens the PDF to print. *Print receipt* sends it to your Bluetooth printer.
 - Set the usual format in *Shop settings* > *Bill format*: bills sent on WhatsApp from BizSaathi use it. Keep the *With GST* bill as your tax invoice for GST records.
 - On the New bill page, *Make bill* and the total stay at the bottom of the screen while you add items.
+
+## Your own bill design
+- *Shop settings* > *Bill format* > *Customise bill design* (owner only). Switch each part of the bill on or off: logo, shop address, phone, shop GSTIN; customer name, phone, address, GSTIN, place of supply; item columns (#, HSN/SAC, unit, rate, discount, GST %); round off, "prices include GST", CGST/SGST/IGST split, total in words; payment mode, paid/balance, UPI ID, UPI QR, bank details; terms, signature, closing line, "Made with BizSaathi".
+- Add your own words: a heading for simple bills (Estimate, Cash memo), a line under the shop name, a contact line, up to 6 terms & conditions, the closing line and the words under the signature. Upload a logo and a photo of your signature or stamp (on white paper). Pick the text size (small, normal, large) and the heading colour.
+- *Preview* opens a sample bill with what you typed in any size (58 mm, 80 mm, A5, A4) without saving. *Save* uses the design for every bill, PDF and Bluetooth receipt. *Back to the standard design* undoes it (logo and signature kept).
+- A GST tax invoice always keeps what the GST law needs (GSTINs, addresses, HSN, rate, discount, taxable value, CGST/SGST or IGST, place of supply, total in words, signatory), whatever you switch off.

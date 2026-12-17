@@ -1,9 +1,25 @@
 {% extends "base.html" %}
-{% set back_to = '/app/more' %}
 {% block content %}
-<p><a class="btn block" href="/app/bills/new">+ {{ t('new_bill') }}</a></p>
-<p><a class="btn alt block" href="/app/bills/photo">📷 {{ t('photo_bill_title') }}</a></p>
-<div class="card"><ul class="list">
-{% for b in rows %}<li><span><a href="/app/bills/{{ b.id }}">{{ b.invoice_no or '#' ~ b.number }}</a> · {{ names.get(b.contact_id, '') }}{% if b.cancelled_at %} <span class="tag due">{{ t('cancelled_tag') }}</span>{% endif %}<br><span class="mut small">{{ to_ist(b.created_at).strftime('%d %b %Y') }}</span></span><span><span class="amt">{{ inr(b.total_paise) }}</span> <a href="/app/bills/{{ b.id }}.pdf">PDF</a></span></li>{% endfor %}
-</ul></div>
+<div class="row2"><a class="btn" href="/app/bills/new">+ {{ t('new_bill') }}</a><a class="btn alt" href="/app/bills/photo">📷 {{ t('photo_bill_title') }}</a></div>
+<br>
+<form method="get" action="/app/bills" class="card">
+  <div class="row2">
+    <input name="q" value="{{ q }}" placeholder="{{ t('bl_search') }}" aria-label="{{ t('bl_search') }}">
+    <select name="month" aria-label="{{ t('bl_month') }}">{% for m in months %}<option value="{{ m.strftime('%Y-%m') }}"{% if m == month %} selected{% endif %}>{{ m.strftime('%b %Y') }}</option>{% endfor %}</select>
+  </div>
+  <input type="hidden" name="status" value="{{ status }}">
+  <button class="alt block">🔍 {{ t('bl_show') }}</button>
+</form>
+{% set mq = 'month=' ~ month.strftime('%Y-%m') ~ ('&q=' ~ q|urlencode if q else '') %}
+<div class="chips" role="group">
+  <a href="/app/bills?{{ mq }}" class="{{ 'on' if not status }}">{{ t('bl_all') }}</a>
+  <a href="/app/bills?{{ mq }}&status=unpaid" class="{{ 'on' if status == 'unpaid' }}">{{ t('bl_unpaid') }}</a>
+  <a href="/app/bills?{{ mq }}&status=paid" class="{{ 'on' if status == 'paid' }}">{{ t('bl_paid') }}</a>
+</div>
+<div class="card">
+<p class="mut" data-bills-total>{{ t('bl_total', n=count, amt=inr(total)) }}</p>
+{% if rows %}<ul class="list">
+{% for b in rows %}{% set st = state(b) %}<li><span><a href="/app/bills/{{ b.id }}">{{ b.invoice_no or '#' ~ b.number }}</a> · {{ names.get(b.contact_id, '') }}{% if b.cancelled_at %} <span class="tag due">{{ t('cancelled_tag') }}</span>{% else %} <span class="tag {{ st }}">{{ t('bl_' ~ st) }}</span>{% endif %}<br><span class="mut small">{{ to_ist(b.created_at).strftime('%d %b %Y') }}</span></span><span><span class="amt">{{ inr(b.total_paise) }}</span> <a href="/app/bills/{{ b.id }}.pdf">PDF</a></span></li>{% endfor %}
+</ul>{% else %}<p class="empty">{{ t('bl_none') }}</p>{% endif %}
+</div>
 {% endblock %}

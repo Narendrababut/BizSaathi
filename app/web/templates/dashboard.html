@@ -7,12 +7,17 @@
   <div class="ask-box"><input id="atext" name="text" maxlength="500" autocomplete="off" placeholder="{{ t('asst_placeholder') }}"><button>{{ t('asst_send') }}</button></div>
 </form>
 {% endif %}
-<div class="actions">
-  <a class="btn" href="/app/bills/new">🧾 {{ t('new_bill') }}</a>
-  <a class="btn alt" href="/app/customers">{{ t('quick_credit') }}</a>
-  <a class="btn alt" href="/app/leads#add">{{ t('quick_lead') }}</a>
-  {% if v.is_owner %}<a class="btn alt" href="/app/promote">{{ t('quick_offer') }}</a>{% endif %}
-</div>
+{% set o = v.is_owner %}
+<nav class="card tiles quick" aria-label="{{ t('more') }}">
+  {% for href, icon, label, show, main in [
+    ('/app/bills/new', '🧾', t('q_sale'), True, True), ('/app/purchases/new', '🛒', t('q_purchase'), o, False),
+    ('/app/customers', '💰', t('q_payment'), True, False),
+    ('/app/items#item-form', '📦', t('q_item'), o, False), ('/app/items', '🔎', t('tab_items'), not o, False),
+    ('/app/leads', '🎯', t('q_enquiry'), True, False), ('/app/promote', '📣', t('q_offer'), o, False),
+    ('/app/stock', '📊', t('stock_title'), o, False), ('/app/bills', '📄', t('bills'), o, False)] if show %}
+  <a class="tile{{ ' main' if main }}" href="{{ href }}"><span class="ti" aria-hidden="true">{{ icon }}</span><span>{{ label }}</span></a>
+  {% endfor %}
+</nav>
 {% if actions %}
 <div class="card"><h2>✅ {{ t('today_actions') }}</h2>
 <ol class="list">{% for a in actions %}<li>

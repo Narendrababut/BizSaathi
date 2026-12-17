@@ -60,10 +60,10 @@
 {% if v and v.role in ('owner', 'staff') %}
 <nav class="tabs">
   <a href="/app" class="{{ 'on' if tab == 'home' }}"><span class="i">🏠</span>{{ t('home') }}</a>
+  <a href="/app/bills" class="{{ 'on' if tab == 'bills' }}"><span class="i">🧾</span>{{ t('tab_sales') }}</a>
   <a href="/app/customers" class="{{ 'on' if tab == 'customers' }}"><span class="i">📒</span>{{ t('customers') }}</a>
-  <a href="/app/leads" class="{{ 'on' if tab == 'leads' }}"><span class="i">🎯</span>{{ t('leads') }}</a>
-  {% if v.is_owner %}<a href="/app/promote" class="{{ 'on' if tab == 'promote' }}"><span class="i">📣</span>{{ t('promote') }}</a>{% endif %}
-  <a href="/app/more" class="{{ 'on' if tab == 'more' }}"><span class="i">☰</span>{{ t('more') }}</a>
+  <a href="/app/items" class="{{ 'on' if tab == 'items' }}"><span class="i">📦</span>{{ t('tab_items') }}</a>
+  <a href="/app/more" class="{{ 'on' if tab in ('more', 'leads', 'promote') }}"><span class="i">☰</span>{{ t('more') }}</a>
 </nav>
 {% endif %}
 </body>

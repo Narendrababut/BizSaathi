@@ -131,8 +131,24 @@ def audit(db: Session, v: Viewer, action: str, detail: str = "", now: datetime |
                     detail=detail[:300] or None, created_at=now or utcnow()))
 
 
+# Bottom bar (like the leading billing apps): Home | Sales | Customers | Items | More. Pages that pass tab="more"
+# but belong to Sales or Items light up that tab instead, by the start of their path.
+NAV_OF = (("/app/bills", "bills"), ("/app/credit-notes", "bills"), ("/app/quotes", "bills"),
+          ("/app/items", "items"), ("/app/stock", "items"), ("/app/places", "items"), ("/app/find", "items"),
+          ("/app/wanted", "items"), ("/app/prices", "items"))
+
+
+def nav_tab(path: str, tab: str | None) -> str | None:
+    if tab in (None, "more"):
+        for start, name in NAV_OF:
+            if path == start or path.startswith(start + "/") or path.startswith(start + "."):
+                return name
+    return tab
+
+
 def render(request: Request, name: str, v: Viewer | None, lang: str = "en", **ctx):
     lang = v.lang if v else lang
+    ctx["tab"] = nav_tab(request.url.path, ctx.get("tab"))
     ctx.update(request=request, v=v, lang=lang, t=lambda key, **kw: wt(key, lang, **kw),
                csrf=v.row.csrf if v else ctx.get("csrf", ""))
     ctx["flash"], ctx["flash_kind"] = _flash(request)

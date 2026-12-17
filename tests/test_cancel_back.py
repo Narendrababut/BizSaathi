@@ -46,8 +46,8 @@ def test_form_pages_have_back_and_cancel(web, fake_wa, db, path, back, cancel):
 
 
 @pytest.mark.parametrize("path, back", [
-    ("/app/bills", "/app/more"), ("/app/purchases", "/app/more"), ("/app/suppliers", "/app/purchases"),
-    ("/app/items", "/app/more"), ("/app/stock", "/app/more"), ("/app/books", "/app/more"),
+    ("/app/purchases", "/app/more"), ("/app/suppliers", "/app/purchases"), ("/app/leads", "/app/more"),
+    ("/app/promote", "/app/more"), ("/app/stock", "/app/more"), ("/app/books", "/app/more"),
     ("/app/books/daybook", "/app/books"), ("/app/books/trial", "/app/books"), ("/app/gst", "/app/more"),
     ("/app/plan", "/app/more"), ("/app/staff", "/app/more"), ("/app/wanted", "/app/more"),
     ("/app/places", "/app/more"), ("/app/voice", "/app"),
@@ -61,7 +61,7 @@ def test_pages_below_the_tabs_have_back(web, fake_wa, db, path, back):
 def test_tab_pages_have_no_back_and_list_forms_have_clear(web, fake_wa, db):
     _web_shop(db)
     login(web, fake_wa, OWNER)
-    for path in ("/app", "/app/customers", "/app/leads", "/app/more"):
+    for path in ("/app", "/app/bills", "/app/customers", "/app/items", "/app/more"):
         assert _back(web.get(path).text) is None, path
     for path in ("/app/leads", "/app/staff", "/app/wanted", "/app/places", "/app/items"):
         assert 'type="reset" class="alt block" data-cancel' in web.get(path).text, path

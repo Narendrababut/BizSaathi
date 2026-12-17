@@ -10,7 +10,7 @@ from functools import partial
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import RedirectResponse, Response
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.ai import bill_photo
@@ -328,11 +328,51 @@ def undo(v: Viewer = Depends(owner_post), db: Session = Depends(get_session), no
 
 # ---------------- bills ----------------
 
+BILLS_SHOWN = 200
+
+
 @router.get("/bills")
-def bill_list(request: Request, v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session)):
-    rows = db.scalars(select(Bill).where(Bill.business_id == v.business.id).order_by(Bill.id.desc()).limit(50)).all()
-    names = {c.id: c.name for c in db.scalars(select(Contact).where(Contact.business_id == v.business.id))}
-    return render(request, "bills.html", v, tab="more", rows=rows, names=names, to_ist=to_ist)
+def bill_list(request: Request, q: str = "", status: str = "", month: str = "",
+              v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    """Sales list like the leading apps: one month at a time (this month first), search by bill number or customer,
+    All | On credit | Paid, and the month's total. "On credit" = not fully paid when the bill was made (later
+    payments go to the customer's account, not to one bill)."""
+    b = v.business
+    today = to_ist(now).date()
+    try:
+        first = date(int(month[:4]), int(month[5:7]), 1) if month else today.replace(day=1)
+    except ValueError:
+        first = today.replace(day=1)
+    nxt = (first.replace(day=28) + timedelta(days=4)).replace(day=1)
+    where = [Bill.business_id == b.id, Bill.created_at >= datetime.combine(first, time(0), IST),
+             Bill.created_at < datetime.combine(nxt, time(0), IST)]
+    names = {c.id: c.name for c in db.scalars(select(Contact).where(Contact.business_id == b.id))}
+    q = q.strip()[:60]
+    if q:
+        ql = q.lower().lstrip("#")
+        ids = [cid for cid, n in names.items() if ql in (n or "").lower()]
+        conds = [Bill.contact_id.in_(ids)] if ids else []
+        conds.append(Bill.invoice_no.ilike(f"%{ql}%"))
+        if ql.isdigit():
+            conds.append(Bill.number == int(ql))
+        where.append(or_(*conds))
+    rows = db.scalars(select(Bill).where(*where).order_by(Bill.id.desc())).all()
+
+    def state(x: Bill) -> str:
+        return "paid" if x.paid else ("part" if (x.paid_now_paise or 0) > 0 else "unpaid")
+
+    if status in ("paid", "unpaid"):
+        rows = [x for x in rows if (state(x) == "paid") == (status == "paid")]
+    live = [x for x in rows if not x.cancelled_at]
+    months = []
+    m = today.replace(day=1)
+    for _ in range(12):
+        months.append(m)
+        m = (m - timedelta(days=1)).replace(day=1)
+    return render(request, "bills.html", v, tab="bills", rows=rows[:BILLS_SHOWN], names=names, to_ist=to_ist,
+                  q=q, status=status if status in ("paid", "unpaid") else "", month=first, months=months,
+                  total=sum(x.total_paise for x in live), count=len(live), state=state,
+                  more=len(rows) > BILLS_SHOWN)
 
 
 def _bill_form(request, v, db, **kw):

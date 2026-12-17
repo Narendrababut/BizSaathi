@@ -4,7 +4,7 @@
 {% block content %}
 <div class="card">
   <h2>📍 {{ t('places_title') }}</h2>
-  <p class="mut small">{{ t('places_help') }}</p>
+  <details class="hint"><summary class="mut small">{{ t('how_it_works') }}</summary><p class="mut small">{{ t('places_help') }}</p></details>
   {% include "_find_box.html" %}
 </div>
 <div class="card">
@@ -23,7 +23,7 @@
   <label for="pphoto">{{ t('place_media') }}</label>
   <input id="pphoto" name="photo" type="file" accept="image/jpeg,image/png,image/webp,video/*" multiple data-shrink data-video-frames="{{ t('place_video_frames') }}" data-pages="{{ t('doc_pages_n', n='{n}') }}" data-pages-clear="{{ t('doc_pages_clear') }}" data-camera="{{ t('take_photo') }}" data-video="{{ t('take_video') }}">
   <p class="small" data-pages-count hidden></p>
-  <p class="mut small">{{ t('place_media_help') }}</p>
+  <details class="hint"><summary class="mut small">{{ t('how_it_works') }}</summary><p class="mut small">{{ t('place_media_help') }}</p></details>
   <p class="mut small">{{ t('place_ai_left', left=ai_left) if ai_on else t('place_ai_off') }}</p>
   <button class="block">{{ t('place_save') }}</button>
   {{ cancel(reset=True) }}

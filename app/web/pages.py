@@ -163,6 +163,30 @@ def customers(request: Request, q: str = "", v: Viewer = Depends(shop_viewer), d
     return render(request, "customers.html", v, tab="customers", rows=[(c, bal.get(c.id) or 0) for c in rows], q=q)
 
 
+@router.get("/customers/find")
+def customers_find(q: str = "", v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session)):
+    """Customer search for the bill / quotation customer box (owner + staff): the best 8 by name or number, so the
+    form never carries the whole customer list. The shared walk-in contact is left out (it has its own button)."""
+    q = " ".join(q.split())[:60]
+    if not q:
+        return {"items": []}
+    like = "%" + q.replace("\\", "").replace("%", "").replace("_", " ") + "%"
+    digits = "".join(ch for ch in q if ch.isdigit())
+    cond = Contact.name.ilike(like)
+    if len(digits) >= 4:
+        cond = or_(cond, Contact.wa_id.like(f"%{digits}%"))
+    rows = db.scalars(select(Contact).where(Contact.business_id == v.business.id, Contact.name != credit.CASH_SALE,
+                                            cond).limit(40)).all()
+    low = q.lower()
+    rows = sorted(rows, key=lambda c: (not c.name.lower().startswith(low), c.name.lower()))[:8]
+    bal = _balances(db, v.business.id)
+    return {"items": [{"id": c.id, "name": c.name, "cust": True,
+                       "show": " · ".join(x for x in (c.company or "", ("+" + c.wa_id[-10:]) if c.wa_id else "",
+                                                       v.t("cp_owes", amt=format_inr(bal[c.id]))
+                                                       if (bal.get(c.id) or 0) > 0 else "") if x)}
+                      for c in rows]}
+
+
 @router.get("/customers/new")
 def customer_new(request: Request, name: str = "", v: Viewer = Depends(shop_viewer)):
     from app.engines.gst import STATES
@@ -379,7 +403,11 @@ def _bill_form(request, v, db, **kw):
     from app.engines import gst as gst_engine
     from app.engines.gst import STATES
 
-    contacts = db.scalars(select(Contact).where(Contact.business_id == v.business.id).order_by(Contact.name)).all()
+    # only the picked customer is loaded: the search box asks /app/customers/find as the name is typed
+    sel = kw.get("selected")
+    picked = None
+    if isinstance(sel, int) or (isinstance(sel, str) and sel.isdigit()):
+        picked = db.scalar(select(Contact).where(Contact.business_id == v.business.id, Contact.id == int(sel)))
     from app.engines import pricing, stock
     from app.web import lines
 
@@ -407,7 +435,7 @@ def _bill_form(request, v, db, **kw):
     kw.setdefault("gst_scheme", gst_engine.scheme_of(v.business))
     at = kw.pop("now", None) or utcnow()
     first_day = bills.earliest_bill_date(at, v.business)
-    return render(request, "bill_new.html", v, tab="more", contacts=contacts, states=STATES,
+    return render(request, "bill_new.html", v, tab="more", picked=picked, states=STATES,
                   item_list=lines.item_data(used, pricer, lots, v.t, photos, convs),
                   conv_of={by_id[i]: c for i, c in convs.items()},
                   lot_opts=lot_opts, photo_of={by_id[i]: u for i, u in photos.items()},

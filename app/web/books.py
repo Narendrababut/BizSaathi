@@ -60,15 +60,22 @@ def home(request: Request, v: Viewer = Depends(owner_viewer), db: Session = Depe
     return render(request, "books.html", v, tab="more", groups=groups, tb=tb, all_groups=books.GROUPS)
 
 
+# pages that offer "Start accounting" in one tap and want the owner back where they were (review 2026-12-17:
+# Expense / Purchase used to be a dead end that only linked to the Books page)
+ENABLE_BACK = ("/app/expenses", "/app/purchases", "/app/purchases/new", "/app/purchases/upload")
+
+
 @router.post("/enable")
-def enable(v: Viewer = Depends(owner_post), db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+def enable(next: str = Form(""), v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
+           now: datetime = Depends(get_now)):
+    to = next if next in ENABLE_BACK else "/app/books"
     try:
         books.enable(db, v.business, v.actor, now)
     except BooksError:
-        raise back("/app/books") from None
+        raise back(to) from None
     audit(db, v, "books_on", "", now)
     db.commit()
-    raise back("/app/books", v.t("books_started"))
+    raise back(to, v.t("books_started"))
 
 
 @router.post("/accounts")

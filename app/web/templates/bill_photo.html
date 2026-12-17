@@ -4,7 +4,7 @@
 {% block content %}
 <div class="card">
   <h2>{{ t(title_key or 'photo_bill_title') }}</h2>
-  <p class="mut small">{{ t(help_key or 'photo_bill_help') }}</p>
+  <details class="hint"><summary class="mut small">{{ t('how_it_works') }}</summary><p class="mut small">{{ t(help_key or 'photo_bill_help') }}</p></details>
   <form method="post" action="{{ action }}" enctype="multipart/form-data">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="source" value="" data-source>
@@ -15,7 +15,7 @@
     <label for="photo">{{ t('photo_pick') }}</label>
     <input id="photo" name="photo" type="file" accept="{{ accept }}" required multiple data-shrink data-pages="{{ t('doc_pages_n', n='{n}') }}" data-pages-clear="{{ t('doc_pages_clear') }}"{% if ai_on or ocr_on %} data-camera="{{ t('take_photo') }}"{% endif %}>
     <p class="small" data-pages-count hidden></p>
-    <p class="mut small">{{ t('doc_types') }} {{ t('doc_pages_help') }}</p>
+    <details class="hint"><summary class="mut small">{{ t('how_it_works') }}</summary><p class="mut small">{{ t('doc_types') }} {{ t('doc_pages_help') }}</p></details>
     {% if ai_on and bill_type %}<div data-camera-tools data-for="photo" data-no-camera="{{ t('live_no_camera') }}" data-no-video="{{ t('video_unreadable') }}" data-frames="{{ t('video_frames', n='{n}') }}" data-count="{{ t('live_count', n='{n}') }}" hidden>
       <div class="row2"><button type="button" class="alt" data-live-open>{{ t('live_btn') }}</button><button type="button" class="alt" data-video-pick>{{ t('video_btn') }}</button></div>
       <input type="file" accept="video/*" capture="environment" data-video-file hidden aria-label="{{ t('video_btn') }}">

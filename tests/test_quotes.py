@@ -70,7 +70,7 @@ def test_make_bill_from_quotation(web, fake_wa, db):
     html = web.get(f"/app/quotes/{q.id}/bill").text
     assert f'name="from_quote" value="{q.id}"' in html and "Filled in from quotation QT/26-27/0001" in html
     assert 'value="Cement bag"' in html and 'value="Sand"' in html and "Make bill" in html
-    assert f'<option value="{q.contact_id}" selected' in html
+    assert f'name="contact_id" value="{q.contact_id}"' in html
     rows = dict(re.findall(r'name="([a-z_]+\d+)"[^>]*value="([^"]*)"', html))
     data = {"csrf": page_csrf(web, "/app/bills/new"), "contact_id": str(q.contact_id), "pay": "credit",
             "from_quote": str(q.id)} | rows

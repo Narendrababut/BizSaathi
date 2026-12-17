@@ -3,7 +3,7 @@
 {% from "_cancel.html" import cancel with context %}
 {% block content %}
 <h1>🧾 {{ t('bd_title') }}</h1>
-<p class="mut small">{{ t('bd_help') }}</p>
+<details class="hint"><summary class="mut small">{{ t('how_it_works') }}</summary><p class="mut small">{{ t('bd_help') }}</p></details>
 <form method="post" action="/app/settings/bill" enctype="multipart/form-data" class="card" data-bill-design>
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <h2>{{ t('bd_parts') }}</h2>
@@ -38,7 +38,7 @@
   <input id="bd_sign" type="file" name="sign" accept="image/jpeg,image/png,image/webp">
 
   <h2>{{ t('bd_preview') }}</h2>
-  <p class="mut small">{{ t('bd_preview_help') }}</p>
+  <details class="hint"><summary class="mut small">{{ t('how_it_works') }}</summary><p class="mut small">{{ t('bd_preview_help') }}</p></details>
   <div class="row2">
     <div><label for="bd_psize">{{ t('bd_preview_size') }}</label>
     <select id="bd_psize" name="preview_size">{% for key in sizes %}<option value="{{ key }}" {{ 'selected' if key == 'a4' }}>{{ t('size_' + key) }}</option>{% endfor %}</select></div>

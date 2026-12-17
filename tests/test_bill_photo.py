@@ -145,7 +145,7 @@ def test_web_photo_picks_existing_customer_and_flags_total(web_ai, fake_wa, db):
     login(web_ai, fake_wa, OWNER)
     web_ai.ai.answer = {**SALES, "total": "1,250"}
     r = upload(web_ai)
-    assert f'value="{ramesh.id}" selected' in r.text and "Total written on the photo: ₹1,250" in r.text
+    assert f'name="contact_id" value="{ramesh.id}"' in r.text and "Total written on the photo: ₹1,250" in r.text
 
 
 def test_web_photo_refusals(web_ai, fake_wa, db):

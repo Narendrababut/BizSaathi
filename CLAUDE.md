@@ -743,6 +743,13 @@ only the files the task needs.
   the figures' end) -> year_end=bounds end, and "Balances on <day> (so far)" until the year is over. sw.js v35.
   Tests: tests/test_quick_fixes.py. Next from the review: searchable customer picker + items-first New bill, search
   as you type (no Show buttons), item/stock cards 30 at a time, books on for older shops' Expense/Purchase.
+- 2026-12-17: Review Top 10, rest: New bill/Quotation customer = one search box (`div.cpick`, data-find
+  /app/customers/find -> 8 matches by name/phone with dues; hidden contact_id wins, the typed name = new customer;
+  Walk-in chip; only the picked contact is loaded, no list of every customer); old-bill date help folded; Bills,
+  Customers, Items, Stock search as you type (app.js `form[data-live]`: 300 ms, swaps `[data-live-results]` by id,
+  replaceState); Items list as cards under 600 px (td[data-l]); long help folded behind "How it works"
+  (details.hint); Expense / Purchase without books = one-tap Start accounting (`_books_start.html`, POST
+  /app/books/enable next= from books.ENABLE_BACK only). sw.js v36. Tests: tests/test_top10_part2.py.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

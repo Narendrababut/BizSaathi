@@ -57,7 +57,7 @@ only the files the task needs.
 - `app/engines/credit.py` — contacts (resolve/create, phone normalize), ledger, balance, undo, FIFO ageing, dues
 - `app/engines/schedule.py` — jobs table: schedule/cancel/claim (conditional UPDATE)/finish with retries
 - `app/engines/leads.py` — enquiries: add, follow-up jobs, won (→ Contact) / lost
-- `app/engines/bills.py` — create bill (unpaid → credit entry), render PDF; `app/engines/returns.py` — cancel, credit note,
+- `app/engines/bills.py` — create bill (unpaid → credit entry), render PDF (look from `engines/bill_design.py`); `app/engines/returns.py` — cancel, credit note,
   edit_bill (saved sales bill corrected in place: same number/date, voucher + credit row + stock reversed and posted again)
 - `app/payments/upi.py` — upi:// URI, PayLink, `/pay/{token}` page with button + QR
 - `app/bot/router.py` — Inbound parsing, record_inbound (idempotent), dispatch: customer buttons → owner → customer → onboarding
@@ -651,6 +651,17 @@ only the files the task needs.
   app.js keeps a POSTed form's typed text for 60 s in sessionStorage and puts it back into that form's empty boxes
   when the page after a redirect shows a refusal. Login/setup notes = .notice. sw.js v31.
   Tests: tests/test_save_messages.py.
+- 2026-12-17: Bill design per shop (founder: "bill format customise option as per the user requirements"; "make sure
+  all the fields are available"): `app/engines/bill_design.py` Design in Business.bill_design JSON (migration
+  9c2e4b7d1a53): PARTS = 28 switches in 6 groups (shop / buyer / lines / totals / pay / end), texts (title for simple
+  bills, tagline, contact, terms <= 6 lines, footer, sign_label), font small|normal|large (PDF k_f), heading colour,
+  logo + signature = MediaAsset kind logo|sign (prepare_image: white background, trimmed, PNG). REQUIRED_GST parts
+  (Rule 46) always print on tax invoices / bills of supply (Design.on(part, gst_doc)). bills.render_* + receipt.build
+  take design= (None = saved; bills._head/_buyer_lines/_pay_lines/_end shared); UPI QR now also on A4/A5 (right of
+  the payment lines); receipts print the logo/signature as 1-bit rasters (Row kind img). Web /app/settings/bill
+  (`app/web/bill_design.py`, owner only): switches, words, images, Preview (formtarget _blank, sample() = made-up
+  bill never saved) in any size/style, Save, Reset (images kept). app.js: a submit to a new tab isn't "Saving…" and
+  doesn't stop the unsaved-changes check. Help article 06. sw.js v32. Tests: tests/test_bill_design.py.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

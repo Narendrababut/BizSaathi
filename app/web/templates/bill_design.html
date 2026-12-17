@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% set back_to = '/app/settings' %}
+{% from "_cancel.html" import cancel with context %}
+{% block content %}
+<h1>🧾 {{ t('bd_title') }}</h1>
+<p class="mut small">{{ t('bd_help') }}</p>
+<form method="post" action="/app/settings/bill" enctype="multipart/form-data" class="card" data-bill-design>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>{{ t('bd_parts') }}</h2>
+  <p class="mut small">{{ t('bd_law') }}</p>
+  {% for group, parts in groups %}
+  <details {{ 'open' if loop.first }}>
+    <summary>{{ t('bd_g_' + group) }}</summary>
+    {% for key, required in parts %}
+    <label class="check"><input type="checkbox" name="show_{{ key }}" value="1" {{ 'checked' if d.show[key] }}> {{ t('bd_p_' + key) }}{% if required and gst_shop %} <span class="mut small">({{ t('bd_always') }})</span>{% endif %}</label>
+    {% endfor %}
+  </details>
+  {% endfor %}
+
+  <h2>{{ t('bd_words') }}</h2>
+  {% for key in ('title', 'tagline', 'contact', 'footer', 'sign_label') %}
+  <label for="bd_{{ key }}">{{ t('bd_f_' + key) }}</label>
+  <input id="bd_{{ key }}" name="{{ key }}" value="{{ d[key] }}" maxlength="{{ limits[key] }}">
+  {% endfor %}
+  <label for="bd_terms">{{ t('bd_f_terms') }}</label>
+  <textarea id="bd_terms" name="terms" rows="4" maxlength="{{ limits.terms }}" placeholder="Goods once sold will not be taken back.&#10;Subject to local jurisdiction.">{{ d.terms }}</textarea>
+
+  <h2>{{ t('bd_look') }}</h2>
+  <label for="bd_font">{{ t('bd_font') }}</label>
+  <select id="bd_font" name="font">{% for f in fonts %}<option value="{{ f }}" {{ 'selected' if d.font == f }}>{{ t('bd_font_' + f) }}</option>{% endfor %}</select>
+  <label for="bd_color">{{ t('bd_color') }}</label>
+  <select id="bd_color" name="color">{% for c in colors %}<option value="{{ c }}" {{ 'selected' if d.color == c }}>{{ t('bd_color_' + c) }}</option>{% endfor %}</select>
+  <label for="bd_logo">{{ t('bd_logo') }}</label>
+  {% if logo_url %}<p><img src="{{ logo_url }}" alt="{{ t('bd_logo') }}" class="thumb" height="64"> <label class="check"><input type="checkbox" name="remove_logo" value="1"> {{ t('bd_remove') }}</label></p>{% endif %}
+  <input id="bd_logo" type="file" name="logo" accept="image/jpeg,image/png,image/webp">
+  <label for="bd_sign">{{ t('bd_sign') }}</label>
+  {% if sign_url %}<p><img src="{{ sign_url }}" alt="{{ t('bd_sign') }}" class="thumb" height="48"> <label class="check"><input type="checkbox" name="remove_sign" value="1"> {{ t('bd_remove') }}</label></p>{% endif %}
+  <input id="bd_sign" type="file" name="sign" accept="image/jpeg,image/png,image/webp">
+
+  <h2>{{ t('bd_preview') }}</h2>
+  <p class="mut small">{{ t('bd_preview_help') }}</p>
+  <div class="row2">
+    <div><label for="bd_psize">{{ t('bd_preview_size') }}</label>
+    <select id="bd_psize" name="preview_size">{% for key in sizes %}<option value="{{ key }}" {{ 'selected' if key == 'a4' }}>{{ t('size_' + key) }}</option>{% endfor %}</select></div>
+    {% if gst_shop %}<div><label for="bd_pstyle">{{ t('bill_style') }}</label>
+    <select id="bd_pstyle" name="preview_style">{% for key in ('gst', 'simple') %}<option value="{{ key }}">{{ t('style_' + key) }}</option>{% endfor %}</select></div>{% endif %}
+  </div>
+  <button class="block alt" formaction="/app/settings/bill/preview" formtarget="_blank">👁 {{ t('bd_preview') }}</button>
+  <button class="block">{{ t('save') }}</button>
+  {{ cancel() }}
+</form>
+<form method="post" action="/app/settings/bill/reset" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button class="block alt" data-confirm="{{ t('bd_reset') }}?">{{ t('bd_reset') }}</button>
+</form>
+{% endblock %}

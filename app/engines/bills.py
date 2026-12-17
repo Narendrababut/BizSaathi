@@ -224,17 +224,200 @@ def bill_format(business: Business, bill: Bill, size: str | None = None, style: 
 
 
 def render_pdf(business: Business, contact: Contact, bill: Bill, created: datetime | None = None,
-               size: str | None = None, style: str | None = None) -> bytes:
+               size: str | None = None, style: str | None = None, design=None) -> bytes:
     """The bill as a PDF in any format (bill_format): 58/80 mm till roll (engines/receipt.py), A5 or A4 page;
-    simple = each line's final price (after discount, with GST) and the total; gst = the full tax invoice."""
+    simple = each line's final price (after discount, with GST) and the total; gst = the full tax invoice.
+    design: the shop's bill design (engines/bill_design.py); None = the saved one."""
     size, style = bill_format(business, bill, size, style)
     if size in ("58", "80"):
         from app.engines import receipt
 
-        return receipt.pdf(receipt.build(business, contact, bill, int(size), style=style), int(size))
+        rows = receipt.build(business, contact, bill, int(size), style=style, design=design)
+        return receipt.pdf(rows, int(size))
     if style == "gst":
-        return render_gst_pdf(business, contact, bill, created, size=size)
-    return render_simple_pdf(business, contact, bill, created, size=size)
+        return render_gst_pdf(business, contact, bill, created, size=size, design=design)
+    return render_simple_pdf(business, contact, bill, created, size=size, design=design)
+
+
+def _look(business: Business, design):
+    from app.engines import bill_design
+
+    return design if design is not None else bill_design.of(business)
+
+
+def _ink(pdf: FPDF, d, on: bool = True) -> None:
+    """Headings in the design's colour; body text black."""
+    pdf.set_text_color(*(d.rgb if on else (0, 0, 0)))
+    pdf.set_draw_color(*(d.rgb if on else (0, 0, 0)))
+
+
+def _image(pdf: FPDF, data: bytes, x: float, y: float, w: float, h: float) -> tuple[float, float]:
+    """Draw an image to fit inside w x h mm (aspect kept); returns the size used."""
+    import io
+
+    from PIL import Image
+
+    with Image.open(io.BytesIO(data)) as im:
+        iw, ih = im.size
+    k = min(w / iw, h / ih)
+    pdf.image(io.BytesIO(data), x=x, y=y, w=iw * k, h=ih * k)
+    return iw * k, ih * k
+
+
+def _head(pdf: _ScaledPDF, business: Business, bill: Bill, d, units: float, gst_doc: bool) -> None:
+    """Shop block: logo on the right, name in the design colour, tagline, address, contact, GSTIN."""
+    top = pdf.get_y()
+    logo_mm = 0.0
+    if d.logo and d.on("logo"):
+        side = 22 * pdf.k_f
+        w, h = _image(pdf, d.logo, pdf.w - pdf.r_margin - side * 1.6, top, side * 1.6, side)
+        logo_mm = w + 3
+        pdf._logo_bottom = top + h
+    width = units - logo_mm / pdf.k_w
+    _ink(pdf, d)
+    pdf.set_font("Helvetica", "B", 16 if not gst_doc else 13)
+    pdf.multi_cell(width, 8 if not gst_doc else 7, _latin(business.legal_name or business.name or "Bill"),
+                   new_x="LMARGIN", new_y="NEXT")
+    _ink(pdf, d, False)
+    if gst_doc and business.legal_name and business.name and business.legal_name != business.name:
+        pdf.set_font("Helvetica", "", 9)
+        pdf.cell(width, 5, _latin(business.name), new_x="LMARGIN", new_y="NEXT")
+    if d.tagline:
+        pdf.set_font("Helvetica", "", 9)
+        pdf.multi_cell(width, 5, _latin(d.tagline), new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "", 9)
+    contact = d.contact or (f"Ph: {business.card_phone[-10:]}" if business.card_phone else "")
+    shop_gstin = business.gstin and (gst_doc or (bill.invoice_no and d.on("shop_gstin")))
+    lines = [business.address or business.city if d.on("address", gst_doc) else "",
+             contact if d.on("contact") else "", f"GSTIN: {business.gstin}" if shop_gstin else ""]
+    if gst_doc:
+        lines.append(f"State: {gst.STATES.get(business.state_code or '', '')} ({business.state_code})")
+    for line in lines:
+        if line:
+            pdf.multi_cell(width, 5, _latin(line), new_x="LMARGIN", new_y="NEXT")
+    bottom = getattr(pdf, "_logo_bottom", 0)
+    if bottom > pdf.get_y():
+        pdf.set_y(bottom)
+
+
+def _buyer_lines(contact: Contact, bill: Bill, d, gst_doc: bool) -> list[str]:
+    buyer = bill.buyer or {}
+    walk_in = contact is None or contact.name == credit.CASH_SALE
+    out = []
+    name = buyer.get("name") or ("" if walk_in else contact.name)
+    name = "" if name == credit.CASH_SALE else name
+    if d.on("buyer_name", gst_doc):
+        if buyer.get("company"):
+            out.append(buyer["company"])
+        if name and name != buyer.get("company"):
+            out.append(name)
+    phone = buyer.get("phone") or ("" if walk_in else contact.wa_id or "")
+    if phone and d.on("buyer_phone"):
+        out.append(f"Ph: {phone[-10:]}")
+    address = buyer.get("address") or ("" if walk_in else contact.address or "")
+    if address and d.on("buyer_address", gst_doc):
+        out.append(address)
+    if d.on("buyer_gstin", gst_doc):
+        out.append(f"GSTIN: {buyer['gstin']}" if buyer.get("gstin") else ("Unregistered" if gst_doc and out else ""))
+    return [x for x in out if x]
+
+
+def _pay_lines(business: Business, bill: Bill, d, gst_doc: bool) -> list[str]:
+    out = []
+    if bill.paid and bill.paid_via and d.on("pay_mode"):
+        out.append(f"Paid by {dict(cash='cash', upi='UPI', bank='bank transfer').get(bill.paid_via, bill.paid_via)}")
+    if d.on("balance"):
+        status = "PAID" if bill.paid else ("Payment due" if gst_doc else "Added to your account (unpaid)")
+        if bill.paid_now_paise:
+            status = f"Paid {_rs(bill.paid_now_paise)}, balance {_rs(bill.total_paise - bill.paid_now_paise)} due"
+        out.append(status)
+    if business.upi_vpa and not bill.paid and d.on("upi_id"):
+        out.append(f"Pay by UPI: {business.upi_vpa}")
+    if business.bank_details and d.on("bank"):
+        out.append(f"Bank: {business.bank_details}")
+    return out
+
+
+def _upi_qr(pdf: FPDF, business: Business, bill: Bill, d, top: float) -> float:
+    """UPI QR for an unpaid bill on the right, level with the payment lines (top); returns its bottom (or top)."""
+    due = bill.total_paise - (bill.paid_now_paise or 0)
+    if not (business.upi_vpa and not bill.paid and due > 0 and not bill.cancelled_at and d.on("upi_qr")):
+        return top
+    import io
+
+    import segno
+
+    from app.payments.upi import upi_uri
+
+    buf = io.BytesIO()
+    segno.make(upi_uri(business.upi_vpa, business.name or "", due, f"Bill {bill.invoice_no or bill.number}"),
+               error="m").save(buf, kind="png", scale=6, border=2)
+    side = 26 * pdf.k_f
+    if top + side + 6 > pdf.h - pdf.b_margin:
+        pdf.add_page()
+        top = pdf.get_y()
+    x = pdf.w - pdf.r_margin - side
+    pdf.image(io.BytesIO(buf.getvalue()), x=x, y=top, w=side, h=side)
+    y = pdf.get_y()
+    pdf.set_font("Helvetica", "", 7)
+    pdf.set_xy(x - 6, top + side)
+    pdf.cell(side / pdf.k_w + 12 / pdf.k_w, 4, _latin(f"Scan to pay {_rs(due)}"), align="C")
+    pdf.set_y(y)
+    return top + side + 5 * pdf.k_f
+
+
+def _end(pdf: _ScaledPDF, business: Business, bill: Bill, d, gst_doc: bool, units: float) -> None:
+    """Payment lines, UPI QR, terms, signature, closing line, branding."""
+    full = units
+    pdf.set_font("Helvetica", "", 9)
+    top = pdf.get_y()
+    qr_bottom = _upi_qr(pdf, business, bill, d, top)
+    if qr_bottom > top:  # the QR sits on the right: the lines keep clear of it
+        units -= (30 * pdf.k_f) / pdf.k_w
+    pdf.set_y(max(top, pdf.get_y()))
+    pdf.set_font("Helvetica", "", 9)
+    for line in _pay_lines(business, bill, d, gst_doc):
+        pdf.multi_cell(units, 5, _latin(line), new_x="LMARGIN", new_y="NEXT")
+    pdf.set_y(max(pdf.get_y(), qr_bottom))
+    units = full
+    terms = d.terms_lines() if d.on("terms") else []
+    if terms:
+        pdf.ln(2)
+        pdf.set_font("Helvetica", "B", 9)
+        pdf.cell(units, 5, "Terms & conditions", new_x="LMARGIN", new_y="NEXT")
+        pdf.set_font("Helvetica", "", 8)
+        for n, line in enumerate(terms, 1):
+            pdf.multi_cell(units, 4.5, _latin(f"{n}. {line}" if len(terms) > 1 else line), new_x="LMARGIN",
+                           new_y="NEXT")
+    if d.on("signature", gst_doc):
+        if pdf.get_y() + 34 * pdf.k_f > pdf.h - pdf.b_margin:  # keep "For shop", signature and label together
+            pdf.add_page()
+        pdf.ln(4)
+        pdf.set_font("Helvetica", "", 9)
+        pdf.cell(units, 5, _latin(f"For {business.legal_name or business.name or ''}"), align="R", new_x="LMARGIN",
+                 new_y="NEXT")
+        if d.sign:
+            w, h = 40 * pdf.k_f, 14 * pdf.k_f
+            x = pdf.w - pdf.r_margin - w
+            used = _image(pdf, d.sign, x, pdf.get_y() + 1, w, h)
+            pdf.set_x(pdf.l_margin)
+            pdf.set_y(pdf.get_y() + used[1] + 2)
+        else:
+            pdf.ln(8)
+        pdf.cell(units, 5, _latin(d.sign_label or "Authorised signatory"), align="R", new_x="LMARGIN", new_y="NEXT")
+    if d.footer and d.on("footer"):
+        pdf.ln(3)
+        _ink(pdf, d)
+        pdf.set_font("Helvetica", "B", 10)
+        pdf.multi_cell(units, 6, _latin(d.footer), align="C", new_x="LMARGIN", new_y="NEXT")
+        _ink(pdf, d, False)
+    if d.on("branding"):
+        pdf.ln(2)
+        pdf.set_text_color(130)
+        pdf.set_font("Helvetica", "", 8)
+        pdf.cell(units, 5, "Computer-generated invoice. Made with BizSaathi." if gst_doc else "Sent with BizSaathi",
+                 new_x="LMARGIN", new_y="NEXT")
+        pdf.set_text_color(0)
 
 
 def final_unit(it: dict) -> int:
@@ -251,66 +434,94 @@ def final_unit(it: dict) -> int:
 
 
 def render_simple_pdf(business: Business, contact: Contact, bill: Bill, created: datetime | None = None,
-                      size: str = "a5") -> bytes:
+                      size: str = "a5", design=None) -> bytes:
     """Simple bill: item, qty, final price, amount, total. A GST bill keeps its invoice number and the shop's GSTIN
-    and says how much GST the total includes (one line, no tax table)."""
+    and says how much GST the total includes. Every other part (columns, customer details, tax split, words,
+    payment lines, UPI QR, terms, signature, footer) follows the shop's bill design."""
+    d = _look(business, design)
     pdf = _ScaledPDF(format="A4" if size == "a4" else "A5")
     pdf.set_auto_page_break(True, 15)
     pdf.add_page()
-    pdf.k_f = 1  # this layout was made for A5: same font on both pages, widths spread to the page
+    pdf.k_f = d.scale  # this layout was made for A5: same font on both pages, widths spread to the page
     pdf.k_w = (pdf.w - pdf.l_margin - pdf.r_margin) / 128
-    buyer = bill.buyer or {}
-    pdf.set_font("Helvetica", "B", 16)
-    pdf.cell(0, 9, _latin(business.legal_name or business.name or "Bill"), new_x="LMARGIN", new_y="NEXT")
+    units = 128
+    _head(pdf, business, bill, d, units, gst_doc=False)
     _cancelled_mark(pdf, bill)
-    pdf.set_font("Helvetica", "", 9)
-    for line in (business.address or business.city, f"GSTIN: {business.gstin}" if bill.invoice_no and business.gstin
-                 else ""):
-        if line:
-            pdf.cell(0, 5, _latin(line), new_x="LMARGIN", new_y="NEXT")
     pdf.ln(3)
     when = to_ist(created or bill.created_at).strftime("%d %b %Y, %I:%M %p")
+    _ink(pdf, d)
+    pdf.set_font("Helvetica", "B", 11)
+    title = d.title or ("INVOICE" if bill.invoice_no else "BILL")
+    pdf.cell(units, 6, _latin(title), new_x="LMARGIN", new_y="NEXT")
+    _ink(pdf, d, False)
     pdf.set_font("Helvetica", "", 10)
     no = f"Invoice no. {bill.invoice_no}" if bill.invoice_no else f"Bill no. {bill.number}"
-    pdf.cell(0, 6, _latin(f"{no}    {when}"), new_x="LMARGIN", new_y="NEXT")
-    if contact.name != credit.CASH_SALE:
-        pdf.cell(0, 6, _latin(f"To: {buyer.get('company') or contact.name}"), new_x="LMARGIN", new_y="NEXT")
-    if buyer.get("gstin"):
-        pdf.cell(0, 6, _latin(f"GSTIN: {buyer['gstin']}"), new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(units, 6, _latin(f"{no}    {when}"), new_x="LMARGIN", new_y="NEXT")
+    buyer = _buyer_lines(contact, bill, d, gst_doc=False)
+    for n, line in enumerate(buyer):
+        pdf.multi_cell(units, 5.5, _latin(f"To: {line}" if n == 0 else line), new_x="LMARGIN", new_y="NEXT")
+    if bill.place_of_supply and d.on("place_supply"):
+        pos = bill.place_of_supply
+        pdf.cell(units, 5.5, _latin(f"Place of supply: {gst.STATES.get(pos, '')} ({pos})"), new_x="LMARGIN",
+                 new_y="NEXT")
     pdf.ln(3)
-    widths = (62, 20, 23, 23)
+    detail = d.on("discount") or d.on("gst_rate")  # basic rate + discount + GST % -> amount incl. GST
+    cols = [("#", 7, "L")] if d.on("serial") else []
+    cols.append(("Item", 0, "L"))
+    if d.on("hsn"):
+        cols.append(("HSN", 15, "L"))
+    cols.append(("Qty", 18, "R"))
+    if d.on("rate"):
+        cols.append(("Rate" if detail else "Price", 21, "R"))
+    if d.on("discount"):
+        cols.append(("Disc.", 17, "R"))
+    if d.on("gst_rate"):
+        cols.append(("GST", 11, "R"))
+    cols.append(("Amount", 23, "R"))
+    item_w = units - sum(w for _, w, _ in cols)
+    cols = [(h, item_w if h == "Item" else w, a) for h, w, a in cols]
+    chars = max(int(item_w / 1.9 / d.scale), 8)
+    _ink(pdf, d)
     pdf.set_font("Helvetica", "B", 10)
-    for w, h, align in zip(widths, ("Item", "Qty", "Price", "Amount"), "LRRR", strict=True):
-        pdf.cell(w, 7, h, border="B", align=align)
+    for head, w, align in cols:
+        pdf.cell(w, 7, head, border="B", align=align)
     pdf.ln()
+    _ink(pdf, d, False)
     pdf.set_font("Helvetica", "", 10)
-    for it in bill.items:
-        qty = f"{it['qty']} {it.get('unit') or ''}".strip()
-        row = (_latin(it["name"])[:34 if size == "a5" else 52], qty, _rs(final_unit(it)), _rs(it["total_paise"]))
-        for w, v, align in zip(widths, row, "LRRR", strict=True):
-            pdf.cell(w, 7, v, align=align)
+    for n, it in enumerate(bill.items, 1):
+        qty = f"{it['qty']} {it.get('unit') or ''}".strip() if d.on("unit") else str(it["qty"])
+        vals = {"#": str(n), "Item": _latin(it["name"])[:chars], "HSN": it.get("hsn") or "", "Qty": qty,
+                "Rate": _rs(it.get("price_paise", 0)), "Price": _rs(final_unit(it)),
+                "Disc.": _rs(it["discount_paise"]) if it.get("discount_paise") else "",
+                "GST": _bp(it.get("gst_bp", 0)) if it.get("gst_bp") else "", "Amount": _rs(it["total_paise"])}
+        for head, w, align in cols:
+            pdf.cell(w, 7, vals[head], align=align)
         pdf.ln()
-    if bill.round_off_paise:
-        pdf.set_font("Helvetica", "", 9)
-        pdf.cell(sum(widths[:3]), 6, "Round off", align="R")
-        pdf.cell(widths[3], 6, _rs(bill.round_off_paise), align="R", new_x="LMARGIN", new_y="NEXT")
+    label_w = units - cols[-1][1]
+    pdf.set_font("Helvetica", "", 9)
+    if d.on("tax_split") and (bill.cgst_paise or bill.sgst_paise or bill.igst_paise):
+        rows = [("Taxable value", bill.taxable_paise or 0)]
+        rows += [("IGST", bill.igst_paise)] if bill.igst_paise else [("CGST", bill.cgst_paise),
+                                                                     ("SGST", bill.sgst_paise)]
+        for label, amount in rows:
+            pdf.cell(label_w, 6, label, align="R")
+            pdf.cell(cols[-1][1], 6, _rs(amount), align="R", new_x="LMARGIN", new_y="NEXT")
+    if bill.round_off_paise and d.on("round_off"):
+        pdf.cell(label_w, 6, "Round off", align="R")
+        pdf.cell(cols[-1][1], 6, _rs(bill.round_off_paise), align="R", new_x="LMARGIN", new_y="NEXT")
+    _ink(pdf, d)
     pdf.set_font("Helvetica", "B", 11)
-    pdf.cell(sum(widths[:3]), 9, "Total", border="T", align="R")
-    pdf.cell(widths[3], 9, _rs(bill.total_paise), border="T", align="R")
+    pdf.cell(label_w, 9, "Total", border="T", align="R")
+    pdf.cell(cols[-1][1], 9, _rs(bill.total_paise), border="T", align="R")
+    _ink(pdf, d, False)
     pdf.ln(10)
     pdf.set_font("Helvetica", "", 9)
+    if d.on("words"):
+        pdf.multi_cell(units, 5, _latin(gst.amount_in_words(bill.total_paise)), new_x="LMARGIN", new_y="NEXT")
     tax = bill.cgst_paise + bill.sgst_paise + bill.igst_paise
-    if tax:
-        pdf.cell(0, 5, _latin(f"Prices include GST {_rs(tax)}"), new_x="LMARGIN", new_y="NEXT")
-    status = "PAID" if bill.paid else "Added to your account (unpaid)"
-    if bill.paid_now_paise:
-        status = f"Paid {_rs(bill.paid_now_paise)}, balance {_rs(bill.total_paise - bill.paid_now_paise)} due"
-    pdf.cell(0, 5, status, new_x="LMARGIN", new_y="NEXT")
-    if business.upi_vpa and not bill.paid:
-        pdf.cell(0, 5, _latin(f"Pay by UPI: {business.upi_vpa}"), new_x="LMARGIN", new_y="NEXT")
-    pdf.ln(4)
-    pdf.set_text_color(130)
-    pdf.cell(0, 5, "Sent with BizSaathi", new_x="LMARGIN", new_y="NEXT")
+    if tax and d.on("gst_note") and not d.on("tax_split"):
+        pdf.cell(units, 5, _latin(f"Prices include GST {_rs(tax)}"), new_x="LMARGIN", new_y="NEXT")
+    _end(pdf, business, bill, d, False, units)
     return bytes(pdf.output())
 
 
@@ -399,60 +610,62 @@ def _bp(bp: int) -> str:
 
 
 def render_gst_pdf(business: Business, contact: Contact, bill: Bill, created: datetime | None = None,
-                   size: str = "a4") -> bytes:
+                   size: str = "a4", design=None) -> bytes:
     """Tax invoice (Rule 46 fields): supplier + buyer GSTIN and state, place of supply, invoice no/date, HSN,
     taxable value, rate, CGST/SGST or IGST, discount, round-off, total in figures and words, HSN summary.
-    size a4 | a5: the A4 layout scaled to the page (column widths are millimetres of a 180 mm wide A4 body)."""
-    buyer = bill.buyer or {}
+    size a4 | a5: the A4 layout scaled to the page (column widths are millimetres of a 180 mm wide A4 body).
+    The design adds the shop's logo, tagline, colours, contact, customer phone, payment lines, UPI QR, terms,
+    signature image and closing line; the fields the law needs are always printed."""
+    d = _look(business, design)
     intra = bill.igst_paise == 0
     supply = bill.doc_kind == "bill_of_supply"  # composition dealer: no GST on the bill (Rule 49)
     pdf = _ScaledPDF(format="A5" if size == "a5" else "A4")
+    pdf.k_f *= d.scale
     pdf.set_auto_page_break(True, 15)
     pdf.add_page()
+    units = 180
+    _ink(pdf, d)
     pdf.set_font("Helvetica", "B", 14)
-    pdf.cell(0, 8, "BILL OF SUPPLY" if supply else "TAX INVOICE", align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(units, 8, "BILL OF SUPPLY" if supply else "TAX INVOICE", align="C", new_x="LMARGIN", new_y="NEXT")
+    _ink(pdf, d, False)
     _cancelled_mark(pdf, bill)
-    pdf.set_font("Helvetica", "B", 12)
-    pdf.cell(0, 7, _latin(business.legal_name or business.name or ""), new_x="LMARGIN", new_y="NEXT")
-    pdf.set_font("Helvetica", "", 9)
-    for line in (business.address or business.city, f"GSTIN: {business.gstin}",  # Rule 46: supplier's address
-                 f"State: {gst.STATES.get(business.state_code or '', '')} ({business.state_code})"):
-        if line:
-            pdf.cell(0, 5, _latin(line), new_x="LMARGIN", new_y="NEXT")
+    _head(pdf, business, bill, d, units, gst_doc=True)
     pdf.ln(2)
+    pdf.set_font("Helvetica", "", 9)
     when = to_ist(created or bill.created_at).strftime("%d-%m-%Y")
     pos = bill.place_of_supply or ""
     pdf.cell(95, 5, _latin(f"Invoice no: {bill.invoice_no}"))
-    pdf.cell(0, 5, _latin(f"Date: {when}"), new_x="LMARGIN", new_y="NEXT")
-    pdf.cell(0, 5, _latin(f"Place of supply: {gst.STATES.get(pos, '')} ({pos})"), new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(units - 95, 5, _latin(f"Date: {when}"), new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(units, 5, _latin(f"Place of supply: {gst.STATES.get(pos, '')} ({pos})"), new_x="LMARGIN", new_y="NEXT")
     if supply:
-        pdf.cell(0, 5, "Composition taxable person, not eligible to collect tax on supplies", new_x="LMARGIN",
+        pdf.cell(units, 5, "Composition taxable person, not eligible to collect tax on supplies", new_x="LMARGIN",
                  new_y="NEXT")
     else:
-        pdf.cell(0, 5, "Tax payable on reverse charge: No", new_x="LMARGIN", new_y="NEXT")
+        pdf.cell(units, 5, "Tax payable on reverse charge: No", new_x="LMARGIN", new_y="NEXT")
     pdf.ln(2)
     pdf.set_font("Helvetica", "B", 9)
-    pdf.cell(0, 5, "Bill to:", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(units, 5, "Bill to:", new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "", 9)
-    for line in (buyer.get("company") or "", buyer.get("name") or contact.name, buyer.get("address") or "",
-                 f"GSTIN: {buyer['gstin']}" if buyer.get("gstin") else "Unregistered"):
-        if line:
-            pdf.cell(0, 5, _latin(line), new_x="LMARGIN", new_y="NEXT")
+    for line in _buyer_lines(contact, bill, d, gst_doc=True):
+        pdf.multi_cell(units, 5, _latin(line), new_x="LMARGIN", new_y="NEXT")
     pdf.ln(3)
     cols = (("#", 7, "L"), ("Item", 52, "L"), ("HSN", 16, "L"), ("Qty", 15, "R"), ("Rate", 20, "R"),
             ("Disc.", 17, "R"), ("Taxable", 22, "R"), ("GST", 12, "R"), ("Tax", 19, "R"))
     if supply:
         cols = (("#", 7, "L"), ("Item", 75, "L"), ("HSN", 20, "L"), ("Qty", 20, "R"), ("Rate", 20, "R"),
                 ("Disc.", 18, "R"), ("Amount", 22, "R"))
+    _ink(pdf, d)
     pdf.set_font("Helvetica", "B", 8)
     for head, w, align in cols:
         pdf.cell(w, 6, head, border="B", align=align)
     pdf.ln()
+    _ink(pdf, d, False)
     pdf.set_font("Helvetica", "", 8)
+    chars = int((32 if pdf.k_w > 0.95 else 24) / d.scale)
     for n, it in enumerate(bill.items, 1):
         tax = it.get("cgst_paise", 0) + it.get("sgst_paise", 0) + it.get("igst_paise", 0)
         qty = f"{it['qty']} {it.get('unit') or ''}".strip()
-        name = _latin(it["name"])[:32 if pdf.k_f == 1 else 24]
+        name = _latin(it["name"])[:chars]
         row = (str(n), name, it.get("hsn") or "", qty, _rs(it["price_paise"]),
                _rs(it.get("discount_paise", 0)) if it.get("discount_paise") else "", _rs(it["taxable_paise"]),
                _bp(it.get("gst_bp", 0)), _rs(tax))
@@ -471,51 +684,33 @@ def render_gst_pdf(business: Business, contact: Contact, bill: Bill, created: da
     for label, amount in rows:
         pdf.cell(150, 5, label, align="R")
         pdf.cell(30, 5, _rs(amount), align="R", new_x="LMARGIN", new_y="NEXT")
+    _ink(pdf, d)
     pdf.set_font("Helvetica", "B", 10)
     pdf.cell(150, 7, "Total", border="T", align="R")
     pdf.cell(30, 7, _rs(bill.total_paise), border="T", align="R", new_x="LMARGIN", new_y="NEXT")
+    _ink(pdf, d, False)
     pdf.set_font("Helvetica", "", 9)
-    pdf.multi_cell(0, 5, _latin(gst.amount_in_words(bill.total_paise)), new_x="LMARGIN", new_y="NEXT")
+    pdf.multi_cell(units, 5, _latin(gst.amount_in_words(bill.total_paise)), new_x="LMARGIN", new_y="NEXT")
     pdf.ln(3)
-    if supply:
-        _pdf_footer(pdf, business, bill)
-        return bytes(pdf.output())
-    pdf.set_font("Helvetica", "B", 8)
-    hcols = (("HSN/SAC", 30), ("Rate", 20), ("Taxable", 35)) + (
-        (("CGST", 30), ("SGST", 30)) if intra else (("IGST", 30),))
-    for head, w in hcols:
-        pdf.cell(w, 5, head, border="B", align="R" if head != "HSN/SAC" else "L")
-    pdf.ln()
-    pdf.set_font("Helvetica", "", 8)
-    summary: dict[tuple[str, int], list[int]] = {}
-    for it in bill.items:
-        k = (it.get("hsn") or "-", it.get("gst_bp", 0))
-        acc = summary.setdefault(k, [0, 0, 0, 0])
-        for i, key in enumerate(("taxable_paise", "cgst_paise", "sgst_paise", "igst_paise")):
-            acc[i] += it.get(key, 0)
-    for (hsn, bp), (tx, c, s, i) in summary.items():
-        vals = [hsn, _bp(bp), _rs(tx)] + ([_rs(c), _rs(s)] if intra else [_rs(i)])
-        for (head, w), v in zip(hcols, vals, strict=True):
-            pdf.cell(w, 5, v, align="R" if head != "HSN/SAC" else "L")
+    if not supply:
+        pdf.set_font("Helvetica", "B", 8)
+        hcols = (("HSN/SAC", 30), ("Rate", 20), ("Taxable", 35)) + (
+            (("CGST", 30), ("SGST", 30)) if intra else (("IGST", 30),))
+        for head, w in hcols:
+            pdf.cell(w, 5, head, border="B", align="R" if head != "HSN/SAC" else "L")
         pdf.ln()
-    _pdf_footer(pdf, business, bill)
-    return bytes(pdf.output())
-
-
-def _pdf_footer(pdf: FPDF, business: Business, bill: Bill) -> None:
+        pdf.set_font("Helvetica", "", 8)
+        summary: dict[tuple[str, int], list[int]] = {}
+        for it in bill.items:
+            k = (it.get("hsn") or "-", it.get("gst_bp", 0))
+            acc = summary.setdefault(k, [0, 0, 0, 0])
+            for i, key in enumerate(("taxable_paise", "cgst_paise", "sgst_paise", "igst_paise")):
+                acc[i] += it.get(key, 0)
+        for (hsn, bp), (tx, c, s, i) in summary.items():
+            vals = [hsn, _bp(bp), _rs(tx)] + ([_rs(c), _rs(s)] if intra else [_rs(i)])
+            for (head, w), v in zip(hcols, vals, strict=True):
+                pdf.cell(w, 5, v, align="R" if head != "HSN/SAC" else "L")
+            pdf.ln()
     pdf.ln(4)
-    if business.bank_details:
-        pdf.multi_cell(0, 5, _latin(f"Bank: {business.bank_details}"), new_x="LMARGIN", new_y="NEXT")
-    if business.upi_vpa and not bill.paid:
-        pdf.cell(0, 5, _latin(f"Pay by UPI: {business.upi_vpa}"), new_x="LMARGIN", new_y="NEXT")
-    status = "PAID" if bill.paid else "Payment due"
-    if bill.paid_now_paise:
-        status = f"Paid {_rs(bill.paid_now_paise)}, balance {_rs(bill.total_paise - bill.paid_now_paise)} due"
-    pdf.cell(0, 5, status, new_x="LMARGIN", new_y="NEXT")
-    pdf.ln(6)
-    pdf.cell(0, 5, _latin(f"For {business.legal_name or business.name or ''}"), align="R", new_x="LMARGIN",
-             new_y="NEXT")
-    pdf.ln(8)
-    pdf.cell(0, 5, "Authorised signatory", align="R", new_x="LMARGIN", new_y="NEXT")
-    pdf.set_text_color(130)
-    pdf.cell(0, 5, "Computer-generated invoice. Made with BizSaathi.", new_x="LMARGIN", new_y="NEXT")
+    _end(pdf, business, bill, d, True, units)
+    return bytes(pdf.output())

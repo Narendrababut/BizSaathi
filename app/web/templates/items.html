@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% set back_to = '/app/items' if edit else '/app/more' %}
+{% set back_to = '/app/items' if edit else None %}
 {% from "_cancel.html" import cancel with context %}
 {% block content %}
 <div class="card wideform">

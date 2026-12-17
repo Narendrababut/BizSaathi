@@ -699,6 +699,15 @@ only the files the task needs.
   MRP unticked; undo only where the new price is still there); /app/prices (owner). Migration 7933e56968ff. Help
   article 20. Tests: tests/test_year_end_adjust_prices.py. Not done: GST ITC reversal for goods written off / given
   free (CA to advise), stock journal voucher for write-offs (the loss sits inside gross profit via closing stock).
+- 2026-12-17: Menus like the leading Indian billing apps (founder: "check the successful applications in the market
+  and adjust the UIs"; gap study vs Vyapar/myBillBook/Khatabook/Zoho). Bottom bar Home | Sales (/app/bills) |
+  Customers | Items | More (deps.nav_tab lights Sales/Items by path for pages that pass tab="more"; Enquiries and
+  Promote moved into More + Home tiles, with Back to More). Home: quick tiles (New bill, Purchase, Get payment, Add
+  item, Enquiries, Offer, Stock, Bills; staff see their own). More: tiles in groups (Sales, Purchases and stock, Grow
+  your business, Accounts and GST, Shop and app; owner-only links hidden for staff, empty groups not shown). Sales
+  list: one month at a time (12-month select), search by bill no./customer, All | On credit | Paid (= paid at
+  billing; later payments go to the customer's account), month total. sw.js v34. Tests: tests/test_menus.py.
+  Next from the gap study: quotations -> bill, quick expenses, sales reports + customer statement.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

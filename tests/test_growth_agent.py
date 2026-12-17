@@ -256,7 +256,8 @@ def test_partner_link_page_and_payout(founder, db, fake_wa, monkeypatch):
     login(founder, fake_wa, FOUNDER, pin="4321")
     page = founder.get("/admin/partners?month=2026-12")
     assert "1 shop first paid" in page.text
-    founder.post(f"/admin/partners/{p.id}/paid", data={"csrf": csrf_of(page.text), "month": "2026-12", "note": "UPI 123"})
+    paid = {"csrf": csrf_of(page.text), "month": "2026-12", "note": "UPI 123"}
+    founder.post(f"/admin/partners/{p.id}/paid", data=paid)
     again = founder.post(f"/admin/partners/{p.id}/paid", data={"csrf": csrf_of(page.text), "month": "2026-12"})
     assert "Nothing to mark" in unquote(again.url.query)
     db.expire_all()

@@ -10,7 +10,6 @@ from alembic import op
 
 import app.models
 
-
 revision = '2a00b0d03c30'
 down_revision = 'f7e083695db4'
 branch_labels = None

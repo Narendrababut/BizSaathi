@@ -58,8 +58,7 @@
   <p class="mut small">{{ t('card_address_help') }}</p>
   <label for="cgroup">{{ t('card_group_link') }}</label><input id="cgroup" name="group_link" type="url" maxlength="300" value="{{ v.business.card_group_link or '' }}" placeholder="https://chat.whatsapp.com/...">
   <p class="mut small">{{ t('card_group_link_help') }}</p>
-  <button class="block">{{ t('save') }}</button>
-  {{ cancel() }}
+  <div class="savebar plain" data-savebar>{{ cancel() }}<button class="savebar-btn">{{ t('save') }}</button></div>
 </form>
 {% endif %}
 {% endblock %}

@@ -26,8 +26,7 @@
     <p class="mut small">{{ t('count_page_help') }}</p>{% endif %}
     <label for="cnote">{{ t('count_note') }}</label><input id="cnote" name="note" maxlength="200" placeholder="{{ t('count_note_ph') }}">
     <p class="mut small">{{ t('count_blank_help') }}</p>
-    <button class="block" name="step" value="check">{{ t('count_check') }}</button>
-    {{ cancel() }}
+    <div class="savebar plain" data-savebar><span class="savebar-tot" data-savecount="{{ t('sb_typed', n='%N%') }}" aria-live="polite"></span>{{ cancel() }}<button class="savebar-btn" name="step" value="check">{{ t('count_check') }}</button></div>
   </form>
 </div>
 <details class="card"><summary>📄 {{ t('count_sheet_title') }}</summary>
@@ -56,8 +55,7 @@
   </table></div>
   {% if diff_value %}<p class="small">{{ t('count_value', amount=inr(diff_value|abs), way=t('count_more') if diff_value > 0 else t('count_less')) }}</p>{% endif %}
   <label for="cnote2">{{ t('count_note') }}</label><input id="cnote2" name="note" maxlength="200" value="{{ note }}">
-  {% if moved %}<button class="block" name="step" value="save">✔ {{ t('count_save') }}</button>{% endif %}
-  {{ cancel() }}
+  <div class="savebar plain" data-savebar>{{ cancel() }}{% if moved %}<button class="savebar-btn" name="step" value="save">✔ {{ t('count_save') }}</button>{% endif %}</div>
 </form>
 
 {% else %}

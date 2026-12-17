@@ -23,7 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.dates import to_ist
-from app.engines import gst, stock
+from app.engines import barcodes, gst, stock
 from app.models import Business, Item, StockCount, StockMove, utcnow
 
 MAX_LINES = 2000  # items in one count
@@ -68,7 +68,10 @@ def items_for(session: Session, business: Business, q: str = "", category: str =
         base = base.where(Item.category == category)
     rows = list(session.scalars(base.order_by(Item.name)))
     words = [w for w in q.lower().split() if w]
-    if words:
+    code = barcodes.clean(q) if barcodes.looks_like(q) else None
+    if code:  # a scanned / typed barcode: its item (HSN digits still match as typed)
+        rows = [i for i in rows if i.barcode == code or code in (i.hsn or "")]
+    elif words:
         rows = [i for i in rows if all(w in f"{i.name} {i.brand or ''} {i.hsn or ''}".lower() for w in words)]
     return rows[offset:offset + limit], len(rows)
 

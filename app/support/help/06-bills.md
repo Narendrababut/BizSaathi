@@ -36,3 +36,11 @@ recorded, the printed bill shows only final prices.
 - *WhatsApp / share PDF* opens your phone's share list (pick WhatsApp and the customer). *Print / open PDF* opens the PDF to print. *Print receipt* sends it to your Bluetooth printer.
 - Set the usual format in *Shop settings* > *Bill format*: bills sent on WhatsApp from BizSaathi use it. Keep the *With GST* bill as your tax invoice for GST records.
 - On the New bill page, *Make bill* and the total stay at the bottom of the screen while you add items.
+
+## Barcodes: scan items
+- Give an item its barcode in *Items* > ✏️ > *Barcode*: tap 📷 and point the phone camera at the pack, or type the digits under the bars. A wrong digit is caught before saving.
+- On a purchase bill, a barcode scanned for a new item is saved with that item when you save the bill (also under *More details* > *Barcode* on each line).
+- On *New bill* and *Purchase bill*, tap *📷 Scan barcode*: each scan adds the item with its price, and scanning the same item again adds one more. The camera stays open, so you can scan the whole basket and tap *Done*.
+- *Stock count*: tap *📷 Scan barcode* and scan every piece; each scan adds 1 to *Counted*. Then *Check changes* and save as usual.
+- *Items* page: scan a pack to find its item. If no item has that code, BizSaathi offers to add a new item with it.
+- A USB or Bluetooth barcode scanner (the gun type that types the code) works on all these pages without tapping anything: just scan. Camera scanning needs Chrome on an Android phone; on other browsers type the code, or use a scanner.

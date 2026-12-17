@@ -1,0 +1,13 @@
+{# Barcode scanner (app.js "Barcode scanning"): camera via the browser's BarcodeDetector, or a code typed here.
+   USB / Bluetooth scanners need none of this: they type the code + Enter, and app.js catches it on any page. #}
+<div class="voice scan" data-scanbox hidden data-no-cam="{{ t('scan_no_cam') }}" data-no-detect="{{ t('scan_no_detect') }}" data-looking="{{ t('scan_looking') }}" data-added="{{ t('scan_added', name='{name}') }}" data-more="{{ t('scan_more', name='{name}', qty='{qty}') }}" data-unknown="{{ t('scan_unknown', code='{code}') }}" data-unknown-pur="{{ t('scan_unknown_pur', code='{code}', n='{n}') }}" data-full="{{ t('scan_full') }}" data-got="{{ t('scan_got', code='{code}') }}">
+  <div class="voice-box" role="dialog" aria-modal="true" aria-labelledby="scan-h">
+    <button type="button" class="voice-x" data-scan-close aria-label="{{ t('voice_close') }}" title="{{ t('voice_close') }}">✕</button>
+    <h2 id="scan-h">📷 {{ t('scan_title') }}</h2>
+    <div class="scan-view" data-scan-view hidden><video data-scan-video playsinline muted autoplay></video><span class="scan-line" aria-hidden="true"></span></div>
+    <p class="scan-status" role="status" aria-live="polite" data-scan-status></p>
+    <div class="scanfield"><input data-scan-typed inputmode="numeric" maxlength="60" autocomplete="off" spellcheck="false" aria-label="{{ t('scan_type') }}" placeholder="{{ t('scan_type') }}"><button type="button" class="alt" data-scan-ok>{{ t('scan_ok') }}</button></div>
+    <p class="small mut">{{ t('scan_hw_help') }}</p>
+    <button type="button" class="block" data-scan-close>✓ {{ t('voice_done') }}</button>
+  </div>
+</div>

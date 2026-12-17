@@ -15,7 +15,7 @@ from app.engines import sheets, stock, stockcount, units
 from app.engines.gst import qty_text
 from app.engines.stockcount import CountError
 from app.money import format_inr
-from app.web.deps import Viewer, audit, back, get_now, owner_viewer, render
+from app.web.deps import Viewer, audit, back, fail, get_now, owner_viewer, render
 from app.web.pages import owner_post
 
 router = APIRouter(prefix="/app", tags=["web-stock-count"])
@@ -52,7 +52,7 @@ def _check(request: Request, v: Viewer, db: Session, counted: dict[int, Decimal]
            unknown: list[str] | None = None):
     found = stockcount.changes(db, v.business, counted)
     if not found:
-        raise back("/app/stock/count", v.t("count_nothing"))
+        raise fail("/app/stock/count", v.t("count_nothing"))
     rows = {r.item.id: r for r in stock.summary(db, v.business)} if found else {}
     diff_value = sum(int(c.diff * (rows[c.item.id].avg_paise if c.item.id in rows else 0)) for c in found)
     return render(request, "stock_count.html", v, tab="more", step="check", found=found, note=note,
@@ -72,9 +72,9 @@ async def count_save(request: Request, v: Viewer = Depends(owner_post), db: Sess
         sc = stockcount.record(db, v.business, counted, v.actor, now, note)
     except CountError as e:
         db.rollback()
-        raise back("/app/stock/count", _err(v, e)) from None
+        raise fail("/app/stock/count", _err(v, e)) from None
     if sc is None:
-        raise back("/app/stock/count", v.t("count_same"))
+        raise back("/app/stock/count", v.t("count_same"), "info")
     changed = sum(1 for ln in sc.lines if ln["was"] != ln["counted"])
     audit(db, v, "stock_count", f"#{sc.id}: {changed} items set to the counted stock", now)
     db.commit()
@@ -86,15 +86,15 @@ async def count_upload(request: Request, file: UploadFile | None = File(None), v
                        db: Session = Depends(get_session)):
     data = await file.read(MAX_BYTES + 1) if file is not None and file.filename else b""
     if not data or len(data) > MAX_BYTES:
-        raise back("/app/stock/count", v.t("import_bad_file"))
+        raise fail("/app/stock/count", v.t("import_bad_file"))
     try:
         counted, unknown = stockcount.read_sheet(db, v.business, data, file.filename or "")
     except CountError as e:
-        raise back("/app/stock/count", _err(v, e)) from None
+        raise fail("/app/stock/count", _err(v, e)) from None
     except Exception:  # noqa: BLE001 - any broken file: same friendly answer
-        raise back("/app/stock/count", v.t("import_bad_file")) from None
+        raise fail("/app/stock/count", v.t("import_bad_file")) from None
     if not counted:
-        raise back("/app/stock/count", v.t("count_sheet_empty"))
+        raise fail("/app/stock/count", v.t("count_sheet_empty"))
     return _check(request, v, db, counted, "", unknown)
 
 
@@ -121,7 +121,7 @@ def count_view(request: Request, count_id: int, v: Viewer = Depends(owner_viewer
     try:
         sc = stockcount.get(db, v.business, count_id)
     except CountError:
-        raise back("/app/stock/count", v.t("not_found")) from None
+        raise fail("/app/stock/count", v.t("not_found")) from None
     return render(request, "stock_count.html", v, tab="more", step="view", sc=sc, to_ist=to_ist,
                   dec=stock.dec, qty=qty_text)
 
@@ -134,7 +134,7 @@ def count_undo(count_id: int, v: Viewer = Depends(owner_post), db: Session = Dep
         stockcount.cancel(db, v.business, sc, now)
     except CountError as e:
         db.rollback()
-        raise back(f"/app/stock/counts/{count_id}", _err(v, e)) from None
+        raise fail(f"/app/stock/counts/{count_id}", _err(v, e)) from None
     audit(db, v, "stock_count_undone", f"#{sc.id}", now)
     db.commit()
     raise back(f"/app/stock/counts/{count_id}", v.t("count_undone"))

@@ -14,13 +14,92 @@
     : Promise.reject(new Error("no service worker"));
   swReady.catch(function () {});
 
+  // Toasts: the "Saved" message after a Save (made by the server, data-toast) and short notes made here. Each one
+  // slides up above the tabs, goes by itself after a few seconds (longer for long text) and has ✕ to close it now.
+  function hideToast(d) {
+    if (!d || d.classList.contains("out")) { return; }
+    d.classList.add("out");
+    setTimeout(function () { d.remove(); }, 260);
+  }
+  function keepToast(d) {
+    var text = d.textContent || "";
+    var timer = setTimeout(function () { hideToast(d); }, Math.min(9000, 3500 + text.length * 40));
+    d.addEventListener("click", function (e) {
+      if (e.target.closest("[data-toast-x]")) { clearTimeout(timer); hideToast(d); }
+    });
+  }
   function toast(text) {
     if (!text) { return; }
+    document.querySelectorAll(".toast").forEach(hideToast);
     var d = document.createElement("div");
-    d.className = "toast"; d.setAttribute("role", "status"); d.textContent = text;
+    d.className = "toast toast-info"; d.setAttribute("role", "status");
+    var m = document.createElement("span"); m.className = "toast-m"; m.textContent = text;
+    d.appendChild(m);
     document.body.appendChild(d);
-    setTimeout(function () { d.remove(); }, 2500);
+    keepToast(d);
   }
+  document.querySelectorAll("[data-toast]").forEach(keepToast);
+
+  // A refusal that comes back after a redirect (e.g. "Please enter a 10-digit mobile number" on Staff) shows the form
+  // empty again. What was typed is kept in this tab for a minute when a form is sent, and put back into the same
+  // form's empty boxes if the next page says it was not saved. Never passwords, hidden fields, files or ticks.
+  var KEEP = "bs-typed";
+  var keepable = function (el) {
+    var t = (el.type || "").toLowerCase();
+    return el.name && el.name !== "csrf" && ["hidden", "password", "file", "checkbox", "radio", "submit", "button"].indexOf(t) < 0;
+  };
+  document.addEventListener("submit", function (e) {
+    var f = e.target;
+    if (!f || (f.getAttribute("method") || "get").toLowerCase() !== "post" || f.enctype === "multipart/form-data") { return; }
+    var vals = {};
+    Array.prototype.forEach.call(f.elements, function (el) { if (keepable(el) && el.value) { vals[el.name] = el.value; } });
+    try { sessionStorage.setItem(KEEP, JSON.stringify({a: f.getAttribute("action") || "", at: Date.now(), v: vals})); } catch (err) {}
+  });
+  (function () {
+    var saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(KEEP) || "null"); sessionStorage.removeItem(KEEP); } catch (err) {}
+    if (!saved || Date.now() - saved.at > 60000 || !document.querySelector("[data-error]")) { return; }
+    document.querySelectorAll("main form[method=post]").forEach(function (f) {
+      if ((f.getAttribute("action") || "") !== saved.a) { return; }
+      Array.prototype.forEach.call(f.elements, function (el) {
+        if (keepable(el) && !el.value && saved.v[el.name] !== undefined && el.tagName !== "SELECT") { el.value = saved.v[el.name]; }
+      });
+    });
+  })();
+
+  // A Save that didn't work: the red box on top says why; when the server names the box at fault (data-field), that
+  // box turns red with the same words under it, and the page scrolls to it so it is seen on a phone. Typing in it
+  // takes the red off. Without a field the red box itself is scrolled to and read out.
+  (function () {
+    var box = document.querySelector("[data-error]");
+    if (!box) { return; }
+    var name = box.getAttribute("data-field");
+    var field = null;
+    if (name) {
+      var all = document.querySelectorAll("main form [name]");
+      for (var i = 0; i < all.length; i++) {
+        if (all[i].name === name && all[i].type !== "hidden") { field = all[i]; break; }
+      }
+    }
+    if (!field) { box.scrollIntoView({block: "center"}); box.focus({preventScroll: true}); return; }
+    var msg = document.createElement("p");
+    msg.className = "field-err"; msg.id = "err-" + name.replace(/[^\w-]/g, ""); msg.setAttribute("role", "alert");
+    msg.textContent = box.querySelector("[data-error-text]").textContent;
+    field.parentNode.insertBefore(msg, field.nextSibling);
+    var fold = field.closest("details");
+    if (fold) { fold.open = true; }
+    box.hidden = true;  // the same words now stand under the box at fault
+    field.classList.add("invalid");
+    field.setAttribute("aria-invalid", "true");
+    field.setAttribute("aria-describedby", msg.id);
+    var clear = function () {
+      field.classList.remove("invalid"); field.removeAttribute("aria-invalid"); field.removeAttribute("aria-describedby");
+      msg.remove(); field.removeEventListener("input", clear); field.removeEventListener("change", clear);
+    };
+    field.addEventListener("input", clear); field.addEventListener("change", clear);
+    field.scrollIntoView({block: "center"});
+    try { field.focus({preventScroll: true}); } catch (e) { field.focus(); }
+  })();
 
   // ---- Install (Android Chrome shows its own prompt only sometimes; this button asks any time) ----
   var installEvent = null;

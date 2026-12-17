@@ -3,7 +3,7 @@
 {% block content %}
 <div class="login">
   <div class="card">
-    {% if info %}<p class="mut">{{ info }}</p>{% endif %}
+    {% if info %}<p class="notice" role="status">{{ info }}</p>{% endif %}
     {% if step == 'login' %}
     <h2>{{ t('login_title') }}</h2>
     <form method="post" action="/login">

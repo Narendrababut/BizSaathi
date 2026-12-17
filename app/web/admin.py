@@ -13,7 +13,7 @@ from app.db import get_session
 from app.founder import console
 from app.founder.brief import brief_text, mrr_paise
 from app.models import Approval, Business, SupportTicket
-from app.web.deps import Viewer, audit, back, csrf_ok, founder_viewer, get_now, render
+from app.web.deps import Viewer, audit, back, csrf_ok, fail, founder_viewer, get_now, render
 from app.whatsapp.webhook import get_wa_client
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -40,7 +40,7 @@ def admin_home(request: Request, v: Viewer = Depends(founder_viewer), db: Sessio
 def decide(approval_id: int, decision: str = Form(...), note: str = Form(""), v: Viewer = Depends(founder_post),
            db: Session = Depends(get_session), now: datetime = Depends(get_now), wa=Depends(get_wa_client)):
     if decision == "reject" and not note.strip():
-        raise back("/admin", "A reason is needed to reject.")
+        raise fail("/admin", "A reason is needed to reject.")
     msg = console._decide(db, Outbox(db, wa, now), now, str(approval_id), decision == "approve", note.strip() or None)
     audit(db, v, f"approval_{decision}", f"#{approval_id}", now)
     db.commit()

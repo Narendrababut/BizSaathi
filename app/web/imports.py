@@ -12,7 +12,7 @@ from app.db import get_session
 from app.engines import importer
 from app.models import ImportBatch
 from app.money import format_inr
-from app.web.deps import Viewer, audit, back, get_now, owner_viewer, render
+from app.web.deps import Viewer, audit, back, fail, get_now, owner_viewer, render
 from app.web.pages import owner_post
 
 router = APIRouter(prefix="/app", tags=["web-import"])
@@ -44,13 +44,13 @@ async def import_upload(request: Request, file: UploadFile | None = File(None), 
                         db: Session = Depends(get_session), now: datetime = Depends(get_now)):
     data = await file.read(MAX_BYTES + 1) if file is not None and file.filename else b""
     if not data or len(data) > MAX_BYTES:
-        raise back("/app/import", v.t("import_bad_file"))
+        raise fail("/app/import", v.t("import_bad_file"))
     try:
         parsed = importer.parse(data, file.filename)
     except Exception:  # noqa: BLE001 - any broken file: same friendly answer
-        raise back("/app/import", v.t("import_bad_file")) from None
+        raise fail("/app/import", v.t("import_bad_file")) from None
     if not parsed.customers and not parsed.items and not parsed.suppliers:
-        raise back("/app/import", v.t("import_nothing"))
+        raise fail("/app/import", v.t("import_nothing"))
     batch = ImportBatch(business_id=v.business.id, source=parsed.source, filename=(file.filename or "")[:120],
                         data=parsed.to_json(), created_at=now)
     db.add(batch)
@@ -68,7 +68,7 @@ def import_apply(batch_id: int, v: Viewer = Depends(owner_post), db: Session = D
     if batch is None or batch.business_id != v.business.id:
         raise HTTPException(404, v.t("not_found"))
     if batch.applied_at is not None:
-        raise back("/app/import", v.t("import_done_before"))
+        raise fail("/app/import", v.t("import_done_before"))
     res = importer.apply(db, v.business, importer.ImportData.from_json(batch.data), now)
     batch.applied_at = now
     audit(db, v, "import", f"{batch.source}: {res.customers_new}+{res.customers_updated} customers, "

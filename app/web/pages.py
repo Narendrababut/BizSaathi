@@ -35,6 +35,7 @@ from app.web.deps import (
     audit,
     back,
     csrf_ok,
+    fail,
     get_now,
     gstin_error,
     owner_viewer,
@@ -179,18 +180,22 @@ def customer_create(request: Request, name: str = Form(...), phone: str = Form("
     name = name.strip()
     again = {"nm": name, "phone": phone, "company": company, "gstin": gstin, "address": address, "state": state,
              "email": email, "states": gst.STATES}
+
+    def refused(field: str, msg: str):
+        return render(request, "customer_new.html", v, tab="customers", error=msg, error_field=field, **again)
+
     if not name or any(ch.isdigit() for ch in name):
-        return render(request, "customer_new.html", v, tab="customers", error=v.t("name"), **again)
+        return refused("name", v.t("name_bad"))
     g = gst.clean_gstin(gstin) if gstin.strip() else None
     if gstin.strip() and g is None:
-        return render(request, "customer_new.html", v, tab="customers", error=gstin_error(v, gstin), **again)
+        return refused("gstin", gstin_error(v, gstin))
     wa_id = None
     if phone.strip():
         wa_id = credit.normalize_phone(phone)
         if not wa_id:
-            return render(request, "customer_new.html", v, tab="customers", error=v.t("bad_phone"), **again)
+            return refused("phone", v.t("bad_phone"))
         if db.scalar(select(Contact.id).where(Contact.business_id == v.business.id, Contact.wa_id == wa_id)):
-            return render(request, "customer_new.html", v, tab="customers", error=v.t("phone_taken_web"), **again)
+            return refused("phone", v.t("phone_taken_web"))
     c = credit.create_contact(db, v.business, name, wa_id, "owner_attested" if (wa_id and agreed) else None)
     c.company, c.gstin, c.email = company.strip()[:120] or None, g, email.strip()[:254] or None
     c.address = " ".join(address.split())[:300] or None
@@ -223,7 +228,7 @@ def customer_entry(contact_id: int, kind: str = Form(...), amount: str = Form(..
     c = _contact(db, v, contact_id)
     paise = parse_amount(amount)
     if kind not in ("credit", "payment") or not paise:
-        raise back(f"/app/customers/{c.id}", v.t("bad_amount"))
+        raise fail(f"/app/customers/{c.id}", v.t("bad_amount"))
     via = via if via in bills.PAY_MODES else "cash"
     text = note.strip()[:200] or (via.upper() if kind == "payment" and via != "cash" else None)
     credit.add_entry(db, v.business, c, kind, paise, text, at=now, actor=v.actor,
@@ -243,7 +248,7 @@ def customer_remind(contact_id: int, v: Viewer = Depends(shop_post), db: Session
     audit(db, v, "remind", f"{c.name}: {res}", now)
     db.commit()
     msg = {"sent": v.t("reminder_sent"), "scheduled": v.t("reminder_scheduled")}.get(res) or _why(res, c, v)
-    raise back(f"/app/customers/{c.id}", msg)
+    raise back(f"/app/customers/{c.id}", msg, "ok" if res in ("sent", "scheduled") else "error")
 
 
 def _bill_not_sent(status: str, c, v: Viewer) -> str:
@@ -279,7 +284,7 @@ def customer_reorder(contact_id: int, v: Viewer = Depends(owner_post), db: Sessi
     from app.i18n import tr
 
     _, limit = plans.usage(db, v.business, "broadcast", now)
-    raise back("/app", tr(res, v.lang, name=c.name.split()[0], limit=limit))
+    raise fail("/app", tr(res, v.lang, name=c.name.split()[0], limit=limit))
 
 
 @router.post("/customers/{contact_id}/phone")
@@ -288,7 +293,7 @@ def customer_phone(contact_id: int, phone: str = Form(...), agreed: str = Form("
     c = _contact(db, v, contact_id)
     wa_id = credit.normalize_phone(phone)
     if not wa_id:
-        raise back(f"/app/customers/{c.id}", v.t("bad_phone"))
+        raise fail(f"/app/customers/{c.id}", v.t("bad_phone"))
     other = db.scalar(select(Contact).where(Contact.business_id == v.business.id, Contact.wa_id == wa_id,
                                             Contact.id != c.id))
     if other:
@@ -309,7 +314,7 @@ def customer_undo(contact_id: int, v: Viewer = Depends(owner_post), db: Session 
     if entry is not None:
         audit(db, v, "undo", f"{c.name} #{entry.id}", now)
     db.commit()
-    raise back(f"/app/customers/{c.id}", v.t("undone") if entry else v.t("nothing_to_undo"))
+    raise back(f"/app/customers/{c.id}", v.t("undone") if entry else v.t("nothing_to_undo"), "ok" if entry else "info")
 
 
 @router.post("/undo")
@@ -318,7 +323,7 @@ def undo(v: Viewer = Depends(owner_post), db: Session = Depends(get_session), no
     if entry is not None:
         audit(db, v, "undo", str(entry.id), now)
     db.commit()
-    raise back("/app/customers", v.t("undone") if entry else v.t("nothing_to_undo"))
+    raise back("/app/customers", v.t("undone") if entry else v.t("nothing_to_undo"), "ok" if entry else "info")
 
 
 # ---------------- bills ----------------
@@ -408,7 +413,8 @@ async def bill_create(request: Request, v: Viewer = Depends(shop_post), db: Sess
     elif new_name and not any(ch.isdigit() for ch in new_name):
         c = credit.create_contact(db, v.business, new_name)
     else:
-        return _bill_form(request, v, db, now=now, error=v.t("customer"), **_refill(form))
+        return _bill_form(request, v, db, now=now, error=v.t("bill_pick_customer"), error_field="contact_id",
+                          **_refill(form))
     if walkin:  # details typed for one walk-in buyer stay on that bill, not on the shared contact
         buyer = {k: p.buyer.get(k) for k in ("company", "gstin", "address", "state_code", "email")}
     else:
@@ -444,7 +450,8 @@ async def bill_create(request: Request, v: Viewer = Depends(shop_post), db: Sess
             paid_now = amt
     if problem:
         db.rollback()
-        return _bill_form(request, v, db, now=now, error=v.t(problem), **_refill(form))
+        field = {"bad_bill_date": "bill_date", "bad_amount": "paid_amount"}.get(problem, "")
+        return _bill_form(request, v, db, now=now, error=v.t(problem), error_field=field, **_refill(form))
     bill = bills.create_invoice(db, v.business, c, p.lines, paid, at=at, bill_discount=p.bill_discount, buyer=buyer,
                                 via=mode if mode in bills.PAY_MODES else "cash", paid_now=paid_now)
     label = bill.invoice_no or f"#{bill.number}"
@@ -552,7 +559,7 @@ async def read_document(upload: UploadFile | list[UploadFile] | None, v: Viewer,
     files = [(await u.read(bill_photo.MAX_BYTES + 1), u.filename) for u in uploads[:bill_photo.MAX_PAGES]]
     content = bill_photo.prepare_pages(files) if files else None
     if content is None:
-        raise back(back_to, v.t("bad_bill_photo"))
+        raise fail(back_to, v.t("bad_bill_photo"))
     b = v.business
     if content.kind == "image" and not want_card:
         content.source = "video" if source == "video" else ""
@@ -563,11 +570,11 @@ async def read_document(upload: UploadFile | list[UploadFile] | None, v: Viewer,
                              want_card=want_card, layout_for=purchases.layout_for(db, b), purchase=purchase)
     db.commit()  # keep the usage count and cost
     if how == "needs_ai":
-        raise back(back_to, v.t("doc_ai_off"))
+        raise fail(back_to, v.t("doc_ai_off"))
     if how == "ai_limit":
-        raise back(back_to, v.t("doc_ai_limit", n=plans.usage(db, b, "doc_ai", now)[1]))
+        raise fail(back_to, v.t("doc_ai_limit", n=plans.usage(db, b, "doc_ai", now)[1]))
     if d is None or d.kind == "not_a_bill" or (d.kind != "card" and not d.items and not d.party):
-        raise back(back_to, v.t("photo_unreadable"))
+        raise fail(back_to, v.t("photo_unreadable"))
     return d
 
 
@@ -600,14 +607,14 @@ async def bill_photo_read(request: Request, photo: list[UploadFile] | None = Fil
     a supplier's (the owner is told); none (older pages) = what the document looks like."""
     if bill_type == "purchase":
         if not v.is_owner:
-            raise back("/app/bills/photo", v.t("pur_owner_only", name="?"))
+            raise fail("/app/bills/photo", v.t("pur_owner_only", name="?"))
         from app.web.purchases import read_purchase
 
         return await read_purchase(request, photo, v, db, now, ai, "/app/bills/photo", source)
     d = await read_document(photo, v, db, now, ai, "/app/bills/photo", source=source)
     if d.kind in ("purchase", "purchase_return") and bill_type != "sales":  # a supplier's document to this shop
         if not v.is_owner:
-            raise back("/app/bills/photo", v.t("pur_owner_only", name=d.party or "?"))
+            raise fail("/app/bills/photo", v.t("pur_owner_only", name=d.party or "?"))
         from app.web.purchases import purchase_form_from_draft
 
         audit(db, v, "purchase_read", f"{d.kind}: {len(d.items)} lines read", now)
@@ -621,7 +628,7 @@ def sales_form_from_draft(request: Request, v: Viewer, db: Session, now: datetim
     """The New bill form filled from a document read as a sale (or a draft from the camera or from speech:
     first_note then says where it came from)."""
     if d.kind == "sales_return":
-        raise back("/app/bills/photo", v.t("doc_sales_return"))
+        raise fail("/app/bills/photo", v.t("doc_sales_return"))
     notes = [first_note or (v.t("draft_goods") if d.kind == "goods" else v.t("photo_read") if d.items
                             else v.t("doc_details_only"))]
     if d.kind in ("purchase", "purchase_return"):
@@ -897,7 +904,7 @@ def bill_edit(request: Request, bill_id: int, v: Viewer = Depends(owner_viewer),
     bill = _owned_bill(db, v, bill_id)
     blocked = _edit_blocked(v, db, bill)
     if blocked:
-        raise back(f"/app/bills/{bill_id}", blocked)
+        raise fail(f"/app/bills/{bill_id}", blocked)
     return _edit_form(request, v, db, bill, now)
 
 
@@ -911,7 +918,7 @@ async def bill_edit_save(request: Request, bill_id: int, v: Viewer = Depends(own
     bill = _owned_bill(db, v, bill_id)
     blocked = _edit_blocked(v, db, bill)
     if blocked:
-        raise back(f"/app/bills/{bill_id}", blocked)
+        raise fail(f"/app/bills/{bill_id}", blocked)
     form = lines.merge_disc(await request.form(), bill_photo.MAX_LINES)
     data, ask = lines.apply_matches(form, stock.item_names(db, v.business), bill_photo.MAX_LINES)
     if ask:
@@ -1166,7 +1173,7 @@ def confirm_page(request, v, db, now, title: str, action: str, back_to: str, onl
     if a.reason:
         from app.i18n import tr
 
-        raise back(back_to, tr(a.reason, v.lang, limit=a.limit))
+        raise fail(back_to, tr(a.reason, v.lang, limit=a.limit))
     cost = a.count * WA_PAISE["marketing"]
     return render(request, "confirm.html", v, tab="more", title=title, action=action, back_to=back_to,
                   question=v.t("confirm_send", count=a.count, left=a.left, cost=format_inr(cost).lstrip("₹")))
@@ -1176,7 +1183,7 @@ def confirm_page(request, v, db, now, title: str, action: str, back_to: str, onl
 def price_list_send_confirm(request: Request, v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session),
                             now: datetime = Depends(get_now)):
     if not v.business.price_list:
-        raise back("/app/pricelist", v.t("pricelist_help", code=v.business.code or ""))
+        raise back("/app/pricelist", v.t("pricelist_help", code=v.business.code or ""), "info")
     return confirm_page(request, v, db, now, v.t("pricelist"), "/app/pricelist/send", "/app/pricelist")
 
 
@@ -1216,7 +1223,7 @@ def lead_add(name: str = Form(...), phone: str = Form(...), note: str = Form("")
              v: Viewer = Depends(shop_post), db: Session = Depends(get_session), now: datetime = Depends(get_now)):
     wa_id = credit.normalize_phone(phone)
     if not wa_id or not name.strip():
-        raise back("/app/leads", v.t("bad_phone"))
+        raise fail("/app/leads", v.t("bad_phone"))
     lead = leads.by_phone(db, v.business, wa_id) or leads.add(db, v.business, name, wa_id, note,
                                                               _ten_am(_day(follow, now)))
     audit(db, v, "lead_add", lead.name, now)
@@ -1293,10 +1300,30 @@ def plan_topup(counter: str = Form(...), v: Viewer = Depends(owner_post), db: Se
     return RedirectResponse(sub.url, status_code=303)
 
 
-def _settings(request, v, **kw):
+SETTINGS_TICKS = ("prices_incl_gst", "ai_on", "auto_remind", "thanks_on")
+
+
+def _settings(request, v, typed: dict | None = None, **kw):
+    """The Settings form. typed = what the owner sent when a Save was refused: shown again as typed (with the box
+    at fault marked), so one wrong GSTIN doesn't wipe the other changes."""
     from app.engines.gst import STATES, scheme_of
 
-    return render(request, "settings.html", v, tab="more", states=STATES, scheme=scheme_of(v.business),
+    b = v.business
+    cur = {"name": b.name or "", "city": b.city or "", "upi": b.upi_vpa or "", "language": b.language,
+           "gst_scheme": scheme_of(b), "legal_name": b.legal_name or "", "gstin": b.gstin or "",
+           "address": b.address or "", "state": b.state_code or "", "invoice_prefix": b.invoice_prefix or "",
+           "bank_details": b.bank_details or "", "bill_size": b.bill_size or "", "bill_style": b.bill_style or "",
+           "receipt_width": str(b.receipt_width or 58), "review_url": b.review_url or "",
+           "prices_incl_gst": bool(b.prices_incl_gst), "ai_on": bool(b.ai_on), "auto_remind": bool(b.auto_remind),
+           "thanks_on": bool(b.thanks_on)}
+    if typed is not None:
+        for key in cur:
+            if key in SETTINGS_TICKS:
+                if key != "ai_on" or typed.get("ai_shown"):
+                    cur[key] = bool(typed.get(key))
+            elif key in typed:
+                cur[key] = str(typed[key])
+    return render(request, "settings.html", v, tab="more", states=STATES, scheme=cur["gst_scheme"], cur=cur,
                   ai_server=get_settings().ai_enabled, **kw)
 
 
@@ -1319,20 +1346,29 @@ def settings_save(request: Request, name: str = Form(""), city: str = Form(""), 
 
     b = v.business
     upi, review_url = upi.strip(), review_url.strip()
+    typed = dict(name=name, city=city, upi=upi, language=language, review_url=review_url, auto_remind=auto_remind,
+                 thanks_on=thanks_on, legal_name=legal_name, gstin=gstin, address=address, state=state,
+                 invoice_prefix=invoice_prefix, bank_details=bank_details, gst_scheme=gst_scheme,
+                 prices_incl_gst=prices_incl_gst, ai_on=ai_on, ai_shown=ai_shown, receipt_width=receipt_width,
+                 bill_size=bill_size, bill_style=bill_style)
+
+    def refused(field: str, msg: str):
+        return _settings(request, v, typed=typed, error=msg, error_field=field)
+
     if upi and not UPI_RX.match(upi):
-        return _settings(request, v, error=v.t("upi_id"))
+        return refused("upi", v.t("upi_bad"))
     if review_url and not REVIEW_RX.match(review_url):
-        return _settings(request, v, error=v.t("review_link"))
+        return refused("review_url", v.t("review_bad"))
     scheme = gst_scheme if gst_scheme in gst.SCHEMES else ("regular" if gstin.strip() else "unregistered")
     g = gst.clean_gstin(gstin) if gstin.strip() else None
     if gstin.strip() and g is None:
-        return _settings(request, v, error=gstin_error(v, gstin))
+        return refused("gstin", gstin_error(v, gstin))
     if g and scheme == "unregistered" and not b.gstin:  # a new GSTIN typed = registered (left on "Not registered")
         scheme = "regular"
     if scheme == "unregistered":
         g = None  # "Not registered" picked for a shop that had a GSTIN: it is taken off
     if scheme != "unregistered" and g is None:
-        return _settings(request, v, error=v.t("gstin_needed"))
+        return refused("gstin", v.t("gstin_needed"))
     b.gst_scheme, b.gstin, b.legal_name = scheme, g, legal_name.strip()[:120] or None
     b.prices_incl_gst = bool(prices_incl_gst)
     if receipt_width:
@@ -1356,7 +1392,7 @@ def settings_save(request: Request, name: str = Form(""), city: str = Form(""), 
         b.language = language
     audit(db, v, "settings", "", now)
     db.commit()
-    raise back("/app/settings", v.t("saved"))
+    raise back("/app/settings", v.t("settings_saved"))
 
 
 @router.get("/staff")
@@ -1370,11 +1406,11 @@ def staff_add(name: str = Form(...), phone: str = Form(...), v: Viewer = Depends
               db: Session = Depends(get_session), now: datetime = Depends(get_now)):
     wa_id = credit.normalize_phone(phone)
     if not wa_id or wa_id == v.business.owner_wa_id or not name.strip():
-        raise back("/app/staff", v.t("bad_phone"))
+        raise fail("/app/staff", v.t("bad_phone"))
     active = db.scalars(select(StaffUser).where(StaffUser.business_id == v.business.id,
                                                 StaffUser.active.is_(True))).all()
     if len(active) >= plans.plan_of(v.business).staff:
-        raise back("/app/staff", v.t("staff_full"))
+        raise fail("/app/staff", v.t("staff_full"))
     row = db.scalar(select(StaffUser).where(StaffUser.business_id == v.business.id, StaffUser.wa_id == wa_id))
     if row:
         row.active, row.name = True, name.strip()[:80]

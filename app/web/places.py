@@ -20,7 +20,7 @@ from app.engines import matching, places
 from app.engines.places import PlaceError
 from app.models import Item, MediaAsset, ShopPlace
 from app.promote import media
-from app.web.deps import Viewer, audit, back, get_now, render, shop_ai_client, shop_viewer, viewer
+from app.web.deps import Viewer, audit, back, fail, get_now, render, shop_ai_client, shop_viewer, viewer
 from app.web.pages import shop_post
 from app.web.promote import _asset
 
@@ -108,13 +108,13 @@ async def place_add(request: Request, name: str = Form(""), note: str = Form("")
                     db: Session = Depends(get_session), now: datetime = Depends(get_now), ai=Depends(get_place_ai)):
     images = await _photos(photo)
     if images is None:
-        raise back("/app/places", v.t("place_bad_photo"))
+        raise fail("/app/places", v.t("place_bad_photo"))
     asset = _asset(db, v.business.id, "photo", "image/jpeg", images[0], now) if images else None
     try:
         p = places.add(db, v.business, name, note, asset.id if asset else None, at=now)
     except PlaceError as e:
         db.rollback()
-        raise back("/app/places", v.t(f"place_err_{e}")) from None
+        raise fail("/app/places", v.t(f"place_err_{e}")) from None
     audit(db, v, "place_add", p.name, now)
     db.commit()
     if not images:
@@ -126,7 +126,7 @@ def _check(request: Request, v: Viewer, db: Session, now: datetime, ai, p: ShopP
     """AI reads the photos -> the tick list. Without AI (or over the limit) -> the place page to add by name."""
     labels, problem = _see(db, v, now, ai, images)
     if problem:
-        raise back(f"/app/places/{p.id}", _problem(db, v, now, problem))
+        raise fail(f"/app/places/{p.id}", _problem(db, v, now, problem))
     items = list(db.scalars(select(Item).where(Item.business_id == v.business.id, Item.active.is_(True))))
     seen = places.match_seen(labels or [], items)
     audit(db, v, "place_read", f"{p.name}: {len(labels or [])} seen", now)
@@ -162,7 +162,7 @@ async def place_read(request: Request, place_id: int, photo: list[UploadFile] | 
     p = _place(db, v, place_id)
     images = await _photos(photo)
     if not images:
-        raise back(f"/app/places/{p.id}", v.t("place_bad_photo"))
+        raise fail(f"/app/places/{p.id}", v.t("place_bad_photo"))
     p.photo_id = _asset(db, v.business.id, "photo", "image/jpeg", images[0], now).id  # the newest view
     db.commit()
     return _check(request, v, db, now, ai, p, images)
@@ -183,7 +183,7 @@ async def place_items(request: Request, place_id: int, v: Viewer = Depends(shop_
             m = matching.similar(typed, [x.name for x in items])
             it = next((x for x in items if m is not None and m.same and x.name == m.name), None)
         if it is None:
-            raise back(f"/app/places/{p.id}", v.t("place_no_item", name=typed))
+            raise fail(f"/app/places/{p.id}", v.t("place_no_item", name=typed))
         ids.append(it.id)
     moved = places.put(db, v.business, p, ids)
     audit(db, v, "place_items", f"{p.name}: {len(moved)}", now)
@@ -215,17 +215,17 @@ def place_remove(place_id: int, v: Viewer = Depends(shop_post), db: Session = De
 # ---------------- where is X? ----------------
 
 def _results(request: Request, v: Viewer, db: Session, q: str, found: list, seen: list[str] | None = None,
-             error: str = ""):
+             none_msg: str = ""):
     photos = {f.place.id: _photo_url(db, f.place) for f in found if f.place is not None}
     return render(request, "find.html", v, tab="more", q=q, found=found, photos=photos, seen=seen or [],
-                  error=error)
+                  none_msg=none_msg)
 
 
 @router.get("/find")
 def find_page(request: Request, q: str = "", v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session)):
     q = " ".join(q.split())[:60]
     found = places.find(db, v.business, q) if q else []
-    return _results(request, v, db, q, found, error=v.t("find_none", q=q) if q and not found else "")
+    return _results(request, v, db, q, found, none_msg=v.t("find_none", q=q) if q and not found else "")
 
 
 @router.post("/find/photo")
@@ -233,10 +233,10 @@ async def find_photo(request: Request, photo: list[UploadFile] | None = File(Non
                      db: Session = Depends(get_session), now: datetime = Depends(get_now), ai=Depends(get_place_ai)):
     images = await _photos(photo)
     if not images:
-        raise back("/app/find", v.t("place_bad_photo"))
+        raise fail("/app/find", v.t("place_bad_photo"))
     labels, problem = _see(db, v, now, ai, images[:1], one_product=True)
     if problem:
-        raise back("/app/find", _problem(db, v, now, problem))
+        raise fail("/app/find", _problem(db, v, now, problem))
     items = list(db.scalars(select(Item).where(Item.business_id == v.business.id, Item.active.is_(True))))
     spots = {p.id: p for p in places.places(db, v.business)}
     found, shown = [], set()
@@ -248,7 +248,7 @@ async def find_photo(request: Request, photo: list[UploadFile] | None = File(Non
     db.commit()
     q = (labels or [""])[0]
     return _results(request, v, db, q, found, seen=labels,
-                    error=v.t("find_none", q=q) if not found else "")
+                    none_msg=v.t("find_none", q=q) if not found else "")
 
 
 # ---------------- sales bill: which item is this? ----------------
@@ -263,10 +263,10 @@ async def bill_snap(request: Request, photo: list[UploadFile] | None = File(None
 
     images = await _photos(photo)
     if not images:
-        raise back("/app/bills/new", v.t("place_bad_photo"))
+        raise fail("/app/bills/new", v.t("place_bad_photo"))
     labels, problem = _see(db, v, now, ai, images, one_product=len(images) == 1)
     if problem:
-        raise back("/app/bills/new", _problem(db, v, now, problem))
+        raise fail("/app/bills/new", _problem(db, v, now, problem))
     items = list(db.scalars(select(Item).where(Item.business_id == v.business.id, Item.active.is_(True))))
     rows, unknown, unsure = [], [], []
     for s in places.match_seen(labels or [], items):

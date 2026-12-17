@@ -11,7 +11,7 @@ from app.db import get_session
 from app.engines import gst, item_images, item_search, matching, places, pricing, stock, units
 from app.models import Item, MediaAsset
 from app.money import format_inr, parse_amount
-from app.web.deps import Viewer, audit, back, get_now, owner_viewer, render, shop_viewer
+from app.web.deps import Viewer, audit, back, fail, get_now, owner_viewer, render, shop_viewer
 from app.web.pages import _contact, owner_post, shop_post
 
 router = APIRouter(prefix="/app", tags=["web-catalog"])
@@ -58,7 +58,7 @@ def item_photo(token: str, v: Viewer = Depends(shop_viewer), db: Session = Depen
 def _own_item(db: Session, v: Viewer, item_id: int) -> Item:
     item = db.get(Item, item_id)
     if item is None or item.business_id != v.business.id:
-        raise back("/app/items", v.t("not_found"))
+        raise fail("/app/items", v.t("not_found"))
     return item
 
 
@@ -72,7 +72,7 @@ async def item_photo_upload(item_id: int, photo: UploadFile | None = File(None),
     data = media.clean_photo(await photo.read(OWN_PHOTO_BYTES + 1), max_bytes=OWN_PHOTO_BYTES,
                              side=item_images.SIDE) if photo is not None and photo.filename else None
     if data is None:
-        raise back(f"/app/items/{item.id}#item-photo", v.t("place_bad_photo"))
+        raise fail(f"/app/items/{item.id}#item-photo", v.t("place_bad_photo"))
     item_images.keep(db, item, data, "owner", now)
     audit(db, v, "item_photo", item.name, now)
     db.commit()
@@ -86,13 +86,13 @@ def item_photo_web(item_id: int, skip: str = Form("0"), v: Viewer = Depends(owne
     """Find (another) picture on the web from the item's name: skip = how many earlier pictures to pass over."""
     item = _own_item(db, v, item_id)
     if search is None:
-        raise back(f"/app/items/{item.id}#item-photo", v.t("ip_off"))
+        raise fail(f"/app/items/{item.id}#item-photo", v.t("ip_off"))
     n = int(skip) if skip.isdigit() and int(skip) < 40 else 0
     found = item_images.find_for(db, item, search, skip=n, fetch=fetch, now=now)
     audit(db, v, "item_photo_web", item.name, now)
     db.commit()
     url = f"/app/items/{item.id}?next={n + item_images.TRIES if not found else n + 1}#item-photo"
-    raise back(url, v.t("ip_found") if found else v.t("ip_none"))
+    raise back(url, v.t("ip_found") if found else v.t("ip_none"), "ok" if found else "info")
 
 
 @router.post("/items/{item_id}/batches")
@@ -108,7 +108,7 @@ async def item_batches(item_id: int, request: Request, v: Viewer = Depends(owner
         raw = str(form.get(f"sell{lot.batch.id}", "")).strip()
         price = parse_amount(raw) if raw else None
         if raw and not price:
-            raise back(f"/app/items/{item.id}#item-lots", v.t("bad_amount"))
+            raise fail(f"/app/items/{item.id}#item-lots", v.t("bad_amount"))
         if price != lot.batch.sell_paise:
             lot.batch.sell_paise = price
             changed += 1
@@ -227,21 +227,21 @@ def item_save(request: Request, item_id: str = Form(""), name: str = Form(""), h
     bp = gst.parse_rate(gst_rate)
     item = db.get(Item, int(item_id)) if item_id.isdigit() else None
     if item is not None and item.business_id != v.business.id:
-        raise back("/app/items", v.t("not_found"))
+        raise fail("/app/items", v.t("not_found"))
     form_at = f"/app/items/{item.id}#item-form" if item is not None else "/app/items#item-form"  # a problem: back to it
     if not name or bp is None or (hsn and not gst.HSN_RX.match(hsn)):
-        raise back(form_at, v.t("bad_line"))
+        raise fail(form_at, v.t("bad_line"))
     same = db.scalar(select(Item).where(Item.business_id == v.business.id, Item.name == name))
     if item is None and same is None:  # "Cylinder 61 KG" when "Cylinder 61kg" exists: don't make a second item
         others = list(db.scalars(select(Item.name).where(Item.business_id == v.business.id, Item.active.is_(True))))
         m = matching.similar(name, others)
         if m is not None and m.same:
-            raise back(form_at, v.t("item_same", name=m.name))
+            raise fail(form_at, v.t("item_same", name=m.name))
     if item is None:
         item = same or Item(business_id=v.business.id, name=name, created_at=now)
         db.add(item)
     elif same is not None and same.id != item.id:
-        raise back(form_at, v.t("item_exists"))
+        raise fail(form_at, v.t("item_exists"))
     item.name, item.hsn, item.unit, item.gst_bp, item.active = name, hsn or None, unit.strip()[:10] or None, bp, True
     item.price_paise = parse_amount(price) if price.strip() else None
     item.purchase_paise = parse_amount(purchase) if purchase.strip() else None
@@ -251,7 +251,7 @@ def item_save(request: Request, item_id: str = Form(""), name: str = Form(""), h
     alt_unit = " ".join(alt_unit.split())[:10]
     per = units.dec(alt_per) if alt_per.strip() else None
     if alt_unit and alt_unit != units.NONE and (per is None or per <= 0):
-        raise back(f"/app/items/{item.id}#item-form" if item.id else "/app/items", v.t("unit_bad_per"))
+        raise fail(f"/app/items/{item.id}#item-form" if item.id else "/app/items", v.t("unit_bad_per"))
     item.alt_unit = alt_unit or (units.NONE if item.alt_unit or units.guess(name, item.unit, item.hsn) else None)
     item.alt_per = gst.qty_text(per) if alt_unit and alt_unit != units.NONE and per else None
     item.alt_price_paise = parse_amount(alt_price) if alt_unit and alt_price.strip() else None
@@ -267,7 +267,7 @@ def item_remove(item_id: int, v: Viewer = Depends(owner_post), db: Session = Dep
                 now: datetime = Depends(get_now)):
     item = db.get(Item, item_id)
     if item is None or item.business_id != v.business.id:
-        raise back("/app/items", v.t("not_found"))
+        raise fail("/app/items", v.t("not_found"))
     item.active = False  # old invoices keep their copy of the line
     audit(db, v, "item_remove", item.name, now)
     db.commit()
@@ -281,7 +281,7 @@ def customer_details(contact_id: int, company: str = Form(""), gstin: str = Form
     c = _contact(db, v, contact_id)
     g = gst.clean_gstin(gstin) if gstin.strip() else None
     if gstin.strip() and g is None:
-        raise back(f"/app/customers/{c.id}", v.t("bad_gstin"))
+        raise fail(f"/app/customers/{c.id}", v.t("bad_gstin"))
     c.company, c.gstin = company.strip()[:120] or None, g
     c.address = " ".join(address.split())[:300] or None
     c.state_code = g[:2] if g else (state if state in gst.STATES else None)

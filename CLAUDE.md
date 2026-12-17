@@ -755,6 +755,12 @@ only the files the task needs.
   language, never read back: importer.HELP_SHEET), Customers page link for owners, share target takes .vcf. sw.js v36.
   Tests: tests/test_customer_upload.py; checked at 412 px in headless Chrome with a stand-in contact picker. NOT
   TRIED on a real Android phone's contact picker. Import warnings are still English only.
+- 2026-12-17: Home buttons showed as plain links on a phone (founder screenshot): the service worker served the old
+  app.css from its cache (cache-first, same link every version). `app/web/assets.py` VERSION = hash of app.css/app.js/
+  sw.js/offline.html; base.html links app.css?v= / app.js?v=; /sw.js is served with VERSION filled in (cache name
+  bizsaathi-shell-<VERSION>, Cache-Control no-cache, install fetches with cache "reload"). No more manual sw.js
+  version bumps. Home: bigger 3-column tiles + a Speak tile; the floating Speak button is hidden on Home.
+  Tests: tests/test_static_version.py.
 - 2026-12-17: GST inclusive / extra (founder: "Including GST, GST extra options are not working properly"; "sales rate
   after GST entered -> before GST filled automatically"). Item sale prices are kept before GST unless prices_incl_gst,
   but New bill / quote / edit filled them raw whatever the "Rates include GST" tick said (₹100 + GST item billed ₹100
@@ -764,7 +770,7 @@ only the files the task needs.
   the item's SALE price (billform.parse(purchase=True) -> purchase_paise). Item form: "Sale rate before GST" + "with
   GST" (price / price_gst, pricing.sale_prices / sale_price_typed, kept in step in app.js from the GST % box);
   purchase lines: "Selling price before GST" (sellx<i>) beside Sell at. pricing.with_gst prefers the whole rupee
-  (₹84.75 -> ₹100, not ₹100.01). sw.js v37. Tests: tests/test_gst_inclusive.py. Checked in headless Chrome.
+  (₹84.75 -> ₹100, not ₹100.01). Tests: tests/test_gst_inclusive.py. Checked in headless Chrome.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

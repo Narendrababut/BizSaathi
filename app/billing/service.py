@@ -78,6 +78,7 @@ def apply_event(session: Session, ob: Outbox, provider: str, event: dict, now: d
             if end is not None:
                 keep = b.plan == sub.plan and b.paid_until is not None
                 b.plan, b.paid_until = sub.plan, max(end, b.paid_until) if keep else end
+                b.first_paid_at = b.first_paid_at or now
                 referrals.apply_bonus(b)  # free days earned from invites, waiting for a paid plan
                 growth.mark_paying(session, b)
                 referrals.on_first_payment(session, ob, b, now)  # this shop was invited: both get free days once

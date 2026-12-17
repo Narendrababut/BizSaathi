@@ -220,3 +220,47 @@ def test_monday_report_once_a_week(db, fake_wa, web, monkeypatch):  # noqa: F811
     assert not run_tick(db, fake_wa, monday + timedelta(hours=3)).growth_report
     assert run_tick(db, fake_wa, monday + timedelta(days=7)).growth_report
     assert "+0 this week" in growth.weekly_text(db, monday, last_paying=0)
+
+
+# ---------------- partners ----------------
+
+def test_partner_link_page_and_payout(founder, db, fake_wa, monkeypatch):
+    monkeypatch.setattr(get_settings(), "public_base_url", "https://app.example")
+    page = founder.get("/admin/partners")
+    r = founder.post("/admin/partners", data={"csrf": csrf_of(page.text), "name": "Kumar Agencies",
+                                              "code": "Kumar Madurai", "commission": "300", "phone": "9800000088"})
+    assert "Added Kumar Agencies" in unquote(r.url.query)
+    from app.models import Partner, PartnerPayout
+
+    p = db.scalar(select(Partner))
+    assert (p.code, p.commission_paise, p.phone) == ("kumar-madurai", 30000, "919800000088")
+    page = founder.get("/admin/partners")
+    assert "https://app.example/p/kumar-madurai" in page.text and p.token in page.text
+    taken = founder.post("/admin/partners", data={"csrf": csrf_of(page.text), "name": "Other", "code": "kumar-madurai",
+                                                  "commission": "100"})
+    assert "is taken" in taken.text
+    _new_shop_via_web(founder, fake_wa, "/p/kumar-madurai")
+    b = biz(db, NEW)
+    assert (b.signup_source, b.signup_tag) == ("partner", "kumar-madurai")
+    founder.cookies.clear()
+    mine = founder.get(f"/partner/{p.token}")
+    assert "Murugan Hardware" in mine.text and "₹300" in mine.text and mine.headers["referrer-policy"] == "no-referrer"
+    assert founder.get("/partner/not-a-real-token-at-all").status_code == 404
+    _activate(db, fake_wa, b)
+    db.expire_all()
+    from app.founder import partners
+
+    st = partners.stats(db, db.get(Partner, p.id), NOW)
+    assert (st.joined, st.paying, st.earned_paise, st.owed_paise) == (1, 1, 30000, 30000)
+    db.rollback()  # end the read so the login below can write
+    login(founder, fake_wa, FOUNDER, pin="4321")
+    page = founder.get("/admin/partners?month=2026-12")
+    assert "1 shop first paid" in page.text
+    founder.post(f"/admin/partners/{p.id}/paid", data={"csrf": csrf_of(page.text), "month": "2026-12", "note": "UPI 123"})
+    again = founder.post(f"/admin/partners/{p.id}/paid", data={"csrf": csrf_of(page.text), "month": "2026-12"})
+    assert "Nothing to mark" in unquote(again.url.query)
+    db.expire_all()
+    assert db.scalar(select(PartnerPayout)).amount_paise == 30000
+    assert partners.stats(db, db.get(Partner, p.id), NOW).owed_paise == 0
+    founder.post(f"/admin/partners/{p.id}/active", data={"csrf": csrf_of(page.text)})
+    assert founder.get("/p/kumar-madurai", follow_redirects=False).headers["location"] == "/"

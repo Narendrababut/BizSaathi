@@ -24,8 +24,8 @@ from app.models import Business
 
 SOURCE_COOKIE = "bs_src"
 SOURCE_DAYS = 30
-SOURCES = ("invite", "standee", "whatsapp", "visit", "wholesaler", "video", "facebook", "instagram", "youtube",
-           "google", "poster", "other")
+SOURCES = ("invite", "partner", "standee", "whatsapp", "visit", "wholesaler", "video", "facebook", "instagram",
+           "youtube", "google", "poster", "other")
 _TAG = re.compile(r"^[a-z0-9-]{0,30}$")
 _CODE = re.compile(r"^\d{6}$")
 

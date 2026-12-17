@@ -55,6 +55,10 @@ only the files the task needs.
   owner /app/invite); `app/founder/growth.py` (funnel vs GROWTH_GOAL, Prospect list + stages, Tamil/English drafts
   opened as wa.me links from the FOUNDER's own phone, never sent by BizSaathi; Monday 9 am IST report from tick);
   /admin/growth (+ /admin/prospects, /admin/growth/qr standee QR with source + tag)
+  Partner program `app/founder/partners.py`: Partner (code, secret token, commission_paise per shop once, on its
+  first payment = Business.first_paid_at set in apply_event), /p/<code> = landing as src=partner&tag=<code>, partner's
+  own page /partner/<token> (no login, no-referrer, 4 languages: link, QR, shops + stage, earned/owed), founder
+  /admin/partners (add, month payout list, Mark paid = PartnerPayout; founder pays outside the app, never BizSaathi)
 - `AGENT.md` — charter for the daily product agent (ethics rules, approval gates, PR template)
 - `SECURITY.md` — release checklist + open security/DPDP items
 - `app/main.py` — FastAPI app, `/health`; routers: webhook, `/pay/{token}`, `/internal/tick`
@@ -800,6 +804,9 @@ only the files the task needs.
   Monday WhatsApp growth report. Migration f7e083695db4 (Prospect table, Business.signup_source/signup_tag/
   referred_by_id/bonus_days/referral_rewarded_at). Help article 13. Tests: tests/test_growth_agent.py. Shops that start
   on the WhatsApp bot have no source (shown as whatsapp_bot). Tamil drafts need a native-speaker check.
+- 2026-12-17: Goal raised to 250 paying shops (founder: "best of best to get 250+ customers"); partner program
+  (see file map; migration 2a00b0d03c30: partners, partner_payouts, Business.first_paid_at). Commission per partner is
+  typed by the founder when adding them. Tests in tests/test_growth_agent.py.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

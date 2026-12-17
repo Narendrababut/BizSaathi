@@ -6,6 +6,7 @@
   <div class="bar" role="progressbar" aria-valuenow="{{ f.pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Progress to the goal"><i class="w{{ (f.pct / 10)|round(0, "ceil")|int * 10 }}"></i></div>
   <p class="small mut">{{ f.pct }}% of the goal · {{ f.shops }} shops signed up · {{ f.new_week }} new this week · {{ f.trials }} on trial ({{ f.trials_ending }} ending in 7 days)</p>
 </div>
+<p><a class="btn alt" href="/admin/partners">🤝 Partners and payouts</a></p>
 <div class="card"><h2>Where shops come from</h2>
 <table><tr><th>Source</th><th>Shops</th><th>Paying</th></tr>
 {% for src, n, p in f.by_source %}<tr><td>{{ src }}</td><td>{{ n }}</td><td>{{ p }}</td></tr>

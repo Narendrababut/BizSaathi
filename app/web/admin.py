@@ -1,6 +1,7 @@
 """Founder admin web (/admin). Login = founder WhatsApp number + code + PIN. Reuses the founder console logic so
 WhatsApp and web decisions behave the same. English only (founder-facing; see CLAUDE.md invariant 10)."""
 
+import re
 from datetime import date, datetime
 
 import segno
@@ -12,13 +13,14 @@ from app.billing.costs import all_costs
 from app.billing.plans import PAID
 from app.bot.outbox import Outbox
 from app.config import get_settings
-from app.dates import ist_today
+from app.dates import ist_today, to_ist
 from app.db import get_session
 from app.engines import referrals
 from app.engines.credit import normalize_phone
-from app.founder import console, growth
+from app.founder import console, growth, partners
 from app.founder.brief import brief_text, mrr_paise
-from app.models import Approval, Business, Prospect, SupportTicket
+from app.models import Approval, Business, Partner, Prospect, SupportTicket
+from app.money import parse_amount
 from app.web.deps import Viewer, audit, back, csrf_ok, fail, founder_viewer, get_now, render
 from app.whatsapp.webhook import get_wa_client
 
@@ -147,3 +149,67 @@ def growth_qr(request: Request, src: str = "standee", tag: str = "", v: Viewer =
     url = f"{base}/?src={came.source or 'standee'}" + (f"&tag={came.tag}" if came.tag else "")
     qr = segno.make(url, error="m").svg_inline(scale=10, border=2)
     return render(request, "admin_standee.html", v, url=url, qr=qr, back_to="/admin/growth")
+
+
+# ---------------- partners: agents / CA offices / dealers who bring shops (app/founder/partners.py) ----------------
+
+@router.get("/partners")
+def partners_page(request: Request, month: str = "", v: Viewer = Depends(founder_viewer),
+                  db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    month = month if re.fullmatch(r"\d{4}-\d{2}", month or "") else to_ist(now).strftime("%Y-%m")
+    rows = []
+    for p in db.scalars(select(Partner).order_by(Partner.active.desc(), Partner.name)):
+        n, amount, done = partners.payout_for(db, p, month)
+        rows.append((p, partners.stats(db, p, now), n, amount, done))
+    base = get_settings().public_base_url.rstrip("/")
+    return render(request, "admin_partners.html", v, rows=rows, month=month, base=base, back_to="/admin/growth")
+
+
+@router.post("/partners")
+def partner_add(name: str = Form(""), code: str = Form(""), commission: str = Form(""), phone: str = Form(""),
+                area: str = Form(""), note: str = Form(""), v: Viewer = Depends(founder_post),
+                db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    if not 2 <= len(name.strip()) <= 80:
+        raise fail("/admin/partners#add", "Type the partner's name.")
+    c = partners.clean_code(code or name)
+    if c is None:
+        raise fail("/admin/partners#add", "The link name needs 2-30 letters or digits, e.g. kumar-madurai.")
+    if db.scalar(select(Partner.id).where(Partner.code == c)):
+        raise fail("/admin/partners#add", f"The link name {c} is taken. Pick another.")
+    paise = parse_amount(commission) if commission.strip() else 0
+    if paise is None or paise < 0:
+        raise fail("/admin/partners#add", "Commission per paying shop must be an amount like 300.")
+    wa = normalize_phone(phone) if phone.strip() else None
+    if phone.strip() and wa is None:
+        raise fail("/admin/partners#add", "That mobile number doesn't look right (10 digits).")
+    p = partners.create(db, name, c, paise, phone=wa, area=area, note=note, now=now)
+    audit(db, v, "partner_added", f"{p.name} ({p.code})", now)
+    db.commit()
+    raise back("/admin/partners", f"Added {p.name}. Send them their page link.")
+
+
+@router.post("/partners/{partner_id}/paid")
+def partner_paid(partner_id: int, month: str = Form(""), note: str = Form(""), v: Viewer = Depends(founder_post),
+                 db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    p = db.get(Partner, partner_id)
+    if p is None or not re.fullmatch(r"\d{4}-\d{2}", month):
+        raise fail("/admin/partners", "That partner or month is not right.")
+    row = partners.mark_paid(db, p, month, now, note)
+    if row is None:
+        raise back(f"/admin/partners?month={month}", "Nothing to mark: already paid or no paying shops that month.",
+                   "info")
+    audit(db, v, "partner_paid", f"{p.code} {month} {row.shops} shops {row.amount_paise}", now)
+    db.commit()
+    raise back(f"/admin/partners?month={month}", f"Marked {p.name} paid for {month}.")
+
+
+@router.post("/partners/{partner_id}/active")
+def partner_active(partner_id: int, v: Viewer = Depends(founder_post), db: Session = Depends(get_session),
+                   now: datetime = Depends(get_now)):
+    p = db.get(Partner, partner_id)
+    if p is None:
+        raise fail("/admin/partners", "That partner is not on the list.")
+    p.active = not p.active
+    audit(db, v, "partner_on" if p.active else "partner_off", p.code, now)
+    db.commit()
+    raise back("/admin/partners", f"{p.name}: link {'on' if p.active else 'off'}.")

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block heading %}Partners{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Payouts for {{ month }}</h2>
+  <form method="get" action="/admin/partners" class="inline"><input type="month" name="month" value="{{ month }}" aria-label="Month"> <button class="alt small">Show</button></form>
+  <p class="small mut">A partner earns their amount once per shop, in the month that shop first pays. Pay them yourself (UPI or bank), then tap Mark paid. BizSaathi never moves money.</p>
+</div>
+{% for p, st, n, amount, done in rows %}
+<div class="card">
+  <b>{{ p.name }}</b>{% if p.area %} · {{ p.area }}{% endif %}{% if not p.active %} · <span class="mut">link off</span>{% endif %}<br>
+  <span class="small mut">{{ inr(p.commission_paise) }} per paying shop · {{ st.joined }} joined · {{ st.trial }} on trial · {{ st.paying }} paying · earned {{ inr(st.earned_paise) }} · still owed {{ inr(st.owed_paise) }}</span>
+  <p class="small">Link: <code>{{ base }}/p/{{ p.code }}</code><br>Their page (send only to them): <code>{{ base }}/partner/{{ p.token }}</code></p>
+  <div class="actions">
+    {% if p.phone %}<a class="btn small" href="https://wa.me/{{ p.phone }}?text={{ ('Your BizSaathi partner page: ' ~ base ~ '/partner/' ~ p.token)|urlencode }}" target="_blank" rel="noopener">💬 Send page link</a>{% endif %}
+    <a class="btn alt small" href="/admin/growth/qr?src=partner&amp;tag={{ p.code }}">🖨 QR poster</a>
+    <form method="post" action="/admin/partners/{{ p.id }}/active"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="alt small">{{ 'Turn link off' if p.active else 'Turn link on' }}</button></form>
+  </div>
+  <p class="small">{{ month }}: {{ n }} shop{{ '' if n == 1 else 's' }} first paid · {{ inr(amount) }}
+  {% if done %} · ✓ marked paid {{ done.paid_at.strftime('%d %b') }}{% elif n %}</p>
+  <form method="post" action="/admin/partners/{{ p.id }}/paid"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="month" value="{{ month }}">
+    <input name="note" maxlength="200" placeholder="UPI ref / note"> <button class="small" data-confirm="Mark {{ inr(amount) }} paid to {{ p.name }} for {{ month }}?">Mark paid</button></form>{% else %}</p>{% endif %}
+</div>
+{% else %}<p class="mut">No partners yet. Add your first below.</p>{% endfor %}
+<div class="card" id="add"><h2>Add a partner</h2>
+<form method="post" action="/admin/partners">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label for="an">Name</label><input id="an" name="name" maxlength="80" required>
+  <div class="row2">
+    <div><label for="ac">Link name</label><input id="ac" name="code" maxlength="30" placeholder="kumar-madurai"></div>
+    <div><label for="am">Commission per paying shop (₹)</label><input id="am" name="commission" inputmode="decimal" required></div>
+  </div>
+  <div class="row2">
+    <div><label for="ap">Mobile</label><input id="ap" name="phone" inputmode="tel" maxlength="20"></div>
+    <div><label for="aa">Area</label><input id="aa" name="area" maxlength="80"></div>
+  </div>
+  <label for="ant">Note</label><input id="ant" name="note" maxlength="300" placeholder="CA office, printer dealer, field agent...">
+  <button class="block">Add partner</button>
+</form></div>
+{% endblock %}

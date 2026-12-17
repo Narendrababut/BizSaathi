@@ -6,8 +6,9 @@ Where a visitor came from (?src=&tag=, or an invite) is kept in a cookie until t
 from datetime import datetime
 
 import segno
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -60,3 +61,33 @@ def invite_page(request: Request, v: Viewer = Depends(owner_viewer), db: Session
     s = get_settings()
     return render(request, "invite.html", v, url=url, qr=qr, st=st, days=max(0, int(s.referral_reward_days)),
                   both=s.referral_reward_both, bonus=v.business.bonus_days or 0, tab="more", back_to="/app/more")
+
+
+# ---------------- partner links + the partner's own page (founder/partners.py) ----------------
+
+@router.get("/p/{code}")
+def partner_link(code: str, request: Request, lang: str = "", db: Session = Depends(get_session)):
+    from app.models import Partner
+
+    p = db.scalar(select(Partner).where(Partner.code == code.lower(), Partner.active.is_(True)))
+    if p is None:
+        return RedirectResponse("/", status_code=303)
+    return _landing(request, lang, referrals.Came(source="partner", tag=p.code))
+
+
+@router.get("/partner/{token}")
+def partner_page(token: str, request: Request, lang: str = "", db: Session = Depends(get_session),
+                 now: datetime = Depends(get_now)):
+    from app.founder import partners
+    from app.models import Partner
+
+    p = db.scalar(select(Partner).where(Partner.token == token)) if len(token) >= 20 else None
+    if p is None:
+        raise HTTPException(404)
+    url = f"{get_settings().public_base_url.rstrip('/')}/p/{p.code}"
+    qr = segno.make(url, error="m").svg_inline(scale=6, border=2)
+    resp = render(request, "partner.html", None, lang=_lang(lang), p=p, url=url, qr=qr, st=partners.stats(db, p, now),
+                  shops=[(b, partners.stage_of(b, now)) for b in partners.shops(db, p)][:200], here=request.url.path)
+    resp.headers["Referrer-Policy"] = "no-referrer"  # the secret link must not leak to other sites
+    resp.headers["X-Robots-Tag"] = "noindex"
+    return resp

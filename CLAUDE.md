@@ -779,6 +779,11 @@ only the files the task needs.
   replaceState); Items list as cards under 600 px (td[data-l]); long help folded behind "How it works"
   (details.hint); Expense / Purchase without books = one-tap Start accounting (`_books_start.html`, POST
   /app/books/enable next= from books.ENABLE_BACK only). Static files versioned automatically (assets.py). Tests: tests/test_top10_part2.py.
+- 2026-12-17: Save always in view (founder: "Save buttons are at the last in stock adjust, check other forms too"):
+  long forms end in a sticky `.savebar.plain` (Cancel + Save, sticks above the tabs while the form is on screen):
+  stock adjust + count (both steps; "n items typed" via data-savecount), Settings, Bill design (Preview + Save), item
+  form, visiting card, expense, opening balances, voucher. Item edit (/app/items/{id}) shows the form first and no
+  item list. Tests: tests/test_savebar.py (every new long form needs a savebar).
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

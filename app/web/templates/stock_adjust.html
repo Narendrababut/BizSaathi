@@ -32,8 +32,7 @@
     <p class="mut small">{{ t('count_page_help') }}</p>{% endif %}
     <label for="anote">{{ t('count_note') }}</label><input id="anote" name="note" maxlength="200" placeholder="{{ t('adj_note_ph') }}">
     <p class="mut small">{{ t('adj_blank_help') }}</p>
-    <button class="block" name="step" value="check">{{ t('count_check') }}</button>
-    {{ cancel() }}
+    <div class="savebar plain" data-savebar><span class="savebar-tot" data-savecount="{{ t('sb_typed', n='%N%') }}" aria-live="polite"></span>{{ cancel() }}<button class="savebar-btn" name="step" value="check">{{ t('count_check') }}</button></div>
   </form>
 </div>
 {% if past %}<div class="card"><h3>{{ t('adj_past') }}</h3><ul class="list small">
@@ -52,8 +51,7 @@
   </table></div>
   <p class="small">{{ t('adj_total_out', amount=inr(total|abs)) if total < 0 else t('adj_total_in', amount=inr(total)) }}</p>
   <label for="anote2">{{ t('count_note') }}</label><input id="anote2" name="note" maxlength="200" value="{{ note }}">
-  <button class="block" name="step" value="save">✔ {{ t('adj_save') }}</button>
-  {{ cancel() }}
+  <div class="savebar plain" data-savebar>{{ cancel() }}<button class="savebar-btn" name="step" value="save">✔ {{ t('adj_save') }}</button></div>
 </form>
 
 {% else %}

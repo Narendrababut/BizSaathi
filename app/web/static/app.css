@@ -234,6 +234,8 @@ button.busy{opacity:.7;cursor:progress}
 .savebar-tot{flex:1;font-weight:700;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .savebar-btn{flex:0 0 auto;min-width:46%;font-size:17px;padding:13px 16px}
 body:has(.savebar) .mic-fab{display:none}
+.savebar.plain{margin:14px 0 0}.savebar.plain>.btn,.savebar.plain>button{width:auto;margin:0;flex:1 1 0}.savebar.plain>.savebar-btn{flex:1.4 1 0;min-width:0}
+.savebar.plain>.savebar-tot{flex:1 1 100%;font-size:15px}.savebar.plain:has(.savebar-tot:not(:empty)){flex-wrap:wrap}.savebar-tot:empty{display:none}
 @media (display-mode:standalone){.savebar{bottom:calc(64px + env(safe-area-inset-bottom))}}
 .seg.pick label{flex:1;text-align:center;padding:9px 4px;border-radius:9px;font-weight:600;font-size:14px;color:var(--g);cursor:pointer;margin:0}
 .seg.pick label.on{background:var(--g);color:#fff}

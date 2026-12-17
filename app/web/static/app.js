@@ -1604,3 +1604,17 @@
     form.addEventListener("submit", function (e) { e.preventDefault(); clearTimeout(timer); run(); });
   });
 })();
+
+(function () {
+  // sticky Save bar on long count / adjust lists: says how many rows were typed so far (review 2026-12-17)
+  document.querySelectorAll("[data-savecount]").forEach(function (out) {
+    var form = out.closest("form"), words = out.getAttribute("data-savecount");
+    if (!form) { return; }
+    function show() {
+      var n = 0;
+      form.querySelectorAll("input[data-count-for]").forEach(function (i) { if (i.value.trim()) { n += 1; } });
+      out.textContent = n ? words.replace("%N%", String(n)) : "";
+    }
+    form.addEventListener("input", show); form.addEventListener("change", show); show();
+  });
+})();

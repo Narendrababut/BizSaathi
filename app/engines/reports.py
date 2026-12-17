@@ -7,7 +7,8 @@ valuation from engines/stock.py (weighted average). So:
   Gross profit + Indirect incomes - Indirect expenses = Net profit.
 - Balance sheet: closing stock replaces the Stock-in-Hand ledger; profit since the books started sits with capital.
   Assets always equal liabilities + capital + profit (the books balance, checked in tests).
-The books are not closed per year yet: the balance sheet's profit is everything since the books started.
+The balance sheet's profit is everything since the books started; once a year is closed (engines/yearend.py) it
+shows the closed years' part and this year's part separately.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.engines import books, stock
@@ -67,7 +68,12 @@ class PnL:
 
 
 def _opening_stock(session: Session, business: Business, start: date) -> int:
-    if business.books_from and start > business.books_from:
+    """The Stock-in-Hand ledger (opening stock) for a period from the start of the books; for a later period the
+    closing stock the day before, so one year's closing stock is the next year's opening stock. The books start at
+    the earlier of books_from and the oldest voucher (missed bills entered later with their own older date)."""
+    first = session.scalar(select(func.min(Voucher.on)).where(Voucher.business_id == business.id))
+    starts = [d for d in (business.books_from, first) if d is not None]
+    if starts and start > min(starts):
         return stock.closing_value(session, business, start - timedelta(days=1))
     return books.balance(session, books.system(session, business, "stock"))
 
@@ -97,6 +103,9 @@ class BalanceSheet:
     assets: list[Line] = field(default_factory=list)
     profit: int = 0  # since the books started
     closing_stock: int = 0
+    # part of `profit` earned in years already closed (engines/yearend.py), up to closed_upto; None = none closed
+    earlier_profit: int | None = None
+    closed_upto: date | None = None
 
     @property
     def total_liabilities(self) -> int:
@@ -151,7 +160,20 @@ def balance_sheet(session: Session, business: Business, upto: date) -> BalanceSh
     # profit since the books started = income - expenses + closing stock - opening stock (the Stock-in-Hand ledger)
     out.closing_stock = stock.closing_value(session, business, upto)
     out.profit = income_less_expense + out.closing_stock - all_bal.get(stock_acc.id, 0)
+    closed = business.books_closed_upto
+    if closed is not None and closed < upto:
+        out.earlier_profit, out.closed_upto = profit_upto(session, business, closed), closed
     return out
+
+
+def profit_upto(session: Session, business: Business, upto: date) -> int:
+    """Profit since the books started, up to a day (as the balance sheet works it out)."""
+    accs = _accounts(session, business)
+    stock_acc = books.system(session, business, "stock")
+    bal = books.balances(session, business, upto)
+    income_less_expense = -sum(amt for acc_id, amt in bal.items()
+                               if acc_id in accs and books.nature(accs[acc_id].group) in ("income", "expense"))
+    return income_less_expense + stock.closing_value(session, business, upto) - bal.get(stock_acc.id, 0)
 
 
 @dataclass

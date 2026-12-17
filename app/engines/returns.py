@@ -55,10 +55,17 @@ def _get(session: Session, business: Business, bill: Bill) -> Bill:
     return bill
 
 
+def _not_closed(business: Business, bill: Bill) -> None:
+    """A bill of a closed year can't be changed or deleted (engines/yearend.py); a return is dated today, so it can."""
+    if books.year_closed(business, to_ist(bill.created_at).date()):
+        raise ReturnError("year_closed")
+
+
 def cancel_bill(session: Session, business: Business, bill: Bill, actor: str = "owner",
                 at: datetime | None = None, reason: str = "") -> Bill:
     at = at or utcnow()
     _get(session, business, bill)
+    _not_closed(business, bill)
     if notes_of(session, bill):
         raise ReturnError("has_returns")
     _undo_effects(session, business, bill, actor, at, f"{label(bill)} cancelled" + (f": {reason}" if reason else ""))
@@ -100,6 +107,9 @@ def edit_bill(session: Session, business: Business, bill: Bill, lines: list[gst.
     A numbered (GST) bill stays in its financial year: its number belongs to that year's series."""
     at = at or utcnow()
     _get(session, business, bill)
+    _not_closed(business, bill)
+    if new_at is not None and books.year_closed(business, to_ist(new_at).date()):
+        raise ReturnError("year_closed")
     if notes_of(session, bill):
         raise ReturnError("has_returns")
     if not lines:

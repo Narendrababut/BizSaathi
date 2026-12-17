@@ -366,7 +366,7 @@ def _bill_form(request, v, db, **kw):
     pricer = SimpleNamespace(sold=sold, costs=pricing.last_costs(db, v.business, [it.id for it in used]))
     kw.setdefault("gst_scheme", gst_engine.scheme_of(v.business))
     at = kw.pop("now", None) or utcnow()
-    first_day = bills.earliest_bill_date(at)
+    first_day = bills.earliest_bill_date(at, v.business)
     return render(request, "bill_new.html", v, tab="more", contacts=contacts, states=STATES,
                   item_list=lines.item_data(used, pricer, lots, v.t, photos, convs),
                   conv_of={by_id[i]: c for i, c in convs.items()},
@@ -435,7 +435,7 @@ async def bill_create(request: Request, v: Viewer = Depends(shop_post), db: Sess
         except ValueError:
             problem = problem or "bad_bill_date"
         else:
-            problem = problem or bills.date_problem(day, now)
+            problem = problem or bills.date_problem(day, now, v.business)
             at = bills.bill_time(day, now)
     mode = str(form.get("pay", "")) or ("cash" if form.get("paid") else "credit")
     paid, paid_now = False, 0
@@ -450,7 +450,8 @@ async def bill_create(request: Request, v: Viewer = Depends(shop_post), db: Sess
             paid_now = amt
     if problem:
         db.rollback()
-        field = {"bad_bill_date": "bill_date", "bad_amount": "paid_amount"}.get(problem, "")
+        field = {"bad_bill_date": "bill_date", "year_closed_date": "bill_date",
+                 "bad_amount": "paid_amount"}.get(problem, "")
         return _bill_form(request, v, db, now=now, error=v.t(problem), error_field=field, **_refill(form))
     bill = bills.create_invoice(db, v.business, c, p.lines, paid, at=at, bill_discount=p.bill_discount, buyer=buyer,
                                 via=mode if mode in bills.PAY_MODES else "cash", paid_now=paid_now)
@@ -945,7 +946,7 @@ async def bill_edit_save(request: Request, bill_id: int, v: Viewer = Depends(own
         except ValueError:
             problem = problem or "bad_bill_date"
         else:
-            problem = problem or bills.date_problem(day, now)
+            problem = problem or bills.date_problem(day, now, v.business)
             if not problem and bill.fy and gst.fy_of(day) != bill.fy:
                 problem = "ret_err_other_fy"
             new_at = bills.bill_time(day, now)

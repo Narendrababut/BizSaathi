@@ -12,6 +12,7 @@
     <a class="btn alt" href="/app/books/pnl">{{ t('pnl_title') }}</a>
     <a class="btn alt" href="/app/books/balance-sheet">{{ t('bs_title') }}</a>
     <a class="btn alt" href="/app/books/cashbook">{{ t('cashbook') }}</a>
+    <a class="btn alt" href="/app/books/year-end">📅 {{ t('ye_title') }}</a>
   </p>
   <p class="small {{ '' if tb.balanced else 'bad' }}">{{ t('tb_ok') if tb.balanced else t('tb_bad') }}
     {{ t('debit') }} {{ inr(tb.debit) }} · {{ t('credit_side') }} {{ inr(tb.credit) }}</p>

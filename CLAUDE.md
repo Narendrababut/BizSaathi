@@ -151,6 +151,9 @@ only the files the task needs.
   carry only the items already on their lines (lines.on_lines), never the whole list. Voice: spoken.match_item falls
   back to item_search.best (one clear item only); several fit -> Line.maybe -> "Which item is it?" chips (rows_view
   `picks`). `app/scripts/seed_items.py <business_id> [n]` fills a test shop with n items (dealer-like, short forms)
+- `app/engines/yearend.py` — FY summary, close (lock = Business.books_closed_upto) / reopen; `stockadjust.py` — stock
+  written off / found (StockCount kind adjust); `repricing.py` — bulk price changes + undo (PriceChange); web
+  /app/books/year-end, /app/stock/adjust (`web/stock_count.py`), /app/prices (`web/prices.py`)
 - `app/engines/item_images.py` — item pictures from the web by name (job `item_images` after a purchase; see State
   2026-12-16); price batches live in `engines/stock.py` (StockBatch, lots(), lots_for_sale(), set_batch_prices())
 - `app/web/card.py` — digital visiting card: owner /app/card (switch on, public phone, tagline, hours, Maps link; QR
@@ -678,6 +681,24 @@ only the files the task needs.
   [data-scan-default] use. No new dependency. sw.js v33. Help article 06. Tests: tests/test_barcodes.py; checked at
   412 px in headless Chrome with a stand-in BarcodeDetector + camera and fast-typed scanner keys. NOT TRIED on a real
   phone camera or a real scanner; iPhone Safari has no BarcodeDetector (type the code or use a scanner there).
+- 2026-12-17: Year-end closing, stock adjustment, price changes (founder: "Year end closing / Stock adjustment / Price
+  Adjustment"). `app/engines/yearend.py`: Summary of a FY (sales, purchases, stock, profit, GST out/in, written off,
+  cash/bank/debtors/creditors on 31 Mar, items below zero, balanced), close() = YearClose row (summary JSON) +
+  Business.books_closed_upto (lock), in order and only after 31 Mar; reopen() only the last closed year. Nothing is
+  posted to carry forward (one running set of books; reports._opening_stock now = valuation the day before for any
+  period after the first voucher/books_from, so a year's closing stock is the next year's opening). Lock enforced in
+  books.post (BooksError year_closed) and before trying in bills.date_problem/earliest_bill_date(business),
+  returns.cancel_bill/edit_bill (ReturnError year_closed; credit notes dated today still allowed),
+  purchases.record/cancel/edit, stockcount.cancel; balance sheet shows profit of closed years and since then.
+  Web /app/books/year-end (+ .xlsx, close, reopen with reason; audit year_closed/year_reopened).
+  `app/engines/stockadjust.py`: StockCount kind `adjust` + reason (damaged/expired/lost/free/own_use/other_out/found/
+  other_in), StockMove kind `adjust` (no value: average cost; lines keep signed qty + value), never more out than in
+  stock, back-dated allowed (not future/closed year); /app/stock/adjust (scan = +1 via data-counttable), view, undo.
+  `app/engines/repricing.py`: PriceChange (sale price or MRP; up/down % or ₹, margin % on cost; rounding ₹1/5/10 on
+  the price the customer pays; filters category/brand/supplier/words; alt (per kg) + batch sell prices follow; above
+  MRP unticked; undo only where the new price is still there); /app/prices (owner). Migration 7933e56968ff. Help
+  article 20. Tests: tests/test_year_end_adjust_prices.py. Not done: GST ITC reversal for goods written off / given
+  free (CA to advise), stock journal voucher for write-offs (the loss sits inside gross profit via closing stock).
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).
@@ -731,7 +752,7 @@ Phase 1 — foundation (tick off in order; tests with each item)
    QR); send by WhatsApp/email.
 4. [~] Inventory (stock moves from documents, summary, item ledger, low-stock done; godowns not): stock moves from vouchers, stock summary, item ledger, low-stock alerts, godowns (optional).
 5. [~] Reports (day book, ledger, trial balance, P&L, balance sheet, cash/bank book, payables ageing, GSTR-1/3B
-   data + export done; stock valuation on /app/stock; not yet: year close, per-bill receivables): day book, ledger, trial balance, P&L, balance sheet, cash/bank book, receivables/payables ageing,
+   data + export done; stock valuation on /app/stock; year-end close done; not yet: per-bill receivables): day book, ledger, trial balance, P&L, balance sheet, cash/bank book, receivables/payables ageing,
    stock valuation, GSTR-1 data (B2B/B2CL/B2CS/HSN/docs) + GSTR-3B summary, CSV/Excel/JSON export.
 6. [~] Move-in (customers + opening dues + items from Tally XML / Excel / CSV done; outstanding bills, credit-book
    posting not yet): import masters, opening balances and outstanding bills from Tally (XML export) or Excel;

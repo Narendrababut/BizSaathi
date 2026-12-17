@@ -2,6 +2,7 @@
 {% block content %}
 <form method="get" action="/app/customers" class="row2"><input name="q" value="{{ q }}" placeholder="{{ t('search') }}" aria-label="{{ t('search') }}"><button class="alt" aria-label="{{ t('search') }}">🔍</button></form>
 <p><a class="btn block" href="/app/customers/new">+ {{ t('add_customer') }}</a></p>
+{% if v.is_owner %}<p class="small"><a href="/app/import">{{ t('import_upload_cust') }}</a></p>{% endif %}
 <div class="card">
 {% if rows %}<ul class="list">
 {% for c, bal in rows %}<li><a class="row" href="/app/customers/{{ c.id }}"><span>{{ c.name }}</span><span class="amt {{ 'cr' if bal > 0 else 'mut' }}">{{ t('cust_advance_short', amt=inr(-bal)) if bal < 0 else inr(bal) }}</span></a></li>{% endfor %}

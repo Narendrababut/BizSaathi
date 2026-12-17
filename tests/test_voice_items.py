@@ -90,7 +90,7 @@ def test_customer_and_goods_in_one_sentence(web, fake_wa, db):
     for said in ("Ramesh ko 2 cement bag", "Ramesh sugar 2 kg wall putty 1", "cement 2 bags for Ramesh",
                  "रमेश को 2 cement bag", "bill Ramesh 2 cement bags"):
         r = _say(web, said)
-        assert f'<option value="{c.id}" selected' in r.text, said
+        assert f'name="contact_id" value="{c.id}"' in r.text, said
         assert 'value="Cement bag"' in r.text or 'value="Sugar 1kg"' in r.text, said
     assert _entries(db) == 0
 
@@ -207,7 +207,7 @@ def test_first_name_of_the_only_matching_customer(web, fake_wa, db):
     c = _customer(db, "Ramesh Kumar")
     login(web, fake_wa, OWNER)
     assert _understand(web, "Ramesh ko 2 cement bag")["say"] == "New bill for Ramesh Kumar"
-    assert f'<option value="{c.id}" selected' in _say(web, "Ramesh ko 2 cement bag").text
+    assert f'name="contact_id" value="{c.id}"' in _say(web, "Ramesh ko 2 cement bag").text
 
 
 def test_few_pieces_of_an_unlisted_thing_are_a_bill_not_rupees(web, fake_wa, db):

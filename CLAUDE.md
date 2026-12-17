@@ -772,6 +772,18 @@ only the files the task needs.
   search/category/scan = +1), labels.pdf|bin|png?n<id>=copies&size=a4|58|80&set=1&price=&mrp=&shop=, POST
   /app/items/barcodes (owner: codes for all items without one). Links: Items page, item edit, saved purchase.
   Help article 06. Tests: tests/test_barcode_labels.py. NOT TRIED on real sticker paper / label printer.
+- 2026-12-17: Review Top 10, rest: New bill/Quotation customer = one search box (`div.cpick`, data-find
+  /app/customers/find -> 8 matches by name/phone with dues; hidden contact_id wins, the typed name = new customer;
+  Walk-in chip; only the picked contact is loaded, no list of every customer); old-bill date help folded; Bills,
+  Customers, Items, Stock search as you type (app.js `form[data-live]`: 300 ms, swaps `[data-live-results]` by id,
+  replaceState); Items list as cards under 600 px (td[data-l]); long help folded behind "How it works"
+  (details.hint); Expense / Purchase without books = one-tap Start accounting (`_books_start.html`, POST
+  /app/books/enable next= from books.ENABLE_BACK only). Static files versioned automatically (assets.py). Tests: tests/test_top10_part2.py.
+- 2026-12-17: Save always in view (founder: "Save buttons are at the last in stock adjust, check other forms too"):
+  long forms end in a sticky `.savebar.plain` (Cancel + Save, sticks above the tabs while the form is on screen):
+  stock adjust + count (both steps; "n items typed" via data-savecount), Settings, Bill design (Preview + Save), item
+  form, visiting card, expense, opening balances, voucher. Item edit (/app/items/{id}) shows the form first and no
+  item list. Tests: tests/test_savebar.py (every new long form needs a savebar).
 - 2026-12-17: GST inclusive / extra (founder: "Including GST, GST extra options are not working properly"; "sales rate
   after GST entered -> before GST filled automatically"). Item sale prices are kept before GST unless prices_incl_gst,
   but New bill / quote / edit filled them raw whatever the "Rates include GST" tick said (₹100 + GST item billed ₹100

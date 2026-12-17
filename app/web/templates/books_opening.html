@@ -15,7 +15,6 @@
     <tr><th>{{ t('pur_supplier') }}</th><th>GSTIN</th><th>{{ t('amount') }}</th></tr>
     {% for i in range(5) %}<tr><td><input name="s_name{{ i }}" maxlength="120" aria-label="{{ t('pur_supplier') }} {{ i + 1 }}"></td><td><input name="s_gstin{{ i }}" maxlength="15" size="15" aria-label="GSTIN {{ i + 1 }}"></td><td><input name="s_amt{{ i }}" inputmode="decimal" size="8" aria-label="{{ t('amount') }} {{ i + 1 }}"></td></tr>{% endfor %}
   </table></div>
-  <button class="block" data-confirm="{{ t('opening_confirm') }}">{{ t('save') }}</button>
-  {{ cancel() }}
+  <div class="savebar plain" data-savebar>{{ cancel() }}<button class="savebar-btn" data-confirm="{{ t('opening_confirm') }}">{{ t('save') }}</button></div>
 </form>
 {% endblock %}

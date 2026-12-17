@@ -46,7 +46,6 @@
   <label for="srev">{{ t('review_link') }}</label><input id="srev" name="review_url" value="{{ cur.review_url }}" placeholder="https://g.page/r/..." maxlength="300" inputmode="url">
   <label class="check"><input type="checkbox" name="thanks_on" value="1" {{ 'checked' if cur.thanks_on }}> {{ t('thanks_on') }}</label>
   <p class="mut small">{{ t('thanks_help') }}</p>
-  <button class="block">{{ t('save') }}</button>
-  {{ cancel() }}
+  <div class="savebar plain" data-savebar>{{ cancel() }}<button class="savebar-btn">{{ t('save') }}</button></div>
 </form>
 {% endblock %}

@@ -3,7 +3,7 @@
 {% from "_cancel.html" import cancel with context %}
 {% block content %}
 {% if not books_on %}
-<div class="card"><p>{{ t('books_off') }}</p><a class="btn block" href="/app/books">📚 {{ t('books_title') }}</a></div>
+{% include "_books_start.html" %}
 {% else %}
 <form method="post" action="/app/expenses" class="card"{% if error %} data-dirty{% endif %}>
   <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -24,8 +24,7 @@
   </div>
   <label for="ex_note">{{ t('note') }}</label><input id="ex_note" name="note" maxlength="150" value="{{ f.note or '' }}" placeholder="{{ t('ex_note_ph') }}">
   <p class="mut small">{{ t('ex_help') }}</p>
-  <button class="block">{{ t('ex_save') }}</button>
-  {{ cancel(reset=True) }}
+  <div class="savebar plain" data-savebar>{{ cancel(reset=True) }}<button class="savebar-btn">{{ t('ex_save') }}</button></div>
 </form>
 <form method="get" action="/app/expenses" class="row2">
   <select name="month" aria-label="{{ t('bl_month') }}">{% for m in months %}<option value="{{ m.strftime('%Y-%m') }}"{% if m == month %} selected{% endif %}>{{ m.strftime('%b %Y') }}</option>{% endfor %}</select>

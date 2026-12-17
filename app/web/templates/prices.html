@@ -7,7 +7,7 @@
 <form method="post" action="/app/prices" class="card">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <h2>🏷 {{ t('rp_title') }}</h2>
-  <p class="mut small">{{ t('rp_help') }}</p>
+  <details class="hint"><summary class="mut small">{{ t('how_it_works') }}</summary><p class="mut small">{{ t('rp_help') }}</p></details>
   <h3>{{ t('rp_which') }}</h3>
   <div class="row2">
     {% if cats %}<div><label for="rcat">{{ t('count_cat') }}</label><select id="rcat" name="cat"><option value="">{{ t('count_all_cats') }}</option>{% for c in cats %}<option value="{{ c }}" {{ 'selected' if c == f.cat }}>{{ c }}</option>{% endfor %}</select></div>{% endif %}
@@ -22,7 +22,7 @@
     <div><label for="rvalue">{{ t('rp_value') }}</label><input id="rvalue" name="value" value="{{ f.value }}" inputmode="decimal" required placeholder="5"></div>
     <div><label for="rround">{{ t('rp_rounding') }}</label><select id="rround" name="rounding">{% for r in roundings %}<option value="{{ r }}" {{ 'selected' if r|string == (f.rounding or '0') }}>{{ t('rp_round_' ~ r) }}</option>{% endfor %}</select></div>
   </div>
-  <p class="mut small">{{ t('rp_how_help') }}</p>
+  <details class="hint"><summary class="mut small">{{ t('how_it_works') }}</summary><p class="mut small">{{ t('rp_how_help') }}</p></details>
   <button class="block" name="step" value="check">{{ t('rp_check') }}</button>
   {{ cancel() }}
 </form>

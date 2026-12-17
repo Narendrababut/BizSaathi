@@ -1,10 +1,12 @@
 // Offline shell only: CSS, JS and icons. Pages with shop or customer data are NEVER cached.
 // Also: files shared in from other apps (held for a moment, deleted as soon as the page reads them) and alerts.
-var CACHE = "bizsaathi-shell-v37";
+var V = "__ASSET_V__";  // the server puts the files' version here (app/web/assets.py)
+var CACHE = "bizsaathi-shell-" + V;
 var SHARE = "bizsaathi-share";
-var SHELL = ["/static/web/app.css", "/static/web/app.js", "/static/web/icon-192.png", "/static/web/offline.html"];
+var SHELL = ["/static/web/app.css?v=" + V, "/static/web/app.js?v=" + V, "/static/web/icon-192.png", "/static/web/offline.html"];
 self.addEventListener("install", function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(caches.open(CACHE).then(function (c) { // cache: "reload" = straight from the server, never an old copy from the browser's own cache
+    return c.addAll(SHELL.map(function (u) { return new Request(u, {cache: "reload"}); })); }).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener("activate", function (e) {
   e.waitUntil(caches.keys().then(function (keys) {
@@ -32,7 +34,13 @@ self.addEventListener("fetch", function (e) {
   if (e.request.method === "POST" && url.pathname === "/app/share-in") { e.respondWith(receiveShare(e.request)); return; }
   if (e.request.method !== "GET") { return; }
   if (url.pathname.indexOf("/static/web/") === 0) {
-    e.respondWith(caches.match(e.request).then(function (r) { return r || fetch(e.request); }));
+    // Versioned links (?v=) never change, so the cached copy is right; anything else is fetched and kept.
+    e.respondWith(caches.match(e.request).then(function (r) {
+      return r || fetch(e.request).then(function (res) {
+        if (res.ok && url.search) { var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(e.request, copy); }); }
+        return res;
+      }).catch(function () { return caches.match(e.request, {ignoreSearch: true}); });
+    }));
   } else if (e.request.mode === "navigate") {
     e.respondWith(fetch(e.request).catch(function () { return caches.match("/static/web/offline.html"); }));
   }

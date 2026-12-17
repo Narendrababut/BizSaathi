@@ -3,13 +3,14 @@
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.db import get_session
 from app.models import MediaAsset
+from app.web.assets import sw_text
 from app.web.deps import render
 
 router = APIRouter(tags=["web-public"])
@@ -70,7 +71,9 @@ def manifest():
 
 @router.get("/sw.js")
 def service_worker():
-    return FileResponse(STATIC / "sw.js", media_type="text/javascript", headers={"Service-Worker-Allowed": "/"})
+    # no-cache: the phone asks every time, so a deploy reaches it at once (the text names the new files).
+    return Response(sw_text(), media_type="text/javascript",
+                    headers={"Service-Worker-Allowed": "/", "Cache-Control": "no-cache"})
 
 
 @router.get("/privacy")

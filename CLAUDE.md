@@ -755,6 +755,12 @@ only the files the task needs.
   language, never read back: importer.HELP_SHEET), Customers page link for owners, share target takes .vcf. sw.js v36.
   Tests: tests/test_customer_upload.py; checked at 412 px in headless Chrome with a stand-in contact picker. NOT
   TRIED on a real Android phone's contact picker. Import warnings are still English only.
+- 2026-12-17: Home buttons showed as plain links on a phone (founder screenshot): the service worker served the old
+  app.css from its cache (cache-first, same link every version). `app/web/assets.py` VERSION = hash of app.css/app.js/
+  sw.js/offline.html; base.html links app.css?v= / app.js?v=; /sw.js is served with VERSION filled in (cache name
+  bizsaathi-shell-<VERSION>, Cache-Control no-cache, install fetches with cache "reload"). No more manual sw.js
+  version bumps. Home: bigger 3-column tiles + a Speak tile; the floating Speak button is hidden on Home.
+  Tests: tests/test_static_version.py.
 - 2026-12-17: Automatic barcodes + labels (founder: "Automatic barcode generation for the materials"): an item with no
   barcode gets the shop's own EAN-13 `21` + item id (10 digits) + check digit (barcodes.assign / assign_missing; GS1
   in-store range, only valid in the shop) when made in the item form, purchases (stock.add_new_items) or import; a real
@@ -765,7 +771,7 @@ only the files the task needs.
   `barcode`. `app/web/labels.py`: /app/items/labels (owner + staff; ?id= one item, ?purchase= qty bought rounded up,
   search/category/scan = +1), labels.pdf|bin|png?n<id>=copies&size=a4|58|80&set=1&price=&mrp=&shop=, POST
   /app/items/barcodes (owner: codes for all items without one). Links: Items page, item edit, saved purchase.
-  sw.js v37. Help article 06. Tests: tests/test_barcode_labels.py. NOT TRIED on real sticker paper / label printer.
+  Help article 06. Tests: tests/test_barcode_labels.py. NOT TRIED on real sticker paper / label printer.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

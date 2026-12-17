@@ -14,10 +14,11 @@ from app.i18n import NAMES, SUPPORTED
 from app.models import AuditLog, Business, StaffUser, User, WebSession, utcnow
 from app.money import format_inr
 from app.web import security
+from app.web.assets import VERSION as ASSET_V
 from app.web.strings import t as wt
 
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
-templates.env.globals.update(inr=format_inr, LANGS=[(code, NAMES[code]) for code in SUPPORTED])
+templates.env.globals.update(asset_v=ASSET_V, inr=format_inr, LANGS=[(code, NAMES[code]) for code in SUPPORTED])
 
 
 def support_contact() -> dict | None:

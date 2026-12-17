@@ -734,6 +734,15 @@ only the files the task needs.
   customer | day) + /app/reports.xlsx (3 sheets, audited); /app/customers/{id}/statement (+ .pdf, owner + staff;
   default this FY) with Share PDF; customer page has Statement + Quotation buttons; More > Accounts + Home link.
   Tests: tests/test_sales_reports.py.
+- 2026-12-17: Screen-by-screen review (founder: "detail analysis screen by screen ... keep it very simple, user
+  friendly and very fast"; review doc with top-10 list). First five fixes: floating Speak button only on Home (it
+  covered Save expense, Clear, History amounts; top-bar mic stays everywhere); customer credit/payment save without the
+  browser confirm and the page after shows an Undo bar (?added=1 + undo_entry); Home starts with a Sold today /
+  Collected today / Due strip (owner); top bar shows the page name (deps.PAGE_TITLES / TITLE_SECTIONS -> page_title,
+  Home keeps the shop name, a template's own heading block wins); Year-end said "This year ends on <today>" (s.end is
+  the figures' end) -> year_end=bounds end, and "Balances on <day> (so far)" until the year is over. sw.js v35.
+  Tests: tests/test_quick_fixes.py. Next from the review: searchable customer picker + items-first New bill, search
+  as you type (no Show buttons), item/stock cards 30 at a time, books on for older shops' Expense/Purchase.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

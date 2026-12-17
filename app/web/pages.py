@@ -236,7 +236,7 @@ def customer_entry(contact_id: int, kind: str = Form(...), amount: str = Form(..
     audit(db, v, f"ledger_{kind}", f"{c.name} {format_inr(paise)}", now)
     db.commit()
     bal = credit.balance(db, c)
-    raise back(f"/app/customers/{c.id}", v.t("entry_added", bal=format_inr(bal)) if bal >= 0 else
+    raise back(f"/app/customers/{c.id}?added=1", v.t("entry_added", bal=format_inr(bal)) if bal >= 0 else
                v.t("entry_added_advance", amt=format_inr(-bal)))
 
 

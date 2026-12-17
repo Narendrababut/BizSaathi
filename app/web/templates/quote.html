@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% set back_to = '/app/quotes' %}
+{% block content %}
+{% if made %}<div class="card notice"><b>✓ {{ t('qt_saved') }}</b><p class="small">{{ t('qt_saved_help') }}</p></div>{% endif %}
+<div class="card">
+  <h2>📝 {{ t('qt_title', n=q.number) }}</h2>
+  <p>{{ c.name if c else '' }}{% if q.buyer and q.buyer.company %} · {{ q.buyer.company }}{% endif %}</p>
+  <p class="mut small">{{ to_ist(q.created_at).strftime('%d %b %Y') }} · {{ t('qt_valid_until', day=q.valid_until.strftime('%d %b %Y')) }}
+  {% if expired %}<span class="tag due">{{ t('qt_expired') }}</span>{% elif q.status != 'open' %}<span class="tag {{ 'paid' if q.status == 'billed' else 'unpaid' }}">{{ t('qt_st_' ~ q.status) }}</span>{% endif %}</p>
+  <table class="vlines">
+  {% for it in q.items %}<tr><td>{{ it.name }}<br><span class="mut small">{{ it.qty }} {{ it.unit or '' }} × {{ inr(it.price_paise) }}{% if it.discount_paise %} − {{ inr(it.discount_paise) }}{% endif %}{% if it.gst_bp %} · GST {{ '%g'|format(it.gst_bp / 100) }}%{% endif %}</span></td><td class="amt">{{ inr(it.total_paise) }}</td></tr>{% endfor %}
+  {% if q.cgst_paise or q.sgst_paise or q.igst_paise %}<tr><td class="mut">{{ t('qt_taxable') }}</td><td>{{ inr(q.taxable_paise or 0) }}</td></tr>
+  {% if q.igst_paise %}<tr><td class="mut">IGST</td><td>{{ inr(q.igst_paise) }}</td></tr>{% else %}<tr><td class="mut">CGST</td><td>{{ inr(q.cgst_paise) }}</td></tr><tr><td class="mut">SGST</td><td>{{ inr(q.sgst_paise) }}</td></tr>{% endif %}{% endif %}
+  {% if q.round_off_paise %}<tr><td class="mut">{{ t('qt_round_off') }}</td><td>{{ inr(q.round_off_paise) }}</td></tr>{% endif %}
+  <tr><td><b>{{ t('pur_total') }}</b></td><td class="amt"><b>{{ inr(q.total_paise) }}</b></td></tr>
+  </table>
+  {% if q.note %}<p class="small">{{ q.note }}</p>{% endif %}
+</div>
+<div class="card">
+  {% if q.status == 'open' %}<a class="btn block" href="/app/quotes/{{ q.id }}/bill">🧾 {{ t('qt_make_bill') }}</a>{% endif %}
+  {% if bill %}<a class="btn alt block" href="/app/bills/{{ bill.id }}">🧾 {{ t('qt_see_bill', n=bill.invoice_no or ('#' ~ bill.number)) }}</a>{% endif %}
+  <div class="row2">
+    <a class="btn alt" href="/app/quotes/{{ q.id }}.pdf" data-share-file="/app/quotes/{{ q.id }}.pdf" data-name="{{ fname }}" data-share-text="{{ q.number }} · {{ inr(q.total_paise) }}">📤 {{ t('share_whatsapp') }}</a>
+    <a class="btn alt" href="/app/quotes/{{ q.id }}.pdf" target="_blank" rel="noopener">📄 {{ t('qt_open_pdf') }}</a>
+  </div>
+  <a class="btn alt block" href="{{ wa }}" target="_blank" rel="noopener">💬 {{ t('qt_send_words') }}</a>
+  <p class="mut small">{{ t('qt_send_help') }}</p>
+</div>
+{% if q.status == 'open' %}<form method="post" action="/app/quotes/{{ q.id }}/lost"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="alt block" data-confirm="{{ t('qt_lost_q') }}">✕ {{ t('qt_lost') }}</button></form>
+{% elif q.status == 'lost' %}<form method="post" action="/app/quotes/{{ q.id }}/reopen"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="alt block">↺ {{ t('qt_reopen') }}</button></form>{% endif %}
+{% endblock %}

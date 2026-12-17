@@ -14,7 +14,7 @@
     ('/app/customers', '💰', t('q_payment'), True, False),
     ('/app/items#item-form', '📦', t('q_item'), o, False), ('/app/items', '🔎', t('tab_items'), not o, False),
     ('/app/leads', '🎯', t('q_enquiry'), True, False), ('/app/promote', '📣', t('q_offer'), o, False),
-    ('/app/stock', '📊', t('stock_title'), o, False), ('/app/bills', '📄', t('bills'), o, False)] if show %}
+    ('/app/stock', '📊', t('stock_title'), o, False), ('/app/quotes/new', '📝', t('qt_short'), True, False)] if show %}
   <a class="tile{{ ' main' if main }}" href="{{ href }}"><span class="ti" aria-hidden="true">{{ icon }}</span><span>{{ label }}</span></a>
   {% endfor %}
 </nav>

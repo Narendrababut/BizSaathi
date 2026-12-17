@@ -237,6 +237,41 @@ class CreditNote(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
+class Quote(Base):
+    """Quotation / estimate (engines/quotes.py): prices offered to a customer before a sale. Nothing is posted: no
+    voucher, stock or credit-book row until it is turned into a bill (bill_id). Lines and totals are worked out by
+    engines/gst.py exactly as the bill would be; `form` keeps what was typed so the New bill form opens filled in."""
+
+    __tablename__ = "quotes"
+    __table_args__ = (UniqueConstraint("business_id", "fy", "seq"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    contact_id: Mapped[int] = mapped_column(ForeignKey("contacts.id"))
+    fy: Mapped[str] = mapped_column(String(7))
+    seq: Mapped[int] = mapped_column(Integer)
+    number: Mapped[str] = mapped_column(String(16))  # QT/26-27/0001
+    items: Mapped[list] = mapped_column(JSON)  # same shape as Bill.items
+    form: Mapped[dict] = mapped_column(JSON)  # the typed form (web/pages._refill shape) for "Make bill"
+    total_paise: Mapped[int] = mapped_column(Integer)
+    discount_paise: Mapped[int] = mapped_column(Integer, default=0)
+    taxable_paise: Mapped[int | None] = mapped_column(Integer)
+    cgst_paise: Mapped[int] = mapped_column(Integer, default=0)
+    sgst_paise: Mapped[int] = mapped_column(Integer, default=0)
+    igst_paise: Mapped[int] = mapped_column(Integer, default=0)
+    round_off_paise: Mapped[int] = mapped_column(Integer, default=0)
+    buyer: Mapped[dict | None] = mapped_column(JSON)
+    place_of_supply: Mapped[str | None] = mapped_column(String(2))
+    doc_kind: Mapped[str | None] = mapped_column(String(16))  # tax_invoice | bill_of_supply | None, as the bill
+    valid_until: Mapped[date] = mapped_column(Date)
+    note: Mapped[str | None] = mapped_column(String(300))
+    status: Mapped[str] = mapped_column(String(8), default="open")  # open | billed | lost
+    bill_id: Mapped[int | None] = mapped_column(ForeignKey("bills.id"))
+    closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    actor: Mapped[str] = mapped_column(String(40), default="owner")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
 class Item(Base):
     """Product/service master: name, HSN/SAC, unit, GST rate (basis points), prices. Fills invoice lines."""
 

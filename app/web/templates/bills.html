@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="row2"><a class="btn" href="/app/bills/new">+ {{ t('new_bill') }}</a><a class="btn alt" href="/app/bills/photo">📷 {{ t('photo_bill_title') }}</a></div>
+<div class="row2"><a class="btn" href="/app/bills/new">+ {{ t('new_bill') }}</a><a class="btn alt" href="/app/quotes">📝 {{ t('qt_list') }}</a></div>
+<p class="small"><a href="/app/bills/photo">📷 {{ t('photo_bill_title') }}</a></p>
 <br>
 <form method="get" action="/app/bills" class="card">
   <div class="row2">

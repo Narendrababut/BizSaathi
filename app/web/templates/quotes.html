@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% set back_to = '/app/bills' %}
+{% block content %}
+<p><a class="btn block" href="/app/quotes/new">+ {{ t('qt_new') }}</a></p>
+<div class="chips" role="group">
+  {% for key in ('open', 'billed', 'lost', 'all') %}<a href="/app/quotes?status={{ key }}" class="{{ 'on' if status == key }}">{{ t('qt_st_' ~ key) }}</a>{% endfor %}
+</div>
+<div class="card">
+{% if rows %}<p class="mut">{{ t('qt_count', n=rows|length, amt=inr(total)) }}</p>
+<ul class="list">
+{% for q in rows %}<li><a class="row" href="/app/quotes/{{ q.id }}"><span>{{ q.number }} · {{ names.get(q.contact_id, '') }}
+  {% if expired(q, today) %}<span class="tag due">{{ t('qt_expired') }}</span>{% elif q.status != 'open' %}<span class="tag {{ 'paid' if q.status == 'billed' else 'unpaid' }}">{{ t('qt_st_' ~ q.status) }}</span>{% endif %}
+  <br><span class="mut small">{{ to_ist(q.created_at).strftime('%d %b %Y') }} · {{ t('qt_valid_short', day=q.valid_until.strftime('%d %b')) }}</span></span><span class="amt">{{ inr(q.total_paise) }}</span></a></li>{% endfor %}
+</ul>{% else %}<p class="empty">{{ t('qt_none') }}</p>{% endif %}
+</div>
+{% endblock %}

@@ -347,6 +347,31 @@
     }).catch(function () { document.getElementById("share-missing").hidden = false; });
   }
 
+  // ---- Customers from phone contacts (Contact Picker: Chrome on Android). Names + numbers go to the normal import
+  // preview as tab-separated rows; nothing is saved before the owner taps Import now ----
+  document.querySelectorAll("[data-contacts-form]").forEach(function (form) {
+    var btn = form.querySelector("[data-pick-contacts]");
+    if (!("contacts" in navigator) || !navigator.contacts.select) return;
+    btn.hidden = false;
+    form.querySelector("[data-pick-help]").hidden = false;
+    form.querySelector("[data-no-picker]").hidden = true;
+    var clean = function (s) { return String(s || "").replace(/[\t\r\n]+/g, " ").trim(); };
+    btn.addEventListener("click", function () {
+      navigator.contacts.select(["name", "tel", "email"], { multiple: true }).then(function (picked) {
+        if (!picked || !picked.length) return;
+        var rows = ["Name\tMobile\tEmail"];
+        picked.forEach(function (c) {
+          var name = clean((c.name || [])[0]), tels = c.tel || [];
+          if (!name && !tels.length) return;
+          rows.push([name, clean(tels.join(" / ")), clean((c.email || [])[0])].join("\t"));
+        });
+        if (rows.length < 2) return;
+        form.querySelector("[name=pasted]").value = rows.join("\n");
+        form.submit();
+      }).catch(function () { /* the owner closed the picker */ });
+    });
+  });
+
   // ---- Phone alerts (Web Push). Owner only; the server sends nothing until this phone says yes ----
   var alerts = document.getElementById("alerts");
   if (alerts) {

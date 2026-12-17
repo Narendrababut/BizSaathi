@@ -447,7 +447,7 @@ def year_end(request: Request, fy: str = "", v: Viewer = Depends(owner_viewer), 
     s = yearend.Summary.from_dict(yc.summary) if yc is not None else yearend.summary(db, v.business, fy,
                                                                                    upto=min(end, today))
     return render(request, "books_yearend.html", v, tab="more", fy=fy, s=s, years=yearend.years(db, v.business, today),
-                  closed=closed, yc=yc, over=end < today, to_close=yearend.to_close(db, v.business),
+                  closed=closed, yc=yc, over=end < today, year_end=end, to_close=yearend.to_close(db, v.business),
                   last_closed=v.business.books_closed_upto == end, next_fy=yearend.next_fy(fy), to_ist=to_ist)
 
 

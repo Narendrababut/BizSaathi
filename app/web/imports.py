@@ -4,7 +4,7 @@ import csv
 import io
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
@@ -24,9 +24,53 @@ TEMPLATES = {
 }
 
 
+CUSTOMER_SAMPLE = [  # (heading the importer reads, help string key, example)
+    ("Name", "import_tpl_name", "Ramesh Kumar"), ("Mobile", "import_tpl_mobile", "98765 43210"),
+    ("Opening Balance", "import_tpl_balance", "1500"), ("GSTIN", "import_tpl_gstin", ""),
+    ("Company", "import_tpl_company", "Sri Lakshmi Electricals"), ("Address", "import_tpl_address", "12 Market Road"),
+    ("City", "import_tpl_city", "Madurai"), ("State", "import_tpl_state", "Tamil Nadu"),
+    ("Email", "import_tpl_email", ""), ("Credit Limit", "import_tpl_limit", "20000"),
+    ("Credit Days", "import_tpl_days", "30"),
+]
+
+
 @router.get("/import")
 def import_form(request: Request, v: Viewer = Depends(owner_viewer)):
     return render(request, "import.html", v, tab="more", step="upload")
+
+
+@router.get("/import/template-customers.xlsx")
+def import_template_xlsx(v: Viewer = Depends(owner_viewer)):
+    """An empty Customers sheet with the headings we read, and a 'How to fill' sheet (never read back) that says
+    what goes in each column, in the shop's language, with an example."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+
+    from app.engines import sheets
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Customers"
+    ws.append([h for h, _, _ in CUSTOMER_SAMPLE])
+    for i, c in enumerate(ws[1]):
+        c.font = Font(bold=True)
+        ws.column_dimensions[c.column_letter].width = 24 if i < 2 else 16
+    ws.freeze_panes = "A2"
+    guide = wb.create_sheet(importer.HELP_SHEET)
+    guide.append([v.t("import_tpl_intro")])
+    guide.append([])
+    guide.append(["Column", "", "Example"])
+    for c in guide[3]:
+        c.font = Font(bold=True)
+    for head, key, example in CUSTOMER_SAMPLE:
+        guide.append([head, v.t(key), example])
+    guide.column_dimensions["A"].width = 18
+    guide.column_dimensions["B"].width = 70
+    guide.column_dimensions["C"].width = 26
+    buf = io.BytesIO()
+    wb.save(buf)
+    return Response(buf.getvalue(), media_type=sheets.XLSX,
+                    headers={"Content-Disposition": 'attachment; filename="bizsaathi-customers.xlsx"'})
 
 
 @router.get("/import/template-{kind}.csv")
@@ -40,25 +84,38 @@ def import_template(kind: str, v: Viewer = Depends(owner_viewer)):
 
 
 @router.post("/import")
-async def import_upload(request: Request, file: UploadFile | None = File(None), v: Viewer = Depends(owner_post),
-                        db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+async def import_upload(request: Request, file: UploadFile | None = File(None), pasted: str = Form(""),
+                        src: str = Form(""), v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
+                        now: datetime = Depends(get_now)):
+    """A file (Excel, CSV, Tally XML, phone contacts .vcf), or a pasted list / contacts picked on the phone
+    (app.js writes them into `pasted` as tab-separated rows, src=contacts)."""
     data = await file.read(MAX_BYTES + 1) if file is not None and file.filename else b""
-    if not data or len(data) > MAX_BYTES:
-        raise fail("/app/import", v.t("import_bad_file"))
-    try:
-        parsed = importer.parse(data, file.filename)
-    except Exception:  # noqa: BLE001 - any broken file: same friendly answer
-        raise fail("/app/import", v.t("import_bad_file")) from None
+    if not data and pasted.strip():
+        if len(pasted) > MAX_BYTES:
+            raise fail("/app/import", v.t("import_bad_file"))
+        parsed = importer.finish(importer.parse_text(pasted))
+        if src == "contacts":
+            parsed.source = "Phone contacts"
+        filename = parsed.source
+    else:
+        if not data or len(data) > MAX_BYTES:
+            raise fail("/app/import", v.t("import_bad_file"))
+        filename = file.filename or ""
+        try:
+            parsed = importer.parse(data, filename)
+        except Exception:  # noqa: BLE001 - any broken file: same friendly answer
+            raise fail("/app/import", v.t("import_bad_file")) from None
     if not parsed.customers and not parsed.items and not parsed.suppliers:
         raise fail("/app/import", v.t("import_nothing"))
-    batch = ImportBatch(business_id=v.business.id, source=parsed.source, filename=(file.filename or "")[:120],
+    batch = ImportBatch(business_id=v.business.id, source=parsed.source, filename=filename[:120],
                         data=parsed.to_json(), created_at=now)
     db.add(batch)
     db.commit()
     dues = sum(p.balance for p in parsed.customers if p.balance > 0)
     owed = sum(p.balance for p in parsed.suppliers if p.balance > 0)
     return render(request, "import.html", v, tab="more", step="preview", batch=batch, data=parsed,
-                  dues=format_inr(dues), owed=format_inr(owed), already=importer.already(db, v.business, parsed))
+                  dues=format_inr(dues), owed=format_inr(owed), already=importer.already(db, v.business, parsed),
+                  with_phone=sum(1 for p in parsed.customers if p.phone))
 
 
 @router.post("/import/{batch_id}/apply")

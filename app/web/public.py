@@ -62,7 +62,7 @@ def manifest():
                 "image/jpeg", "image/png", "image/webp", "application/pdf", "text/csv", "text/plain", "text/xml",
                 "application/xml", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                ".pdf", ".xlsx", ".docx", ".csv", ".xml", ".txt"]}]},
+                "text/vcard", "text/x-vcard", ".pdf", ".xlsx", ".docx", ".csv", ".xml", ".txt", ".vcf"]}]},
         },
         "prefer_related_applications": False,
     }, media_type="application/manifest+json")

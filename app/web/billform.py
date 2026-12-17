@@ -8,7 +8,7 @@ from decimal import Decimal, InvalidOperation
 from sqlalchemy.orm import Session
 
 from app.ai.bill_photo import MAX_LINES
-from app.engines import gst, stock, units
+from app.engines import gst, pricing, stock, units
 from app.models import Business
 from app.money import parse_amount
 
@@ -21,10 +21,12 @@ class Parsed:
     error: str | None = None  # web string key
 
 
-def parse(form, db: Session, business: Business) -> Parsed:
+def parse(form, db: Session, business: Business, purchase: bool = False) -> Parsed:
+    """purchase: a supplier bill, so a line without a rate takes the item's purchase rate, never its sale price."""
     master = stock._items(db, business, [str(form.get(f"item{i}", "")).strip()[:80] for i in range(MAX_LINES)])
     lines: list[gst.LineIn] = []
     out = Parsed(lines, 0, {})
+    incl = bool(form.get("incl"))
     for i in range(MAX_LINES):
         name = str(form.get(f"item{i}", "")).strip()[:80]
         if not name:
@@ -38,7 +40,9 @@ def parse(form, db: Session, business: Business) -> Parsed:
         conv = units.of(item) if f"sunit{i}" in form else None
         alt = conv is not None and str(form.get(f"sunit{i}", "")) == units.ALT
         rate_raw = str(form.get(f"rate{i}", "")).strip()
-        if alt:
+        if purchase:
+            rate = parse_amount(rate_raw) if rate_raw else (item.purchase_paise if item else None)
+        elif alt:
             rate = parse_amount(rate_raw) if rate_raw else (
                 (lot.sell_alt_paise if lot is not None and lot.sell_alt_paise else None) or item.alt_price_paise)
         else:
@@ -60,12 +64,16 @@ def parse(form, db: Session, business: Business) -> Parsed:
         if gst_bp is None or disc is None or (hsn and not gst.HSN_RX.match(hsn)):
             out.error = "bad_line"
             return out
+        if not rate_raw and purchase and incl and gst_bp:  # the item's purchase rate is kept before GST
+            rate = gst._rhu(Decimal(rate) * (10000 + gst_bp) / 10000)
+        elif not rate_raw and not purchase:  # the item list's / batch's sale price, kept the shop's way: as this
+            rate = pricing.for_bill(rate, gst_bp, business, incl)  # bill types its rates (with or before GST)
         unit = str(form.get(f"unit{i}", "")).strip()[:10] or (item.unit if item else "") or ""
         if conv is not None:  # the unit select decides: the second unit, or the unit stock is kept in
             unit = conv.unit if alt else (item.unit or "")
         code = re.sub(r"[^A-Za-z0-9/._-]", "", str(form.get(f"code{i}", "")))[:40]  # supplier's code (purchases)
         lines.append(gst.LineIn(name, gst.qty_text(qty), rate, hsn, unit, gst_bp, disc, code,
-                                incl=bool(form.get("incl")), batch=batch,
+                                incl=incl, batch=batch,
                                 per=gst.qty_text(conv.per) if alt else ""))
     if not lines:
         out.error = "no_items"

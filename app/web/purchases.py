@@ -342,7 +342,7 @@ async def purchase_save(request: Request, v: Viewer = Depends(owner_post), db: S
     form, ask = lines.apply_matches(form, stock.item_names(db, v.business), MAX_LINES)
     if ask:  # a line looks like an item the shop already has: same item, or a new one? Asked before saving
         return _form(request, v, now, db, error=v.t("match_ask"), **again)
-    p = billform.parse(form, db, v.business)
+    p = billform.parse(form, db, v.business, purchase=True)
     if p.error:
         return _form(request, v, now, db, error=v.t(p.error), **again)
     bad_code = _barcode_problem(form)

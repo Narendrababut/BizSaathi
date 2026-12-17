@@ -668,6 +668,15 @@
     var inclBox = form.querySelector("[data-inclbox]"), marginIn = form.querySelector("[data-margin]");
     var modeSel = form.querySelector("[data-pricemode]");  // purchase: rates before GST | incl. GST | MRP
     function inclusive() { return purchase ? !!(modeSel && modeSel.value !== "excl") : !!(inclBox && inclBox.checked); }
+    // sales bill: the item list keeps sale prices before GST unless the shop types GST-inclusive prices (Settings);
+    // a price filled from it is put the way this bill's rates are typed (pricing.for_bill): ₹100 + GST is ₹118 when
+    // "Rates include GST" is ticked, so the customer pays the same either way
+    var storeIncl = form.getAttribute("data-storeincl") === "1";
+    function forBill(s, ln, incl) {
+      var p = toPaise(s), g = taxed ? parseFloat(val(ln, "gst") || "0") || 0 : 0;
+      if (!p || !g || incl === storeIncl) { return s || ""; }
+      return rupees(incl ? Math.round(p * (100 + g) / 100) : Math.round(p * 100 / (100 + g)));
+    }
     var items = itemInfo;  // the items on the lines when the page came, then every item a search found
     form.querySelectorAll("#itemlist option").forEach(function (o) { items[o.value.toLowerCase()] = o.dataset; });
     function tpl(name, key, val) { return (box.getAttribute(name) || "").replace("{" + key + "}", val); }
@@ -790,11 +799,12 @@
       if (img) { if (it && it.photo) { img.src = it.photo; img.hidden = false; } else { img.hidden = true; img.removeAttribute("src"); } }
       box.hidden = !lots.length && !(it && it.photo);
     }
-    function unitRate(ln, it) {  // the sale price for the unit picked: the batch's own, else the item's
+    function unitRate(ln, it, incl) {  // the sale price for the unit picked: the batch's own, else the item's
       var sel = field(ln, "sunit"), alt = sel && sel.value === "alt" && it && it.alt;
       var b = field(ln, "batch"), o = b && b.selectedIndex > 0 ? b.options[b.selectedIndex] : null;
-      if (alt) { return (o && o.getAttribute("data-sella")) || it.altprice || ""; }
-      return (o && o.getAttribute("data-sell")) || (it && it.price) || "";
+      incl = incl === undefined ? inclusive() : incl;
+      if (alt) { return forBill((o && o.getAttribute("data-sella")) || it.altprice || "", ln, incl); }
+      return forBill((o && o.getAttribute("data-sell")) || (it && it.price) || "", ln, incl);
     }
     function unitsFor(ln, it, picked) {  // sales bill: sell per cylinder or per kg (the item's second unit)
       var box = ln.querySelector("[data-unitbox]"), sel = field(ln, "sunit");
@@ -825,7 +835,7 @@
           if (x && !x.value && it[p[1]]) { x.value = it[p[1]]; }
         });
         var rate = field(ln, "rate");
-        if (!purchase && rate && !rate.value && it.price) { rate.value = it.price; }
+        if (!purchase && rate && !rate.value && it.price) { rate.value = forBill(it.price, ln, inclusive()); }
       }
       if (!purchase && picked) { lotsFor(ln, it); unitsFor(ln, it, true); }
       if (!purchase) { convHint(ln, it); }
@@ -972,7 +982,21 @@
         box.querySelectorAll("[data-ln]").forEach(function (ln) { update(ln, false); });
       });
     }
-    if (inclBox) { inclBox.addEventListener("change", function () { box.querySelectorAll("[data-ln]").forEach(function (ln) { update(ln, false); }); }); }
+    if (inclBox) {
+      inclBox.addEventListener("change", function () {
+        var now = inclusive();
+        box.querySelectorAll("[data-ln]").forEach(function (ln) {
+          // a rate that is still the item list's price (as the box was) follows the box: what the customer pays stays
+          // the same; a rate the owner typed stays as typed and is now read the new way
+          var it = items[ln.querySelector(".ln-name").value.trim().toLowerCase()], r = field(ln, "rate");
+          if (it && r && r.value) {
+            var was = unitRate(ln, it, !now);
+            if (was && toPaise(r.value) === toPaise(was)) { r.value = unitRate(ln, it, now); }
+          }
+          update(ln, false);
+        });
+      });
+    }
     if (marginIn) { marginIn.addEventListener("input", function () { box.querySelectorAll("[data-ln]").forEach(function (ln) { update(ln, false); }); }); }
     var gstinIn = purchase && form.querySelector("[name=s_gstin]");
     if (gstinIn) {  // gst.claims_itc: input GST is claimed back (cost before GST) only from a supplier with a GSTIN

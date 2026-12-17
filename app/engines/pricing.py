@@ -236,6 +236,16 @@ def ex_gst(paise: int, gst_bp: int) -> int:
     return _ex_gst(paise, gst_bp)
 
 
+def for_bill(paise: int, gst_bp: int, business: Business, bill_incl: bool) -> int:
+    """A sale price from the item list (or a price batch), kept the shop's way (before GST unless the shop types
+    GST-inclusive prices), as a rate on a bill whose rates are typed with GST (bill_incl) or before GST. So a Fan at
+    Rs 100 + GST fills Rs 118 on a bill with "Rates include GST" ticked, and the customer still pays Rs 118."""
+    stored_incl = incl_prices(business)
+    if not gst_bp or not gst.charges_gst(business) or bill_incl == stored_incl:
+        return paise
+    return _rhu(Decimal(paise) * (10000 + gst_bp) / 10000) if bill_incl else _ex_gst(paise, gst_bp)
+
+
 def shown_sell(paise: int, gst_bp: int, business: Business) -> int:
     """A selling price as the purchase form shows it: with GST whenever the shop charges GST (rupee-rounded)."""
     if gst.charges_gst(business) and not incl_prices(business) and gst_bp:

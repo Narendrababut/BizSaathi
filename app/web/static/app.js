@@ -347,6 +347,31 @@
     }).catch(function () { document.getElementById("share-missing").hidden = false; });
   }
 
+  // ---- Customers from phone contacts (Contact Picker: Chrome on Android). Names + numbers go to the normal import
+  // preview as tab-separated rows; nothing is saved before the owner taps Import now ----
+  document.querySelectorAll("[data-contacts-form]").forEach(function (form) {
+    var btn = form.querySelector("[data-pick-contacts]");
+    if (!("contacts" in navigator) || !navigator.contacts.select) return;
+    btn.hidden = false;
+    form.querySelector("[data-pick-help]").hidden = false;
+    form.querySelector("[data-no-picker]").hidden = true;
+    var clean = function (s) { return String(s || "").replace(/[\t\r\n]+/g, " ").trim(); };
+    btn.addEventListener("click", function () {
+      navigator.contacts.select(["name", "tel", "email"], { multiple: true }).then(function (picked) {
+        if (!picked || !picked.length) return;
+        var rows = ["Name\tMobile\tEmail"];
+        picked.forEach(function (c) {
+          var name = clean((c.name || [])[0]), tels = c.tel || [];
+          if (!name && !tels.length) return;
+          rows.push([name, clean(tels.join(" / ")), clean((c.email || [])[0])].join("\t"));
+        });
+        if (rows.length < 2) return;
+        form.querySelector("[name=pasted]").value = rows.join("\n");
+        form.submit();
+      }).catch(function () { /* the owner closed the picker */ });
+    });
+  });
+
   // ---- Phone alerts (Web Push). Owner only; the server sends nothing until this phone says yes ----
   var alerts = document.getElementById("alerts");
   if (alerts) {
@@ -1131,6 +1156,16 @@
       return f && f.bsScan ? f.bsScan(code) : Promise.resolve({ text: "" });
     }
     if (mode === "count") { return countScan(code); }
+    if (mode === "labels") {  // labels page: the item already listed gets one more label, else look it up
+      var box = document.querySelector("form[data-labelform] input[data-code='" + code.replace(/[^0-9A-Za-z\-]/g, "") + "']");
+      if (box) {
+        box.value = String((parseInt(box.value, 10) || 0) + 1);
+        box.dispatchEvent(new Event("input", { bubbles: true }));
+        return Promise.resolve({ text: scanText("got", { code: code }) });
+      }
+      window.location.href = "/app/items/labels?q=" + encodeURIComponent(code);
+      return Promise.resolve({ text: scanText("got", { code: code }), close: true });
+    }
     if (mode === "find") {
       window.location.href = "/app/items?scan=1&q=" + encodeURIComponent(code);
       return Promise.resolve({ text: scanText("got", { code: code }), close: true });
@@ -1415,6 +1450,45 @@
           function (x) { return x.parentNode.textContent.trim(); }).join(" · ");
       }
     });
+  });
+  // Barcode labels page: the copies typed + paper + ticks go into the PDF / share / Bluetooth links
+  document.querySelectorAll("form[data-labelform]").forEach(function (form) {
+    var rw = form.getAttribute("data-rw") || "58", count = form.querySelector("[data-label-count]");
+    var sync = function () {
+      var parts = [], n = 0, size = "a4";
+      new FormData(form).forEach(function (val, key) {
+        if (/^n[0-9]+$/.test(key)) {
+          var c = Math.max(0, Math.min(200, parseInt(val, 10) || 0));
+          if (!c) { return; }
+          n += c;
+        }
+        if (key === "size") { size = val; }
+        parts.push(encodeURIComponent(key) + "=" + encodeURIComponent(val));
+      });
+      var q = parts.join("&");
+      form.querySelectorAll(".pick label").forEach(function (l) { l.classList.toggle("on", l.querySelector("input").checked); });
+      form.querySelectorAll("[data-a4-only]").forEach(function (el) { el.hidden = size !== "a4"; });
+      var pdf = form.querySelector("[data-out=pdf]");
+      if (pdf) { pdf.href = "/app/items/labels.pdf?" + q; pdf.setAttribute("data-share-file", "/app/items/labels.pdf?" + q); }
+      var roll = size === "a4" ? rw : size;
+      form.setAttribute("data-receipt", "/app/items/labels.bin?" + q.replace(/(^|&)size=[^&]*/, "$1size=" + roll));
+      var raw = form.querySelector("[data-print-rawbt]");
+      if (raw) { raw.href = form.getAttribute("data-receipt"); }
+      if (count) { count.textContent = n === 1 ? count.getAttribute("data-one") : count.getAttribute("data-many").replace("{n}", n); }
+      form.querySelectorAll("button:not([type=button]), [data-print-bt]").forEach(function (b) { b.disabled = n === 0; });
+    };
+    form.querySelectorAll("[data-copies]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var how = btn.getAttribute("data-copies");
+        form.querySelectorAll("input.copies").forEach(function (i) {
+          i.value = how === "stock" ? String(Math.min(200, parseInt(i.getAttribute("data-stock"), 10) || 0)) : how;
+        });
+        sync();
+      });
+    });
+    form.addEventListener("input", sync);
+    form.addEventListener("change", sync);
+    sync();
   });
   document.querySelectorAll("[data-receipt]").forEach(function (box) {
     var url = function () { return box.getAttribute("data-receipt"); };

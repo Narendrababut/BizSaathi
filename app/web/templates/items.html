@@ -15,7 +15,7 @@
   </form>
   <div data-live-results id="lr-items">
   {% if no_code and not count %}<p class="notice" role="status">{{ t('it_barcode_none', code=no_code) }}{% if v.is_owner %} <a href="/app/items?barcode={{ no_code|urlencode }}#item-form">➕ {{ t('it_barcode_add') }}</a>{% endif %}</p>{% endif %}
-  <p class="small"><a href="/app/places">📍 {{ t('places_title') }}</a></p>
+  <p class="small"><a href="/app/places">📍 {{ t('places_title') }}</a> · <a href="/app/items/labels">🏷 {{ t('lb_btn') }}</a></p>
   {% if v.is_owner %}<p class="small"><a href="#item-form">➕ {{ t('add_item') }}</a> · <a href="/app/import">⬆ {{ t('import_title') }}</a> · <a href="/app/prices">🏷 {{ t('rp_title') }}</a></p>{% endif %}
   {% for name, items in groups %}
   <h3 class="it-cat">{{ name or t('it_no_category') }} <span class="mut small">({{ items|length }})</span></h3>
@@ -78,7 +78,7 @@
   <div><label for="ibrand">{{ t('it_brand') }}</label><input id="ibrand" name="brand" maxlength="60" list="brandlist" value="{{ e.brand or '' if e else '' }}"></div>
   {% set bc = (e.barcode or '') if e else (new_barcode or '') %}
   <div><label for="ibarcode">{{ t('it_barcode') }}</label><div class="scanfield"><input id="ibarcode" name="barcode" maxlength="60" autocomplete="off" spellcheck="false" data-barcode-field value="{{ bc }}" aria-describedby="ibarcode-help"><button type="button" class="alt" data-scan="field" data-scan-to="#ibarcode" aria-label="{{ t('scan_btn') }}" title="{{ t('scan_btn') }}">📷</button></div>
-    <p class="mut small" id="ibarcode-help">{{ t('it_barcode_help') }}</p></div>
+    <p class="mut small" id="ibarcode-help">{{ t('it_barcode_help') }}</p>{% if e and e.barcode %}<p class="small"><a href="/app/items/labels?id={{ e.id }}">🏷 {{ t('lb_btn') }}</a></p>{% endif %}</div>
   <div><label for="ihsn">HSN/SAC</label><input id="ihsn" name="hsn" inputmode="numeric" maxlength="8" value="{{ e.hsn or '' if e else '' }}"></div>
   <div><label for="iunit">{{ t('unit') }}</label><input id="iunit" name="unit" maxlength="10" placeholder="pcs / kg / box" value="{{ e.unit or '' if e else '' }}"></div>
   <div><label for="igst">GST %</label><input id="igst" name="gst_rate" inputmode="decimal" placeholder="0" value="{{ ('%g' % (e.gst_bp / 100)) if e else '' }}"></div>

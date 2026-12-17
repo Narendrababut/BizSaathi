@@ -743,13 +743,42 @@ only the files the task needs.
   the figures' end) -> year_end=bounds end, and "Balances on <day> (so far)" until the year is over. sw.js v35.
   Tests: tests/test_quick_fixes.py. Next from the review: searchable customer picker + items-first New bill, search
   as you type (no Show buttons), item/stock cards 30 at a time, books on for older shops' Expense/Purchase.
+- 2026-12-17: Customer upload made easy (founder: "Customer data upload"). importer: parse_vcf (phone contacts .vcf,
+  quoted-printable names, CELL number first), parse_text (pasted lines "name mobile amount" or copied cells with
+  headings; files that aren't lists of people are refused via need_phones), _guess_columns (no headings: the mostly-
+  mobile column + first letters column), finish() = _dedupe (same mobile/GSTIN/name in one file once, blanks filled),
+  phone_of (first valid mobile in "a / b", Excel 9876543210.0), hi/ta/te + Google Contacts + Khatabook get/give +
+  credit limit/days headings (Contact.credit_limit_paise / credit_days set on apply), _norm drops dots ("Phone No."),
+  Total rows skipped, ImportData.used_cols/unused_cols shown in the preview, bad mobiles warned. Web: /app/import
+  customers section first (📱 Pick from phone contacts = Contact Picker in app.js -> tab rows in `pasted`, src=contacts;
+  file incl. .vcf; paste box), /app/import/template-customers.xlsx (Customers + "How to fill" sheet in the shop's
+  language, never read back: importer.HELP_SHEET), Customers page link for owners, share target takes .vcf. sw.js v36.
+  Tests: tests/test_customer_upload.py; checked at 412 px in headless Chrome with a stand-in contact picker. NOT
+  TRIED on a real Android phone's contact picker. Import warnings are still English only.
+- 2026-12-17: Home buttons showed as plain links on a phone (founder screenshot): the service worker served the old
+  app.css from its cache (cache-first, same link every version). `app/web/assets.py` VERSION = hash of app.css/app.js/
+  sw.js/offline.html; base.html links app.css?v= / app.js?v=; /sw.js is served with VERSION filled in (cache name
+  bizsaathi-shell-<VERSION>, Cache-Control no-cache, install fetches with cache "reload"). No more manual sw.js
+  version bumps. Home: bigger 3-column tiles + a Speak tile; the floating Speak button is hidden on Home.
+  Tests: tests/test_static_version.py.
+- 2026-12-17: Automatic barcodes + labels (founder: "Automatic barcode generation for the materials"): an item with no
+  barcode gets the shop's own EAN-13 `21` + item id (10 digits) + check digit (barcodes.assign / assign_missing; GS1
+  in-store range, only valid in the shop) when made in the item form, purchases (stock.add_new_items) or import; a real
+  pack code typed/scanned on the item replaces it (purchases._save_barcodes replaces barcodes.generated() codes; blank
+  box in the item form keeps the code). Bars drawn in code (barcodes.modules: EAN-13/EAN-8, else Code 128 B/C;
+  image() for the printer, draw_pdf() for PDFs; checked by decoding with zxing-cpp). `app/engines/labels.py` (A4 3 x 8
+  sticker sheet, 58/80 mm roll rows: name, bars, price with GST as the shop shows it + MRP); receipt Row kind
+  `barcode`. `app/web/labels.py`: /app/items/labels (owner + staff; ?id= one item, ?purchase= qty bought rounded up,
+  search/category/scan = +1), labels.pdf|bin|png?n<id>=copies&size=a4|58|80&set=1&price=&mrp=&shop=, POST
+  /app/items/barcodes (owner: codes for all items without one). Links: Items page, item edit, saved purchase.
+  Help article 06. Tests: tests/test_barcode_labels.py. NOT TRIED on real sticker paper / label printer.
 - 2026-12-17: Review Top 10, rest: New bill/Quotation customer = one search box (`div.cpick`, data-find
   /app/customers/find -> 8 matches by name/phone with dues; hidden contact_id wins, the typed name = new customer;
   Walk-in chip; only the picked contact is loaded, no list of every customer); old-bill date help folded; Bills,
   Customers, Items, Stock search as you type (app.js `form[data-live]`: 300 ms, swaps `[data-live-results]` by id,
   replaceState); Items list as cards under 600 px (td[data-l]); long help folded behind "How it works"
   (details.hint); Expense / Purchase without books = one-tap Start accounting (`_books_start.html`, POST
-  /app/books/enable next= from books.ENABLE_BACK only). sw.js v36. Tests: tests/test_top10_part2.py.
+  /app/books/enable next= from books.ENABLE_BACK only). Static files versioned automatically (assets.py). Tests: tests/test_top10_part2.py.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

@@ -265,11 +265,17 @@ tr.scanned td{background:var(--g2)}
 .ln.scanned{box-shadow:0 0 0 2px var(--g)}
 /* Menu tiles + Home quick buttons (big icon over a short word, like the leading billing apps) */
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.tile{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:12px;background:var(--bg);color:var(--ink);text-decoration:none;font-size:12.5px;line-height:1.2;text-align:center;min-height:76px;word-break:break-word}
-.tile .ti{font-size:24px;line-height:1;display:flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:12px;background:#fff;border:1px solid var(--line)}
-.tile:active,.tile:hover{background:var(--g2)}
-.tile.main .ti{background:var(--g);border-color:var(--g);color:#fff}
+.tiles a.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:10px 4px;border-radius:14px;background:var(--bg);color:var(--ink);text-decoration:none;font-size:13px;font-weight:600;line-height:1.2;text-align:center;min-height:84px;word-break:break-word;border:1px solid var(--line)}
+.tiles a.tile .ti{font-size:24px;line-height:1;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;background:#fff;border:1px solid var(--line)}
+.tiles a.tile:active,.tiles a.tile:hover{background:var(--g2)}
+.tiles a.tile.main{background:var(--g);border-color:var(--g);color:#fff}
+.tiles a.tile.main .ti{background:rgba(255,255,255,.18);border-color:transparent;color:#fff}
+.tiles a.tile .mic-svg{width:26px;height:26px}
+/* Home has its own Speak tile + the header mic: no floating button over the cards there. */
+body:has(nav.quick) .mic-fab{display:none}
+body:has(nav.quick){padding-bottom:80px}
 .menu-grp h2{font-size:14px;color:var(--mut);text-transform:none;margin-bottom:10px}
+@media (max-width:440px){nav.quick.tiles{grid-template-columns:repeat(3,1fr)}}
 @media (max-width:360px){.tiles{grid-template-columns:repeat(3,1fr)}}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
 .chips a{padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:#fff;color:var(--ink);text-decoration:none;font-size:14px}

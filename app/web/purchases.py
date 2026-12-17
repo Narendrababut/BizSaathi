@@ -300,7 +300,8 @@ def _save_barcodes(db: Session, business, form: dict) -> int:
     for i in range(MAX_LINES):
         code = barcodes.clean(str(form.get(f"bc{i}", "") or ""))
         item = items.get(" ".join(str(form.get(f"item{i}", "") or "").split()).lower())
-        if code is None or item is None or item.barcode == code or item.barcode:
+        if code is None or item is None or item.barcode == code or (item.barcode and not barcodes.generated(
+                item.barcode)):  # a code the shop made gives way to the pack's own
             continue
         if barcodes.owner_of(db, business.id, code) is None:
             item.barcode = code

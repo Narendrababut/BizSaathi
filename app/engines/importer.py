@@ -34,6 +34,8 @@ class Party:
     state_code: str = ""
     email: str = ""
     balance: int = 0  # paise; customers: > 0 = owes the shop; suppliers: > 0 = the shop owes them
+    credit_limit: int | None = None  # paise
+    credit_days: int | None = None
 
 
 @dataclass
@@ -55,6 +57,8 @@ class ImportData:
     items: list[Product] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     suppliers: list[Party] = field(default_factory=list)
+    used_cols: list[str] = field(default_factory=list)  # the file's own headings that were read (customer sheets)
+    unused_cols: list[str] = field(default_factory=list)  # headings that were not
 
     def to_json(self) -> dict:
         return asdict(self)
@@ -63,7 +67,7 @@ class ImportData:
     def from_json(cls, d: dict) -> "ImportData":
         return cls(d.get("source", ""), [Party(**p) for p in d.get("customers", [])],
                    [Product(**p) for p in d.get("items", [])], d.get("warnings", []),
-                   [Party(**p) for p in d.get("suppliers", [])])
+                   [Party(**p) for p in d.get("suppliers", [])], d.get("used_cols", []), d.get("unused_cols", []))
 
 
 def _clean(s) -> str:
@@ -83,11 +87,31 @@ def _money(raw) -> int | None:
         return None
 
 
+def _num_text(v) -> str:
+    """Excel gives a mobile typed as a number back as 9876543210.0: drop the '.0' before reading digits."""
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    return _clean(v)
+
+
+def phone_of(raw) -> str:
+    """The first valid Indian mobile in a cell ('98765 43210 / 91234 56789', '+91-98765-43210', 9876543210.0)."""
+    text = _num_text(raw)
+    for part in re.split(r"[/,;|&:]|\s{2,}|\bor\b", text):
+        p = credit.normalize_phone(part)
+        if p:
+            return p
+    return credit.normalize_phone(text) or ""
+
+
 def _party(name, phone="", company="", gstin="", address="", state="", email="", balance=None,
-           warnings=None) -> Party | None:
+           warnings=None, limit=None, days=None) -> Party | None:
     name = _clean(name)[:120]
-    if not name:
+    if not name or name.lower() in ("total", "total due", "grand total", "sub total"):
         return None
+    mobile = phone_of(phone)
+    if _clean(phone) and not mobile and warnings is not None:
+        warnings.append(f"Mobile skipped for {name}: {_num_text(phone)[:20]} is not a 10-digit Indian mobile")
     g = gst.clean_gstin(gstin) if _clean(gstin) else None
     if _clean(gstin) and g is None and warnings is not None:
         warnings.append(f"GSTIN skipped for {name}: not valid")
@@ -95,8 +119,11 @@ def _party(name, phone="", company="", gstin="", address="", state="", email="",
     code = g[:2] if g else (st if st in gst.STATES else next(
         (k for k, v in gst.STATES.items() if v.lower() == st.lower()), ""))
     mail = _clean(email).lower()
-    return Party(name, credit.normalize_phone(_clean(phone)) or "", _clean(company)[:120], g or "",
-                 _clean(address)[:300], code, mail if "@" in mail else "", balance or 0)
+    lim = _money(limit) if _clean(limit) else None
+    d = re.search(r"\d+", _num_text(days)) if _clean(days) else None
+    return Party(name, mobile, _clean(company)[:120], g or "", _clean(address)[:300], code,
+                 mail if "@" in mail else "", balance or 0, abs(lim) if lim else None,
+                 min(int(d.group(0)), 365) if d else None)
 
 
 def _product(name, hsn="", unit="", rate="", price="", purchase="", stock="", warnings=None, mrp="") -> Product | None:
@@ -174,16 +201,37 @@ SUPPLIER_NAMES = ("supplier name", "vendor name", "supplier", "vendor", "credito
 SUPPLIER_WORDS = ("supplier", "vendor", "creditor", "purchase")
 CUSTOMER_COLS = {
     "name": ("party name", "customer name", "name", "party", "customer", "ledger name", "contact name",
-             "client name", "account name", "display name") + SUPPLIER_NAMES,
+             "client name", "account name", "display name", "full name", "first name", "given name",
+             # Hindi, Tamil, Telugu headings
+             "नाम", "ग्राहक का नाम", "ग्राहक", "पार्टी का नाम", "पार्टी", "பெயர்", "வாடிக்கையாளர் பெயர்",
+             "வாடிக்கையாளர்", "கட்சி பெயர்", "పేరు", "కస్టమర్ పేరు", "కస్టమర్", "పార్టీ పేరు") + SUPPLIER_NAMES,
+    "last": ("last name", "family name", "surname"),  # phone contact exports split the name
     "phone": ("phone", "mobile", "mobile no", "mobile number", "phone no", "phone number", "contact no",
-              "contact number", "whatsapp"),
-    "company": ("company", "company name", "firm", "firm name", "business name", "mailing name"),
-    "gstin": ("gstin", "gst no", "gst number", "gstin/uin", "gst in", "gst"),
-    "address": ("address", "billing address", "address line 1", "full address"),
-    "state": ("state", "billing state", "place of supply", "state name"),
-    "email": ("email", "email id", "e-mail", "email address"),
+              "contact number", "whatsapp", "whatsapp number", "whatsapp no", "phone 1 - value", "mobile phone",
+              "primary phone", "cell", "contact", "mob", "mob no", "मोबाइल", "मोबाइल नंबर", "फ़ोन", "फोन",
+              "फोन नंबर", "மொபைல்", "மொபைல் எண்", "கைபேசி", "கைபேசி எண்", "தொலைபேசி", "ఫోన్", "మొబైల్",
+              "మొబైల్ నంబర్"),
+    "company": ("company", "company name", "firm", "firm name", "business name", "mailing name",
+                "organization name", "organization 1 - name", "organisation", "shop name", "दुकान का नाम",
+                "கடை பெயர்", "షాప్ పేరు"),
+    "gstin": ("gstin", "gst no", "gst number", "gstin/uin", "gst in", "gstin no", "gst", "जीएसटी नंबर"),
+    "address": ("address", "billing address", "address line 1", "full address", "address 1 - formatted",
+                "पता", "முகவரி", "చిరునామా"),
+    "city": ("city", "town", "area", "village", "शहर", "ஊர்", "நகரம்", "ఊరు"),
+    "state": ("state", "billing state", "place of supply", "state name", "राज्य", "மாநிலம்", "రాష్ట్రం"),
+    "email": ("email", "email id", "e-mail", "email address", "e-mail 1 - value", "email 1 - value", "ईमेल"),
     "balance": ("opening balance", "balance", "receivable", "receivable balance", "outstanding", "due",
-                "amount due", "closing balance", "current balance", "total due", "payable", "payable balance"),
+                "amount due", "closing balance", "current balance", "total due", "payable", "payable balance",
+                "net balance", "due to you", "due to you (rs)", "udhaar", "udhar", "baki", "baaki", "बकाया",
+                "बाकी", "उधार", "நிலுவை", "பாக்கி",
+                "கடன்", "బాకీ", "అప్పు"),
+    # Khatabook-style two columns: what the customer owes you / what you owe them
+    "get": ("you will get", "you'll get", "you will receive", "to receive", "to collect", "lena", "लेना",
+            "लेने हैं", "வர வேண்டியது", "రావాల్సింది"),
+    "give": ("you will give", "you'll give", "to pay", "to give", "dena", "देना", "देने हैं", "தர வேண்டியது",
+             "ఇవ్వాల్సింది"),
+    "limit": ("credit limit", "limit", "udhaar limit", "उधार सीमा"),
+    "days": ("credit days", "credit period", "payment terms", "due days", "credit period (days)"),
     "type": ("party type", "type", "group", "under", "party group", "account group", "category"),
 }
 ITEM_COLS = {
@@ -199,7 +247,9 @@ ITEM_COLS = {
 
 
 def _norm(h) -> str:
-    return re.sub(r"\s+", " ", re.sub(r"[_*:]", " ", str(h or "")).strip().lower())
+    """'Phone No.' / 'MOBILE_NO' / 'Name *' / 'M.R.P.' -> 'phone no' / 'mobile no' / 'name' / 'mrp'."""
+    s = re.sub(r"[_*:#]", " ", str(h or "")).replace(".", "").replace("\u2019", "'")
+    return re.sub(r"\s+", " ", s).strip().lower()
 
 
 def _map(headers: list[str], spec: dict) -> dict[str, int]:
@@ -213,6 +263,9 @@ def _map(headers: list[str], spec: dict) -> dict[str, int]:
     return found
 
 
+HELP_SHEET = "How to fill"  # the template's guide sheet: never read as data
+
+
 def _rows(data: bytes, filename: str) -> list[list[list]]:
     """Every sheet as rows. xlsx via openpyxl; anything else as CSV text."""
     if data[:2] == b"PK":
@@ -222,12 +275,15 @@ def _rows(data: bytes, filename: str) -> list[list[list]]:
 
         check_zip(data)
         wb = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
-        return [[list(r) for r in ws.iter_rows(values_only=True)][:MAX_ROWS + 20] for ws in wb.worksheets]
+        return [[list(r) for r in ws.iter_rows(values_only=True)][:MAX_ROWS + 20] for ws in wb.worksheets
+                if not _norm(ws.title).startswith(HELP_SHEET.lower())]
     try:
         text = data.decode("utf-8-sig")
     except UnicodeDecodeError:
         text = data.decode("latin-1")
-    return [list(csv.reader(io.StringIO(text)))[:MAX_ROWS + 20]]
+    first = text.split("\n", 1)[0]
+    delim = "\t" if first.count("\t") > first.count(",") else (";" if first.count(";") > first.count(",") else ",")
+    return [list(csv.reader(io.StringIO(text), delimiter=delim))[:MAX_ROWS + 20]]
 
 
 def _cell(row: list, m: dict, k: str):
@@ -246,7 +302,16 @@ def parse_sheet(data: bytes, filename: str = "") -> ImportData:
             if is_items or "name" in cmap:
                 break
         else:
-            continue
+            guessed = _guess_columns(rows)
+            if guessed is None:
+                continue
+            h, heads, cmap, is_items = -1, [], guessed, False
+        if not is_items and heads:
+            used = set(cmap.values())
+            out.used_cols += [heads[i] for i in sorted(used) if heads[i] not in out.used_cols]
+            out.unused_cols += [_clean(x) for i, x in enumerate(heads) if i not in used and _clean(x)
+                                and _clean(x) not in out.unused_cols]
+        split_name = "last" in cmap and heads and _norm(heads[cmap["name"]]) in ("first name", "given name")
         for r in rows[h + 1:]:
             def cell(m, k, r=r):
                 return _cell(r, m, k)
@@ -259,13 +324,152 @@ def parse_sheet(data: bytes, filename: str = "") -> ImportData:
                     out.items.append(p)
             else:
                 kind = _norm(cell(cmap, "type"))
-                supplier = _norm(heads[cmap["name"]]) in SUPPLIER_NAMES or any(w in kind for w in SUPPLIER_WORDS)
+                supplier = bool(heads) and (_norm(heads[cmap["name"]]) in SUPPLIER_NAMES
+                                            or any(w in kind for w in SUPPLIER_WORDS))
                 raw = cell(cmap, "balance")
-                p = _party(cell(cmap, "name"), cell(cmap, "phone"), cell(cmap, "company"), cell(cmap, "gstin"),
-                           cell(cmap, "address"), cell(cmap, "state"), cell(cmap, "email"),
-                           _supplier_money(raw) if supplier else _money(raw), out.warnings)
+                bal = _supplier_money(raw) if supplier else _money(raw)
+                if bal is None and ("get" in cmap or "give" in cmap):
+                    get, give = _money(cell(cmap, "get")) or 0, _money(cell(cmap, "give")) or 0
+                    bal = (abs(give) - abs(get)) if supplier else (abs(get) - abs(give))
+                name = _clean(cell(cmap, "name"))
+                if split_name:
+                    name = _clean(f"{name} {_clean(cell(cmap, 'last'))}")
+                if not name and phone_of(cell(cmap, "phone")):
+                    out.warnings.append(f"Row {_num_text(cell(cmap, 'phone'))[:20]} skipped: no name")
+                address = ", ".join(x for x in (_clean(cell(cmap, "address")), _clean(cell(cmap, "city"))) if x)
+                p = _party(name, cell(cmap, "phone"), cell(cmap, "company"), cell(cmap, "gstin"), address,
+                           cell(cmap, "state"), cell(cmap, "email"), bal, out.warnings, cell(cmap, "limit"),
+                           cell(cmap, "days"))
                 if p:
                     (out.suppliers if supplier else out.customers).append(p)
+    return out
+
+
+def _guess_columns(rows: list[list]) -> dict[str, int] | None:
+    """A list with no headings (a phone's contact export, two columns copied from somewhere): the column where most
+    cells are mobile numbers is the phone, the first mostly-letters column is the name. None when there is none."""
+    body = [r for r in rows[:60] if any(_clean(c) for c in r)]
+    if len(body) < 1:
+        return None
+    width = max(len(r) for r in body)
+
+    def share(i, test):
+        return sum(1 for r in body if i < len(r) and test(r[i])) / len(body)
+
+    phones = [(share(i, lambda c: bool(phone_of(c))), i) for i in range(width)]
+    best, col = max(phones)
+    if best < 0.6:
+        return None
+    names = [i for i in range(width) if i != col and share(i, lambda c: bool(re.search(r"[^\W\d_]", _clean(c)))) >= 0.6]
+    if not names:
+        return None
+    return {"name": names[0], "phone": col}
+
+
+def _dedupe(rows: list[Party], warnings: list[str]) -> list[Party]:
+    """The same person twice in one file (same mobile, GSTIN or name): kept once, blanks filled from the repeat."""
+    out: list[Party] = []
+    seen: dict[str, Party] = {}
+    for p in rows:
+        keys = [k for k in (p.phone and "m" + p.phone, p.gstin and "g" + p.gstin, "n" + p.name.lower()) if k]
+        first = next((seen[k] for k in keys if k in seen), None)
+        if first is None:
+            out.append(p)
+            for k in keys:
+                seen[k] = p
+            continue
+        for attr in ("phone", "company", "gstin", "address", "state_code", "email", "credit_limit", "credit_days"):
+            if not getattr(first, attr) and getattr(p, attr):
+                setattr(first, attr, getattr(p, attr))
+        if not first.balance and p.balance:
+            first.balance = p.balance
+        elif p.balance and p.balance != first.balance:
+            warnings.append(f"{p.name} is in the file twice with different balances: kept the first one")
+            continue
+        warnings.append(f"{p.name} is in the file twice: added once")
+    return out
+
+
+# ---------------- phone contacts (.vcf) and pasted lists ----------------
+
+def parse_vcf(data: bytes) -> ImportData:
+    """Contacts exported from a phone (Android Contacts > Export / share as .vcf): name, mobile, email, company,
+    address. Old Android exports write non-English names as quoted-printable UTF-8."""
+    import quopri
+
+    out = ImportData(source="Phone contacts")
+    text = data.decode("utf-8-sig", errors="replace").replace("\r\n", "\n")
+    text = re.sub(r"=\n", "", text) if "QUOTED-PRINTABLE" in text.upper() else text  # soft line breaks
+    text = re.sub(r"\n[ \t]", "", text)  # folded lines
+    for card in re.findall(r"BEGIN:VCARD(.*?)END:VCARD", text, re.S | re.I)[:MAX_ROWS]:
+        f: dict[str, list[tuple[str, str]]] = {}
+        for line in card.split("\n"):
+            if ":" not in line:
+                continue
+            key, value = line.split(":", 1)
+            parts = key.split(";")
+            name, params = parts[0].split(".")[-1].upper(), ";".join(parts[1:]).upper()
+            if "QUOTED-PRINTABLE" in params:
+                value = quopri.decodestring(value.encode()).decode("utf-8", errors="replace")
+            value = value.replace("\\,", ",").replace("\\;", "\x00").replace("\\n", " ").strip()
+            f.setdefault(name, []).append((params, value))
+
+        def first(k, f=f):
+            return f[k][0][1] if f.get(k) else ""
+
+        fn = first("FN").replace("\x00", ";")
+        if not fn and first("N"):
+            n = first("N").split(";")
+            fn = " ".join(x for x in (n[1:2] + n[2:3] + n[0:1]) if x)
+        tels = f.get("TEL", [])
+        tel = next((v for p, v in tels if "CELL" in p and phone_of(v)), "") or next(
+            (v for _, v in tels if phone_of(v)), "") or (tels[0][1] if tels else "")
+        adr = ", ".join(x.strip() for x in first("ADR").split(";") if x.strip())
+        p = _party(fn, tel, first("ORG").split(";")[0], "", adr, "", first("EMAIL"), None, out.warnings)
+        if p:
+            out.customers.append(p)
+    return out
+
+
+PHONE_IN_TEXT = re.compile(r"(?<![\d+])(?:\+?91[\s-]?|0)?[6-9](?:[\s-]?\d){9}(?!\d)")
+AMOUNT_IN_TEXT = re.compile(r"(?:₹|rs\.?|inr)?\s*(-?\d[\d,]*(?:\.\d{1,2})?)\s*(dr|cr)?\b", re.I)
+
+
+def parse_text(text: str, need_phones: bool = False) -> ImportData:
+    """A pasted list: copied Excel cells (with or without headings), or lines like 'Ramesh 98765 43210 500' /
+    'Anbu Stores - +91 91234 56789 - ₹1,200 dr'. Each line: the mobile, then an amount = what they owe, the rest =
+    the name."""
+    text = (text or "").strip()
+    first = text.split("\n", 1)[0]
+    if "\t" in first or "," in first or ";" in first:
+        out = parse_sheet(text.encode("utf-8"), "pasted.csv")
+        if out.customers or out.items or out.suppliers:
+            out.source = "Pasted list"
+            return out
+    out = ImportData(source="Pasted list")
+    lines = [x for x in text.splitlines()[:MAX_ROWS] if x.strip()]
+    if need_phones and sum(1 for x in lines if PHONE_IN_TEXT.search(x)) * 2 < len(lines):
+        return out  # a file that is not a list of people
+    for line in lines:
+        line = _clean(line.replace("\t", " "))
+        if not line:
+            continue
+        m = PHONE_IN_TEXT.search(line)
+        phone = m.group(0) if m else ""
+        rest = (line[:m.start()] + " " + line[m.end():]) if m else line
+        bal = None
+        for a in AMOUNT_IN_TEXT.finditer(rest):
+            if a.group(1).strip("-").replace(",", "").replace(".", "").isdigit():
+                bal = _money(a.group(1) + (a.group(2) or ""))
+                rest = rest[:a.start()] + " " + rest[a.end():]
+                break
+        name = _clean(re.sub(r"^[\s\-:,.|]+|[\s\-:,.|]+$", "", re.sub(r"\s[\-:|]+\s", " ", f" {rest} ")))
+        if not name and phone:
+            out.warnings.append(f"Row {_clean(phone)} skipped: no name")
+            continue
+        p = _party(name, phone, balance=bal, warnings=out.warnings)
+        if p:
+            out.customers.append(p)
     return out
 
 
@@ -283,8 +487,21 @@ def parse(data: bytes, filename: str = "") -> ImportData:
         if head.startswith(b"\xff\xfe"):  # Tally often writes UTF-16
             data = data.decode("utf-16").encode("utf-8")
             data = re.sub(rb'encoding="[^"]+"', b'encoding="utf-8"', data, count=1)
-        return parse_tally(data)
-    return parse_sheet(data, filename)
+        out = parse_tally(data)
+    elif head.lstrip(b"\xef\xbb\xbf").upper().startswith(b"BEGIN:VCARD"):
+        out = parse_vcf(data)
+    else:
+        out = parse_sheet(data, filename)
+        if not (out.customers or out.items or out.suppliers) and data[:2] != b"PK":
+            out = parse_text(data.decode("utf-8-sig", errors="replace"), need_phones=True)
+    return finish(out)
+
+
+def finish(out: ImportData) -> ImportData:
+    """The same customer or supplier twice in one file is kept once."""
+    out.customers = _dedupe(out.customers, out.warnings)
+    out.suppliers = _dedupe(out.suppliers, out.warnings)
+    return out
 
 
 # ---------------- what the import changes for records already here (shown before Import now) ----------------
@@ -369,6 +586,10 @@ def apply(db: Session, business: Business, data: ImportData, now: datetime) -> R
         for attr in ("company", "gstin", "address", "state_code", "email"):
             if getattr(p, attr):
                 setattr(c, attr, getattr(p, attr))
+        if p.credit_limit:
+            c.credit_limit_paise = p.credit_limit
+        if p.credit_days:
+            c.credit_days = p.credit_days
         db.flush()
         if p.balance and not db.scalar(select(LedgerEntry.id).where(
                 LedgerEntry.business_id == business.id, LedgerEntry.contact_id == c.id,
@@ -393,6 +614,9 @@ def apply(db: Session, business: Business, data: ImportData, now: datetime) -> R
         item.opening_stock = p.stock or item.opening_stock
         item.mrp_paise = p.mrp if p.mrp else item.mrp_paise
     db.flush()
+    from app.engines import barcodes
+
+    barcodes.assign_missing(db, business.id)  # imported items get the shop's own barcode, ready for labels
     if data.suppliers:
         _suppliers(db, business, data.suppliers[:MAX_ROWS], res, now)
     if data.items and books.is_on(business):

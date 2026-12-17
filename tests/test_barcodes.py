@@ -127,13 +127,14 @@ def test_barcode_scanned_on_a_purchase_is_saved_with_the_new_item(web, fake_wa, 
     bulb = {"item": "LED Bulb 9W", "qty": "10", "rate": "100", "gst": "18"}
     r = _post(web, [fan, bulb])
     assert "Saved in the books" in r.text and "Barcodes saved on 1 items." in r.text
-    assert _item(db, b, "Ceiling Fan 1200mm").barcode == EAN and _item(db, b, "LED Bulb 9W").barcode is None
+    bulb_code = _item(db, b, "LED Bulb 9W").barcode
+    assert _item(db, b, "Ceiling Fan 1200mm").barcode == EAN and barcodes.generated(bulb_code)  # shop's own code
     # next purchase: the same code on another item is not moved over, the item's own code is never replaced
     r = _post(web, [{"item": "LED Bulb 9W", "qty": "5", "rate": "100", "gst": "18", "bc": EAN},
                     {"item": "Ceiling Fan 1200mm", "qty": "1", "rate": "1000", "gst": "18", "bc": "4006381333931"}],
               doc_no="P-2")
     assert "Saved in the books" in r.text and "Barcodes saved" not in r.text
-    assert _item(db, b, "LED Bulb 9W").barcode is None and _item(db, b, "Ceiling Fan 1200mm").barcode == EAN
+    assert _item(db, b, "LED Bulb 9W").barcode == bulb_code and _item(db, b, "Ceiling Fan 1200mm").barcode == EAN
 
 
 def test_purchase_with_a_mistyped_barcode_is_not_saved(web, fake_wa, db):

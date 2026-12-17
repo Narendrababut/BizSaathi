@@ -14,10 +14,11 @@ from app.i18n import NAMES, SUPPORTED
 from app.models import AuditLog, Business, StaffUser, User, WebSession, utcnow
 from app.money import format_inr
 from app.web import security
+from app.web.assets import VERSION as ASSET_V
 from app.web.strings import t as wt
 
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
-templates.env.globals.update(inr=format_inr, LANGS=[(code, NAMES[code]) for code in SUPPORTED])
+templates.env.globals.update(asset_v=ASSET_V, inr=format_inr, LANGS=[(code, NAMES[code]) for code in SUPPORTED])
 
 
 def support_contact() -> dict | None:
@@ -145,7 +146,8 @@ PAGE_TITLES = {
     "/app/bills": "bills", "/app/bills/new": "new_bill", "/app/bills/photo": "photo_bill_title",
     "/app/quotes": "qt_list", "/app/quotes/new": "qt_new", "/app/pricelist": "pricelist",
     "/app/purchases": "purchases", "/app/purchases/new": "pur_new_title", "/app/purchases/upload": "purchases",
-    "/app/suppliers": "suppliers", "/app/items": "items_title", "/app/stock": "stock_title",
+    "/app/suppliers": "suppliers", "/app/items": "items_title", "/app/items/labels": "lb_title",
+    "/app/stock": "stock_title",
     "/app/stock/count": "count_title", "/app/stock/adjust": "adj_title", "/app/prices": "rp_title",
     "/app/wanted": "wanted_title", "/app/places": "places_title", "/app/find": "places_title", "/app/leads": "leads",
     "/app/promote": "promote", "/app/card": "card_title", "/app/reports": "rpt_title", "/app/expenses": "ex_title",

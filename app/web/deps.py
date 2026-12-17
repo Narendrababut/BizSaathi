@@ -134,24 +134,46 @@ def audit(db: Session, v: Viewer, action: str, detail: str = "", now: datetime |
 def render(request: Request, name: str, v: Viewer | None, lang: str = "en", **ctx):
     lang = v.lang if v else lang
     ctx.update(request=request, v=v, lang=lang, t=lambda key, **kw: wt(key, lang, **kw),
-               csrf=v.row.csrf if v else ctx.get("csrf", ""), flash=_flash(request))
-    resp = templates.TemplateResponse(request, name, ctx)
-    return resp
+               csrf=v.row.csrf if v else ctx.get("csrf", ""))
+    ctx["flash"], ctx["flash_kind"] = _flash(request)
+    if ctx["flash_kind"] == "error" and not ctx.get("error"):  # a refusal carried over a redirect: the red box
+        ctx["error"], ctx["flash"] = ctx["flash"], None
+    elif ctx.get("error") and "error_title" not in ctx and request.method == "POST" and request.url.path[:4] == "/app":
+        ctx["error_title"] = wt("err_not_saved", lang)  # a shop form shown again: say plainly nothing was saved
+    return templates.TemplateResponse(request, name, ctx)
 
 
-def _flash(request: Request) -> str | None:
-    """Only messages we made ourselves are shown (signed), so a crafted link can't put text on our pages."""
-    msg, sig = request.query_params.get("msg"), request.query_params.get("s")
-    return msg if msg and security.same(sig, security.keyed_hash("flash:" + msg)[:20]) else None
+KINDS = ("ok", "info", "error")  # how the next page shows a message: green toast | grey toast | red box
 
 
-def back(to: str, msg: str | None = None) -> HTTPException:
-    """Redirect after a POST (post-redirect-get), with an optional one-line message shown on the next page."""
+def _sig(msg: str, kind: str) -> str:
+    return security.keyed_hash("flash:" + msg if kind == "ok" else f"flash:{kind}:" + msg)[:20]
+
+
+def _flash(request: Request) -> tuple[str | None, str]:
+    """Only messages we made ourselves are shown (signed, kind included), so a crafted link can't put text on our
+    pages or turn a success into an error."""
+    q = request.query_params
+    msg, sig, kind = q.get("msg"), q.get("s"), q.get("k") or "ok"
+    if not msg or kind not in KINDS or not security.same(sig, _sig(msg, kind)):
+        return None, "ok"
+    return msg, kind
+
+
+def back(to: str, msg: str | None = None, kind: str = "ok") -> HTTPException:
+    """Redirect after a POST (post-redirect-get), with an optional one-line message shown on the next page:
+    kind "ok" = done (green toast), "info" = nothing changed / a tip (grey toast), "error" = refused (red box)."""
     to, hash_, frag = to.partition("#")  # the message goes before a #part, which the browser keeps to itself
     sep = "&" if "?" in to else "?"
     if not msg:
         return _redirect(to + hash_ + frag)
-    return _redirect(f"{to}{sep}msg={quote(msg)}&s={security.keyed_hash('flash:' + msg)[:20]}{hash_}{frag}")
+    k = "" if kind == "ok" else f"&k={kind}"
+    return _redirect(f"{to}{sep}msg={quote(msg)}{k}&s={_sig(msg, kind)}{hash_}{frag}")
+
+
+def fail(to: str, msg: str) -> HTTPException:
+    """back() for a refusal: the next page shows msg in the red "couldn't save" box, not a green toast."""
+    return back(to, msg, "error")
 
 
 def gstin_error(v, raw: str) -> str:

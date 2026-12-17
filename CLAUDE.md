@@ -639,6 +639,18 @@ only the files the task needs.
   B/8, Z/2...) only when the result passes the checksum; gst.gstin_problem + deps.gstin_error say why one is refused
   (length / state code / layout / check character; strings gstin_*). GSTIN boxes maxlength 15 -> 24 (a pasted
   "33 ABCDE 1234 F1Z5" was cut off), no spellcheck/autocomplete, capitals. Tests: tests/test_gstin_validation.py.
+- 2026-12-17: Save messages (founder: "Shop setting save error doesn't look good; verify all the menus"). One style
+  everywhere: done = toast above the tabs (✓, goes by itself 3.5-9 s, ✕; base.html data-toast, app.js keepToast; hides
+  the Speak button meanwhile); refused = red "Not saved yet" box (role=alert) and, when render() gets
+  error_field=<input name>, app.js moves the words under that box (red outline, aria-invalid, opens a folded details,
+  scrolls + focuses; typing clears it). deps.back(to, msg, kind) kind ok|info|error, signed with the text (k= in the
+  link can't be changed); deps.fail() = back(kind="error") -> the next page shows the red box. ~80 refusals that
+  showed as green "done" notes now use fail() (not found, bad amount/phone/GSTIN/photo, limits, books errors...).
+  Settings refused keeps everything typed (pages._settings typed=) and says what a UPI ID / review link should look
+  like (strings upi_bad, review_bad); New customer "Customer"/"Name" errors replaced (name_bad, bill_pick_customer).
+  app.js keeps a POSTed form's typed text for 60 s in sessionStorage and puts it back into that form's empty boxes
+  when the page after a redirect shows a refusal. Login/setup notes = .notice. sw.js v31.
+  Tests: tests/test_save_messages.py.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

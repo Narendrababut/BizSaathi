@@ -20,7 +20,7 @@ from app.db import get_session
 from app.engines import credit
 from app.models import Contact, Item
 from app.money import format_inr, parse_amount
-from app.web.deps import Viewer, audit, back, get_now, render, shop_ai_client, shop_viewer, viewer
+from app.web.deps import Viewer, audit, back, fail, get_now, render, shop_ai_client, shop_viewer, viewer
 from app.web.pages import owner_post, sales_form_from_draft, shop_post
 
 router = APIRouter(prefix="/app", tags=["web-assistant"])
@@ -178,10 +178,10 @@ def assistant_price(item_id: int = Form(...), price: str = Form(...), v: Viewer 
     """The owner confirmed a new selling price on a card."""
     it = db.get(Item, item_id)
     if it is None or it.business_id != v.business.id:
-        raise back("/app/assistant", v.t("not_found"))
+        raise fail("/app/assistant", v.t("not_found"))
     paise = parse_amount(price)
     if not paise:
-        raise back(f"/app/items/{it.id}", v.t("bad_amount"))
+        raise fail(f"/app/items/{it.id}", v.t("bad_amount"))
     old = it.price_paise
     it.price_paise = paise
     audit(db, v, "item_price", f"{it.name}: {format_inr(old) if old else '-'} -> {format_inr(paise)} (assistant)", now)

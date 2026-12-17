@@ -6,7 +6,7 @@
   {% include "_find_box.html" %}
 </div>
 {% if seen %}<p class="small">{{ t('find_seen', labels=', '.join(seen)) }}</p>{% endif %}
-{% if error %}<p class="card">{{ error }}</p>{% endif %}
+{% if none_msg %}<p class="card empty">🔍 {{ none_msg }}</p>{% endif %}
 {% for f in found %}
 <div class="card">
   <h2>{{ f.item.name }}</h2>

@@ -38,7 +38,7 @@ from app.engines import credit, leads
 from app.i18n import SUPPORTED, tr
 from app.models import Business, Contact, Item, Lead
 from app.web import security
-from app.web.deps import Viewer, audit, back, csrf_ok, get_now, owner_viewer, render, shop_viewer
+from app.web.deps import Viewer, audit, back, csrf_ok, fail, get_now, owner_viewer, render, shop_viewer
 from app.web.strings import t as wt
 from app.whatsapp.webhook import get_wa_client
 
@@ -440,13 +440,13 @@ def card_owner_save(on: str = Form(""), phone: str = Form(""), order_phone: str 
     wa_id = credit.normalize_phone(phone) if phone.strip() else None
     order_id = credit.normalize_phone(order_phone) if order_phone.strip() else None
     if (phone.strip() and not wa_id) or (order_phone.strip() and not order_id):
-        raise back("/app/card", v.t("bad_phone"))
+        raise fail("/app/card", v.t("bad_phone"))
     map_url = map_url.strip()
     if map_url and not MAP_RX.match(map_url):
-        raise back("/app/card", v.t("card_bad_map"))
+        raise fail("/app/card", v.t("card_bad_map"))
     group_link = group_link.strip()
     if group_link and not GROUP_RX.match(group_link):
-        raise back("/app/card", v.t("card_bad_group"))
+        raise fail("/app/card", v.t("card_bad_group"))
     b.card_group_link = group_link[:300] or None
     b.card_phone, b.card_tagline, b.card_hours = wa_id, _clean(tagline, 120) or None, _clean(hours, 80) or None
     b.card_map_url = map_url[:300] or None

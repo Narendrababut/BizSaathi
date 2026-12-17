@@ -20,7 +20,7 @@ from app.i18n import SUPPORTED
 from app.models import Bill, Lead, LedgerEntry, MediaAsset, Promotion, SocialAccount
 from app.promote import media, social
 from app.web import security
-from app.web.deps import Viewer, audit, back, get_now, owner_viewer, render, shop_ai_client, viewer
+from app.web.deps import Viewer, audit, back, fail, get_now, owner_viewer, render, shop_ai_client, viewer
 from app.web.pages import confirm_page, owner_post
 from app.whatsapp.webhook import get_wa_client
 
@@ -98,7 +98,7 @@ async def promote_create(request: Request, title: str = Form(...), details: str 
     if photo is not None and photo.filename:
         cleaned = media.clean_photo(await photo.read(media.MAX_PHOTO_BYTES + 1))
         if cleaned is None:
-            raise back("/app/promote", v.t("bad_photo"))
+            raise fail("/app/promote", v.t("bad_photo"))
         photo_id = _asset(db, b.id, "photo", "image/jpeg", cleaned, now).id
     text = f"{title}. {details}".strip(" .") + "."
     if ai is not None and plans.consume(db, b, "ai", now)[0]:
@@ -139,7 +139,7 @@ def promote_make(promo_id: int, title: str = Form(...), text: str = Form(...), v
     p.video_id = _asset(db, p.business_id, "video", "video/mp4", clip, now).id if clip else None
     audit(db, v, "promo_make", p.title, now)
     db.commit()
-    raise back(f"/app/promote/{p.id}", None if clip else v.t("media_failed"))
+    raise fail(f"/app/promote/{p.id}", None if clip else v.t("media_failed"))
 
 
 @router.get("/promote/{promo_id}")
@@ -199,7 +199,7 @@ def promote_post(promo_id: int, network: str = Form(...), v: Viewer = Depends(ow
                                                  SocialAccount.network == network))
     token = security.decrypt(acct.token_enc) if acct else None
     if not (acct and token and p.poster_id):
-        raise back(f"/app/promote/{p.id}", v.t("post_failed"))
+        raise fail(f"/app/promote/{p.id}", v.t("post_failed"))
     poster = db.get(MediaAsset, p.poster_id)
     poster.public = True  # Meta fetches the image from this unguessable URL
     db.commit()
@@ -210,7 +210,7 @@ def promote_post(promo_id: int, network: str = Form(...), v: Viewer = Depends(ow
     try:
         social.post(network, acct.account_id, token, f"{get_settings().public_base_url}/m/{poster.token}", caption)
     except social.SocialError:
-        raise back(f"/app/promote/{p.id}", v.t("post_failed")) from None
+        raise fail(f"/app/promote/{p.id}", v.t("post_failed")) from None
     p.posted = sorted(set(p.posted or []) | {network})
     audit(db, v, f"post_{network}", p.title, now)
     db.commit()
@@ -220,7 +220,7 @@ def promote_post(promo_id: int, network: str = Form(...), v: Viewer = Depends(ow
 @router.get("/social/connect")
 def social_connect(v: Viewer = Depends(owner_viewer)):
     if not social.enabled():
-        raise back("/app/promote", v.t("social_soon"))
+        raise back("/app/promote", v.t("social_soon"), "info")
     return RedirectResponse(social.connect_url(security.keyed_hash("social:" + v.row.csrf)[:32]), status_code=303)
 
 
@@ -228,11 +228,11 @@ def social_connect(v: Viewer = Depends(owner_viewer)):
 def social_callback(code: str = "", state: str = "", v: Viewer = Depends(owner_viewer),
                     db: Session = Depends(get_session), now: datetime = Depends(get_now)):
     if not (code and security.same(state, security.keyed_hash("social:" + v.row.csrf)[:32])):
-        raise back("/app/promote", v.t("post_failed"))
+        raise fail("/app/promote", v.t("post_failed"))
     try:
         found = social.accounts_from_code(code)
     except social.SocialError:
-        raise back("/app/promote", v.t("post_failed")) from None
+        raise fail("/app/promote", v.t("post_failed")) from None
     for a in found:
         row = db.scalar(select(SocialAccount).where(SocialAccount.business_id == v.business.id,
                                                     SocialAccount.network == a["network"]))

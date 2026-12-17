@@ -25,7 +25,7 @@ from app.money import format_inr
 from app.translit import is_latin, sounds_like
 from app.web import lines
 from app.web.assistant import get_agent_ai
-from app.web.deps import Viewer, back, get_now, render, shop_viewer
+from app.web.deps import Viewer, back, fail, get_now, render, shop_viewer
 from app.web.pages import _bill_form, _items, _rupees, get_bill_ai, item_names, sales_form_from_draft, shop_post
 
 router = APIRouter(prefix="/app", tags=["web-voice"])
@@ -579,7 +579,7 @@ def voice_pick(request: Request, contact_id: int, kind: str = Form(""), amount: 
 
     c = db.get(Contact, contact_id)
     if c is None or c.business_id != v.business.id:
-        raise back("/app/voice", v.t("not_found"))
+        raise fail("/app/voice", v.t("not_found"))
     paise = parse_amount(amount)
     if kind not in ("credit", "payment") or not paise:
         raise back(f"/app/customers/{c.id}")

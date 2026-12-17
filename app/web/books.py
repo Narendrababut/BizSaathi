@@ -18,7 +18,7 @@ from app.engines import books, reports, sheets, stock
 from app.engines.books import BooksError
 from app.models import Account, Voucher
 from app.money import parse_amount
-from app.web.deps import Viewer, audit, back, get_now, owner_viewer, render
+from app.web.deps import Viewer, audit, back, fail, get_now, owner_viewer, render
 from app.web.pages import owner_post
 
 router = APIRouter(prefix="/app/books", tags=["web-books"])
@@ -35,7 +35,7 @@ def _err(v: Viewer, e: BooksError) -> str:
 
 def _need_on(v: Viewer) -> None:
     if not books.is_on(v.business):
-        raise back("/app/books", v.t("books_off"))
+        raise fail("/app/books", v.t("books_off"))
 
 
 def _manual_accounts(db: Session, v: Viewer) -> list[Account]:
@@ -77,7 +77,7 @@ def add_account(name: str = Form(""), group: str = Form(""), v: Viewer = Depends
     try:
         acc = books.create_account(db, v.business, name, group)
     except BooksError as e:
-        raise back("/app/books", _err(v, e)) from None
+        raise fail("/app/books", _err(v, e)) from None
     audit(db, v, "account_add", f"{acc.name} ({acc.group})", now)
     db.commit()
     raise back("/app/books", v.t("saved"))
@@ -89,7 +89,7 @@ def ledger(request: Request, account_id: int, v: Viewer = Depends(owner_viewer),
     try:
         acc = books.get_account(db, v.business, account_id)
     except BooksError:
-        raise back("/app/books", v.t("not_found")) from None
+        raise fail("/app/books", v.t("not_found")) from None
     return render(request, "books_ledger.html", v, tab="more", acc=acc, rows=books.ledger(db, acc),
                   group=books.GROUPS[acc.group][0])
 
@@ -315,7 +315,7 @@ async def voucher_save(request: Request, v: Viewer = Depends(owner_post), db: Se
     vtype = str(form.get("vtype", ""))
     back_to = f"/app/books/voucher/new?vtype={vtype if vtype in MANUAL_TYPES else 'journal'}"
     if vtype not in MANUAL_TYPES:
-        raise back(back_to, v.t("books_err"))
+        raise fail(back_to, v.t("books_err"))
     allowed = {a.id: a for a in _manual_accounts(db, v)}
     lines: list[tuple[Account | int, int]] = []
     for i in range(FORM_ROWS):
@@ -326,19 +326,19 @@ async def voucher_save(request: Request, v: Viewer = Depends(owner_post), db: Se
         dr = parse_amount(dr_raw) if dr_raw else 0
         cr = parse_amount(cr_raw) if cr_raw else 0
         if acc is None or dr is None or cr is None or (dr and cr):
-            raise back(back_to, v.t("books_err_row", n=i + 1))
+            raise fail(back_to, v.t("books_err_row", n=i + 1))
         lines.append((acc, dr - cr))
     try:
         day = date.fromisoformat(str(form.get("on", "")))
     except ValueError:
         day = to_ist(now).date()
     if day > to_ist(now).date() or (v.business.books_from and day < v.business.books_from):
-        raise back(back_to, v.t("books_err_date"))
+        raise fail(back_to, v.t("books_err_date"))
     try:
         vch = books.post(db, v.business, vtype, lines, now, str(form.get("narration", "")).strip()[:200] or None,
                          v.actor, on=day)
     except BooksError as e:
-        raise back(back_to, _err(v, e)) from None
+        raise fail(back_to, _err(v, e)) from None
     audit(db, v, "voucher", vch.number, now)
     db.commit()
     raise back("/app/books/daybook", v.t("voucher_saved", no=vch.number))
@@ -357,7 +357,7 @@ def voucher_cancel(voucher_id: int, v: Viewer = Depends(owner_post), db: Session
         r = books.cancel(db, v.business, vch, v.actor, now)
     except BooksError as e:
         msg = {"linked": v.t("books_err_linked"), "purchase": v.t("books_err_purchase")}.get(e.code) or _err(v, e)
-        raise back("/app/books/daybook", msg) from None
+        raise fail("/app/books/daybook", msg) from None
     audit(db, v, "voucher_cancel", vch.number, now)
     db.commit()
     raise back("/app/books/daybook", v.t("voucher_cancelled", no=vch.number, rev=r.number))

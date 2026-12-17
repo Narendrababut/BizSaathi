@@ -52,10 +52,10 @@
 <a href="/app/voice" class="mic-fab" data-voice-start aria-label="{{ t('voice_mic') }}" title="{{ t('voice_mic') }}">{% include "_mic.html" %}<span class="mic-fab-t">{{ t('voice_speak') }}</span></a>
 {% endif %}
 <main>
-  {% if flash %}<div class="flash">{{ flash }}</div>{% endif %}
-  {% if error %}<div class="error">{{ error }}</div>{% endif %}
+  {% if error %}<div class="alert" role="alert" tabindex="-1" data-error{% if error_field %} data-field="{{ error_field }}"{% endif %}><span class="alert-i" aria-hidden="true">!</span><div class="alert-m">{% if error_title %}<b>{{ error_title }}</b>{% endif %}<span data-error-text>{{ error }}</span></div></div>{% endif %}
   {% block content %}{% endblock %}
 </main>
+{% if flash %}<div class="toast toast-{{ flash_kind }}" role="status" aria-live="polite" data-toast><span class="toast-i" aria-hidden="true">{{ 'i' if flash_kind == 'info' else '✓' }}</span><span class="toast-m">{{ flash }}</span><button type="button" class="toast-x" data-toast-x aria-label="{{ t('voice_close') }}" title="{{ t('voice_close') }}">✕</button></div>{% endif %}
 {% if v and v.role in ('owner', 'staff') %}
 <nav class="tabs">
   <a href="/app" class="{{ 'on' if tab == 'home' }}"><span class="i">🏠</span>{{ t('home') }}</a>

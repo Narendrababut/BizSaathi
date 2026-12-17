@@ -43,8 +43,31 @@ button.link{background:none;color:var(--g);padding:0 4px;text-decoration:underli
 .row2{display:flex;gap:8px;flex-wrap:wrap}.row2>*{flex:1 1 90px}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 .actions .btn{flex:1 1 auto}
-.flash{background:var(--g2);border:1px solid #bfe3cf;color:#08502f;padding:10px 12px;border-radius:10px;margin:0 0 12px}
-.error{background:#fbe9e7;border:1px solid #f3c2bd;color:var(--red);padding:10px 12px;border-radius:10px;margin:0 0 12px}
+/* Messages after Save: done = toast (slides up, goes by itself), didn't work = red box on top + the box at fault */
+.alert{display:flex;gap:10px;align-items:flex-start;background:#fff;border:1px solid #f3c2bd;border-left:5px solid var(--red);color:var(--ink);padding:12px 14px;border-radius:12px;margin:0 0 12px;box-shadow:0 2px 10px rgba(179,38,30,.10);animation:bs-shake .35s ease-out}
+.alert:focus{outline:none}
+.alert-i{flex:0 0 26px;height:26px;border-radius:99px;background:var(--red);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:15px;line-height:1}
+.alert-m{flex:1;min-width:0;padding-top:2px}
+.alert-m b{display:block;color:var(--red);margin-bottom:2px}
+.field-err{display:flex;gap:6px;align-items:flex-start;color:var(--red);font-size:14px;margin:6px 0 0;font-weight:500}
+.field-err::before{content:"!";flex:0 0 18px;height:18px;border-radius:99px;background:var(--red);color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;margin-top:1px}
+input.invalid,select.invalid,textarea.invalid,input:user-invalid,select:user-invalid,textarea:user-invalid{border-color:var(--red);background:#fffafa;box-shadow:0 0 0 3px rgba(179,38,30,.14)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--g);box-shadow:0 0 0 3px rgba(11,122,75,.18)}
+input.invalid:focus,select.invalid:focus,textarea.invalid:focus{border-color:var(--red);box-shadow:0 0 0 3px rgba(179,38,30,.22)}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));z-index:9;transform:translateX(-50%);width:min(calc(100% - 24px),460px);display:flex;align-items:center;gap:10px;background:#16201b;color:#fff;padding:12px 10px 12px 14px;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.28);animation:bs-up .28s cubic-bezier(.2,.9,.3,1.2)}
+.toast-i{flex:0 0 24px;height:24px;border-radius:99px;background:#22c55e;color:#06210f;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:14px;line-height:1}
+.toast-info .toast-i{background:#cbd5d1;color:#16201b}
+.toast-m{flex:1;min-width:0;font-size:15px}
+.toast-x{flex:0 0 auto;background:none;color:#cfd8d3;padding:4px 8px;font-size:16px;font-weight:400;border-radius:8px}
+.toast.out{animation:bs-down .25s ease-in forwards}
+body:has(.savebar) .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
+.empty{color:var(--mut);text-align:center}
+.notice{background:var(--g2);border:1px solid #bfe3cf;color:#08502f;padding:10px 12px;border-radius:12px;margin:0 0 12px}
+@keyframes bs-up{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes bs-down{to{opacity:0;transform:translate(-50%,16px)}}
+@keyframes bs-shake{0%{transform:translateX(0)}25%{transform:translateX(-5px)}50%{transform:translateX(4px)}75%{transform:translateX(-2px)}100%{transform:translateX(0)}}
+@media (prefers-reduced-motion:reduce){.alert,.toast,.toast.out{animation:none}}
+@media print{.toast{display:none}}
 .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--g2);color:var(--g)}
 .tag.due{background:#fff4d6;color:var(--amb)}
 .items td{padding:4px 2px}.items input{padding:8px}
@@ -65,7 +88,6 @@ p.warn{color:var(--amb);font-weight:600}
 [hidden]{display:none!important}
 .camera{margin:6px 0}
 .live{margin:8px 0}.live video{width:100%;max-height:60vh;background:#000;border-radius:8px}.live .row2{margin-top:6px}
-.toast{position:fixed;left:12px;right:12px;bottom:84px;z-index:9;background:var(--ink);color:#fff;padding:10px 14px;border-radius:10px;text-align:center}
 @media (display-mode:standalone){header.top{padding-top:calc(12px + env(safe-area-inset-top))}nav.tabs{padding-bottom:env(safe-area-inset-bottom)}}
 .contact .actions{margin:0}
 /* Bill / purchase line tables: fixed column widths (item name gets the room), scroll sideways on phones */
@@ -96,6 +118,8 @@ header.top .mic .mic-svg{width:24px;height:24px}
 @media (max-width:340px){.mic-fab-t{display:none}.mic-fab{padding:0 16px}}
 body:has(.mic-fab){padding-bottom:160px}
 @media print{.mic-fab{display:none}}
+a.mic-fab{transition:opacity .2s}
+body:has(.toast:not(.out)) .mic-fab{opacity:0;pointer-events:none}
 .voice{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
 .voice[hidden]{display:none}
 .voice-box{position:relative;background:#fff;width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px 22px;text-align:center}

@@ -136,9 +136,9 @@ def signup(request: Request, name: str = Form(""), ident: str = Form(""), passwo
     who = acc.parse_identifier(ident)
     back = {"nm": name, "ident": ident}
     if not _pre_ok(request, csrf) or who is None:
-        return _page(request, "signup", lang=lang, error=wt("bad_identifier", lang), **back)
+        return _page(request, "signup", lang=lang, error=wt("bad_identifier", lang), error_field="ident", **back)
     if not acceptable(password):
-        return _page(request, "signup", lang=lang, error=wt("weak_pw", lang), **back)
+        return _page(request, "signup", lang=lang, error=wt("weak_pw", lang), error_field="password", **back)
     if acc.otp_rate_limited(db, who.value, _ip(request), now):
         return _page(request, "signup", lang=lang, error=wt("too_many", lang), **back)
     user = acc.start_signup(db, who, name, password, lang, now)
@@ -158,7 +158,7 @@ def verify(request: Request, ident: str = Form(""), code: str = Form(""), csrf: 
     user = acc.find_user(db, who) if who else None
     if not (who and user and _pre_ok(request, csrf) and acc.check_otp(db, who.value, "verify", code, now)):
         db.commit()  # keep the attempt count
-        return _page(request, "verify", lang=lang, ident=ident, error=wt("code_wrong", lang))
+        return _page(request, "verify", lang=lang, ident=ident, error=wt("code_wrong", lang), error_field="code")
     acc.mark_verified(db, user, who, now)
     if acc.is_founder(user):  # founder rights only with password + PIN
         db.commit()
@@ -197,7 +197,7 @@ def forgot(request: Request, ident: str = Form(""), csrf: str = Form(""), lang: 
     lang = _lang(lang)
     who = acc.parse_identifier(ident)
     if not _pre_ok(request, csrf) or who is None:
-        return _page(request, "forgot", lang=lang, error=wt("bad_identifier", lang), ident=ident)
+        return _page(request, "forgot", lang=lang, error=wt("bad_identifier", lang), error_field="ident", ident=ident)
     if acc.otp_rate_limited(db, who.value, _ip(request), now):
         return _page(request, "forgot", lang=lang, error=wt("too_many", lang), ident=ident)
     user = acc.find_user(db, who)
@@ -220,10 +220,10 @@ def reset(request: Request, ident: str = Form(""), code: str = Form(""), passwor
     lang = _lang(lang)
     who = acc.parse_identifier(ident)
     if not acceptable(password):
-        return _page(request, "reset", lang=lang, ident=ident, error=wt("weak_pw", lang))
+        return _page(request, "reset", lang=lang, ident=ident, error=wt("weak_pw", lang), error_field="password")
     if not (who and _pre_ok(request, csrf) and acc.check_otp(db, who.value, "reset", code, now)):
         db.commit()
-        return _page(request, "reset", lang=lang, ident=ident, error=wt("code_wrong", lang))
+        return _page(request, "reset", lang=lang, ident=ident, error=wt("code_wrong", lang), error_field="code")
     user = acc.find_user(db, who)
     if user is None:
         user = User(language=lang, created_at=now)
@@ -318,10 +318,10 @@ def setup_mobile(request: Request, mobile: str = Form(""), v: Viewer = Depends(_
                  mailer=Depends(get_mailer)):
     who = acc.parse_identifier(mobile)
     if who is None or who.kind != "mobile":
-        return _setup_page(request, v, "mobile", error=v.t("bad_phone"), mobile=mobile)
+        return _setup_page(request, v, "mobile", error=v.t("bad_phone"), error_field="mobile", mobile=mobile)
     other = acc.find_user(db, who)
     if other is not None and other.id != v.user.id and other.mobile_verified_at:
-        return _setup_page(request, v, "mobile", error=v.t("mobile_taken"), mobile=mobile)
+        return _setup_page(request, v, "mobile", error=v.t("mobile_taken"), error_field="mobile", mobile=mobile)
     if acc.otp_rate_limited(db, who.value, _ip(request), now):
         return _setup_page(request, v, "mobile", error=v.t("too_many"), mobile=mobile)
     acc.send_otp(sms, mailer, who, acc.issue_otp(db, who.value, "verify", _ip(request), now), v.lang)
@@ -336,7 +336,7 @@ def setup_mobile_verify(request: Request, mobile: str = Form(""), code: str = Fo
     who = acc.parse_identifier(mobile)
     if not (who and who.kind == "mobile" and acc.check_otp(db, who.value, "verify", code, now)):
         db.commit()
-        return _setup_page(request, v, "mobile_code", mobile=mobile, error=v.t("code_wrong"))
+        return _setup_page(request, v, "mobile_code", mobile=mobile, error=v.t("code_wrong"), error_field="code")
     other = acc.find_user(db, who)
     if other is not None and other.id != v.user.id:
         if other.mobile_verified_at:
@@ -368,7 +368,7 @@ def setup(request: Request, name: str = Form(""), city: str = Form(""), segment:
         scheme = "regular"
     if (scheme != "unregistered" or gstin.strip()) and g is None:
         return _setup_page(request, v, "details", error=gstin_error(v, gstin) if gstin.strip() else v.t("gstin_needed"),
-                           **again)
+                           error_field="gstin", **again)
     b = acc.create_business(db, user, name, city, segment, now)
     b.gst_scheme, b.gstin = scheme, g
     b.state_code = g[:2] if g else (state if state in gst.STATES else None)

@@ -18,7 +18,7 @@ from app.engines.purchases import PurchaseError
 from app.models import Account, Item
 from app.money import format_inr, line_total, parse_amount
 from app.web import lines
-from app.web.deps import Viewer, audit, back, get_now, owner_viewer, render
+from app.web.deps import Viewer, audit, back, fail, get_now, owner_viewer, render
 from app.web.pages import _doc_page, _rupees, get_bill_ai, gst_qty, owner_post, read_document
 
 router = APIRouter(prefix="/app", tags=["web-purchases"])
@@ -320,11 +320,11 @@ async def purchase_save(request: Request, v: Viewer = Depends(owner_post), db: S
     try:
         doc_date = date.fromisoformat(str(form.get("doc_date", "")))
     except ValueError:
-        return _form(request, v, now, db, error=v.t("pur_err_date"), **again)
+        return _form(request, v, now, db, error=v.t("pur_err_date"), error_field="doc_date", **again)
     written_raw = str(form.get("written", "")).strip()
     written = parse_amount(written_raw) if written_raw else None
     if written_raw and not written:
-        return _form(request, v, now, db, error=v.t("bad_amount"), **again)
+        return _form(request, v, now, db, error=v.t("bad_amount"), error_field="written", **again)
     kind = "return" if form.get("kind") == "return" else "purchase"
     pin = purchases.PurchaseIn(kind=kind, supplier_name=str(form.get("s_name", "")), doc_no=str(form.get("doc_no", "")),
                                doc_date=doc_date, lines=p.lines, supplier_gstin=str(form.get("s_gstin", "")).strip(),
@@ -384,7 +384,7 @@ def purchase_view(bill_id: int, request: Request, v: Viewer = Depends(owner_view
     try:
         pb = purchases.get_bill(db, v.business, bill_id)
     except PurchaseError:
-        raise back("/app/purchases", v.t("not_found")) from None
+        raise fail("/app/purchases", v.t("not_found")) from None
     s = purchases.get_supplier(db, v.business, pb.supplier_id)
     voucher = books.get_voucher(db, v.business, pb.voucher_id)
     moved, untracked = stock.effect(db, v.business, pb.lines, purchase_id=pb.id)
@@ -400,7 +400,7 @@ def purchase_edit(bill_id: int, request: Request, v: Viewer = Depends(owner_view
     try:
         pb = purchases.get_bill(db, v.business, bill_id)
     except PurchaseError:
-        raise back("/app/purchases", v.t("not_found")) from None
+        raise fail("/app/purchases", v.t("not_found")) from None
     if pb.cancelled_at is not None:
         raise back(f"/app/purchases/{bill_id}", v.t("pur_edit_cancelled"))
     s = purchases.get_supplier(db, v.business, pb.supplier_id)
@@ -439,7 +439,7 @@ def purchase_delete(bill_id: int, request: Request, v: Viewer = Depends(owner_vi
     try:
         pb = purchases.get_bill(db, v.business, bill_id)
     except PurchaseError:
-        raise back("/app/purchases", v.t("not_found")) from None
+        raise fail("/app/purchases", v.t("not_found")) from None
     s = purchases.get_supplier(db, v.business, pb.supplier_id)
     day, effects = pb.doc_date, []
     month = day.strftime("%b %Y")
@@ -473,7 +473,7 @@ def purchase_cancel(bill_id: int, reason: str = Form(""), v: Viewer = Depends(ow
         purchases.cancel(db, v.business, pb, v.actor, now, reason)
         pb.cancel_reason = (reason or "").strip()[:200] or None
     except (PurchaseError, books.BooksError):
-        raise back(f"/app/purchases/{bill_id}", v.t("pur_err")) from None
+        raise fail(f"/app/purchases/{bill_id}", v.t("pur_err")) from None
     audit(db, v, "purchase_cancelled", f"{shown} {format_inr(pb.total_paise)} dated {pb.doc_date:%d %b %Y}"
           + (f": {pb.cancel_reason}" if pb.cancel_reason else ""), now)
     db.commit()
@@ -519,7 +519,7 @@ def supplier_view(supplier_id: int, request: Request, v: Viewer = Depends(owner_
     try:
         s = purchases.get_supplier(db, v.business, supplier_id)
     except PurchaseError:
-        raise back("/app/suppliers", v.t("not_found")) from None
+        raise fail("/app/suppliers", v.t("not_found")) from None
     lines = books.ledger(db, db.get(Account, s.account_id))
     return render(request, "supplier.html", v, tab="more", s=s, owed=purchases.owed(db, s), lines=lines,
                   bills=purchases.bills(db, v.business, s), shown_no=_shown_no, books_on=books.is_on(v.business),
@@ -533,13 +533,13 @@ def supplier_pay(supplier_id: int, amount: str = Form(""), via: str = Form("cash
     to = f"/app/suppliers/{supplier_id}"
     paise = parse_amount(amount)
     if not paise:
-        raise back(to, v.t("bad_amount"))
+        raise fail(to, v.t("bad_amount"))
     try:
         s = purchases.get_supplier(db, v.business, supplier_id)
         purchases.pay(db, v.business, s, paise, via, v.actor, now, " ".join(note.split())[:80])
     except PurchaseError as e:
         db.rollback()
-        raise back(to, _err(v, e)) from None
+        raise fail(to, _err(v, e)) from None
     audit(db, v, "supplier_paid", f"{s.id} {paise} {via}", now)
     db.commit()
     raise back(to, v.t("pur_paid", amount=format_inr(paise), name=s.name))

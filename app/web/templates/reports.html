@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% set back_to = '/app/more' %}
+{% block content %}
+<div class="chips" role="group">
+  {% for k in presets %}<a href="/app/reports?view={{ view }}&p={{ k }}" class="{{ 'on' if preset == k }}">{{ t('rpt_p_' ~ k) }}</a>{% endfor %}
+</div>
+<form method="get" action="/app/reports" class="card">
+  <input type="hidden" name="view" value="{{ view }}">
+  <div class="row2">
+    <div><label for="rstart">{{ t('rpt_from') }}</label><input id="rstart" name="start" type="date" value="{{ rep.start }}" max="{{ today }}"></div>
+    <div><label for="rend">{{ t('rpt_to') }}</label><input id="rend" name="end" type="date" value="{{ rep.end }}" max="{{ today }}"></div>
+  </div>
+  <button class="alt block">{{ t('bl_show') }}</button>
+</form>
+<div class="grid2">
+  <div class="stat"><span class="mut small">{{ t('rpt_sales') }}</span><b>{{ inr(rep.net) }}</b><span class="mut small">{{ t('bills_n', n=rep.bills) }}{% if rep.returns %} · {{ t('rpt_returns', amt=inr(rep.returns)) }}{% endif %}</span></div>
+  <div class="stat"><span class="mut small">{{ t('rpt_profit') }}</span><b class="{{ 'pd' if rep.profit >= 0 else 'cr' }}">{{ inr(rep.profit) }}</b><span class="mut small">{{ t('rpt_before_exp') }}</span></div>
+</div>
+<div class="grid2">
+  <div class="stat"><span class="mut small">{{ t('rpt_avg_bill') }}</span><b>{{ inr(rep.avg_bill) }}</b></div>
+  <div class="stat"><span class="mut small">{{ t('rpt_gst') }}</span><b>{{ inr(rep.tax) }}</b></div>
+</div>
+{% if rep.unknown_cost %}<p class="warn small">{{ t('rpt_unknown', amt=inr(rep.unknown_cost)) }}</p>{% endif %}
+<br>
+<div class="chips" role="group">
+  {% for k in ('items', 'customers', 'days') %}<a href="/app/reports?view={{ k }}&{{ q }}" class="{{ 'on' if view == k }}">{{ t('rpt_v_' ~ k) }}</a>{% endfor %}
+</div>
+<div class="card">
+{% if view == 'items' %}
+  {% if rep.items %}<ul class="list">{% for r in rep.items %}<li><span>{{ r.name }}<br><span class="mut small">{{ r.qty|string }} {{ r.unit }} · {{ t('rpt_before_gst', amt=inr(r.taxable)) }}</span></span>
+  <span class="right"><span class="amt">{{ inr(r.sales) }}</span><br>{% if r.profit is not none %}<span class="small {{ 'pd' if r.profit >= 0 else 'cr' }}">{{ t('rpt_item_profit', amt=inr(r.profit), pct=r.margin_pct if r.margin_pct is not none else 0) }}</span>{% else %}<span class="small mut">{{ t('rpt_no_cost') }}</span>{% endif %}</span></li>{% endfor %}</ul>
+  {% else %}<p class="empty">{{ t('rpt_none') }}</p>{% endif %}
+{% elif view == 'customers' %}
+  {% if rep.parties %}<ul class="list">{% for r in rep.parties %}<li><a class="row" href="/app/customers/{{ r.contact_id }}"><span>{{ r.name }}<br><span class="mut small">{{ t('bills_n', n=r.bills) }}{% if r.due_now > 0 %} · <span class="cr">{{ t('rpt_due_now', amt=inr(r.due_now)) }}</span>{% endif %}</span></span><span class="amt">{{ inr(r.sales) }}</span></a></li>{% endfor %}</ul>
+  {% else %}<p class="empty">{{ t('rpt_none') }}</p>{% endif %}
+{% else %}
+  {% if rep.days %}<ul class="list">{% for r in rep.days %}<li><span>{{ r.day.strftime('%a, %d %b') }}<br><span class="mut small">{{ t('bills_n', n=r.bills) }}</span></span><span class="amt">{{ inr(r.sales) }}</span></li>{% endfor %}</ul>
+  {% else %}<p class="empty">{{ t('rpt_none') }}</p>{% endif %}
+{% endif %}
+</div>
+<p><a class="btn alt block" href="/app/reports.xlsx?{{ q }}">⬇ {{ t('rpt_xlsx') }}</a></p>
+<p class="mut small">{{ t('rpt_help') }} <a href="/app/books/pnl">{{ t('ex_see_pnl') }} ›</a></p>
+{% endblock %}

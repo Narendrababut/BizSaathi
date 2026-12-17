@@ -33,6 +33,7 @@ from app.web.public import SecurityHeaders
 from app.web.public import router as web_public_router
 from app.web.purchases import router as purchases_router
 from app.web.quotes import router as quotes_router
+from app.web.reports import router as reports_router
 from app.web.stock_count import router as stock_count_router
 from app.web.voice import router as voice_router
 from app.web.wanted import router as wanted_router
@@ -80,6 +81,7 @@ app.include_router(stock_count_router)
 app.include_router(prices_router)
 app.include_router(expenses_router)
 app.include_router(quotes_router)
+app.include_router(reports_router)
 app.include_router(places_router)
 app.include_router(bill_design_router)
 app.include_router(import_router)

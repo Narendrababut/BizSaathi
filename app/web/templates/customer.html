@@ -14,6 +14,8 @@
     {% if balance > 0 %}<form method="post" action="/app/customers/{{ c.id }}/remind" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button>📩 {{ t('send_reminder') }}</button></form>{% endif %}
     {% if c.wa_id %}<a class="btn alt" href="https://wa.me/{{ c.wa_id }}">{{ t('chat') }}</a>{% endif %}
     <a class="btn alt" href="/app/bills/new?contact={{ c.id }}">🧾 {{ t('new_bill') }}</a>
+    <a class="btn alt" href="/app/customers/{{ c.id }}/statement">📄 {{ t('st_short') }}</a>
+    <a class="btn alt" href="/app/quotes/new?contact={{ c.id }}">📝 {{ t('qt_short') }}</a>
   </div>
 </div>
 <div class="grid2">

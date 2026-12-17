@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% set back_to = '/app/customers/' ~ c.id %}
+{% block content %}
+<div class="card">
+  <h2>📄 {{ t('st_title', name=c.name) }}</h2>
+  <form method="get" action="/app/customers/{{ c.id }}/statement">
+    <div class="row2">
+      <div><label for="sstart">{{ t('rpt_from') }}</label><input id="sstart" name="start" type="date" value="{{ st.start }}" max="{{ today }}"></div>
+      <div><label for="send">{{ t('rpt_to') }}</label><input id="send" name="end" type="date" value="{{ st.end }}" max="{{ today }}"></div>
+    </div>
+    <button class="alt block">{{ t('bl_show') }}</button>
+  </form>
+</div>
+<div class="card">
+  <table class="vlines">
+    <tr><td class="mut">{{ t('st_opening') }}</td><td></td><td>{{ inr(st.opening) }}</td></tr>
+    {% for r in st.rows %}<tr><td>{{ r.day.strftime('%d %b') }} · {{ r.text }}</td><td class="{{ 'cr' if r.debit else 'pd' }}">{{ ('+' ~ inr(r.debit)) if r.debit else ('−' ~ inr(r.credit)) }}</td><td>{{ inr(r.balance) }}</td></tr>{% endfor %}
+  </table>
+  <p><b>{{ t('st_closing') }}:</b> <span class="amt {{ 'cr' if st.closing > 0 else 'pd' }}">{{ inr(st.closing) if st.closing >= 0 else t('st_advance', amt=inr(-st.closing)) }}</span></p>
+  {% set pdf = '/app/customers/' ~ c.id ~ '/statement.pdf?start=' ~ st.start ~ '&end=' ~ st.end %}
+  <div class="row2">
+    <a class="btn" href="{{ pdf }}" data-share-file="{{ pdf }}" data-name="{{ fname }}" data-share-text="{{ t('st_title', name=c.name) }} · {{ inr(st.closing) }}">📤 {{ t('share_whatsapp') }}</a>
+    <a class="btn alt" href="{{ pdf }}" target="_blank" rel="noopener">📄 {{ t('qt_open_pdf') }}</a>
+  </div>
+</div>
+{% endblock %}

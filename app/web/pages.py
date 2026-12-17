@@ -498,6 +498,7 @@ async def bill_create(request: Request, v: Viewer = Depends(shop_post), db: Sess
     label = bill.invoice_no or f"#{bill.number}"
     msg = v.t("bill_made", n=label, total=format_inr(bill.total_paise))
     msg += _old_month_note(v, bill, now)
+    msg += _quote_billed(db, v, form, bill, now)
     short = [m.name for m in stock.effect(db, v.business, bill.items, bill_id=bill.id)[0] if m.on_hand < 0]
     if short:  # sold more than the books have: a purchase or opening stock is missing
         msg += " " + v.t("stock_below_zero", names=", ".join(short))
@@ -548,6 +549,19 @@ def _gst_on(request, v, db, now, form):
     return _bill_form(request, v, db, now=now, notes=[v.t("gst_switched")], **_refill(form))
 
 
+def _quote_billed(db: Session, v: Viewer, form, bill: Bill, now: datetime) -> str:
+    """A bill made from a quotation (Make bill on the quotation page): the quotation is marked as billed."""
+    from app.engines import quotes
+    from app.models import Quote
+
+    raw = str(form.get("from_quote", ""))
+    q = db.get(Quote, int(raw)) if raw.isdigit() else None
+    if q is None or q.business_id != v.business.id or q.status != "open":
+        return ""
+    quotes.mark_billed(db, v.business, q, bill, now)
+    return " " + v.t("qt_billed_note", n=q.number)
+
+
 def _old_month_note(v: Viewer, bill: Bill, now: datetime) -> str:
     """A GST bill entered late, dated in an earlier month: that month's return may already be filed."""
     day = to_ist(bill.created_at).date()
@@ -572,7 +586,8 @@ def _refill(form) -> dict:
             "bill_disc": str(form.get("bill_disc", "")), "paid": bool(form.get("paid")),
             "pay": str(form.get("pay", "")), "paid_amount": str(form.get("paid_amount", "")),
             "bill_date": str(form.get("bill_date", "")), "incl": bool(form.get("incl")),
-            "print_style": str(form.get("print_style", "")), "want_gst": bool(form.get("want_gst"))}
+            "print_style": str(form.get("print_style", "")), "want_gst": bool(form.get("want_gst")),
+            "from_quote": int(fq) if (fq := str(form.get("from_quote", ""))).isdigit() else None}
 
 
 def get_bill_ai(v: Viewer = Depends(viewer)):

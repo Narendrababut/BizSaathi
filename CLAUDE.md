@@ -708,6 +708,15 @@ only the files the task needs.
   list: one month at a time (12-month select), search by bill no./customer, All | On credit | Paid (= paid at
   billing; later payments go to the customer's account), month total. sw.js v34. Tests: tests/test_menus.py.
   Next from the gap study: quotations -> bill, quick expenses, sales reports + customer statement.
+- 2026-12-17: Quotations (gap study item 2): Quote table (migration 4925c40b58fa; QT/26-27/0001 per FY, lines +
+  totals from gst.compute exactly as the bill, `form` = the typed form for Make bill, valid_until, note, status
+  open|billed|lost, bill_id). `app/engines/quotes.py` (create, as_bill = transient Bill with quote_no so bills.render_*
+  print QUOTATION / "Quotation no" / "Prices valid until" and no payment status, UPI QR, reverse-charge line),
+  `app/web/quotes.py`: /app/quotes (Open | Made into bill | Lost | All), /new (bill_new.html with quote_mode: no
+  walk-in, date, payment, GST switch or WhatsApp tick; valid days + note), /{id} (Share PDF, Open PDF, wa.me words
+  from the owner's phone, Make bill, lost/reopen), /{id}.pdf (a4|a5), /{id}/bill -> New bill form filled in
+  (from_quote hidden; pages._quote_billed marks it billed once). Nothing posted until the bill. Owner + staff.
+  Links: Sales list, More > Sales, Home tile. Tests: tests/test_quotes.py.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

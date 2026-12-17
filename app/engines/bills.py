@@ -328,7 +328,19 @@ def _buyer_lines(contact: Contact, bill: Bill, d, gst_doc: bool) -> list[str]:
     return [x for x in out if x]
 
 
+def _quote(bill: Bill) -> str | None:
+    """A quotation drawn with the bill code (engines/quotes.as_bill) carries its number here."""
+    return getattr(bill, "quote_no", None)
+
+
 def _pay_lines(business: Business, bill: Bill, d, gst_doc: bool) -> list[str]:
+    if _quote(bill):  # nothing is owed on a quotation: say how long the prices hold instead
+        out = [f"Prices valid until {bill.quote_valid.strftime('%d %b %Y')}"]
+        if getattr(bill, "quote_note", None):
+            out.append(bill.quote_note)
+        if business.bank_details and d.on("bank"):
+            out.append(f"Bank: {business.bank_details}")
+        return out
     out = []
     if bill.paid and bill.paid_via and d.on("pay_mode"):
         out.append(f"Paid by {dict(cash='cash', upi='UPI', bank='bank transfer').get(bill.paid_via, bill.paid_via)}")
@@ -347,7 +359,8 @@ def _pay_lines(business: Business, bill: Bill, d, gst_doc: bool) -> list[str]:
 def _upi_qr(pdf: FPDF, business: Business, bill: Bill, d, top: float) -> float:
     """UPI QR for an unpaid bill on the right, level with the payment lines (top); returns its bottom (or top)."""
     due = bill.total_paise - (bill.paid_now_paise or 0)
-    if not (business.upi_vpa and not bill.paid and due > 0 and not bill.cancelled_at and d.on("upi_qr")):
+    if not (business.upi_vpa and not bill.paid and due > 0 and not bill.cancelled_at and d.on("upi_qr")) \
+            or _quote(bill):
         return top
     import io
 
@@ -421,7 +434,9 @@ def _end(pdf: _ScaledPDF, business: Business, bill: Bill, d, gst_doc: bool, unit
         pdf.ln(2)
         pdf.set_text_color(130)
         pdf.set_font("Helvetica", "", 8)
-        pdf.cell(units, 5, "Computer-generated invoice. Made with BizSaathi." if gst_doc else "Sent with BizSaathi",
+        brand = ("Quotation made with BizSaathi" if _quote(bill)
+                 else "Computer-generated invoice. Made with BizSaathi." if gst_doc else "Sent with BizSaathi")
+        pdf.cell(units, 5, brand,
                  new_x="LMARGIN", new_y="NEXT")
         pdf.set_text_color(0)
 
@@ -457,11 +472,12 @@ def render_simple_pdf(business: Business, contact: Contact, bill: Bill, created:
     when = to_ist(created or bill.created_at).strftime("%d %b %Y, %I:%M %p")
     _ink(pdf, d)
     pdf.set_font("Helvetica", "B", 11)
-    title = d.title or ("INVOICE" if bill.invoice_no else "BILL")
+    title = "QUOTATION" if _quote(bill) else d.title or ("INVOICE" if bill.invoice_no else "BILL")
     pdf.cell(units, 6, _latin(title), new_x="LMARGIN", new_y="NEXT")
     _ink(pdf, d, False)
     pdf.set_font("Helvetica", "", 10)
-    no = f"Invoice no. {bill.invoice_no}" if bill.invoice_no else f"Bill no. {bill.number}"
+    no = (f"Quotation no. {_quote(bill)}" if _quote(bill)
+          else f"Invoice no. {bill.invoice_no}" if bill.invoice_no else f"Bill no. {bill.number}")
     pdf.cell(units, 6, _latin(f"{no}    {when}"), new_x="LMARGIN", new_y="NEXT")
     buyer = _buyer_lines(contact, bill, d, gst_doc=False)
     for n, line in enumerate(buyer):
@@ -632,7 +648,8 @@ def render_gst_pdf(business: Business, contact: Contact, bill: Bill, created: da
     units = 180
     _ink(pdf, d)
     pdf.set_font("Helvetica", "B", 14)
-    pdf.cell(units, 8, "BILL OF SUPPLY" if supply else "TAX INVOICE", align="C", new_x="LMARGIN", new_y="NEXT")
+    heading = "QUOTATION" if _quote(bill) else "BILL OF SUPPLY" if supply else "TAX INVOICE"
+    pdf.cell(units, 8, heading, align="C", new_x="LMARGIN", new_y="NEXT")
     _ink(pdf, d, False)
     _cancelled_mark(pdf, bill)
     _head(pdf, business, bill, d, units, gst_doc=True)
@@ -640,17 +657,19 @@ def render_gst_pdf(business: Business, contact: Contact, bill: Bill, created: da
     pdf.set_font("Helvetica", "", 9)
     when = to_ist(created or bill.created_at).strftime("%d-%m-%Y")
     pos = bill.place_of_supply or ""
-    pdf.cell(95, 5, _latin(f"Invoice no: {bill.invoice_no}"))
+    pdf.cell(95, 5, _latin(f"Quotation no: {_quote(bill)}" if _quote(bill) else f"Invoice no: {bill.invoice_no}"))
     pdf.cell(units - 95, 5, _latin(f"Date: {when}"), new_x="LMARGIN", new_y="NEXT")
     pdf.cell(units, 5, _latin(f"Place of supply: {gst.STATES.get(pos, '')} ({pos})"), new_x="LMARGIN", new_y="NEXT")
-    if supply:
+    if _quote(bill):
+        pass  # not a tax document: no reverse-charge / composition declaration
+    elif supply:
         pdf.cell(units, 5, "Composition taxable person, not eligible to collect tax on supplies", new_x="LMARGIN",
                  new_y="NEXT")
     else:
         pdf.cell(units, 5, "Tax payable on reverse charge: No", new_x="LMARGIN", new_y="NEXT")
     pdf.ln(2)
     pdf.set_font("Helvetica", "B", 9)
-    pdf.cell(units, 5, "Bill to:", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(units, 5, "Quotation for:" if _quote(bill) else "Bill to:", new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "", 9)
     for line in _buyer_lines(contact, bill, d, gst_doc=True):
         pdf.multi_cell(units, 5, _latin(line), new_x="LMARGIN", new_y="NEXT")

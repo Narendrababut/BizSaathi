@@ -17,6 +17,7 @@
 {% set o = v.is_owner %}
 {% set groups = [
   ('grp_sales', [('/app/bills/new', '🧾', t('new_bill'), True), ('/app/bills', '📄', t('bills'), True),
+                 ('/app/quotes', '📝', t('qt_list'), True),
                  ('/app/bills/photo', '📷', t('photo_bill_title'), True), ('/app/pricelist', '🏷', t('pricelist'), True)]),
   ('grp_buy', [('/app/purchases', '🛒', t('purchases'), o), ('/app/suppliers', '🚚', t('suppliers'), o),
                ('/app/items', '📦', t('items_title'), True), ('/app/stock', '📊', t('stock_title'), o),

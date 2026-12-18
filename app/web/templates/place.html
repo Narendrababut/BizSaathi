@@ -3,7 +3,6 @@
 {% from "_cancel.html" import cancel with context %}
 {% block content %}
 <div class="card">
-  <p class="small"><a href="/app/places">← {{ t('places_title') }}</a></p>
   <h2>📍 {{ p.name }}</h2>
   {% if p.note %}<p>{{ p.note }}</p>{% endif %}
   {% if photo %}<div class="preview"><img src="{{ photo }}" alt="{{ p.name }}"></div>{% endif %}

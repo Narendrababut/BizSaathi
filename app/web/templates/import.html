@@ -22,7 +22,7 @@
     <input id="file" name="file" type="file" accept=".xml,.xlsx,.csv,.txt,.vcf,text/vcard,text/x-vcard" required>
     <button class="block">{{ t('import_check') }}</button>
   </form>
-  <p class="small">⬇ <a href="/app/import/template-customers.xlsx">{{ t('import_tpl_xlsx') }}</a></p>
+  <p><a class="btn alt sm" href="/app/import/template-customers.xlsx">⬇ {{ t('import_tpl_xlsx') }}</a></p>
   <form method="post" action="/app/import" enctype="multipart/form-data">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label for="pasted">{{ t('import_paste_label') }}</label>
@@ -35,7 +35,7 @@
     <li><b>Tally</b>: {{ t('import_tally') }}</li>
     <li><b>Vyapar / Zoho / Busy / Marg / Khatabook / Excel</b>: {{ t('import_excel') }}</li>
   </ul>
-  <p class="small">{{ t('import_templates') }} <a href="/app/import/template-customers.xlsx">{{ t('customers') }}</a> · <a href="/app/import/template-items.csv">{{ t('items_title') }}</a> · <a href="/app/import/template-suppliers.csv">{{ t('suppliers') }}</a></p>
+  <p class="small">{{ t('import_templates') }}</p><p class="actions tools"><a class="btn alt" href="/app/import/template-customers.xlsx">⬇ {{ t('customers') }}</a><a class="btn alt" href="/app/import/template-items.csv">⬇ {{ t('items_title') }}</a><a class="btn alt" href="/app/import/template-suppliers.csv">⬇ {{ t('suppliers') }}</a></p>
   {{ cancel() }}
   {% else %}
   {% if parts %}<h3>📂 {{ t('import_files_title') }}</h3><ul class="list small">

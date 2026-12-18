@@ -33,7 +33,7 @@
   <div class="center">{{ join_qr|safe }}
   <p><a class="btn alt small" href="/card/{{ code }}/qr.png?to=join">⬇ {{ t('card_qr_png') }}</a></p></div>
   <p><code>{{ join_url }}</code></p>
-  <p>{{ t('card_members', n=members) }} · <a href="/app/promote">{{ t('card_send_offer') }}</a></p>
+  <p>{{ t('card_members', n=members) }} <a class="btn alt sm" href="/app/promote">📣 {{ t('card_send_offer') }}</a></p>
   {% if not v.business.card_group_link %}<p class="mut small">{{ t('card_no_group') }}</p>{% endif %}
 </div>
 {% endif %}

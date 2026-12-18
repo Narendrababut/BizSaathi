@@ -16,5 +16,5 @@
   <button class="block">{{ t('save') }}</button>
   {{ cancel() }}
 </form>
-<p class="small"><a href="/app/places/{{ p.id }}">{{ t('place_add_item') }} →</a></p>
+<p class="actions tools"><a class="btn alt" href="/app/places/{{ p.id }}">➕ {{ t('place_add_item') }} →</a></p>
 {% endblock %}

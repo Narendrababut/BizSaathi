@@ -15,11 +15,10 @@
 {% endif %}
 {% include "_bill_out.html" %}
 <div class="card">
-  <p class="small"><a href="/app/bills">← {{ t('bills') }}</a></p>
   <h2>{{ label }} · {{ contact.name }}</h2>
   {% if bill.cancelled_at %}<p class="warn">{{ t('cancelled_tag') }} {{ to_ist(bill.cancelled_at).strftime('%d %b %Y') }}{% if bill.cancel_reason %}: {{ bill.cancel_reason }}{% endif %}</p>
-  {% elif v.is_owner and not notes %}<p class="small"><a class="danger" href="/app/bills/{{ bill.id }}/delete">🗑 {{ t('del_bill_link') }}</a></p>{% endif %}
-  <p class="small mut">{{ to_ist(bill.created_at).strftime('%d %b %Y, %I:%M %p') }}{% if not made and not walkin %} · <a href="/app/customers/{{ contact.id }}">👤 {{ contact.name }}</a>{% endif %}</p>
+  {% elif v.is_owner and not notes %}<p class="small"><a class="btn bad sm" href="/app/bills/{{ bill.id }}/delete">🗑 {{ t('del_bill_link') }}</a></p>{% endif %}
+  <p class="small mut">{{ to_ist(bill.created_at).strftime('%d %b %Y, %I:%M %p') }}{% if not made and not walkin %} · <a class="btn alt sm" href="/app/customers/{{ contact.id }}">👤 {{ contact.name }}</a>{% endif %}</p>
   <div class="scroll"><table>
     <tr><th>{{ t('item') }}</th><th>{{ t('qty') }}</th><th>{{ t('rate') }}</th><th>{{ t('pur_total') }}</th>{% if notes %}<th>{{ t('returned') }}</th>{% endif %}</tr>
     {% for it in bill['items'] %}<tr><td>{{ it.name }}{% if bill.invoice_no and (it.hsn or it.taxable_paise is defined) %}<br><span class="mut small">{% if it.hsn %}HSN {{ it.hsn }} · {% endif %}{% if it.taxable_paise is defined %}{{ t('ln_taxable', amt=inr(it.taxable_paise)) }} · GST {{ '%g'|format((it.gst_bp or 0) / 100) }}% {{ inr((it.cgst_paise or 0) + (it.sgst_paise or 0) + (it.igst_paise or 0)) }}{% endif %}</span>{% endif %}</td><td>{{ it.qty }} {{ it.unit or '' }}</td><td>{{ inr(it.price_paise) }}</td><td>{{ inr(it.total_paise) }}</td>{% if notes %}<td>{{ done[loop.index0] }}</td>{% endif %}</tr>{% endfor %}
@@ -36,13 +35,13 @@
   {% if not (bill.cgst_paise or bill.sgst_paise or bill.igst_paise) %}<p class="mut small">{{ t('bill_no_gst_lines') }}</p>{% endif %}
   {% else %}
   <p class="b">{{ t('pur_total') }}: {{ inr(bill.total_paise) }}</p>
-  {% if v.is_owner %}<p class="mut small" data-no-gst>{{ t('bill_no_gst') }} <a href="/app/settings">{{ t('settings') }}</a></p>{% endif %}
+  {% if v.is_owner %}<p class="mut small" data-no-gst>{{ t('bill_no_gst') }} <a class="btn alt sm" href="/app/settings">⚙ {{ t('settings') }}</a></p>{% endif %}
   {% endif %}
 </div>
 {% with help_key = "stock_help_sale" %}{% include "_stock_effect.html" %}{% endwith %}
 {% if notes %}
 <div class="card"><h2>{{ t('credit_notes') }}</h2><ul class="list">
-{% for cn in notes %}<li><span>{{ cn.number }}<br><span class="mut small">{{ to_ist(cn.created_at).strftime('%d %b %Y') }}{% if cn.reason %} · {{ cn.reason }}{% endif %}</span></span><span><span class="amt">{{ inr(cn.total_paise) }}</span> <a href="/app/credit-notes/{{ cn.id }}.pdf">PDF</a></span></li>{% endfor %}
+{% for cn in notes %}<li><span>{{ cn.number }}<br><span class="mut small">{{ to_ist(cn.created_at).strftime('%d %b %Y') }}{% if cn.reason %} · {{ cn.reason }}{% endif %}</span></span><span><span class="amt">{{ inr(cn.total_paise) }}</span> <a class="btn alt sm" href="/app/credit-notes/{{ cn.id }}.pdf">📄 PDF</a></span></li>{% endfor %}
 </ul></div>
 {% endif %}
 {% if v.is_owner and not bill.cancelled_at %}

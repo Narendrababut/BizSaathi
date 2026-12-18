@@ -6,7 +6,7 @@
   {% set short = moved|selectattr('on_hand', 'lt', 0)|map(attribute='name')|list %}
   {% if short %}<p class="bad small">{{ t('stock_below_zero', names=short|join(', ')) }}</p>{% endif %}{% endif %}
   {% if untracked %}<p class="warn small">{{ t('stock_untracked', names=untracked|join(', ')) }}</p>
-  {% if v.is_owner %}<p class="small"><a href="/app/items">{{ t('items_title') }}</a></p>{% endif %}{% endif %}
+  {% if v.is_owner %}<p class="small"><a class="btn alt sm" href="/app/items">📦 {{ t('items_title') }}</a></p>{% endif %}{% endif %}
   <p class="mut small">{{ t(help_key) }}</p>
 </div>
 {% endif %}

@@ -886,6 +886,11 @@ only the files the task needs.
 - 2026-12-18: Items list top (founder screenshot): search + category side by side (`.fields.find`, placeholder
   it_search_ph), the 4 tools an even 2 x 2 grid with room above (short labels it_labels_short / it_import_short),
   no "No category (n)" heading when it is the only group, ✏️ a round 40 px button. Tests: tests/test_savebar.py.
+- 2026-12-18: Buttons instead of text links (founder: "Lot of HYPERLINK are found in the application, change them
+  as trendy one"): action links on ~35 pages (downloads, Fill from document, Quotation, Reports, Suppliers, Labels,
+  Settings hints, pagination, card Back, login switches) are `.btn alt` / `.actions.tools` / new inline pill `.btn sm`;
+  `button.link` is a pill too; "← X" links repeating the header Back removed (books pages, bill, purchase, place,
+  stock item, find). Text links stay in list rows, table names, legal prose. Tests: tests/test_link_buttons.py.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

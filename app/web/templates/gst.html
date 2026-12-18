@@ -18,7 +18,7 @@
   </table></div>
   {% if tot.cancelled %}<p class="small mut">{{ t('gst_cancelled', n=tot.cancelled) }}</p>{% endif %}
   <p><a class="btn block" href="/app/gst/{{ month }}.xlsx">⬇ {{ t('gst_download_xlsx') }}</a></p>
-  <p class="small"><a href="/app/gst/{{ month }}.json">JSON</a></p>
+  <p><a class="btn block alt" href="/app/gst/{{ month }}.json">⬇ JSON</a></p>
 </div>
 {% if rep.gstr3b %}{% set g = rep.gstr3b %}
 <div class="card"><h2>GSTR-3B</h2>

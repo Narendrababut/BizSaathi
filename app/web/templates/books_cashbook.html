@@ -2,16 +2,15 @@
 {% set back_to = '/app/books' %}
 {% block content %}
 <div class="card">
-  <p class="small"><a href="/app/books">← {{ t('books_title') }}</a></p>
   <h2>{{ t('cashbook') if acc == 'cash' else t('bankbook') }}</h2>
-  <p class="small"><a href="/app/books/cashbook?acc={{ 'bank' if acc == 'cash' else 'cash' }}">{{ t('bankbook') if acc == 'cash' else t('cashbook') }} →</a></p>
+  <p class="actions tools"><a class="btn alt" href="/app/books/cashbook?acc={{ 'bank' if acc == 'cash' else 'cash' }}">{{ t('bankbook') if acc == 'cash' else t('cashbook') }} →</a></p>
   <form method="get" class="row2">
     <input type="hidden" name="acc" value="{{ acc }}">
     <label>{{ t('from_date') }} <input type="date" name="start" value="{{ start.isoformat() }}"></label>
     <label>{{ t('to_date') }} <input type="date" name="end" value="{{ end.isoformat() }}"></label>
     <button class="alt">{{ t('show') }}</button>
   </form>
-  <p class="small"><a href="/app/books/cashbook.xlsx?acc={{ acc }}&amp;start={{ start.isoformat() }}&amp;end={{ end.isoformat() }}">⬇ {{ t('download_xlsx') }}</a></p>
+  <p class="actions tools"><a class="btn alt" href="/app/books/cashbook.xlsx?acc={{ acc }}&amp;start={{ start.isoformat() }}&amp;end={{ end.isoformat() }}">⬇ {{ t('download_xlsx') }}</a></p>
   <table>
     <tr><th>{{ t('date') }}</th><th>{{ t('money_in') }}</th><th>{{ t('money_out') }}</th><th>{{ t('balance_col') }}</th></tr>
     <tr><td colspan="3">{{ t('book_opening') }}</td><td>{{ inr(opening) }}</td></tr>

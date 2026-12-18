@@ -18,7 +18,7 @@
   <h2>{% if quote_mode %}📝 {{ t('qt_new') }}{% elif edit %}✏️ {{ t('bill_edit_title') }}{% else %}{{ t('tax_invoice') if taxed else t('new_bill') }}{% endif %}</h2>
   {% for n in notes or [] %}<p class="{{ 'mut small' if loop.first else 'warn small' }}">{{ n }}</p>{% endfor %}
   {% if quote_mode %}<p class="mut small">{{ t('qt_help') }}</p>
-  {% elif not edit %}<p class="small"><a href="/app/bills/photo">📄 {{ t('fill_from_doc') }}</a>{% if not from_quote %} · <a href="/app/quotes/new">📝 {{ t('qt_instead') }}</a>{% endif %}</p>{% endif %}
+  {% elif not edit %}<div class="actions tools"><a class="btn alt" href="/app/bills/photo">📄 {{ t('fill_from_doc') }}</a>{% if not from_quote %}<a class="btn alt" href="/app/quotes/new">📝 {{ t('qt_instead') }}</a>{% endif %}</div>{% endif %}
   {% if quote_mode %}<label for="qvalid">📅 {{ t('qt_valid_days') }}</label><input id="qvalid" name="valid_days" inputmode="numeric" maxlength="3" value="{{ valid_days }}" required>
   {% else %}<div class="datefield"><label for="bdate">📅 {{ t('bill_date') }}</label><input id="bdate" name="bill_date" type="date" value="{{ bill_date or today }}" max="{{ today }}" min="{{ earliest }}" required>
   <details class="hint"><summary class="mut small">{{ t('bill_date_old_q') }}</summary><p class="mut small">{{ t('bill_date_help', day=earliest_shown) }}</p></details></div>{% endif %}

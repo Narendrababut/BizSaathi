@@ -19,7 +19,7 @@
       {% endif %}
       <button class="block">{{ t('login') }}</button>
     </form>
-    <p class="small"><a href="/forgot?lang={{ lang }}">{{ t('forgot') }}</a></p>
+    <p class="small"><a class="btn alt sm" href="/forgot?lang={{ lang }}">{{ t('forgot') }}</a></p>
     {% elif step == 'signup' %}
     <h2>{{ t('signup_title') }}</h2>
     <form method="post" action="/signup">
@@ -81,9 +81,9 @@
     {% endif %}
   </div>
   {% if step == 'signup' %}
-  <p class="small center"><a href="/login?lang={{ lang }}">{{ t('have_account') }}</a></p>
+  <p class="center"><a class="btn alt" href="/login?lang={{ lang }}">{{ t('have_account') }}</a></p>
   {% else %}
-  <p class="small center"><a href="/signup?lang={{ lang }}">{{ t('signup_link') }}</a></p>
+  <p class="center"><a class="btn alt" href="/signup?lang={{ lang }}">{{ t('signup_link') }}</a></p>
   {% endif %}
   <p class="small center">{% for code, name in LANGS %}<a href="/{{ 'signup' if step == 'signup' else 'login' }}?lang={{ code }}">{{ name }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>
   <p class="small center"><a href="/privacy">{{ t('privacy') }}</a> · <a href="/terms">{{ t('terms') }}</a></p>

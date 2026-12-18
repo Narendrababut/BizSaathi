@@ -851,6 +851,17 @@ only the files the task needs.
   empty Cost/Profit/Stock (td[data-l]:empty), pencil stays right; cost help folded. Staff, Places and Ledgers: the
   add form sits above the list behind ➕ (details.addbox, open when the list is empty). Suppliers: ➕ Purchase bill.
   Tests: tests/test_savebar.py (item list + masters).
+- 2026-12-18: All master files in one go (founder: "3 or 4 item master files, customer master and vendor/supplier
+  master separately; upload them once"): /app/import top section = `<input name=file multiple>` (up to
+  importer.MAX_FILES=10, each <= 12 MB; the form is read by hand in imports.import_upload because a browser sends an
+  empty file box as a nameless part). importer.parse_many -> parse() per file (a broken/empty file is listed in
+  ImportData.files with error bad|nothing, not fatal) -> combine(): customers/suppliers deduped across files,
+  _dedupe_items (same name once, blanks filled: an item list + a stock list), warnings prefixed with the file name.
+  kind_hint(file or sheet name: item/product/stock/material/price list | supplier/vendor/creditor | customer/debtor/
+  client, + hi/ta/te words; two kinds named = None) settles sheets the columns can't (only Name + Price -> items,
+  Name + Qty -> items under a "Stock" name, "Name" in a vendor file -> suppliers); _rows now gives (sheet title,
+  rows). Party.bal_raw keeps the balance cell so POST /app/import/{id}/kind (f, to) = importer.move_file re-reads
+  balances the other way when the owner says a file's people are suppliers/customers. Tests: tests/test_import_many.py.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

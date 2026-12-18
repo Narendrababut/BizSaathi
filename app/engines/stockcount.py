@@ -195,7 +195,7 @@ def read_sheet(session: Session, business: Business, data: bytes, filename: str 
                                                                             Item.active.is_(True)))}
     counted: dict[int, Decimal] = {}
     unknown: list[str] = []
-    for rows in _rows(data, filename):
+    for _title, rows in _rows(data, filename):
         name_col = qty_col = None
         for row in rows:
             cells = [str(c).strip() if c is not None else "" for c in row]

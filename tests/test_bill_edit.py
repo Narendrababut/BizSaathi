@@ -96,7 +96,8 @@ def test_edit_form_round_trip_keeps_the_bill_exactly(web, fake_wa, db):
     f = _form(r.text)
     assert f.action == f"/app/bills/{bill.id}/edit"
     assert f.data["item0"] == FAN and f.data["qty0"] == "2" and f.data["disc_pct0"] == "10"
-    assert f.data["disc_amt1"] == "20" and f.data["bill_disc"] == "50"
+    # a GST bill's rates come back with GST (founder 2026-12-18: one price per piece with GST), the ₹ discount too
+    assert f.data["incl"] == "1" and f.data["disc_amt1"] == "23.60" and f.data["bill_disc"] == "59"
     assert "send" not in f.data and "new_name" not in f.data  # customer fixed, WhatsApp off unless ticked
     r = web.post(f.action, data=f.data)
     assert "updated" in r.text

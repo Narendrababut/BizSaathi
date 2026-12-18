@@ -425,7 +425,7 @@ def item_save(request: Request, item_id: str = Form(""), name: str = Form(""), h
         item.price_paise = before or with_tax
     item.purchase_paise = parse_amount(purchase) if purchase.strip() else None
     item.mrp_paise = parse_amount(mrp) if mrp.strip() else item.mrp_paise
-    item.category = " ".join(category.split())[:60] or None
+    item.category = _same_category(db, v.business, " ".join(category.split())[:60]) or None
     item.brand = " ".join(brand.split())[:60] or None
     if code:
         item.barcode = code
@@ -511,3 +511,15 @@ def gstin_lookup(gstin: str = Form(""), v: Viewer = Depends(shop_post), db: Sess
         "name": det.name if found else "", "address": det.address if found else "", "status": det.status,
         "active": det.active, "warn": det.active is False or outcome == "not_found", "message": " ".join(notes),
         "kept": v.t("gstl_kept")})
+
+
+def _same_category(db: Session, business, name: str) -> str:
+    """A category typed on the item form: an existing one written another way ("fans" for "Fans") is that one, so the
+    list doesn't get two groups; any other name starts a new category."""
+    if not name:
+        return ""
+    from app.models import Item
+
+    have = db.scalars(select(Item.category).where(Item.business_id == business.id, Item.category.is_not(None),
+                                                 Item.active.is_(True)).distinct())
+    return next((c for c in have if c and c.lower() == name.lower()), name)

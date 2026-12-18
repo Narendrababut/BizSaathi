@@ -874,7 +874,7 @@
     var gstShop = form.getAttribute("data-gstshop") === "1";
     var inclBox = form.querySelector("[data-inclbox]"), marginIn = form.querySelector("[data-margin]");
     var modeSel = form.querySelector("[data-pricemode]");  // purchase: rates before GST | incl. GST | MRP
-    function inclusive() { return purchase ? !!(modeSel && modeSel.value !== "excl") : !!(inclBox && inclBox.checked); }
+    function inclusive() { return purchase ? !!(modeSel && modeSel.value !== "excl") : !!(inclBox && (inclBox.type === "hidden" || inclBox.checked)); }
     // sales bill: the item list keeps sale prices before GST unless the shop types GST-inclusive prices (Settings);
     // a price filled from it is put the way this bill's rates are typed (pricing.for_bill): ₹100 + GST is ₹118 when
     // "Rates include GST" is ticked, so the customer pays the same either way
@@ -1062,6 +1062,17 @@
       var alt = sel.value === "alt", n = alt ? q / per : q * per;
       out.textContent = (box.getAttribute("data-tuhint") || "").replace("{qty}", String(Math.round(n * 1000) / 1000)).replace("{base}", alt ? it.base : it.alt);
     }
+    function saleSum(ln, qty, price, g, off, withTax, net, total, tax) {  // sales line: "2 × ₹2,950 = ₹5,900 ·
+      // GST ₹900 included", the discount first when there is one; the price before GST box follows the price
+      var out = ln.querySelector("[data-sum]"), x = field(ln, "ratex");
+      if (x && document.activeElement !== x) { x.value = price ? rupees(inclusive() && g ? exGst(price, g) : price) : ""; }
+      if (!out) { return; }
+      var each = taxed && g ? withTax : net, bits = [];
+      if (off) { bits.push(tpl("data-tsumdisc", "amt", inr(off))); }
+      bits.push(tpl("data-tsum", "qty", String(qty)).replace("{rate}", inr(each)).replace("{total}", inr(total)));
+      if (tax) { bits.push(tpl("data-tsumtax", "gst", inr(tax))); }
+      out.textContent = bits.join(" · ");
+    }
     function update(ln, picked, init, keepCost, keepTotal) {
       var name = ln.querySelector(".ln-name").value.trim(), it = items[name.toLowerCase()];
       if (it && picked) {  // fill what the owner left empty from the item list
@@ -1091,6 +1102,8 @@
         var lt0 = ln.querySelector("[data-ltotal]"); if (lt0) { lt0.textContent = ""; }
         var tf0 = field(ln, "ltot"); if (tf0 && !keepTotal) { tf0.value = ""; }
         var c0 = ln.querySelector("[data-calc]"); if (c0) { c0.textContent = ""; }
+        var s0 = ln.querySelector("[data-sum]"); if (s0) { s0.textContent = ""; }
+        var x0 = field(ln, "ratex"); if (x0 && document.activeElement !== x0) { x0.value = ""; }
         delete ln.dataset.calc; totals(); return;
       }
       var gross = qty * price, off = 0;
@@ -1139,6 +1152,7 @@
         bits.push(tpl("data-ttotal", "amt", inr(taxable + cg + sg + ig)));
         calc.textContent = bits.join(" · ");
       }
+      saleSum(ln, qty, price, g, offP, withTax, net, taxable + cg + sg + ig, cg + sg + ig);
       totals();
       showMargin(ln, cost, g);
       syncSellx(ln);
@@ -1206,6 +1220,12 @@
         var r = field(ln, "rate"), it0 = items[ln.querySelector(".ln-name").value.trim().toLowerCase()];
         var sp = unitRate(ln, it0);
         if (r && sp) { r.value = sp; }
+        update(ln, false); return;
+      }
+      if (f === "ratex" || (f === "gst" && !purchase && val(ln, "ratex"))) {  // sales line: typed before GST, or the
+        // GST % changed: the price with GST is worked out from the price before GST (as the item list keeps it)
+        var px = toPaise(val(ln, "ratex")), rf = field(ln, "rate");
+        if (rf && (px || f === "ratex")) { rf.value = px ? rupees(withGst(px, lineGst(ln))) : ""; }
         update(ln, false); return;
       }
       if (f === "cost") { costTyped(ln); update(ln, false, false, true); return; }
@@ -2042,3 +2062,11 @@
     });
   });
 })();
+
+// item form: a tap on a category chip puts it in the Category box (a new name is simply typed)
+document.addEventListener("click", function (e) {
+  var b = e.target.closest && e.target.closest("[data-catpick] [data-cat]");
+  if (!b) { return; }
+  var box = document.getElementById("icat");
+  if (box) { box.value = b.getAttribute("data-cat"); box.dispatchEvent(new Event("input", { bubbles: true })); }
+});

@@ -36,9 +36,23 @@ def _rule(form) -> Rule:
                 rounding=int(rounding) if rounding.isdigit() else -1)
 
 
+SHOWN = 30  # matching items listed under the search (all of them still change)
+
+
+def _found(db: Session, v: Viewer, form) -> tuple[list, int, str]:
+    """The items the filters + words find now (shown as the owner types), how many, and a problem code."""
+    try:
+        found = repricing.items(db, v.business, _which(form))
+    except PriceError as e:
+        return [], 0, e.code
+    return found[:SHOWN], len(found), ""
+
+
 def _form_page(request: Request, v: Viewer, db: Session, form=None, **kw):
     form = form or {}
-    return render(request, "prices.html", v, tab="more", step="enter",
+    shown, total, problem = _found(db, v, form)
+    return render(request, "prices.html", v, tab="more", step="enter", shown=shown, total=total,
+                  find_problem=problem, more=max(0, total - len(shown)),
                   cats=stockcount.categories(db, v.business), brands=repricing.brands(db, v.business),
                   suppliers=repricing.suppliers(db, v.business), f=form, past=repricing.recent(db, v.business),
                   hows=repricing.HOWS, roundings=repricing.ROUNDINGS, inr=format_inr, **kw)
@@ -63,7 +77,9 @@ async def prices_save(request: Request, v: Viewer = Depends(owner_post), db: Ses
         if form.get("step") != "save":
             changes = repricing.preview(db, v.business, which, rule)
             if not changes:
-                return _form_page(request, v, db, keep, error=v.t("rp_nothing"))
+                none = not repricing.items(db, v.business, which)
+                return _form_page(request, v, db, keep, error=v.t("rp_none_found" if none else "rp_nothing"),
+                                  error_field="q" if none else "value")
             return render(request, "prices.html", v, tab="more", step="check", changes=changes, f=keep,
                           rule=rule, which=which.words(sup_name), inr=format_inr,
                           ready=sum(1 for c in changes if c.ok and not c.above_mrp))

@@ -886,6 +886,17 @@ only the files the task needs.
 - 2026-12-18: Items list top (founder screenshot): search + category side by side (`.fields.find`, placeholder
   it_search_ph), the 4 tools an even 2 x 2 grid with room above (short labels it_labels_short / it_import_short),
   no "No category (n)" heading when it is the only group, ✏️ a round 40 px button. Tests: tests/test_savebar.py.
+- 2026-12-18: Where things are redesign (founder screenshot "Better UI required"; "Video not show"; "flow mistake"):
+  /app/places = search first (one row, item suggestions, picking one looks it up), counts strip (places / items placed /
+  no place yet) or a 3-step start when empty, "Add a place" folded (also when empty), places as photo cards (🎥 badge).
+  ShopPlace.photo_ids (every picture, first = photo_id) + from_video (migration 5d2f8a1c7e64): all photos / all 6 video
+  frames are kept (before: only the first) and shown as a swipe gallery on the place, the tick page and find results;
+  pictures shown as thumbnails right after picking (app.js thumbs, [data-thumbs]); videoFrames waits for loadeddata,
+  handles Android recordings without a duration, 45 s guard, toast place_video_failed instead of silently dropping the
+  video. Flow: a saved place whose photos couldn't be read (AI off / limit / failed) = grey tip + place page #additem,
+  not the red "Not saved yet" box; place page = add item (auto-adds on pick) above the list, new photos/video always
+  possible (also without AI: "Save photos"). Templates `_place_media.html`, `_place_gallery.html`. Tests in
+  tests/test_places.py; video frames checked in headless Chrome with a real mp4. NOT TRIED on a real Android phone.
 - 2026-12-18: Buttons instead of text links (founder: "Lot of HYPERLINK are found in the application, change them
   as trendy one"): action links on ~35 pages (downloads, Fill from document, Quotation, Reports, Suppliers, Labels,
   Settings hints, pagination, card Back, login switches) are `.btn alt` / `.actions.tools` / new inline pill `.btn sm`;

@@ -47,11 +47,30 @@ def _names(db: Session, v: Viewer) -> list[str]:
                            .order_by(Item.name).limit(1000)))
 
 
+def _photo_ids(place: ShopPlace) -> list[int]:
+    ids = [int(x) for x in (place.photo_ids or []) if str(x).isdigit()]
+    return ids or ([place.photo_id] if place.photo_id else [])
+
+
+def _photo_urls(db: Session, place: ShopPlace) -> list[str]:
+    """Every picture of the place (photos taken, or the frames of its video), first = the cover."""
+    ids = _photo_ids(place)
+    if not ids:
+        return []
+    rows = {a.id: a for a in db.scalars(select(MediaAsset).where(MediaAsset.id.in_(ids),
+                                                                 MediaAsset.business_id == place.business_id))}
+    return [f"/app/places/photo/{rows[i].token}" for i in ids if i in rows]
+
+
 def _photo_url(db: Session, place: ShopPlace) -> str:
-    if not place.photo_id:
-        return ""
-    a = db.get(MediaAsset, place.photo_id)
-    return f"/app/places/photo/{a.token}" if a is not None and a.business_id == place.business_id else ""
+    urls = _photo_urls(db, place) if place.photo_id else []
+    return urls[0] if urls else ""
+
+
+def _keep_photos(db: Session, v: Viewer, place: ShopPlace, images: list[bytes], source: str, now: datetime) -> None:
+    """The new pictures replace the place's old ones (the newest view of the rack is what people need)."""
+    ids = [_asset(db, v.business.id, "photo", "image/jpeg", img, now).id for img in images]
+    place.photo_id, place.photo_ids, place.from_video = ids[0], ids, source == "video"
 
 
 async def _photos(uploads: list[UploadFile] | None) -> list[bytes] | None:
@@ -103,36 +122,38 @@ def place_list(request: Request, v: Viewer = Depends(shop_viewer), db: Session =
 
 
 @router.post("/places")
-async def place_add(request: Request, name: str = Form(""), note: str = Form(""),
+async def place_add(request: Request, name: str = Form(""), note: str = Form(""), source: str = Form(""),
                     photo: list[UploadFile] | None = File(None), v: Viewer = Depends(shop_post),
                     db: Session = Depends(get_session), now: datetime = Depends(get_now), ai=Depends(get_place_ai)):
     images = await _photos(photo)
     if images is None:
         raise fail("/app/places", v.t("place_bad_photo"))
-    asset = _asset(db, v.business.id, "photo", "image/jpeg", images[0], now) if images else None
     try:
-        p = places.add(db, v.business, name, note, asset.id if asset else None, at=now)
+        p = places.add(db, v.business, name, note, None, at=now)
     except PlaceError as e:
         db.rollback()
         raise fail("/app/places", v.t(f"place_err_{e}")) from None
+    if images:
+        _keep_photos(db, v, p, images, source, now)
     audit(db, v, "place_add", p.name, now)
     db.commit()
     if not images:
-        raise back(f"/app/places/{p.id}", v.t("saved"))
+        raise back(f"/app/places/{p.id}#additem", v.t("place_saved_add"))
     return _check(request, v, db, now, ai, p, images)
 
 
 def _check(request: Request, v: Viewer, db: Session, now: datetime, ai, p: ShopPlace, images: list[bytes]):
     """AI reads the photos -> the tick list. Without AI (or over the limit) -> the place page to add by name."""
     labels, problem = _see(db, v, now, ai, images)
-    if problem:
-        raise fail(f"/app/places/{p.id}", _problem(db, v, now, problem))
+    if problem:  # the place and its photos are saved either way: a tip, not a red "not saved" box
+        raise back(f"/app/places/{p.id}#additem", _problem(db, v, now, problem), "info")
     items = list(db.scalars(select(Item).where(Item.business_id == v.business.id, Item.active.is_(True))))
     seen = places.match_seen(labels or [], items)
     audit(db, v, "place_read", f"{p.name}: {len(labels or [])} seen", now)
     db.commit()
     spots = {x.id: x.name for x in places.places(db, v.business)}
-    return render(request, "place_check.html", v, tab="more", p=p, matched=[s for s in seen if s.item],
+    return render(request, "place_check.html", v, tab="more", p=p, photos=_photo_urls(db, p),
+                  matched=[s for s in seen if s.item],
                   unknown=[s.label for s in seen if s.item is None], spots=spots)
 
 
@@ -140,8 +161,7 @@ def _check(request: Request, v: Viewer, db: Session, now: datetime, ai, p: ShopP
 def place_photo(token: str, v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session)):
     a = db.scalar(select(MediaAsset).where(MediaAsset.token == token, MediaAsset.business_id == v.business.id,
                                            MediaAsset.kind == "photo"))
-    used = a is not None and db.scalar(select(ShopPlace.id).where(ShopPlace.business_id == v.business.id,
-                                                                  ShopPlace.photo_id == a.id))
+    used = a is not None and any(a.id in _photo_ids(x) for x in places.places(db, v.business))
     if not used:  # only place photos here (promotion photos stay owner-only on /app/media)
         raise HTTPException(404, v.t("not_found"))
     return Response(a.data, media_type=a.mime, headers={"Cache-Control": "private, max-age=86400"})
@@ -152,18 +172,18 @@ def place_view(request: Request, place_id: int, v: Viewer = Depends(shop_viewer)
                ai=Depends(get_place_ai), now: datetime = Depends(get_now)):
     p = _place(db, v, place_id)
     return render(request, "place.html", v, tab="more", p=p, items=places.items_at(db, v.business, p),
-                  photo=_photo_url(db, p), names=_names(db, v), ai_on=ai is not None, ai_left=_ai_left(db, v, now))
+                  photos=_photo_urls(db, p), ai_on=ai is not None, ai_left=_ai_left(db, v, now))
 
 
 @router.post("/places/{place_id:int}/read")
 async def place_read(request: Request, place_id: int, photo: list[UploadFile] | None = File(None),
-                     v: Viewer = Depends(shop_post), db: Session = Depends(get_session),
+                     source: str = Form(""), v: Viewer = Depends(shop_post), db: Session = Depends(get_session),
                      now: datetime = Depends(get_now), ai=Depends(get_place_ai)):
     p = _place(db, v, place_id)
     images = await _photos(photo)
     if not images:
         raise fail(f"/app/places/{p.id}", v.t("place_bad_photo"))
-    p.photo_id = _asset(db, v.business.id, "photo", "image/jpeg", images[0], now).id  # the newest view
+    _keep_photos(db, v, p, images, source, now)  # the newest view
     db.commit()
     return _check(request, v, db, now, ai, p, images)
 
@@ -216,7 +236,7 @@ def place_remove(place_id: int, v: Viewer = Depends(shop_post), db: Session = De
 
 def _results(request: Request, v: Viewer, db: Session, q: str, found: list, seen: list[str] | None = None,
              none_msg: str = ""):
-    photos = {f.place.id: _photo_url(db, f.place) for f in found if f.place is not None}
+    photos = {f.place.id: _photo_urls(db, f.place) for f in found if f.place is not None}
     return render(request, "find.html", v, tab="more", q=q, found=found, photos=photos, seen=seen or [],
                   none_msg=none_msg)
 

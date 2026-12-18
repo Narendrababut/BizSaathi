@@ -1,0 +1,9 @@
+{# photo / video picker for a place: Take photo + Record video buttons (app.js), the pictures that will be saved #}
+{% macro place_media(fid, required=False) %}
+  <input type="hidden" name="source" value="" data-source>
+  <div class="camrow">
+  <input id="{{ fid }}" name="photo" type="file" accept="image/jpeg,image/png,image/webp,video/*" multiple{{ ' required' if required }} data-shrink data-video-frames="{{ t('place_video_frames') }}" data-video-failed="{{ t('place_video_failed') }}" data-pages="{{ t('place_pics_n', n='{n}') }}" data-pages-clear="{{ t('doc_pages_clear') }}" data-camera="{{ t('take_photo') }}" data-video="{{ t('take_video') }}" aria-label="{{ t('place_media') }}">
+  </div>
+  <div class="pthumbs" data-thumbs hidden></div>
+  <p class="small" data-pages-count hidden></p>
+{% endmacro %}

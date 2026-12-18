@@ -1,10 +1,12 @@
 {% extends "base.html" %}
 {% set back_to = '/app/places/' ~ p.id %}
 {% from "_cancel.html" import cancel with context %}
+{% from "_place_gallery.html" import gallery with context %}
 {% block content %}
 <form method="post" action="/app/places/{{ p.id }}/items" class="card">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <h2>📍 {{ t('place_check_title', name=p.name) }}</h2>
+  {{ gallery(p, photos) }}
   <p class="mut small">{{ t('place_check_help') }}</p>
   {% if matched %}<ul class="list">
   {% for s in matched %}<li><label class="row"><span><input type="checkbox" name="it" value="{{ s.item.id }}" {{ 'checked' if s.sure and s.item.place_id in (None, p.id) }}> <b>{{ s.item.name }}</b>
@@ -16,5 +18,4 @@
   <button class="block">{{ t('save') }}</button>
   {{ cancel() }}
 </form>
-<p class="actions tools"><a class="btn alt" href="/app/places/{{ p.id }}">➕ {{ t('place_add_item') }} →</a></p>
 {% endblock %}

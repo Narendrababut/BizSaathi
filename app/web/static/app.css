@@ -332,3 +332,37 @@ table.items td.ed a{display:inline-flex;align-items:center;justify-content:cente
 [data-live-results][aria-busy=true]{opacity:.6;transition:opacity .15s}
 .in-play [data-buy]{display:none!important}
 .gstinfill{margin:4px 0 6px}.gstinfill p{margin:4px 0}
+/* Where things are (/app/places, /app/find): search first, stats, places as photo cards */
+.findcard{padding:16px}
+form.findbar label{font-weight:600;color:var(--ink);font-size:15px;margin-top:0}
+.findrow{display:flex;gap:8px;align-items:stretch}
+.findrow input{flex:1;min-width:0;margin:0;font-size:17px;padding:12px 14px;border-radius:12px}
+.findrow button{flex:0 0 auto;margin:0;padding:0 16px;border-radius:12px;white-space:nowrap}
+@media (max-width:360px){.findrow button span{display:none}}
+details.findphoto{margin-top:10px}
+details.findphoto>summary{display:inline-block;list-style:none;padding:7px 14px;border-radius:99px;border:1px solid var(--line);background:var(--g2);color:var(--g);font-size:14px}
+details.findphoto>summary::-webkit-details-marker{display:none}
+.findcard details.hint{margin-top:6px}
+.pstats{margin:0 0 12px}.pstats .stat{text-align:center;padding:10px 6px}.pstats .stat b{font-size:22px}
+.psteps ol{list-style:none;margin:0;padding:0}
+.psteps li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;font-size:15px}
+.psteps .pn{flex:0 0 26px;height:26px;border-radius:99px;background:var(--g2);color:var(--g);font-weight:700;display:flex;align-items:center;justify-content:center;font-size:14px}
+.camrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0}
+.camrow>button.camera{margin:0}
+.camrow>input[type=file]{grid-column:1/-1;margin:0;font-size:13px}
+h2.sect{font-size:16px;margin:16px 4px 8px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:0 0 12px}
+a.pcard{display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;color:var(--ink);text-decoration:none}
+a.pcard:active,a.pcard:hover{border-color:var(--g)}
+a.pcard img,a.pcard .pph{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:var(--g2)}
+a.pcard .pph{display:flex;align-items:center;justify-content:center;font-size:40px}
+a.pcard .pbody{display:flex;flex-direction:column;gap:2px;padding:8px 10px 10px}
+a.pcard .pnote{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+a.pcard .pcount{align-self:flex-start;margin-top:4px;font-size:12px;font-weight:600;color:var(--g);background:var(--g2);border-radius:99px;padding:2px 8px}
+a.pplace{display:inline-block;font-weight:700;font-size:17px;padding:8px 14px;border-radius:12px;background:var(--g2);text-decoration:none}
+.pthumbs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 0}.pthumbs img{width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.pgallery{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;margin:8px -4px 4px;padding:0 4px 4px}
+.pgallery a{flex:0 0 82%;scroll-snap-align:start}.pgallery.one a{flex-basis:100%}
+.pgallery img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;display:block;background:var(--g2)}
+a.pcard{position:relative}a.pcard .pvid{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.55);color:#fff;border-radius:99px;padding:2px 7px;font-size:14px}
+.card h2 .pcount{font-size:12px;font-weight:600;color:var(--g);background:var(--g2);border-radius:99px;padding:2px 8px;vertical-align:middle}

@@ -48,22 +48,12 @@ def test_partner_page_keeps_its_own_referrer_policy():
     assert 'setdefault("Referrer-Policy"' in src  # /partner/<token> sets no-referrer itself
 
 
-def test_api_docs_off_outside_dev(monkeypatch):
-    import importlib
+def test_api_docs_off_outside_dev():
+    from app.main import docs_urls
 
-    import app.main as main
-
-    get_settings.cache_clear()
-    monkeypatch.setenv("ENV", "staging")
-    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://u:p@localhost/x")
-    monkeypatch.setenv("WEB_SECRET", "s" * 40)
-    try:
-        staged = importlib.reload(main).app
-        assert staged.docs_url is None and staged.redoc_url is None and staged.openapi_url is None
-    finally:
-        monkeypatch.undo()
-        get_settings.cache_clear()
-        importlib.reload(main)
+    for env in ("staging", "production"):
+        assert docs_urls(env) == {"docs_url": None, "redoc_url": None, "openapi_url": None}
+    assert docs_urls("dev")["openapi_url"] == "/openapi.json"
 
 
 def test_templates_have_no_inline_styles():

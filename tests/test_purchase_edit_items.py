@@ -81,7 +81,8 @@ def test_item_list_has_category_brand_filter_and_edit(web, fake_wa, db):
     _add_item(web, name="Wire 1.5 sq mm", category="Wires", brand="Finolex", price="1800")
     _add_item(web, name="Tester", price="50")
     html = web.get("/app/items").text
-    assert "Category" in html and "Brand" in html and "Profit %" in html and "In stock" in html
+    assert "Category" in html and "Profit %" in html and "In stock" in html
+    assert "Brand" in web.get("/app/items/new").text
     assert html.index(">Fans <") < html.index(">Wires <") < html.index(">No category <")  # grouped, no category last
     assert "Havells" in html and "Finolex" in html
     fans = web.get("/app/items?cat=Fans").text

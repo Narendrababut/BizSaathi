@@ -9,7 +9,7 @@ from test_web import web as web  # noqa: F401 - fixture
 from app.models import Item
 
 LONG_FORMS = ("/app/stock/adjust", "/app/stock/count", "/app/settings", "/app/settings/bill", "/app/expenses",
-              "/app/card", "/app/books/voucher/new", "/app/books/opening", "/app/items")
+              "/app/card", "/app/books/voucher/new", "/app/books/opening", "/app/items/new")
 
 
 def _form_with_bar(html: str) -> bool:
@@ -42,3 +42,34 @@ def test_item_edit_opens_with_the_form(web, fake_wa, db):
     assert 'id="item-form"' in html and "lr-items" not in html and "Wire roll" not in html
     assert html.index('id="item-form"') < html.index('id="item-photo"')
     assert "lr-items" in web.get("/app/items").text  # the list page still has the list
+
+
+def test_item_list_has_add_button_on_top_and_no_form(web, fake_wa, db):
+    """Founder, 2026-12-18: "Why update and add item in the last, Item Master long scroll": Add item is a button on
+    top that opens the form alone; the list page has no form at its end; tools are buttons, not text links."""
+    login(web, fake_wa, OWNER)
+    b = biz(db)
+    db.add_all([Item(business_id=b.id, name=f"Bolt {n}", gst_bp=1800, price_paise=100 * n) for n in range(1, 30)])
+    db.commit()
+    html = web.get("/app/items").text
+    assert 'id="item-form"' not in html and 'href="/app/items/new"' in html
+    assert html.index('href="/app/items/new"') < html.index("Bolt 1")  # above the list
+    for href in ("/app/places", "/app/items/labels", "/app/import", "/app/prices"):
+        assert f'class="btn alt" href="{href}"' in html, href
+    new = web.get("/app/items/new").text
+    assert 'id="item-form"' in new and "Bolt 1" not in new and 'href="/app/items" data-cancel' in new
+    r = web.post("/app/items", data={"csrf": new.split('name="csrf" value="')[1].split('"')[0], "name": "Hex nut",
+                                     "gst_rate": "18", "price": "5"})
+    assert "Hex nut" in r.text and "/app/items?q=Hex" in str(r.url)  # back on the list, showing the new item
+    it = db.query(Item).filter_by(business_id=b.id, name="Hex nut").one()
+    edit = web.get(f"/app/items/{it.id}").text
+    assert f'action="/app/items/{it.id}/remove"' in edit
+
+
+def test_masters_add_on_top(web, fake_wa, db):
+    """Staff, places and ledgers: the add form opens from a button above the list."""
+    login(web, fake_wa, OWNER)
+    for path, form in (("/app/staff", 'action="/app/staff"'), ("/app/places", 'action="/app/places"'),
+                       ("/app/books", 'action="/app/books/accounts"')):
+        html = web.get(path).text
+        assert 'details class="addbox"' in html and html.index('details class="addbox"') < html.index(form), path

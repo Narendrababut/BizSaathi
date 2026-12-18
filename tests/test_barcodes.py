@@ -75,8 +75,10 @@ def test_items_page_finds_a_scanned_code_or_offers_to_add_it(web, fake_wa, db):
     assert "Fevicol 1kg" in html and "Anchor Switch 6A" not in html.split('id="item-form"')[0]
     html = web.get("/app/items?scan=1&q=4006381333931").text
     assert "No item has barcode 4006381333931." in html
-    assert 'href="/app/items?barcode=4006381333931#item-form"' in html
-    form = web.get("/app/items?barcode=4006381333931").text
+    assert 'href="/app/items/new?barcode=4006381333931"' in html
+    form = web.get("/app/items/new?barcode=4006381333931").text
+    assert re.search(r'id="ibarcode" name="barcode"[^>]*value="4006381333931"', form)
+    form = web.get("/app/items?barcode=4006381333931").text  # an old link: goes to the add page
     assert re.search(r'id="ibarcode" name="barcode"[^>]*value="4006381333931"', form)
     assert 'data-scan="find"' in html and 'data-scan="field"' in form
 

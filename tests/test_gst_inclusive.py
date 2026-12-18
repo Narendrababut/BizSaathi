@@ -152,7 +152,7 @@ def _save_item(web, **data):
 
 def test_item_form_takes_the_rate_with_gst(web, fake_wa, db):
     b = _shop(web, fake_wa, db, incl=False)
-    page = web.get("/app/items").text
+    page = web.get("/app/items/new").text
     assert 'name="price_gst"' in page and "Sale rate (₹, with GST)" in page
     _save_item(web, price_gst="118")
     db.expire_all()

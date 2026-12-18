@@ -3,7 +3,6 @@
 {% from "_cancel.html" import cancel with context %}
 {% block content %}
 <div class="card">
-  <p class="small"><a href="/app/suppliers">← {{ t('suppliers') }}</a></p>
   <h2>{{ s.name }}</h2>
   {% if s.gstin %}<p class="small">GSTIN {{ s.gstin }}{% if s.state_code %} · {{ states.get(s.state_code, '') }}{% endif %}</p>{% endif %}
   {% if s.address %}<p class="mut small">{{ s.address }}</p>{% endif %}

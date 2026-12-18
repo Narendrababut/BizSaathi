@@ -164,6 +164,23 @@ def customers(request: Request, q: str = "", v: Viewer = Depends(shop_viewer), d
     return render(request, "customers.html", v, tab="customers", rows=[(c, bal.get(c.id) or 0) for c in rows], q=q)
 
 
+@router.get("/payments")
+def payments(request: Request, q: str = "", v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session)):
+    """Get payment (Home tile): who owes you, most first, one tap to that customer's Received payment box. A search
+    looks through every customer (an advance or a first payment from someone who owes nothing yet)."""
+    q = q.strip()[:60]
+    bal = _balances(db, v.business.id)
+    stmt = select(Contact).where(Contact.business_id == v.business.id, Contact.name != credit.CASH_SALE)
+    if q:
+        rows = db.scalars(stmt.where(Contact.name.ilike(f"%{q}%")).limit(200)).all()
+    else:
+        owing = [cid for cid, b in bal.items() if (b or 0) > 0]
+        rows = db.scalars(stmt.where(Contact.id.in_(owing))).all() if owing else []
+    rows = sorted(rows, key=lambda c: (-(bal.get(c.id) or 0), c.name.lower()))
+    return render(request, "payments.html", v, tab="home", rows=[(c, bal.get(c.id) or 0) for c in rows], q=q,
+                  total=sum(b for b in bal.values() if (b or 0) > 0))
+
+
 @router.get("/customers/find")
 def customers_find(q: str = "", v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session)):
     """Customer search for the bill / quotation customer box (owner + staff): the best 8 by name or number, so the
@@ -243,7 +260,7 @@ def customer(request: Request, contact_id: int, v: Viewer = Depends(shop_viewer)
     from app.engines.gst import STATES
 
     return render(request, "customer.html", v, tab="customers", c=c, states=STATES, balance=credit.balance(db, c),
-                  entries=entries, undo_entry=last, to_ist=to_ist)
+                  entries=entries, undo_entry=last, to_ist=to_ist, pay=request.query_params.get("pay") == "1")
 
 
 @router.post("/customers/{contact_id}/entry")
@@ -1153,7 +1170,7 @@ def gst_download(month: str, ext: str, v: Viewer = Depends(owner_viewer), db: Se
 # ---------------- stock ----------------
 
 STOCK_SHOWN = 300  # rows on the stock page: 10,000 rows were 1.3 MB on a phone; search or a filter finds the rest
-STOCK_FILTERS = ("all", "in", "low", "neg")
+STOCK_FILTERS = ("all", "in", "low", "out", "neg")  # out = none left; neg = sold more than was entered (shown if any)
 
 
 @router.get("/stock")
@@ -1164,15 +1181,17 @@ def stock_page(request: Request, q: str = "", show: str = "all", v: Viewer = Dep
     rows = stock.summary(db, v.business)
     total, low = sum(r.value_paise for r in rows), sum(1 for r in rows if r.low)
     show = show if show in STOCK_FILTERS else "all"
-    picked = [r for r in rows if show == "all" or (show == "in" and r.qty > 0) or (show == "low" and r.low)
-              or (show == "neg" and r.qty < 0)]
+    test = {"all": lambda r: True, "in": lambda r: r.qty > 0, "low": lambda r: r.low, "out": lambda r: r.qty == 0,
+            "neg": lambda r: r.qty < 0}
+    counts = {f: sum(1 for r in rows if test[f](r)) for f in STOCK_FILTERS}
+    picked = [r for r in rows if test[show](r)]
     q = q.strip()[:40]
     if q:  # best matches first, the same search as the bill forms (short forms, spellings)
         rank = {h.id: k for k, h in enumerate(item_search.find(db, v.business.id, q.lower(), limit=STOCK_SHOWN))}
         picked = sorted((r for r in picked if r.item.id in rank), key=lambda r: rank[r.item.id])
     return render(request, "stock.html", v, tab="more", rows=picked[:STOCK_SHOWN], total=total, low=low,
-                  count=len(picked), q=q, show=show, filters=STOCK_FILTERS, neg=sum(1 for r in rows if r.qty < 0),
-                  qty=gst_qty, conv=units.of)
+                  count=len(picked), q=q, show=show, filters=STOCK_FILTERS, counts=counts, neg=counts["neg"],
+                  picked_value=sum(r.value_paise for r in picked), qty=gst_qty, conv=units.of)
 
 
 @router.get("/stock.xlsx")

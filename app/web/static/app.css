@@ -164,9 +164,6 @@ body:has(.toast:not(.out)) .mic-fab{opacity:0;pointer-events:none}
 .mic-big .mic-svg{width:30px;height:30px}
 @media (prefers-reduced-motion:reduce){.voice.on .voice-mic{animation:none}}
 /* bill entry: bill type switch, one card per line (fields wrap on phones), less-used fields folded away */
-.seg{display:flex;gap:4px;background:var(--g2);padding:4px;border-radius:12px;margin:0 0 12px}
-.seg a{flex:1;text-align:center;padding:9px 6px;border-radius:9px;text-decoration:none;font-weight:600;font-size:14px;color:var(--g)}
-.seg a.on{background:var(--g);color:#fff}
 .lns{display:flex;flex-direction:column;gap:10px;margin:6px 0 8px}
 .ln{border:1px solid var(--line);border-radius:10px;padding:10px;background:#fbfcfb}
 .ln-top{display:flex;align-items:center;gap:8px}
@@ -483,3 +480,6 @@ body.picking main{padding-bottom:170px}
 .countrow{display:flex;align-items:center;justify-content:space-between;gap:8px}.countrow p{margin:0}
 button[data-bulk-toggle][aria-pressed=true]{background:var(--g);color:#fff}
 .actions:has(>button[data-bulk-toggle]:only-child){justify-content:flex-end}
+.card.focus{outline:2px solid var(--g);outline-offset:2px}
+a.stat{display:block;color:inherit;text-decoration:none;min-width:0}
+#pay{scroll-margin-top:90px}.grid2 .card.focus{order:-1}

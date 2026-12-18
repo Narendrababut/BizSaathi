@@ -101,7 +101,7 @@ def test_purchase_form_shows_net_rate_and_suggested_price_then_saves_it(web, fak
     b = _web_shop(db)
     login(web, fake_wa, OWNER)
     html = _upload(web, sd.pdf(sd.text_invoice())).text
-    assert "Purchase bill" in html and "Sales bill" in html  # bill type switch
+    assert "Purchase bill" in html and "/app/bills/new" not in html  # no sales/purchase switch (2026-12-18)
     assert "Purchase price per piece: ₹1,274.40 with GST · ₹1,080 before GST" in html  # Copper Coil: 1,200 less 10 %
     # selling price shown with GST: 1,080 + 20 % = 1,296 before GST, 1,529 with GST (rupee)
     assert 'name="sell0"' in html and 'value="1529"' in html and "suggested: cost + 20%" in html

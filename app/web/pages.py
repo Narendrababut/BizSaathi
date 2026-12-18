@@ -25,7 +25,7 @@ from app.bot.outbox import Outbox
 from app.config import get_settings
 from app.dates import IST, ist_today, to_ist
 from app.db import get_session
-from app.engines import bills, credit, growth, leads, ocr, purchases, receipt
+from app.engines import bills, credit, growth, gst_lookup, leads, ocr, purchases, receipt
 from app.i18n import SUPPORTED
 from app.models import Bill, Contact, Lead, LedgerEntry, PaymentPromise, StaffUser, WebSession, shop_ai, utcnow
 from app.money import format_inr, parse_amount
@@ -1351,8 +1351,11 @@ def plan_page(request: Request, v: Viewer = Depends(owner_viewer), db: Session =
               now: datetime = Depends(get_now)):
     b = v.business
     usage = []
-    for kind, key in (("reminder", "usage_reminders"), ("broadcast", "usage_broadcasts"), ("ai", "usage_ai"),
-                      ("doc_ai", "usage_doc_ai")):
+    kinds = [("reminder", "usage_reminders"), ("broadcast", "usage_broadcasts"), ("ai", "usage_ai"),
+             ("doc_ai", "usage_doc_ai")]
+    if gst_lookup.enabled():
+        kinds.append(("gst_lookup", "usage_gst_lookup"))
+    for kind, key in kinds:
         used, limit = plans.usage(db, b, kind, now)
         pct = min(100, round(used * 100 / limit, -1)) if limit else 0
         usage.append((v.t(key), used, limit, int(pct)))

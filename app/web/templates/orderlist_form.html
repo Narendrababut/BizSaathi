@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% set back_to = ('/app/wanted/lists/' ~ ol.id) if ol else '/app/wanted' %}
+{% from "_cancel.html" import cancel with context %}
+{% block heading %}{{ t('ol_edit') if ol else t('ol_new') }}{% endblock %}
+{% block content %}
+{% set typed = typed or {} %}
+<form method="post" action="{{ ('/app/wanted/lists/' ~ ol.id ~ '/edit') if ol else '/app/wanted/lists' }}" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label for="olsup">{{ t('ol_supplier') }}</label>
+  <input id="olsup" name="supplier" maxlength="120" list="olsups" autocomplete="off" value="{{ sup or typed.supplier or '' }}" placeholder="{{ t('ol_general') }}">
+  <datalist id="olsups">{% for s in suppliers %}<option value="{{ s }}">{% endfor %}</datalist>
+  <p class="mut small">{{ t('ol_supplier_help') }}</p>
+  <label for="olphone">{{ t('ol_phone') }}</label>
+  <input id="olphone" name="phone" inputmode="numeric" maxlength="15" value="{{ (ol.phone or '') if ol else '' }}">
+  <label for="oltitle">{{ t('ol_name') }}</label>
+  <input id="oltitle" name="title" maxlength="80" value="{{ (ol.title or '') if ol else '' }}" placeholder="{{ t('ol_name_ph') }}">
+  <label for="olnote">{{ t('ol_note') }}</label>
+  <input id="olnote" name="note" maxlength="300" value="{{ (ol.note or '') if ol else '' }}">
+  {% if not ol and picks %}<label class="check"><input type="checkbox" name="add_all" value="1" checked> {{ t('ol_add_all', n=picks|length) }}</label>{% endif %}
+  <div class="savebar plain" data-savebar>{{ cancel() }}<button class="savebar-btn">{{ t('save') if ol else t('ol_create') }}</button></div>
+</form>
+{% endblock %}

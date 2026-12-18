@@ -150,7 +150,8 @@ PAGE_TITLES = {
     "/app/suppliers": "suppliers", "/app/items": "items_title", "/app/items/labels": "lb_title",
     "/app/stock": "stock_title", "/app/invite": "inv_title",
     "/app/stock/count": "stk_title", "/app/stock/adjust": "stk_title", "/app/prices": "rp_title",
-    "/app/wanted": "wanted_title", "/app/places": "places_title", "/app/find": "places_title", "/app/leads": "leads",
+    "/app/wanted": "wanted_title", "/app/wanted/lists/new": "ol_new",
+    "/app/places": "places_title", "/app/find": "places_title", "/app/leads": "leads",
     "/app/promote": "promote", "/app/card": "card_title", "/app/reports": "rpt_title", "/app/expenses": "ex_title",
     "/app/books": "books_title", "/app/books/daybook": "daybook", "/app/books/trial": "trial_balance",
     "/app/books/pnl": "pnl_title", "/app/books/balance-sheet": "bs_title", "/app/books/cashbook": "cashbook",
@@ -160,7 +161,8 @@ PAGE_TITLES = {
     "/app/plan": "plan", "/app/import": "import_title", "/app/customers": "customers",
     "/app/customers/new": "add_customer", "/app/customers/scan": "add_customer", "/app/more": "more",
 }
-TITLE_SECTIONS = (("/app/bills/", "bills"), ("/app/credit-notes/", "bills"), ("/app/quotes/", "qt_list"),
+TITLE_SECTIONS = (("/app/wanted/lists/", "wanted_order_title"),
+                  ("/app/bills/", "bills"), ("/app/credit-notes/", "bills"), ("/app/quotes/", "qt_list"),
                   ("/app/purchases/", "purchases"), ("/app/suppliers/", "suppliers"), ("/app/items/", "items_title"),
                   ("/app/stock/", "stock_title"), ("/app/places/", "places_title"), ("/app/promote/", "promote"),
                   ("/app/books/", "books_title"), ("/app/customers/", "customers"))

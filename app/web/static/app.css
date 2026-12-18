@@ -18,6 +18,7 @@ nav.tabs a.on{color:var(--g);font-weight:600}
 .big{font-size:28px;font-weight:700;margin:2px 0}
 .mut{color:var(--mut);font-size:14px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.vline{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}.vline .grid2{margin-top:8px;gap:8px}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .stat{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:10px}
 .stat b{display:block;font-size:18px}
@@ -44,7 +45,7 @@ button.link{background:var(--g2);color:var(--g);padding:6px 12px;border-radius:9
 p.actions{margin:8px 0 12px}
 .btn.bad,button.bad{background:#fbe9e7;color:var(--red)}
 .btn.block,button.block{display:block;width:100%;margin-top:12px}
-.row2{display:flex;gap:8px;flex-wrap:wrap}.row2>*{flex:1 1 90px}
+.row2{display:flex;gap:8px;flex-wrap:wrap}.row2>*{flex:1 1 90px}.row2.two>*{flex:1 1 140px}  /* two across on a phone: selects aren't cut ("Sale pric") */
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .actions .btn{flex:1 1 auto}
 .actions.tools .btn{flex:1 1 40%;padding:8px 10px;font-size:13px;font-weight:600}
@@ -194,7 +195,7 @@ details.more>summary{cursor:pointer;color:var(--g);font-weight:600;padding:8px 0
 .ln-grid label{white-space:normal;line-height:1.2}
 .ln-cost{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 0;padding:8px 10px;border:2px solid var(--g);border-radius:8px;background:var(--g2)}
 .ln-cost label{white-space:normal;line-height:1.2;font-weight:700;color:var(--g)}
-.ln-cost>div{display:flex;flex-direction:column;justify-content:flex-end}
+.ln-cost>div{display:flex;flex-direction:column;justify-content:flex-start}  /* purchase rate next to the selling price, not low in an empty column */
 .ln-cost input{font-size:18px;font-weight:700}
 .ln-margin{margin:6px 0 0;font-weight:700;color:var(--g)}.ln-margin.loss{color:var(--red)}.ln-margin:empty{display:none}.ln-warn{margin:6px 0 0;padding:8px 10px;border-radius:8px;background:#fff4e5;border:1px solid #f0b35b;color:#7a4300}.ln-warn p{margin:0 0 6px;font-weight:600}.ln-warn[hidden]{display:none}
 .ln-paid{margin:8px 0 2px;padding:8px 10px;border-radius:8px;background:var(--g2);color:var(--g);font-weight:700;font-size:16px}
@@ -287,7 +288,7 @@ tr.scanned td{background:var(--g2)}
 .ln.scanned{box-shadow:0 0 0 2px var(--g)}
 /* Menu tiles + Home quick buttons (big icon over a short word, like the leading billing apps) */
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.tiles a.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:10px 4px;border-radius:14px;background:var(--bg);color:var(--ink);text-decoration:none;font-size:13px;font-weight:600;line-height:1.2;text-align:center;min-height:84px;word-break:break-word;border:1px solid var(--line)}
+.tiles a.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:10px 4px;border-radius:14px;background:var(--bg);color:var(--ink);text-decoration:none;font-size:13px;font-weight:600;line-height:1.2;text-align:center;min-height:84px;overflow-wrap:break-word;hyphens:auto;border:1px solid var(--line)}
 .tiles a.tile .ti{font-size:24px;line-height:1;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;background:#fff;border:1px solid var(--line)}
 .tiles a.tile:active,.tiles a.tile:hover{background:var(--g2)}
 .tiles a.tile.main{background:var(--g);border-color:var(--g);color:#fff}
@@ -298,10 +299,12 @@ body:has(nav.quick) .mic-fab{display:none}
 body:has(nav.quick){padding-bottom:80px}
 .menu-grp h2{font-size:14px;color:var(--mut);text-transform:none;margin-bottom:10px}
 @media (max-width:440px){nav.quick.tiles{grid-template-columns:repeat(3,1fr)}}
-@media (max-width:360px){.tiles{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:440px){.tiles{grid-template-columns:repeat(3,1fr)}}  /* 4 across broke words: "Stock adjustmen t" */
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .chips a{padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:#fff;color:var(--ink);text-decoration:none;font-size:14px}
 .chips a.on{background:var(--g);border-color:var(--g);color:#fff}
+.chips.modes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.chips.modes a{text-align:center;border-radius:12px;padding:10px 8px;font-size:15px}
 .tag.paid{background:var(--g2);color:var(--g)}.tag.part{background:#fff4d6;color:var(--amb)}.tag.unpaid{background:#fbe9e7;color:var(--red)}
 .chips.radio label{position:relative;margin:0}
 .chips.radio input{position:absolute;opacity:0;width:1px;height:1px}
@@ -504,3 +507,10 @@ a.stat{display:block;color:inherit;text-decoration:none;min-width:0}
 .billtabs a .plus{font-size:18px;line-height:1}
 .pastf .fields.dates{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .pastf .fields.dates>div{min-width:0}
+.withsel{display:flex;align-items:center;flex-wrap:wrap;gap:6px}.withsel>button[data-bulk-toggle]{margin-left:auto;font-weight:600}
+.countrow{margin:0 0 8px}
+body.picking [data-rowacts]{display:none!important}
+body.picking tr:has(input.selbox),body.picking li:has(input.selbox){cursor:pointer;-webkit-tap-highlight-color:transparent}
+body.picking li:has(input.selbox) a.row{pointer-events:none}
+/* a heading inside a long form (Settings: "GST and invoices", "Bill format") sat right under the field above it */
+main :where(select,textarea,input:not([type=hidden]),p,.check,fieldset,details,div:not(.savebar))+h2{margin-top:26px}

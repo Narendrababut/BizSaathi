@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% set back_to = '/app/quotes' %}
+{% block heading %}{{ t('qt_title', n=q.number) }}{% endblock %}
 {% block content %}
 {% if made %}<div class="card notice"><b>✓ {{ t('qt_saved') }}</b><p class="small">{{ t('qt_saved_help') }}</p></div>{% endif %}
 <div class="card">
-  <h2>📝 {{ t('qt_title', n=q.number) }}</h2>
   <p>{{ c.name if c else '' }}{% if q.buyer and q.buyer.company %} · {{ q.buyer.company }}{% endif %}</p>
   <p class="mut small">{{ to_ist(q.created_at).strftime('%d %b %Y') }} · {{ t('qt_valid_until', day=q.valid_until.strftime('%d %b %Y')) }}
   {% if expired %}<span class="tag due">{{ t('qt_expired') }}</span>{% elif q.status != 'open' %}<span class="tag {{ 'paid' if q.status == 'billed' else 'unpaid' }}">{{ t('qt_st_' ~ q.status) }}</span>{% endif %}</p>

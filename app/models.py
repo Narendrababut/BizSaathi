@@ -460,6 +460,29 @@ class WantedItem(Base):
     updated_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
 
+class OrderList(Base):
+    """An order list for a supplier (engines/orderlists.py): items to ask one supplier for, or a general list for any
+    supplier (supplier_id and supplier_name both empty). supplier_name = a supplier typed that isn't in Suppliers yet.
+    Several lists per supplier. lines = [{name, qty, unit, item_id, wanted_ids: [requests on the wanted list it
+    covers], made: [WantedItem ids made when the list was marked ordered, so a purchase bill marks them arrived]}].
+    status draft -> ordered (and back). Shares no money: quantities only."""
+
+    __tablename__ = "order_lists"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    supplier_id: Mapped[int | None] = mapped_column(ForeignKey("suppliers.id"))
+    supplier_name: Mapped[str | None] = mapped_column(String(120))
+    phone: Mapped[str | None] = mapped_column(String(15))  # supplier's WhatsApp number for this list
+    title: Mapped[str | None] = mapped_column(String(80))
+    note: Mapped[str | None] = mapped_column(String(300))
+    lines: Mapped[list] = mapped_column(JSON, default=list)
+    status: Mapped[str] = mapped_column(String(10), default="draft")  # draft|ordered
+    ordered_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    actor: Mapped[str] = mapped_column(String(40), default="owner")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+
 class Account(Base):
     """A ledger in the chart of accounts (engines/books.py GROUPS). key = system ledger (cash, sales, cgst_out, ...);
     contact_id = the party ledger of a customer/supplier."""

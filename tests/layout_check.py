@@ -17,7 +17,7 @@ import shutil
 
 from sqlalchemy import select
 
-from app.models import Bill, Contact, Item, PurchaseBill, Quote, ShopPlace
+from app.models import Bill, Contact, Item, OrderList, PurchaseBill, Quote, ShopPlace
 
 MIN_GAP = 6  # px between two tap targets / fields (the app's own rows use 6-12 px)
 WIDTH, HEIGHT = 390, 844  # a common Android phone in CSS px
@@ -112,6 +112,8 @@ def seed(web, db):
                                  "note": "2BHK", "follow": "2026-12-12"})
     web.post("/app/wanted", data={"csrf": page_csrf(web, "/app/wanted"), "name": "Wall putty", "qty": "2",
                                   "asked_by": "Ramesh"})
+    web.post("/app/wanted/lists", data={"csrf": page_csrf(web, "/app/wanted"), "supplier": "Sri Traders",
+                                        "phone": "9840011111", "title": "Monday", "add_all": "1"})
     db.expire_all()
 
 
@@ -119,7 +121,9 @@ STATIC = ["/app", "/app/more", "/app/bills", "/app/bills?item=cement&frm=2026-12
           "/app/purchases?period=fy&amin=1000", "/app/bills/new", "/app/bills/photo", "/app/customers",
           "/app/customers/new", "/app/customers/scan", "/app/items", "/app/items/new", "/app/items/labels",
           "/app/purchases", "/app/purchases/new", "/app/purchases/upload", "/app/suppliers", "/app/quotes",
-          "/app/quotes/new", "/app/stock", "/app/stock/adjust", "/app/stock/count", "/app/wanted", "/app/pricelist",
+          "/app/quotes/new", "/app/stock", "/app/stock/adjust", "/app/stock/count", "/app/wanted",
+          "/app/wanted/lists/new",
+          "/app/pricelist",
           "/app/prices", "/app/invite", "/app/books", "/app/books/pnl", "/app/books/balance-sheet", "/app/books/trial",
           "/app/books/daybook", "/app/books/cashbook", "/app/books/voucher/new", "/app/books/opening",
           "/app/books/year-end", "/app/gst", "/app/import", "/app/expenses", "/app/reports", "/app/staff",
@@ -136,6 +140,7 @@ def pages(db) -> list[str]:
     pur = db.scalar(select(PurchaseBill))
     quote = db.scalar(select(Quote))
     place = db.scalar(select(ShopPlace))
+    olist = db.scalar(select(OrderList))
     if bill:
         out += [f"/app/bills/{bill.id}", f"/app/bills/{bill.id}?made=1", f"/app/bills/{bill.id}/edit",
                 f"/app/bills/{bill.id}/delete"]
@@ -150,6 +155,8 @@ def pages(db) -> list[str]:
         out += [f"/app/quotes/{quote.id}"]
     if place:
         out += [f"/app/places/{place.id}"]
+    if olist:
+        out += [f"/app/wanted/lists/{olist.id}", f"/app/wanted/lists/{olist.id}/edit"]
     return out
 
 

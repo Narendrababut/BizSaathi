@@ -8,8 +8,9 @@ from fastapi import APIRouter, Depends, Form, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.dates import to_ist
 from app.db import get_session
-from app.engines import wanted
+from app.engines import orderlists, wanted
 from app.engines.gst import qty_text
 from app.engines.wanted import WantedError
 from app.models import Item
@@ -26,8 +27,10 @@ def wanted_page(request: Request, v: Viewer = Depends(shop_viewer), db: Session 
     text = wanted.share_text(v.business, w, v.t("wanted_order_title"))
     names = db.scalars(select(Item.name).where(Item.business_id == v.business.id, Item.active.is_(True))
                        .order_by(Item.name).limit(500)).all()
+    ols = orderlists.lists(db, v.business)
     return render(request, "wanted.html", v, tab="more", w=w, share=text, names=names,
-                  share_link="https://wa.me/?text=" + quote(text), qty=qty_text, quote=quote)
+                  share_link="https://wa.me/?text=" + quote(text), qty=qty_text, quote=quote, lists=ols,
+                  list_sup={o.id: orderlists.supplier_name(db, o) for o in ols}, to_ist=to_ist)
 
 
 @router.post("/wanted")

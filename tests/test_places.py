@@ -197,7 +197,7 @@ def test_web_place_from_photos_owner_ticks_then_finds(web_ai, fake_wa, db):
     from test_web import csrf_of
 
     r = web_ai.post(f"/app/places/{p.id}/items", data={"csrf": csrf_of(r.text), "it": [str(drill.id)]})
-    assert "Saved: 1 items kept at Rack 3." in r.text
+    assert "Saved: 1 item kept at Rack 3." in r.text
     db.expire_all()
     assert drill.place_id == p.id and hammer.place_id is None
     page = web_ai.get("/app/find?q=drill")

@@ -154,6 +154,11 @@ only the files the task needs.
   ordered -> arrived -> done, or dropped) + low-stock items not already listed (suggest refill to 2x reorder level);
   order_lines/share_text = merged list for the supplier (wa.me share). purchases.record marks matching names arrived,
   purchases.cancel puts them back to ordered. `app/web/wanted.py` — /app/wanted (owner + staff, no money shown)
+  Order lists `app/engines/orderlists.py` (OrderList: supplier_id | typed supplier_name | neither = general list for
+  any supplier; several per supplier; lines JSON {name, qty, unit, item_id, wanted_ids, made}) made from the wanted
+  list (picks(): open requests + low stock, `on` = other lists holding it) or typed; mark_ordered = requests -> ordered,
+  other lines get an ordered WantedItem (made) so the purchase bill marks them arrived; unmark/delete undo exactly that.
+  `app/web/orderlists.py` /app/wanted/lists (new, view, edit, line, pick, lines, ordered, unorder, delete, .pdf A4)
 - `app/engines/ocr.py` — free OCR of bill photos (RapidOCR = PaddleOCR models on ONNX Runtime, bundled, Apache 2.0):
   words -> layout() (undo tilt, rows, columns) -> doc_reader. bill_photo.read_photo_free() runs before any AI and is
   used only if bill_photo.trusted() (lines add up to the written total; GST totals within ₹1). One photo at a time
@@ -1001,6 +1006,10 @@ only the files the task needs.
   Cancelled; purchases: search also supplier GSTIN / original invoice no., chips All | Purchases | Returns | Cancelled.
   Rows show the first item names. app.js: date inputs trigger the live search; a quick period clears the dates.
   Tests: tests/test_past_bills.py.
+- 2026-12-18: Select tidied (founder: "Select option ui adjustment is required"): ☑ Select sits on the list's heading
+  line (h2.withsel / .countrow, not a row of its own) and reads "✕ Cancel" while ticking (data-on); each row's own
+  buttons carry data-rowacts and hide while ticking (body.picking); a tap anywhere on a row ticks it (a row's link
+  doesn't open). Tests: tests/test_bulk_select.py.
 - 2026-12-18: Full test pass (founder: unit, UAT, regression, penetration, load, security, compliance; menus with mock
   data). 1,014 tests, ruff, bandit, pip-audit clean; migrations up/down/up + `alembic check` on Postgres 16; 40 Home/More
   menu links open the page they name; 48 UAT steps (GST intra/inter bills, walk-in, purchase, return, payment,
@@ -1013,6 +1022,35 @@ only the files the task needs.
   StockMove object per move (now column rows; 10k items 456 -> 152 ms). Load (4-core box, 1 uvicorn process, all users
   on one 10k-item shop): ~12 requests/s, p95 under 0.5 s for 1 user, ~4 s at 25 users, ~8-10 s at 50: one process
   is the limit (add instances or workers when shops grow). Tests: tests/test_security_headers.py.
+- 2026-12-18: Stock count + stock adjustment in one menu (founder: "Merge keep in 1 menu"): More and the Stock page
+  have one "Stock count & adjust" entry (/app/stock/count); both pages start with `_stock_modes.html` = two-button
+  switch (`.chips.modes`) Count shelves | Add / remove, with one line saying what each does; top bar title stk_title
+  on both. Routes and engines unchanged. Tests: tests/test_stock_one_menu.py.
+- 2026-12-18: Supplier order lists (founder: "Wanted list is the list for a vendor; add multiple items under a selected
+  vendor or general to all vendors; share in WhatsApp; PDF export; edit, delete; mark ordered; multiple lists for the
+  same vendor"): see file map (orderlists). Migration 9289fc4c714a. Lines change only while the list is not ordered
+  ("Not ordered yet" first). Tests: tests/test_order_lists.py; layout_check covers the new pages.
+- 2026-12-18: Usability walkthrough (founder: "Lot of issues I have identified, still how many would be available?"):
+  every shop page drawn at 390 px with mock data + the bill / payment / credit / purchase flows tapped through in
+  headless Chrome. Fixed: a purchase price typed WITH GST changed by itself when the item's GST % filled in from the
+  search or was changed (₹118 -> ₹139.24; app.js reanchor(): the typed cost / line total stays and the rate is worked
+  out again); a customer name typed on New bill / quotation without tapping a suggestion made a duplicate customer
+  (credit.contact_for_typed_name: one exact match = that customer, several = "pick the right one", strings
+  cp_many_same); English counts of one ("1 bill", "1 item was", strings._one in t()); customers list shows the mobile;
+  no reminder button for a customer who can't get messages (link to the number + consent box instead); Home's second
+  "Total due" card is "Dues by age"; "0 days" -> Today; low stock / to order are buttons; More tiles 3 across on phones
+  (words broke mid-word); shorter search placeholders; New bill top bar says "Sales bill", photo/quotation as chips,
+  "Send the bill to the customer on WhatsApp"; voucher lines stacked (ledger names readable); purchase view laid out
+  like the sales bill (no empty columns); purchase rate box at the top of its column; price change selects two across;
+  expense "New category name" only after + New category (generic data-show-if="name:value" in app.js); visiting-card
+  scan says "Read the card"; delete account button red; headings inside long forms spaced; label copies/stock labelled.
+  Tests: tests/test_walkthrough_fixes.py (incl. a headless-Chrome check of the purchase price). Left for other threads:
+  past bills/filters inside the bill screens, Stock count + adjustment in one menu.
+  Second pass (founder: "repetition, improper end points, proper redirection, Home / Back button, screen names"): 144
+  screens crawled from every link: no broken /app link, Back on every page except the 5 tab pages, tab bar on all.
+  Fixed: a single bill / purchase / supplier / quotation / stock item / place now names itself in the top bar
+  (heading block; the repeated h2 dropped); a payment taken from Get payment returns there with Back (from=payments);
+  the bill page's second Delete button (inside "Return items") removed.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

@@ -1,4 +1,5 @@
 """All web-app text, en/hi/ta/te. hi/ta/te are DRAFTS by Claude: native-speaker review before launch."""
+import re
 
 W: dict[str, dict[str, str]] = {
     # ---- common ----
@@ -290,7 +291,7 @@ W: dict[str, dict[str, str]] = {
     "it_search_lbl": {"en": "Search", "hi": "खोजें", "ta": "தேடு", "te": "వెతకండి"},
     "it_import_short": {"en": "Import items", "hi": "सामान इम्पोर्ट करें", "ta": "பொருட்கள் இறக்குமதி", "te": "సరుకులు ఇంపోర్ట్"},
     "it_labels_short": {"en": "Barcode labels", "hi": "बारकोड लेबल", "ta": "பார்கோடு லேபிள்", "te": "బార్‌కోడ్ లేబుళ్లు"},
-    "it_search_ph": {"en": "Name, brand or HSN", "hi": "नाम, ब्रांड या HSN", "ta": "பெயர், பிராண்ட், HSN", "te": "పేరు, బ్రాండ్ లేదా HSN"},
+    "it_search_ph": {"en": "Name, brand, HSN", "hi": "नाम, ब्रांड या HSN", "ta": "பெயர், பிராண்ட், HSN", "te": "పేరు, బ్రాండ్ లేదా HSN"},
     "it_search": {"en": "Search name, brand or HSN", "hi": "नाम, ब्रांड या HSN खोजें", "ta": "பெயர், பிராண்ட் அல்லது HSN தேடு", "te": "పేరు, బ్రాండ్ లేదా HSN వెతకండి"},
     "it_category": {"en": "Category", "hi": "श्रेणी", "ta": "வகை", "te": "వర్గం"},
     "it_category_help": {"en": "Tap one of your categories, or type a new name to start a new category.", "hi": "अपनी कोई श्रेणी चुनें, या नई श्रेणी के लिए नया नाम लिखें।", "ta": "உங்கள் வகைகளில் ஒன்றைத் தொடவும், அல்லது புதிய வகைக்குப் புதிய பெயரை எழுதுங்கள்.", "te": "మీ వర్గాల్లో ఒకదాన్ని నొక్కండి, లేదా కొత్త వర్గం కోసం కొత్త పేరు రాయండి."},
@@ -847,7 +848,7 @@ W: dict[str, dict[str, str]] = {
     "pur_return_btn": {"en": "Return to supplier", "hi": "सप्लायर को वापसी", "ta": "சப்ளையருக்குத் திருப்பம்", "te": "సరఫరాదారుకు తిరిగి"},
     "pur_returns": {"en": "Returns", "hi": "वापसी", "ta": "திருப்பங்கள்", "te": "తిరిగి ఇచ్చినవి"},
     "pur_return_tag": {"en": "return", "hi": "वापसी", "ta": "திருப்பம்", "te": "తిరిగి"},
-    "pur_search": {"en": "Bill no. or supplier", "hi": "बिल नंबर या सप्लायर", "ta": "பில் எண் அல்லது சப்ளையர்", "te": "బిల్లు నంబర్ లేదా సరఫరాదారు"},
+    "pur_search": {"en": "No. or supplier", "hi": "नंबर या सप्लायर", "ta": "எண் / சப்ளையர்", "te": "నంబర్ / సరఫరాదారు"},
     "pur_none": {"en": "No purchase bills yet.", "hi": "अभी कोई ख़रीद बिल नहीं।", "ta": "இன்னும் கொள்முதல் பில்கள் இல்லை.", "te": "ఇంకా కొనుగోలు బిల్లులు లేవు."},
     "pur_no_suppliers": {"en": "No suppliers yet: they are added when you save their first bill.", "hi": "अभी कोई सप्लायर नहीं: पहला बिल सेव करने पर जुड़ते हैं।", "ta": "இன்னும் சப்ளையர்கள் இல்லை: முதல் பில்லைச் சேமிக்கும்போது சேர்க்கப்படுவர்.", "te": "ఇంకా సరఫరాదారులు లేరు: మొదటి బిల్లు సేవ్ చేసినప్పుడు చేరతారు."},
     "pur_total": {"en": "Total", "hi": "कुल", "ta": "மொத்தம்", "te": "మొత్తం"},
@@ -1021,6 +1022,13 @@ W: dict[str, dict[str, str]] = {
     "stock_kind_purchase": {"en": "Bought", "hi": "ख़रीदा", "ta": "வாங்கியது", "te": "కొన్నది"},
     "stock_kind_purchase_return": {"en": "Returned to supplier", "hi": "सप्लायर को लौटाया", "ta": "சப்ளையருக்குத் திருப்பியது", "te": "సరఫరాదారుకు వాపసు"},
     "stock_kind_count": {"en": "Stock count", "hi": "स्टॉक गिनती", "ta": "ஸ்டாக் எண்ணிக்கை", "te": "స్టాక్ లెక్కింపు"},
+    "stk_title": {"en": "Stock count & adjust", "hi": "स्टॉक गिनती और एडजस्ट", "ta": "ஸ்டாக் எண்ணிக்கை & சரிசெய்தல்", "te": "స్టాక్ లెక్కింపు & సర్దుబాటు"},
+    "stk_open": {"en": "Count or adjust stock", "hi": "स्टॉक गिनें या एडजस्ट करें", "ta": "ஸ்டாக்கை எண்ணுங்கள் அல்லது சரிசெய்யுங்கள்", "te": "స్టాక్ లెక్కించండి లేదా సర్దుబాటు చేయండి"},
+    "stk_mode": {"en": "What do you want to do?", "hi": "आप क्या करना चाहते हैं?", "ta": "நீங்கள் என்ன செய்ய வேண்டும்?", "te": "మీరు ఏమి చేయాలనుకుంటున్నారు?"},
+    "stk_mode_count": {"en": "Count shelves", "hi": "रैक गिनें", "ta": "அலமாரியை எண்ணுங்கள்", "te": "షెల్ఫ్ లెక్కించండి"},
+    "stk_mode_adjust": {"en": "Add / remove", "hi": "जोड़ें / घटाएं", "ta": "கூட்டு / கழி", "te": "జోడించు / తీసివేయి"},
+    "stk_mode_count_help": {"en": "Type what is really on the shelf; the app sets stock to it.", "hi": "रैक पर असल में जितना है वह लिखें; ऐप स्टॉक उतना कर देगा।", "ta": "அலமாரியில் உண்மையில் உள்ளதை எழுதுங்கள்; ஆப் ஸ்டாக்கை அதுவாக அமைக்கும்.", "te": "షెల్ఫ్‌లో నిజంగా ఉన్నది రాయండి; యాప్ స్టాక్‌ను అదే చేస్తుంది."},
+    "stk_mode_adjust_help": {"en": "Damaged, expired, lost, free sample or found: type how many to take out or add.", "hi": "टूटा, एक्सपायर, खोया, फ्री सैंपल या मिला: कितना घटाना या जोड़ना है लिखें।", "ta": "சேதம், காலாவதி, தொலைந்தது, இலவச மாதிரி அல்லது கிடைத்தது: எத்தனை கழிக்க / கூட்ட வேண்டும் என எழுதுங்கள்.", "te": "పాడైనది, గడువు ముగిసినది, పోయినది, ఉచిత నమూనా లేదా దొరికినది: ఎన్ని తీసివేయాలో / జోడించాలో రాయండి."},
     "count_title": {"en": "Stock count", "hi": "स्टॉक गिनती", "ta": "ஸ்டாக் எண்ணிக்கை", "te": "స్టాక్ లెక్కింపు"},
     "count_open": {"en": "Count stock (set to what is on the shelf)", "hi": "स्टॉक गिनें (जो रैक पर है वही सेट करें)", "ta": "ஸ்டாக்கை எண்ணுங்கள் (அலமாரியில் உள்ளதை அமைக்கவும்)", "te": "స్టాక్ లెక్కించండి (షెల్ఫ్‌లో ఉన్నదే సెట్ చేయండి)"},
     "count_help": {"en": "Type how many you really have. Save sets the app's stock to that number. Leave a box empty for items you did not count.", "hi": "असल में कितना है, लिखें। सेव करने पर ऐप का स्टॉक वही हो जाएगा। जो सामान नहीं गिना, उसका डिब्बा ख़ाली छोड़ें।", "ta": "உண்மையில் எவ்வளவு உள்ளது என்று உள்ளிடவும். சேமித்தால் ஆப்பின் ஸ்டாக் அந்த எண்ணாக மாறும். எண்ணாத பொருட்களுக்குப் பெட்டியைக் காலியாக விடவும்.", "te": "నిజంగా ఎంత ఉందో టైప్ చేయండి. సేవ్ చేస్తే యాప్ స్టాక్ ఆ సంఖ్యకు మారుతుంది. లెక్కించని సరుకులకు బాక్స్ ఖాళీగా వదలండి."},
@@ -1141,6 +1149,60 @@ W: dict[str, dict[str, str]] = {
     "wanted_err_bad_phone": {"en": "That doesn't look like a mobile number.", "hi": "यह मोबाइल नंबर नहीं लगता।", "ta": "இது மொபைல் எண் போலத் தெரியவில்லை.", "te": "ఇది మొబైల్ నంబర్‌లా లేదు."},
     "wanted_err_not_found": {"en": "Not found.", "hi": "नहीं मिला।", "ta": "கிடைக்கவில்லை.", "te": "దొరకలేదు."},
     "wanted_err_bad_status": {"en": "Not found.", "hi": "नहीं मिला।", "ta": "கிடைக்கவில்லை.", "te": "దొరకలేదు."},
+    "ol_lists": {"en": "Order lists", "hi": "ऑर्डर सूचियाँ", "ta": "ஆர்டர் பட்டியல்கள்", "te": "ఆర్డర్ జాబితాలు"},
+    "ol_new": {"en": "New order list", "hi": "नई ऑर्डर सूची", "ta": "புதிய ஆர்டர் பட்டியல்", "te": "కొత్త ఆర్డర్ జాబితా"},
+    "ol_none": {"en": "No order lists yet. Make one for each supplier, or one general list for any supplier.", "hi": "अभी कोई ऑर्डर सूची नहीं। हर सप्लायर के लिए एक बनाएँ, या किसी भी सप्लायर के लिए एक आम सूची।", "ta": "இன்னும் ஆர்டர் பட்டியல் இல்லை. ஒவ்வொரு சப்ளையருக்கும் ஒன்று, அல்லது எந்த சப்ளையருக்கும் ஒரு பொதுப் பட்டியல் உருவாக்குங்கள்.", "te": "ఇంకా ఆర్డర్ జాబితాలు లేవు. ప్రతి సరఫరాదారుకు ఒకటి, లేదా ఏ సరఫరాదారుకైనా ఒక సాధారణ జాబితా చేయండి."},
+    "ol_supplier": {"en": "Supplier", "hi": "सप्लायर", "ta": "சப்ளையர்", "te": "సరఫరాదారు"},
+    "ol_supplier_help": {"en": "Pick a supplier or type a name. Leave it empty for a general list any supplier can use. You can make many lists for the same supplier.", "hi": "सप्लायर चुनें या नाम लिखें। किसी भी सप्लायर के लिए आम सूची हो तो खाली छोड़ें। एक ही सप्लायर की कई सूचियाँ बना सकते हैं।", "ta": "சப்ளையரைத் தேர்ந்தெடுக்கவும் அல்லது பெயரை எழுதவும். எந்த சப்ளையருக்குமான பொதுப் பட்டியல் என்றால் காலியாக விடுங்கள். ஒரே சப்ளையருக்குப் பல பட்டியல்கள் உருவாக்கலாம்.", "te": "సరఫరాదారును ఎంచుకోండి లేదా పేరు రాయండి. ఏ సరఫరాదారుకైనా సాధారణ జాబితా అయితే ఖాళీగా వదలండి. ఒకే సరఫరాదారుకు చాలా జాబితాలు చేయవచ్చు."},
+    "ol_general": {"en": "Any supplier (general list)", "hi": "कोई भी सप्लायर (आम सूची)", "ta": "எந்த சப்ளையரும் (பொதுப் பட்டியல்)", "te": "ఏ సరఫరాదారైనా (సాధారణ జాబితా)"},
+    "ol_phone": {"en": "Supplier's WhatsApp number (optional)", "hi": "सप्लायर का WhatsApp नंबर (ज़रूरी नहीं)", "ta": "சப்ளையரின் WhatsApp எண் (விருப்பம்)", "te": "సరఫరాదారు WhatsApp నంబర్ (ఐచ్ఛికం)"},
+    "ol_name": {"en": "List name (optional)", "hi": "सूची का नाम (ज़रूरी नहीं)", "ta": "பட்டியல் பெயர் (விருப்பம்)", "te": "జాబితా పేరు (ఐచ్ఛికం)"},
+    "ol_name_ph": {"en": "e.g. Monday order", "hi": "जैसे सोमवार का ऑर्डर", "ta": "எ.கா. திங்கள் ஆர்டர்", "te": "ఉదా. సోమవారం ఆర్డర్"},
+    "ol_note": {"en": "Note for the supplier (optional)", "hi": "सप्लायर के लिए नोट (ज़रूरी नहीं)", "ta": "சப்ளையருக்கான குறிப்பு (விருப்பம்)", "te": "సరఫరాదారుకు గమనిక (ఐచ్ఛికం)"},
+    "ol_note_short": {"en": "Note", "hi": "नोट", "ta": "குறிப்பு", "te": "గమనిక"},
+    "ol_add_all": {"en": "Add everything on To order now ({n})", "hi": "अभी 'मँगवाना है' की सारी चीज़ें जोड़ें ({n})", "ta": "'ஆர்டர் செய்ய' உள்ள அனைத்தையும் இப்போது சேர் ({n})", "te": "'ఆర్డర్ చేయాల్సినవి' అన్నీ ఇప్పుడే చేర్చు ({n})"},
+    "ol_create": {"en": "Make the list", "hi": "सूची बनाएँ", "ta": "பட்டியலை உருவாக்கு", "te": "జాబితా చేయి"},
+    "ol_n_lines": {"en": "Items: {n}", "hi": "चीज़ें: {n}", "ta": "பொருட்கள்: {n}", "te": "సరుకులు: {n}"},
+    "ol_make_from": {"en": "Make an order list for one supplier", "hi": "एक सप्लायर के लिए ऑर्डर सूची बनाएँ", "ta": "ஒரு சப்ளையருக்கு ஆர்டர் பட்டியல் உருவாக்கு", "te": "ఒక సరఫరాదారుకు ఆర్డర్ జాబితా చేయి"},
+    "ol_st_draft": {"en": "Not ordered yet", "hi": "अभी ऑर्डर नहीं हुआ", "ta": "இன்னும் ஆர்டர் இல்லை", "te": "ఇంకా ఆర్డర్ కాలేదు"},
+    "ol_st_ordered": {"en": "Ordered {day}", "hi": "{day} को ऑर्डर किया", "ta": "{day} ஆர்டர் செய்தது", "te": "{day}న ఆర్డర్ చేశారు"},
+    "ol_add_line": {"en": "Add an item", "hi": "सामान जोड़ें", "ta": "பொருளைச் சேர்", "te": "సరుకు చేర్చు"},
+    "ol_unit": {"en": "Unit", "hi": "इकाई", "ta": "அலகு", "te": "యూనిట్"},
+    "ol_from_wanted": {"en": "From the wanted list", "hi": "मँगवाने की सूची से", "ta": "தேவைப் பட்டியலிலிருந்து", "te": "కావాల్సిన జాబితా నుండి"},
+    "ol_from_wanted_help": {"en": "Tick what to add to this list. You can change the low-stock quantities.", "hi": "इस सूची में जो जोड़ना है उस पर टिक करें। कम स्टॉक की मात्रा बदल सकते हैं।", "ta": "இந்தப் பட்டியலில் சேர்க்க வேண்டியதைத் டிக் செய்யுங்கள். இருப்பு குறைந்தவற்றின் அளவை மாற்றலாம்.", "te": "ఈ జాబితాలో చేర్చాల్సినవి టిక్ చేయండి. స్టాక్ తక్కువ సరుకుల పరిమాణం మార్చవచ్చు."},
+    "ol_add_ticked": {"en": "Add ticked items", "hi": "टिक की गई चीज़ें जोड़ें", "ta": "டிக் செய்தவற்றைச் சேர்", "te": "టిక్ చేసినవి చేర్చు"},
+    "ol_on_other": {"en": "also on: {lists}", "hi": "इसमें भी: {lists}", "ta": "இதிலும் உள்ளது: {lists}", "te": "ఇందులో కూడా ఉంది: {lists}"},
+    "ol_lines_save": {"en": "Save quantities", "hi": "मात्रा सेव करें", "ta": "அளவுகளைச் சேமி", "te": "పరిమాణాలు సేవ్ చేయి"},
+    "ol_remove": {"en": "Remove", "hi": "हटाएँ", "ta": "நீக்கு", "te": "తీసివేయి"},
+    "ol_empty": {"en": "No items on this list yet. Add from the wanted list or type an item.", "hi": "इस सूची में अभी कुछ नहीं। मँगवाने की सूची से जोड़ें या सामान लिखें।", "ta": "இந்தப் பட்டியலில் இன்னும் எதுவும் இல்லை. தேவைப் பட்டியலிலிருந்து சேர்க்கவும் அல்லது பொருளை எழுதவும்.", "te": "ఈ జాబితాలో ఇంకా ఏమీ లేవు. కావాల్సిన జాబితా నుండి చేర్చండి లేదా సరుకు రాయండి."},
+    "ol_share_wa": {"en": "Send on WhatsApp", "hi": "WhatsApp पर भेजें", "ta": "WhatsApp-இல் அனுப்பு", "te": "WhatsAppలో పంపు"},
+    "ol_share_pdf": {"en": "Share PDF", "hi": "PDF भेजें", "ta": "PDF பகிர்", "te": "PDF పంచు"},
+    "ol_open_pdf": {"en": "Open PDF", "hi": "PDF खोलें", "ta": "PDF திற", "te": "PDF తెరువు"},
+    "ol_no_phone": {"en": "No WhatsApp number for this supplier: WhatsApp will ask whom to send it to.", "hi": "इस सप्लायर का WhatsApp नंबर नहीं है: WhatsApp पूछेगा किसे भेजना है।", "ta": "இந்த சப்ளையருக்கு WhatsApp எண் இல்லை: யாருக்கு அனுப்புவது என்று WhatsApp கேட்கும்.", "te": "ఈ సరఫరాదారుకు WhatsApp నంబర్ లేదు: ఎవరికి పంపాలో WhatsApp అడుగుతుంది."},
+    "ol_mark": {"en": "Mark as ordered", "hi": "ऑर्डर हो गया", "ta": "ஆர்டர் செய்ததாகக் குறி", "te": "ఆర్డర్ చేసినట్టు గుర్తించు"},
+    "ol_mark_help": {"en": "Tap after you place the order. The items move to On order, and the supplier's purchase bill marks them arrived.", "hi": "ऑर्डर देने के बाद दबाएँ। चीज़ें 'ऑर्डर हो चुका' में जाएँगी, और सप्लायर का ख़रीद बिल आने पर 'आ गया' होंगी।", "ta": "ஆர்டர் செய்த பிறகு அழுத்துங்கள். பொருட்கள் 'ஆர்டர் செய்யப்பட்டவை'க்குச் செல்லும்; சப்ளையரின் கொள்முதல் பில் வந்ததும் 'வந்தது' ஆகும்.", "te": "ఆర్డర్ చేసిన తర్వాత నొక్కండి. సరుకులు 'ఆర్డర్ అయినవి'కి వెళ్తాయి; సరఫరాదారు కొనుగోలు బిల్లు వస్తే 'వచ్చింది' అవుతాయి."},
+    "ol_unmark": {"en": "Not ordered yet", "hi": "अभी ऑर्डर नहीं हुआ", "ta": "இன்னும் ஆர்டர் இல்லை", "te": "ఇంకా ఆర్డర్ కాలేదు"},
+    "ol_locked": {"en": "This list is ordered. To change its items, tap Not ordered yet.", "hi": "यह सूची ऑर्डर हो चुकी है। चीज़ें बदलनी हों तो 'अभी ऑर्डर नहीं हुआ' दबाएँ।", "ta": "இந்தப் பட்டியல் ஆர்டர் செய்யப்பட்டது. பொருட்களை மாற்ற 'இன்னும் ஆர்டர் இல்லை' அழுத்துங்கள்.", "te": "ఈ జాబితా ఆర్డర్ అయింది. సరుకులు మార్చాలంటే 'ఇంకా ఆర్డర్ కాలేదు' నొక్కండి."},
+    "ol_edit": {"en": "Edit list details", "hi": "सूची बदलें", "ta": "பட்டியல் விவரங்களைத் திருத்து", "te": "జాబితా వివరాలు మార్చు"},
+    "ol_delete": {"en": "Delete list", "hi": "सूची हटाएँ", "ta": "பட்டியலை நீக்கு", "te": "జాబితా తొలగించు"},
+    "ol_delete_q": {"en": "Delete this order list? Items on it that are on order go back to To order.", "hi": "यह ऑर्डर सूची हटाएँ? इसकी ऑर्डर हुई चीज़ें वापस 'मँगवाना है' में जाएँगी।", "ta": "இந்த ஆர்டர் பட்டியலை நீக்கவா? இதில் ஆர்டர் செய்யப்பட்டவை மீண்டும் 'ஆர்டர் செய்ய'வுக்குச் செல்லும்.", "te": "ఈ ఆర్డర్ జాబితా తొలగించాలా? ఇందులో ఆర్డర్ అయినవి మళ్లీ 'ఆర్డర్ చేయాల్సినవి'కి వెళ్తాయి."},
+    "ol_saved": {"en": "Order list saved.", "hi": "ऑर्डर सूची सेव हो गई।", "ta": "ஆர்டர் பட்டியல் சேமிக்கப்பட்டது.", "te": "ఆర్డర్ జాబితా సేవ్ అయింది."},
+    "ol_added": {"en": "{n} added to the list.", "hi": "{n} सूची में जुड़े।", "ta": "{n} பட்டியலில் சேர்க்கப்பட்டன.", "te": "{n} జాబితాలో చేరాయి."},
+    "ol_deleted": {"en": "Order list deleted.", "hi": "ऑर्डर सूची हटा दी गई।", "ta": "ஆர்டர் பட்டியல் நீக்கப்பட்டது.", "te": "ఆర్డర్ జాబితా తొలగించబడింది."},
+    "ol_marked": {"en": "Marked as ordered.", "hi": "ऑर्डर हो गया, लिख लिया।", "ta": "ஆர்டர் செய்ததாகக் குறிக்கப்பட்டது.", "te": "ఆర్డర్ చేసినట్టు గుర్తించబడింది."},
+    "ol_unmarked": {"en": "Back to not ordered.", "hi": "वापस 'अभी ऑर्डर नहीं हुआ' में।", "ta": "மீண்டும் 'இன்னும் ஆர்டர் இல்லை'.", "te": "మళ్లీ 'ఇంకా ఆర్డర్ కాలేదు'."},
+    "ol_err_bad_qty": {"en": "Quantity must be a number above 0.", "hi": "मात्रा 0 से बड़ी संख्या होनी चाहिए।", "ta": "அளவு 0-க்கு மேல் எண்ணாக இருக்க வேண்டும்.", "te": "పరిమాణం 0 కంటే ఎక్కువ సంఖ్య కావాలి."},
+    "ol_err_bad_phone": {"en": "That doesn't look like a mobile number.", "hi": "यह मोबाइल नंबर नहीं लगता।", "ta": "இது மொபைல் எண் போலத் தெரியவில்லை.", "te": "ఇది మొబైల్ నంబర్‌లా లేదు."},
+    "ol_err_no_name": {"en": "Type the item.", "hi": "सामान का नाम लिखें।", "ta": "பொருளின் பெயரை எழுதுங்கள்.", "te": "సరుకు పేరు రాయండి."},
+    "ol_err_not_found": {"en": "Not found.", "hi": "नहीं मिला।", "ta": "கிடைக்கவில்லை.", "te": "దొరకలేదు."},
+    "ol_err_ordered": {"en": "This list is ordered. Tap Not ordered yet to change its items.", "hi": "यह सूची ऑर्डर हो चुकी है। बदलने के लिए 'अभी ऑर्डर नहीं हुआ' दबाएँ।", "ta": "இந்தப் பட்டியல் ஆர்டர் செய்யப்பட்டது. மாற்ற 'இன்னும் ஆர்டர் இல்லை' அழுத்துங்கள்.", "te": "ఈ జాబితా ఆర్డర్ అయింది. మార్చాలంటే 'ఇంకా ఆర్డర్ కాలేదు' నొక్కండి."},
+    "ol_err_empty": {"en": "Add at least one item first.", "hi": "पहले कम से कम एक सामान जोड़ें।", "ta": "முதலில் குறைந்தது ஒரு பொருளைச் சேருங்கள்.", "te": "ముందు కనీసం ఒక సరుకు చేర్చండి."},
+    "ol_err_too_many": {"en": "A list can have up to 200 items.", "hi": "एक सूची में 200 तक चीज़ें हो सकती हैं।", "ta": "ஒரு பட்டியலில் 200 பொருட்கள் வரை இருக்கலாம்.", "te": "ఒక జాబితాలో 200 సరుకుల వరకు ఉండవచ్చు."},
+    "ol_pdf_title": {"en": "Order list", "hi": "ऑर्डर सूची", "ta": "ஆர்டர் பட்டியல்", "te": "ఆర్డర్ జాబితా"},
+    "ol_pdf_to": {"en": "To", "hi": "प्रति", "ta": "பெறுநர்", "te": "వీరికి"},
+    "ol_pdf_item": {"en": "Item", "hi": "सामान", "ta": "பொருள்", "te": "సరుకు"},
+    "ol_pdf_date": {"en": "Date", "hi": "तारीख़", "ta": "தேதி", "te": "తేదీ"},
+    "ol_pdf_made": {"en": "Order list made with BizSaathi", "hi": "BizSaathi से बनी ऑर्डर सूची", "ta": "BizSaathi-இல் உருவாக்கிய ஆர்டர் பட்டியல்", "te": "BizSaathiతో చేసిన ఆర్డర్ జాబితా"},
     # ---- digital visiting card (app/web/card.py) ----
     "src_card": {"en": "visiting card", "hi": "विज़िटिंग कार्ड", "ta": "விசிட்டிங் கார்டு", "te": "విజిటింగ్ కార్డ్"},
     "card_title": {"en": "Digital visiting card", "hi": "डिजिटल विज़िटिंग कार्ड", "ta": "டிஜிட்டல் விசிட்டிங் கார்டு", "te": "డిజిటల్ విజిటింగ్ కార్డ్"},
@@ -1387,6 +1449,14 @@ W: dict[str, dict[str, str]] = {
     "voice_check_bill": {"en": "Filled in from what you said (“{heard}”). Check every line before saving.", "hi": "आपकी बात से भरा गया (“{heard}”)। सेव करने से पहले हर लाइन जाँच लें।", "ta": "நீங்கள் சொன்னதிலிருந்து நிரப்பப்பட்டது (“{heard}”). சேமிக்கும் முன் ஒவ்வொரு வரியையும் சரிபாருங்கள்.", "te": "మీరు చెప్పినదాని నుండి నింపబడింది (“{heard}”). సేవ్ చేసే ముందు ప్రతి లైన్ చూడండి."},
     # ---- bill entry: bill type, line cards, matching, selling price ----
     "bill_type": {"en": "Bill type", "hi": "बिल का प्रकार", "ta": "பில் வகை", "te": "బిల్ రకం"},
+    "bill_send_wa": {"en": "Send the bill to the customer on WhatsApp", "hi": "बिल ग्राहक को WhatsApp पर भेजें", "ta": "பில்லை வாடிக்கையாளருக்கு WhatsApp-ல் அனுப்பு", "te": "బిల్లును కస్టమర్‌కు WhatsAppలో పంపండి"},
+    "scan_lines_help_short": {"en": "or a USB / Bluetooth scanner", "hi": "या USB / Bluetooth स्कैनर", "ta": "அல்லது USB / Bluetooth ஸ்கேனர்", "te": "లేదా USB / Bluetooth స్కానర్"},
+    "cp_many_same": {"en": "You have more than one customer called {name}. Type a few letters and pick the right one from the list.", "hi": "{name} नाम के एक से ज़्यादा ग्राहक हैं। कुछ अक्षर लिखें और सूची से सही ग्राहक चुनें।", "ta": "{name} என்ற பெயரில் ஒன்றுக்கு மேற்பட்ட வாடிக்கையாளர்கள் உள்ளனர். சில எழுத்துகளை உள்ளிட்டு பட்டியலில் சரியானவரைத் தேர்ந்தெடுக்கவும்.", "te": "{name} పేరుతో ఒకరికంటే ఎక్కువ కస్టమర్లు ఉన్నారు. కొన్ని అక్షరాలు టైప్ చేసి జాబితాలో సరైనవారిని ఎంచుకోండి."},
+    "messages_how": {"en": "How to send reminders", "hi": "रिमाइंडर कैसे भेजें", "ta": "நினைவூட்டல் அனுப்புவது எப்படி", "te": "రిమైండర్ ఎలా పంపాలి"},
+    "dues_by_age": {"en": "Dues by age", "hi": "बकाया कितने पुराने", "ta": "பாக்கி எவ்வளவு பழையது", "te": "బాకీలు ఎంత పాతవి"},
+    "photo_read_card": {"en": "Read the card", "hi": "कार्ड पढ़ें", "ta": "கார்டைப் படி", "te": "కార్డ్ చదవండి"},
+    "card_ai_off": {"en": "Photos of visiting cards need AI reading, which isn't switched on yet (Shop settings). A PDF or Word file with the details is read free, or type the customer in Add customer.", "hi": "विज़िटिंग कार्ड की फ़ोटो के लिए AI चाहिए, जो अभी चालू नहीं है (दुकान सेटिंग)। विवरण वाली PDF या Word फ़ाइल मुफ़्त पढ़ी जाती है, या ग्राहक जोड़ें में लिखें।", "ta": "விசிட்டிங் கார்டு புகைப்படங்களுக்கு AI வேண்டும், அது இன்னும் இயக்கப்படவில்லை (கடை அமைப்புகள்). விவரங்கள் உள்ள PDF அல்லது Word கோப்பு இலவசமாகப் படிக்கப்படும், அல்லது வாடிக்கையாளரைச் சேர் பக்கத்தில் உள்ளிடவும்.", "te": "విజిటింగ్ కార్డ్ ఫోటోలకు AI కావాలి, అది ఇంకా ఆన్ కాలేదు (షాప్ సెట్టింగ్స్). వివరాలున్న PDF లేదా Word ఫైల్ ఉచితంగా చదవబడుతుంది, లేదా కస్టమర్‌ను జోడించండిలో టైప్ చేయండి."},
+    "bill_heading": {"en": "Bill {n}", "hi": "बिल {n}", "ta": "பில் {n}", "te": "బిల్లు {n}"},
     "bt_sales": {"en": "Sales bill", "hi": "बिक्री बिल", "ta": "விற்பனை பில்", "te": "అమ్మకం బిల్"},
     "bt_purchase": {"en": "Purchase bill", "hi": "ख़रीद बिल", "ta": "கொள்முதல் பில்", "te": "కొనుగోలు బిల్"},
     "bt_help": {"en": "Purchase bill = from your supplier (adds stock). Sales bill = to your customer (takes stock out).", "hi": "ख़रीद बिल = सप्लायर से (स्टॉक बढ़ता है)। बिक्री बिल = ग्राहक को (स्टॉक घटता है)।", "ta": "கொள்முதல் பில் = உங்கள் சப்ளையரிடமிருந்து (இருப்பு கூடும்). விற்பனை பில் = உங்கள் வாடிக்கையாளருக்கு (இருப்பு குறையும்).", "te": "కొనుగోలు బిల్ = మీ సరఫరాదారు నుండి (స్టాక్ పెరుగుతుంది). అమ్మకం బిల్ = మీ కస్టమర్‌కు (స్టాక్ తగ్గుతుంది)."},
@@ -1592,7 +1662,7 @@ W: dict[str, dict[str, str]] = {
     "ln_loss_alt": {"en": "Loss {amt} per {unit} ({pct}%): cost is {cost} per {unit}", "hi": "घाटा {amt} प्रति {unit} ({pct}%): लागत {cost} प्रति {unit}", "ta": "நஷ்டம் ஒரு {unit}-க்கு {amt} ({pct}%): அடக்கம் ஒரு {unit}-க்கு {cost}", "te": "నష్టం ఒక్కో {unit}కు {amt} ({pct}%): ఖర్చు ఒక్కో {unit}కు {cost}"},
     "ln_looks_alt": {"en": "This looks like a price per {unit}: it is kept as the price per {unit} (profit below).", "hi": "यह प्रति {unit} दाम लगता है: इसे प्रति {unit} दाम रखा जाएगा (मुनाफ़ा नीचे)।", "ta": "இது ஒரு {unit} விலை போலத் தெரிகிறது: ஒரு {unit} விலையாக வைக்கப்படும் (லாபம் கீழே).", "te": "ఇది ఒక్కో {unit} ధరలా ఉంది: ఒక్కో {unit} ధరగా ఉంచుతాం (లాభం కింద)."},
     "unit_alt": {"en": "Also sold per (second unit)", "hi": "दूसरी इकाई में भी बेचें", "ta": "இரண்டாவது அலகிலும் விற்பனை", "te": "రెండో యూనిట్‌లో కూడా అమ్మకం"},
-    "unit_per": {"en": "How many in one {base}", "hi": "एक {base} में कितने", "ta": "ஒரு {base}-ல் எத்தனை", "te": "ఒక {base}లో ఎన్ని"},
+    "unit_per": {"en": "How many in one {base} (e.g. kg in one cylinder)", "hi": "एक {base} में कितने", "ta": "ஒரு {base}-ல் எத்தனை", "te": "ఒక {base}లో ఎన్ని"},
     "unit_alt_price": {"en": "Sale price per second unit", "hi": "दूसरी इकाई का बिक्री दाम", "ta": "இரண்டாவது அலகு விற்பனை விலை", "te": "రెండో యూనిట్ అమ్మకం ధర"},
     "unit_bad_per": {"en": "Please say how many of the second unit are in one (like 40 for a 40 kg cylinder).", "hi": "कृपया बताएँ एक में दूसरी इकाई कितनी है (जैसे 40 kg सिलेंडर के लिए 40)।", "ta": "ஒன்றில் இரண்டாவது அலகு எத்தனை என்று சொல்லுங்கள் (40 kg சிலிண்டருக்கு 40 போல).", "te": "ఒకదానిలో రెండో యూనిట్ ఎన్ని అని చెప్పండి (40 kg సిలిండర్‌కు 40 లాగా)."},
     # ---- the shop's AI switch (Settings) ----
@@ -1949,7 +2019,7 @@ W: dict[str, dict[str, str]] = {
     "rp_supplier": {"en": "Bought from", "hi": "किससे ख़रीदा", "ta": "யாரிடம் வாங்கியது", "te": "ఎవరి నుండి కొన్నారు"},
     "rp_any_supplier": {"en": "Any supplier", "hi": "कोई भी सप्लायर", "ta": "எந்த சப்ளையரும்", "te": "ఏ సరఫరాదారు అయినా"},
     "rp_words": {"en": "Search item name, brand, HSN or barcode", "hi": "सामान का नाम, ब्रांड, HSN या बारकोड खोजें", "ta": "பொருள் பெயர், பிராண்ட், HSN அல்லது பார்கோடு தேடுங்கள்", "te": "సరుకు పేరు, బ్రాండ్, HSN లేదా బార్‌కోడ్ వెతకండి"},
-    "rp_search_ph": {"en": "e.g. stabilizer, mcb 32a, Anchor (empty = all items)", "hi": "जैसे stabilizer, mcb 32a, Anchor (खाली = सब सामान)", "ta": "எ.கா. stabilizer, mcb 32a, Anchor (காலி = எல்லாப் பொருட்களும்)", "te": "ఉదా. stabilizer, mcb 32a, Anchor (ఖాళీ = అన్ని సరుకులు)"},
+    "rp_search_ph": {"en": "e.g. stabilizer, mcb 32a, Anchor", "hi": "जैसे stabilizer, mcb 32a, Anchor (खाली = सब सामान)", "ta": "எ.கா. stabilizer, mcb 32a, Anchor (காலி = எல்லாப் பொருட்களும்)", "te": "ఉదా. stabilizer, mcb 32a, Anchor (ఖాళీ = అన్ని సరుకులు)"},
     "rp_step1": {"en": "1. Find the items", "hi": "1. सामान खोजें", "ta": "1. பொருட்களைத் தேடுங்கள்", "te": "1. సరుకులు వెతకండి"},
     "rp_step2": {"en": "2. How to change the price", "hi": "2. दाम कैसे बदलें", "ta": "2. விலையை எப்படி மாற்றுவது", "te": "2. ధర ఎలా మార్చాలి"},
     "rp_step3": {"en": "3. You see every new price and can untick items before anything is saved.", "hi": "3. सेव से पहले हर नया दाम दिखेगा और आप सामान हटा सकते हैं।", "ta": "3. சேமிக்கும் முன் ஒவ்வொரு புதிய விலையும் தெரியும், வேண்டாதவற்றை நீக்கலாம்.", "te": "3. సేవ్ ముందు ప్రతి కొత్త ధర కనిపిస్తుంది, వద్దనివి తీసేయవచ్చు."},
@@ -2023,7 +2093,7 @@ W: dict[str, dict[str, str]] = {
     "q_scan": {"en": "Scan", "hi": "स्कैन", "ta": "ஸ்கேன்", "te": "స్కాన్"},
     "q_enquiry": {"en": "Enquiries", "hi": "पूछताछ", "ta": "விசாரணைகள்", "te": "విచారణలు"},
     "q_offer": {"en": "Offer", "hi": "ऑफ़र", "ta": "சலுகை", "te": "ఆఫర్"},
-    "bl_search": {"en": "Bill no. or customer", "hi": "बिल नंबर या ग्राहक खोजें", "ta": "பில் எண் அல்லது வாடிக்கையாளரைத் தேடு", "te": "బిల్లు నంబర్ లేదా కస్టమర్ వెతకండి"},
+    "bl_search": {"en": "No. or customer", "hi": "नंबर या ग्राहक", "ta": "எண் / வாடிக்கையாளர்", "te": "నంబర్ / కస్టమర్"},
     "bl_all": {"en": "All", "hi": "सभी", "ta": "அனைத்தும்", "te": "అన్నీ"},
     "bl_unpaid": {"en": "On credit", "hi": "उधार", "ta": "கடனில்", "te": "అప్పుపై"},
     "bl_paid": {"en": "Paid", "hi": "भुगतान हुआ", "ta": "செலுத்தப்பட்டது", "te": "చెల్లించారు"},
@@ -2125,7 +2195,7 @@ W: dict[str, dict[str, str]] = {
     "ex_cat_bank": {"en": "Bank charges", "hi": "बैंक चार्ज", "ta": "வங்கிக் கட்டணம்", "te": "బ్యాంక్ ఛార్జీలు"},
     "ex_cat_other": {"en": "Other", "hi": "अन्य", "ta": "மற்றவை", "te": "ఇతర"},
     "ex_cat_new": {"en": "New category", "hi": "नई श्रेणी", "ta": "புதிய வகை", "te": "కొత్త వర్గం"},
-    "ex_new_name": {"en": "New category name (only for + New category)", "hi": "नई श्रेणी का नाम (सिर्फ़ + नई श्रेणी के लिए)", "ta": "புதிய வகையின் பெயர் (+ புதிய வகைக்கு மட்டும்)", "te": "కొత్త వర్గం పేరు (+ కొత్త వర్గం కోసం మాత్రమే)"},
+    "ex_new_name": {"en": "New category name", "hi": "नई श्रेणी का नाम", "ta": "புதிய வகையின் பெயர்", "te": "కొత్త వర్గం పేరు"},
     "ex_new_ph": {"en": "e.g. Packing material", "hi": "जैसे पैकिंग सामान", "ta": "எ.கா. பேக்கிங் பொருள்", "te": "ఉదా. ప్యాకింగ్ సామాగ్రి"},
     "ex_paid_by": {"en": "Paid by", "hi": "कैसे दिया", "ta": "எப்படிச் செலுத்தியது", "te": "ఎలా చెల్లించారు"},
     "ex_via_bank": {"en": "Bank / UPI", "hi": "बैंक / UPI", "ta": "வங்கி / UPI", "te": "బ్యాంక్ / UPI"},
@@ -2350,6 +2420,7 @@ W: dict[str, dict[str, str]] = {
                        "ta": "Play Store செயலியில் திட்ட மாற்றமும் டாப்-அப்பும் கிடைக்காது.",
                        "te": "Play Store యాప్‌లో ప్లాన్ మార్పు, టాప్-అప్ అందుబాటులో లేవు."},
     # ---- bulk selection (_bulk.html) ----
+    "bk_count": {"en": "{n} in the list", "hi": "सूची में {n}", "ta": "பட்டியலில் {n}", "te": "జాబితాలో {n}"},
     "sel_btn": {"en": "Select", "hi": "चुनें", "ta": "தேர்ந்தெடு", "te": "ఎంచుకోండి"},
     "sel_one": {"en": "Select {name}", "hi": "{name} चुनें", "ta": "{name} ஐத் தேர்ந்தெடு", "te": "{name} ఎంచుకోండి"},
     "sel_bar": {"en": "Selected rows", "hi": "चुनी हुई पंक्तियाँ", "ta": "தேர்ந்தெடுத்த வரிசைகள்", "te": "ఎంచుకున్న వరుసలు"},
@@ -2393,7 +2464,30 @@ W: dict[str, dict[str, str]] = {
     "bk_qt_lost_q": {"en": "Mark {n} quotations as lost (customer didn't buy)?", "hi": "{n} कोटेशन छूटा मार्क करें (ग्राहक ने नहीं लिया)?", "ta": "{n} விலைப்புள்ளிகளை இழந்ததாகக் குறிக்கவா (வாடிக்கையாளர் வாங்கவில்லை)?", "te": "{n} కొటేషన్లను పోయినట్టు గుర్తించాలా (కస్టమర్ కొనలేదు)?"},
     "bk_follow": {"en": "Follow up on", "hi": "फ़ॉलो-अप तारीख़", "ta": "பின்தொடர் தேதி", "te": "ఫాలో-అప్ తేదీ"},
 }
+# English counts of one ("1 bills", "from 1 customers", "1 items were below zero"): the texts are written for many.
+# Hindi/Tamil/Telugu nouns don't change this way, so only English is touched.
+_ONE = [("1 items were", "1 item was"), ("1 bills and notes", "1 bill or note"), ("1 customers haven't", "1 customer hasn't"),
+        ("1 customers get", "1 customer gets"), ("1 enquiries are", "1 enquiry is"), ("1 items are", "1 item is"),
+        ("1 items have", "1 item has"), ("1 items now match", "1 item now matches")]
+_ONE_RX = re.compile(r"(?<![\d.,])1 (?:(new|more|old) )?(bills|customers|things|items|expenses|quotations|places|lines|days|entries|suppliers|"
+                     r"shops|enquiries|photos|files|labels|pieces|messages|people|staff members)\b")
+_SINGULAR = {"entries": "entry", "enquiries": "enquiry", "people": "person", "staff members": "staff member"}
+
+
+def _one(text: str) -> str:
+    for many, one in _ONE:
+        text = text.replace(many, one)
+    return _ONE_RX.sub(lambda m: "1 " + (m.group(1) + " " if m.group(1) else "") + _SINGULAR.get(m.group(2), m.group(2)[:-1]),
+                       text)
+
+
 def t(key: str, lang: str, **kw) -> str:
     entry = W[key]
+    english = not entry.get(lang)
     text = entry.get(lang) or entry["en"]
-    return text.format(**kw) if kw else text
+    if not kw:
+        return text
+    out = text.format(**kw)
+    if (english or lang == "en") and any(str(v) == "1" for k, v in kw.items() if k in ("n", "count", "num", "days")):
+        out = _one(out)
+    return out

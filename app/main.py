@@ -27,6 +27,7 @@ from app.web.growth import router as growth_router
 from app.web.imports import router as import_router
 from app.web.labels import router as labels_router
 from app.web.legal import router as legal_router
+from app.web.orderlists import router as orderlists_router
 from app.web.pages import router as web_router
 from app.web.phone import router as phone_router
 from app.web.places import router as places_router
@@ -89,6 +90,7 @@ app.include_router(labels_router)
 app.include_router(catalog_router)
 app.include_router(books_router)
 app.include_router(purchases_router)
+app.include_router(orderlists_router)
 app.include_router(wanted_router)
 app.include_router(stock_count_router)
 app.include_router(prices_router)

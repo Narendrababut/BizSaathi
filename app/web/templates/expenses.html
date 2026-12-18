@@ -17,8 +17,9 @@
     {% for a in own %}<label><input type="radio" name="cat" value="a{{ a.id }}" {{ 'checked' if f.cat == 'a' ~ a.id }}><span>{{ a.name }}</span></label>{% endfor %}
     <label><input type="radio" name="cat" value="new" {{ 'checked' if f.cat == 'new' }}><span>+ {{ t('ex_cat_new') }}</span></label>
   </div></fieldset>
+  <div data-show-if="cat:new"{% if f.cat != 'new' %} hidden{% endif %}>{# only once "+ New category" is picked #}
   <label for="new_cat">{{ t('ex_new_name') }}</label>
-  <input id="new_cat" name="new_cat" maxlength="60" value="{{ f.new_cat or '' }}" placeholder="{{ t('ex_new_ph') }}">
+  <input id="new_cat" name="new_cat" maxlength="60" value="{{ f.new_cat or '' }}" placeholder="{{ t('ex_new_ph') }}"></div>
   <div class="row2">
     <div><label for="ex_via">{{ t('ex_paid_by') }}</label><select id="ex_via" name="via">{% for k in ('cash', 'upi', 'bank') %}<option value="{{ k }}" {{ 'selected' if (f.via or 'cash') == k }}>{{ t('pay_' ~ k) }}</option>{% endfor %}</select></div>
     <div><label for="day">📅 {{ t('ex_date') }}</label><input id="day" name="day" type="date" value="{{ f.day or today }}" max="{{ today }}"></div>
@@ -40,12 +41,11 @@
   <p><a class="btn alt" href="/app/books/pnl">📊 {{ t('ex_see_pnl') }}</a></p>
 </div>
 {% set live = items|rejectattr('cancelled')|list %}
-<div class="card"><h2>{{ t('ex_list') }}</h2>
-{% if live|length > 1 %}<div class="actions">{{ bulk.toggle('bk-ex') }}</div>{% endif %}
+<div class="card"><h2 class="withsel">{{ t('ex_list') }}{% if live|length > 1 %}{{ bulk.toggle('bk-ex') }}{% endif %}</h2>
 {% if items %}<ul class="list">
 {% for e in items %}<li><span>{% if live|length > 1 and not e.cancelled %}{{ bulk.box('bk-ex', e.voucher.id, e.account.name ~ ' ' ~ inr(e.amount)) }}{% endif %}{{ t('ex_cat_' ~ e.account.key[4:]) if e.account.key and e.account.key.startswith('exp_') else e.account.name }}{% if e.cancelled %} <span class="tag due">{{ t('cancelled_tag') }}</span>{% endif %}<br>
 <span class="mut small">{{ e.on.strftime('%d %b') }} · {{ t('pay_cash') if e.via == 'cash' else t('ex_via_bank') }}{% if e.note %} · {{ e.note }}{% endif %}</span></span>
-<span class="amt">{{ inr(e.amount) }}{% if not e.cancelled %}<form method="post" action="/app/expenses/{{ e.voucher.id }}/delete" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link" data-confirm="{{ t('ex_delete_q') }}" aria-label="{{ t('ex_delete') }}" title="{{ t('ex_delete') }}">🗑</button></form>{% endif %}</span></li>{% endfor %}
+<span class="amt">{{ inr(e.amount) }}{% if not e.cancelled %}<form method="post" action="/app/expenses/{{ e.voucher.id }}/delete" class="inline" data-rowacts><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link" data-confirm="{{ t('ex_delete_q') }}" aria-label="{{ t('ex_delete') }}" title="{{ t('ex_delete') }}">🗑</button></form>{% endif %}</span></li>{% endfor %}
 </ul>{% else %}<p class="empty">{{ t('ex_none') }}</p>{% endif %}
 </div>
 {% if live|length > 1 %}{% call bulk.bar('bk-ex', '/app/expenses/bulk') %}

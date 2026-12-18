@@ -2,7 +2,7 @@
 {% set back_to = '/app/more' %}
 {% from "_cancel.html" import cancel with context %}
 {% import "_bulk.html" as bulk with context %}
-{% macro act(x, action, label, cls='alt') %}<form method="post" action="/app/wanted/{{ x.id }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="{{ action }}"><button class="{{ cls }} small">{{ label }}</button></form>{% endmacro %}
+{% macro act(x, action, label, cls='alt') %}<form method="post" action="/app/wanted/{{ x.id }}" class="inline" data-rowacts><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="{{ action }}"><button class="{{ cls }} small">{{ label }}</button></form>{% endmacro %}
 {% macro who(x) %}{% if x.asked_by or x.phone %}{{ t('wanted_for') }} {{ x.asked_by or '' }}{% if x.phone %} <a class="btn alt sm" href="tel:+{{ x.phone }}">📞 +{{ x.phone }}</a>{% endif %}{% endif %}{% if x.note %} · {{ x.note }}{% endif %}{% endmacro %}
 {% block content %}
 {% set many = (w.open|length + w.ordered|length + w.arrived|length) > 1 %}
@@ -19,9 +19,17 @@
   {{ cancel(reset=True) }}
 </form></details>
 
-{% if many %}<div class="actions">{{ bulk.toggle('bk-wanted') }}</div>{% endif %}
+<div class="card" id="lists">
+  <h2>📋 {{ t('ol_lists') }}{% if lists %} ({{ lists|length }}){% endif %}</h2>
+  <a class="btn block" href="/app/wanted/lists/new"><b class="plus" aria-hidden="true">+</b> {{ t('ol_new') }}</a>
+  {% if lists %}<ul class="list">
+  {% for o in lists %}<li><a class="row" href="/app/wanted/lists/{{ o.id }}"><span><b>{{ o.title or list_sup[o.id] or t('ol_general') }}</b>{% if o.title %}<br><span class="mut small">{{ list_sup[o.id] or t('ol_general') }}</span>{% endif %}<br><span class="mut small">{{ t('ol_n_lines', n=o.lines|length) }} · {{ to_ist(o.created_at).strftime('%d %b') }}</span></span>
+    {% if o.status == 'draft' %}<span class="tag unpaid">{{ t('ol_st_draft') }}</span>{% else %}<span class="tag paid">✅ {{ t('ol_st_ordered', day=to_ist(o.ordered_at).strftime('%d %b')) }}</span>{% endif %}</a></li>{% endfor %}
+  </ul>{% else %}<p class="mut small">{{ t('ol_none') }}</p>{% endif %}
+</div>
+
 <div class="card">
-  <h2>🛒 {{ t('wanted_to_order') }} ({{ w.to_order }})</h2>
+  <h2 class="withsel">🛒 {{ t('wanted_to_order') }} ({{ w.to_order }}){% if many %}{{ bulk.toggle('bk-wanted') }}{% endif %}</h2>
   <ul class="list">
   {% for x in w.open %}<li><span>{% if many %}{{ bulk.box('bk-wanted', x.id, x.name) }}{% endif %}<b>{{ x.name }}</b>{% if x.qty %} · {{ x.qty }}{% endif %}<br><span class="mut small">{{ who(x) }}</span><br>
     {{ act(x, 'ordered', '✅ ' + t('wanted_ordered')) }} {{ act(x, 'drop', '✖ ' + t('wanted_drop'), 'bad') }}</span></li>{% endfor %}
@@ -34,6 +42,7 @@
   <p class="mut small">{{ t('wanted_share_help') }}</p>
   <textarea readonly aria-label="{{ t('wanted_order_title') }}">{{ share }}</textarea>
   <a class="btn block" href="{{ share_link }}" rel="noopener">📤 {{ t('wanted_share') }}</a>
+  <a class="btn alt block" href="/app/wanted/lists/new">📋 {{ t('ol_make_from') }}</a>
   {% endif %}
 </div>
 
@@ -51,7 +60,7 @@
   <p class="mut small">{{ t('wanted_came_help') }}</p>
   <ul class="list">
   {% for x in w.arrived %}<li><span>{% if many %}{{ bulk.box('bk-wanted', x.id, x.name) }}{% endif %}<b>{{ x.name }}</b>{% if x.qty %} · {{ x.qty }}{% endif %}<br><span class="mut small">{{ who(x) }}</span><br>
-    {% if x.phone %}<a class="btn alt small" href="https://wa.me/{{ x.phone }}?text={{ quote(t('wanted_tell_msg', name=x.asked_by or '', item=x.name, shop=v.business.name or '')) }}" rel="noopener">💬 {{ t('wanted_tell') }}</a>{% endif %}
+    {% if x.phone %}<a class="btn alt small" data-rowacts href="https://wa.me/{{ x.phone }}?text={{ quote(t('wanted_tell_msg', name=x.asked_by or '', item=x.name, shop=v.business.name or '')) }}" rel="noopener">💬 {{ t('wanted_tell') }}</a>{% endif %}
     {{ act(x, 'done', '✔ ' + t('wanted_done')) }}</span></li>{% endfor %}
   </ul>
 </div>{% endif %}

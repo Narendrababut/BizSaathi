@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% set back_to = '/app/wanted' %}
+{% block heading %}{{ ol.title or sup or t('ol_general') }}{% endblock %}
+{% block content %}
+{% set draft = ol.status == 'draft' %}
+<div class="card">
+  <h2>📋 {{ t('wanted_order_title') }}</h2>
+  <p><b>{{ sup or t('ol_general') }}</b>{% if phone %} <a class="btn alt sm" href="tel:+{{ phone }}">📞 +{{ phone }}</a>{% endif %}</p>
+  <p class="mut small">{{ to_ist(ol.created_at).strftime('%d %b %Y') }} ·
+  {% if draft %}<span class="tag unpaid">{{ t('ol_st_draft') }}</span>{% else %}<span class="tag paid">✅ {{ t('ol_st_ordered', day=to_ist(ol.ordered_at).strftime('%d %b')) }}</span>{% endif %}</p>
+  {% if ol.note %}<p class="small">{{ ol.note }}</p>{% endif %}
+  {% if ol.lines %}
+  {% if draft %}<form method="post" action="/app/wanted/lists/{{ ol.id }}/lines" id="ollines">
+  <input type="hidden" name="csrf" value="{{ csrf }}">{% endif %}
+  <ul class="list">
+  {% for ln in ol.lines %}<li><span><b>{{ loop.index }}. {{ ln.name }}</b>{% if not draft %}{% if ln.qty or ln.unit %} · {{ ln.qty or '' }} {{ ln.unit or '' }}{% endif %}{% if loop.index0 in came %} <span class="tag paid">📦 {{ t('wanted_arrived') }}</span>{% endif %}{% endif %}
+    {% if draft %}<span class="row2"><input name="q{{ loop.index0 }}" value="{{ ln.qty or '' }}" inputmode="decimal" maxlength="12" aria-label="{{ t('stock_qty') }}: {{ ln.name }}" placeholder="{{ t('stock_qty') }}"><button class="bad small" name="remove" value="{{ loop.index0 }}" aria-label="{{ t('ol_remove') }}: {{ ln.name }}">✖ {{ t('ol_remove') }}</button></span>{% if ln.unit %}<span class="mut small">{{ ln.unit }}</span>{% endif %}{% endif %}</span></li>{% endfor %}
+  </ul>
+  {% if draft %}<button class="alt block">💾 {{ t('ol_lines_save') }}</button></form>{% endif %}
+  {% else %}<p class="empty">{{ t('ol_empty') }}</p>{% endif %}
+</div>
+
+{% if ol.lines %}<div class="card">
+  <a class="btn block" href="{{ wa }}" target="_blank" rel="noopener">💬 {{ t('ol_share_wa') }}</a>
+  <div class="row2">
+    <a class="btn alt" href="/app/wanted/lists/{{ ol.id }}.pdf" data-share-file="/app/wanted/lists/{{ ol.id }}.pdf" data-name="{{ fname }}" data-share-text="{{ t('wanted_order_title') }} · {{ sup or t('ol_general') }}">📤 {{ t('ol_share_pdf') }}</a>
+    <a class="btn alt" href="/app/wanted/lists/{{ ol.id }}.pdf" target="_blank" rel="noopener">📄 {{ t('ol_open_pdf') }}</a>
+  </div>
+  {% if not phone %}<p class="mut small">{{ t('ol_no_phone') }}</p>{% endif %}
+  {% if draft %}<form method="post" action="/app/wanted/lists/{{ ol.id }}/ordered"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="block">✅ {{ t('ol_mark') }}</button></form>
+  <p class="mut small">{{ t('ol_mark_help') }}</p>
+  {% else %}<form method="post" action="/app/wanted/lists/{{ ol.id }}/unorder"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="alt block">↩ {{ t('ol_unmark') }}</button></form>
+  <p class="mut small">{{ t('ol_locked') }}</p>{% endif %}
+</div>{% endif %}
+
+{% if draft %}
+<details class="addbox" id="addline"{{ ' open' if not ol.lines and not picks }}><summary class="btn block"><b class="plus" aria-hidden="true">+</b> {{ t('ol_add_line') }}</summary>
+<form method="post" action="/app/wanted/lists/{{ ol.id }}/line" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label for="olname">{{ t('item') }}</label><input id="olname" name="name" maxlength="80" required data-find="/app/items/find?for=name" data-tstock="{{ t('find_stock', qty='{qty}') }}" autocomplete="off">
+  <div class="row2">
+    <span><label for="olqty">{{ t('stock_qty') }}</label><input id="olqty" name="qty" inputmode="decimal" maxlength="12"></span>
+    <span><label for="olunit">{{ t('ol_unit') }}</label><input id="olunit" name="unit" maxlength="20" placeholder="pcs"></span>
+  </div>
+  <button class="block">{{ t('ol_add_line') }}</button>
+</form></details>
+
+{% if picks %}<form method="post" action="/app/wanted/lists/{{ ol.id }}/pick" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>🛒 {{ t('ol_from_wanted') }} ({{ picks|length }})</h2>
+  <p class="mut small">{{ t('ol_from_wanted_help') }}</p>
+  <ul class="list">
+  {% for p in picks %}<li><span>
+    {% if p.kind == 'req' %}<label class="check"><input type="checkbox" name="req" value="{{ p.id }}"> <b>{{ p.name }}</b>{% if p.qty %} · {{ p.qty }}{% endif %}</label>
+    {% if p.who %}<span class="mut small">{{ t('wanted_for') }} {{ p.who }}</span>{% endif %}
+    {% else %}<label class="check"><input type="checkbox" name="low" value="{{ p.id }}"> <b>{{ p.name }}</b> <span class="tag due">⚠ {{ t('wanted_low') }}</span></label>
+    <input name="lowq{{ p.id }}" value="{{ p.qty or '' }}" inputmode="decimal" maxlength="12" aria-label="{{ t('stock_qty') }}: {{ p.name }}">{% if p.unit %}<span class="mut small">{{ p.unit }}</span>{% endif %}{% endif %}
+    {% if p.on %}<span class="mut small">{{ t('ol_on_other', lists=p.on|join(', ')) }}</span>{% endif %}
+  </span></li>{% endfor %}
+  </ul>
+  <button class="block">{{ t('ol_add_ticked') }}</button>
+</form>{% endif %}
+{% endif %}
+
+<div class="row2">
+  <a class="btn alt" href="/app/wanted/lists/{{ ol.id }}/edit">✏️ {{ t('ol_edit') }}</a>
+  <button class="bad" form="oldel" data-confirm="{{ t('ol_delete_q') }}">🗑 {{ t('ol_delete') }}</button>
+</div>
+<form method="post" action="/app/wanted/lists/{{ ol.id }}/delete" id="oldel"><input type="hidden" name="csrf" value="{{ csrf }}"></form>
+{% endblock %}

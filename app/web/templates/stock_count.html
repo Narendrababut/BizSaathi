@@ -4,7 +4,8 @@
 {% block content %}
 {% if step == 'enter' %}
 <div class="card">
-  <p class="mut small">{{ t('count_help') }}</p>
+  {% set mode = 'count' %}{% include "_stock_modes.html" %}
+  <details class="hint"><summary class="mut small">{{ t('how_it_works') }}</summary><p class="mut small">{{ t('count_help') }}</p></details>
   <form method="get" action="/app/stock/count">
     <input name="q" value="{{ q }}" placeholder="{{ t('count_search') }}" aria-label="{{ t('count_search') }}">
     <div class="row2">

@@ -7,7 +7,7 @@
 <form method="get" action="/app/customers" class="row2" data-live><input name="q" type="search" autocomplete="off" value="{{ q }}" placeholder="{{ t('search') }}" aria-label="{{ t('search') }}"><button class="alt" aria-label="{{ t('search') }}" data-live-hide>🔍</button></form>
 <div class="card" data-live-results id="lr-customers">
 {% if rows %}<ul class="list">
-{% for c, bal in rows %}<li><a class="row" href="/app/customers/{{ c.id }}"><span>{{ c.name }}</span><span class="amt {{ 'cr' if bal > 0 else 'mut' }}">{{ t('cust_advance_short', amt=inr(-bal)) if bal < 0 else inr(bal) }}</span></a></li>{% endfor %}
+{% for c, bal in rows %}<li><a class="row" href="/app/customers/{{ c.id }}"><span>{{ c.name }}{% if c.wa_id %}<br><span class="mut small">{{ c.wa_id[-10:] }}</span>{% elif c.company %}<br><span class="mut small">{{ c.company }}</span>{% endif %}</span><span class="amt {{ 'cr' if bal > 0 else 'mut' }}">{{ t('cust_advance_short', amt=inr(-bal)) if bal < 0 else inr(bal) }}</span></a></li>{% endfor %}
 </ul>{% else %}<p class="empty">{{ t('no_customers') }}</p>{% endif %}
 {% if v.is_owner and rows %}<p class="actions tools"><a class="btn alt" href="/app/customers.xlsx">⬇ {{ t('download_xlsx') }}</a></p>{% endif %}
 </div>

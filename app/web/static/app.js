@@ -1212,17 +1212,19 @@
       if (f === "ltot") { costTyped(ln, true); update(ln, false, false, false, true); return; }
       update(ln, e.target.classList.contains("ln-name"));
     });
+    box.addEventListener("input", function () { growLines(); });  // every field: a purchase rate or line total completes a line too
     box.addEventListener("itempick", function (e) {  // an item picked from the search under the line
       var ln = e.target.closest("[data-ln]");
       if (!ln) { return; }
       ln.querySelectorAll(".ln-tags, .ln-match, [data-picks]").forEach(function (x) { x.remove(); });
       update(ln, true);
+      growLines();
       var q = field(ln, "qty");
       if (q && !q.value && !(scanBox && !scanBox.hidden)) { q.focus(); }
     });
     box.addEventListener("itemknown", function (e) {  // the name typed in full is an item: fill the line as a pick would
       var ln = e.target.closest("[data-ln]");
-      if (ln) { update(ln, true); }
+      if (ln) { update(ln, true); growLines(); }
     });
     if (modeSel) {
       modeSel.addEventListener("change", function () {
@@ -1262,6 +1264,18 @@
       var n = 0;
       box.querySelectorAll("[data-ln]").forEach(function (ln) { if (!ln.hidden) { n += 1; var no = ln.querySelector(".ln-no"); if (no) { no.textContent = n; } } });
     }
+    function lineDone(ln) {  // an item and a price (rate, purchase rate or line total): the line is complete
+      return !!ln.querySelector(".ln-name").value.trim() && ["rate", "cost", "ltot"].some(function (f) { return (val(ln, f) || "").trim(); });
+    }
+    function growLines() {  // one empty card at a time: the next one shows once every card shown is complete
+      var shown = Array.prototype.filter.call(box.querySelectorAll("[data-ln]"), function (ln) { return !ln.hidden; });
+      var open = shown.some(function (ln) { return !ln.querySelector(".ln-name").value.trim(); });
+      if (!open && shown.every(lineDone)) {
+        var next = box.querySelector("[data-ln][hidden]");
+        if (next) { next.hidden = false; renumber(); open = true; }
+      }
+      if (add) { add.hidden = open || !box.querySelector("[data-ln][hidden]"); }  // "+ Add line" only when no empty card is shown
+    }
     box.addEventListener("click", function (e) {  // ✕ on a line: empty it and put it away (asks first when it has anything in it)
       var rm = e.target.closest("[data-rmline]");
       if (!rm) { return; }
@@ -1281,14 +1295,14 @@
       var shown = box.querySelectorAll("[data-ln]:not([hidden])").length;
       if (shown > 1) { ln.hidden = true; box.appendChild(ln); }
       renumber();
-      if (add) { add.hidden = !box.querySelector("[data-ln][hidden]"); }
+      growLines();
     });
     if (add) {
-      add.hidden = !box.querySelector("[data-ln][hidden]");
+      growLines();
       add.addEventListener("click", function () {
         var next = box.querySelector("[data-ln][hidden]");
         if (next) { next.hidden = false; renumber(); next.querySelector(".ln-name").focus(); }
-        add.hidden = !box.querySelector("[data-ln][hidden]");
+        growLines();
       });
     }
     form.bsScan = function (code) {  // a scanned barcode (app.js "Barcode scanning"): its item onto a line

@@ -247,8 +247,18 @@ def for_bill(paise: int, gst_bp: int, business: Business, bill_incl: bool) -> in
 
 
 def with_gst(paise: int, gst_bp: int) -> int:
-    """A price before GST with the GST added. When a whole-rupee price gives back the same price before GST, that is
-    the one: ₹100 typed with GST is kept as ₹84.75 before GST, which must show as ₹100 again, not ₹100.01."""
+    """A price before GST with the GST added, rounded to the nearest rupee (founder: item prices are whole rupees):
+    ₹84.75 before GST shows as ₹100 (not ₹100.01), ₹85 + 18% as ₹100 (not ₹100.30), and a bill filled from the item
+    list charges that whole-rupee price with the GST inside it."""
+    if not gst_bp:
+        return paise
+    return to_rupee(_rhu(Decimal(paise) * (10000 + gst_bp) / 10000))
+
+
+def add_gst(paise: int, gst_bp: int) -> int:
+    """A typed or billed amount before GST, with GST added exactly (to the paisa; the whole rupee only when it gives
+    back the same amount before GST). For moving a bill's own rates and ₹ discounts to "with GST" without changing
+    what the bill comes to; item list prices use with_gst (whole rupees)."""
     if not gst_bp:
         return paise
     exact = _rhu(Decimal(paise) * (10000 + gst_bp) / 10000)

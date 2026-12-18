@@ -45,7 +45,7 @@ def parse(form, db: Session, business: Business, purchase: bool = False) -> Pars
             g_raw = str(form.get(f"gst{i}", "")).strip()
             g_bp = gst.parse_rate(g_raw) if g_raw else (item.gst_bp if item else 0)
             ex = parse_amount(ratex)
-            rate_raw = str(Decimal(pricing.with_gst(ex, g_bp or 0) if incl else ex) / 100)
+            rate_raw = str(Decimal(pricing.add_gst(ex, g_bp or 0) if incl else ex) / 100)
         if purchase:
             rate = parse_amount(rate_raw) if rate_raw else (item.purchase_paise if item else None)
         elif alt:

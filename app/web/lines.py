@@ -146,7 +146,8 @@ def _sale_sum(line: gst.LineIn, net, intra: bool, taxed: bool, t) -> str:
 
 def to_incl(rows: list[dict], items: list) -> list[dict]:
     """Rows whose rates (and ₹ discounts) were typed before GST, as a GST bill's rates are now typed: with GST
-    (pricing.with_gst, so ₹2,500 + 18% is ₹2,950). A row's GST % is its own, else its item's. % discounts stay."""
+    (pricing.add_gst: exact, so the bill comes to the same total). A row's GST % is its own, else its item's.
+    % discounts stay."""
     by_name = {i.name.lower(): i for i in items}
     out = []
     for r in rows:
@@ -156,11 +157,11 @@ def to_incl(rows: list[dict], items: list) -> list[dict]:
         bp = gst.parse_rate(raw) if raw else (item.gst_bp if item is not None else 0)
         rate = parse_amount(str(r.get("rate") or "").strip()) if r.get("rate") else None
         if bp and rate:
-            r["rate"] = _rupees(pricing.with_gst(rate, bp))
+            r["rate"] = _rupees(pricing.add_gst(rate, bp))
             disc = str(r.get("disc") or "").strip()
             amt = parse_amount(disc) if disc and not disc.endswith("%") else None
             if amt:
-                r["disc"] = _rupees(pricing.with_gst(amt, bp))
+                r["disc"] = _rupees(pricing.add_gst(amt, bp))
         out.append(r)
     return out
 
@@ -184,16 +185,18 @@ def bill_disc_incl(rows: list[dict], items: list, bill_disc: str) -> str:
 
 
 def bill_totals(rows: list[dict], *, intra: bool = True, taxed: bool = True, incl: bool = False,
-                written: str = "") -> dict | None:
-    """Taxable / CGST / SGST / IGST / total of the lines that parse, and whether that is the printed total."""
+                written: str = "", round_rupee: bool = False) -> dict | None:
+    """Taxable / CGST / SGST / IGST / total of the lines that parse, and whether that is the printed total.
+    round_rupee: a sales bill, whose final total is rounded to the rupee (round off shown)."""
     lines = [ln for ln in (line_of(r, incl) for r in rows if str(r.get("name") or "").strip()) if ln]
     if not lines:
         return None
-    tt = gst.compute(lines, intra=intra, taxed=taxed, round_rupee=False)
+    tt = gst.compute(lines, intra=intra, taxed=taxed, round_rupee=round_rupee)
     w = parse_amount(str(written or "").strip()) if written else None
     return {"taxable": format_inr(tt.taxable), "cgst": format_inr(tt.cgst) if tt.cgst else "",
             "sgst": format_inr(tt.sgst) if tt.sgst else "", "igst": format_inr(tt.igst) if tt.igst else "",
-            "total": format_inr(tt.total), "written": format_inr(w) if w else "",
+            "total": format_inr(tt.total),
+            "round": format_inr(tt.round_off) if tt.round_off else "", "written": format_inr(w) if w else "",
             "match": w is not None and abs(w - tt.total) <= 100}
 
 

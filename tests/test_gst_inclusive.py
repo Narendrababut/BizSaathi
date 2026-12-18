@@ -134,7 +134,8 @@ def test_purchase_line_without_rate_takes_the_purchase_rate_not_the_sale_price(w
 def test_with_gst_prefers_the_whole_rupee():
     assert pricing.with_gst(8475, 1800) == 10000  # ₹100 typed with GST, kept as ₹84.75: shows ₹100, not ₹100.01
     assert pricing.with_gst(10000, 1800) == 11800
-    assert pricing.with_gst(9999, 1800) == 11799
+    assert pricing.with_gst(9999, 1800) == 11800  # every price with GST is a whole rupee
+    assert pricing.with_gst(8500, 1800) == 10000  # ₹85 + 18% = ₹100.30 -> ₹100
     assert pricing.with_gst(10000, 0) == 10000
 
 

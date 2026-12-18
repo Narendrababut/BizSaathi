@@ -63,7 +63,9 @@ model or outside service. `[x]` = in place and tested, `[ ]` = open (owner and p
 - [x] Top-ups are credited only when the paid amount is at least the price; plan state comes only from signed webhooks
 
 ## Web app
-- Content-Security-Policy without inline scripts/styles, X-Frame-Options DENY, nosniff, Referrer-Policy same-origin.
+- Content-Security-Policy without inline scripts/styles, X-Frame-Options DENY, nosniff, Referrer-Policy same-origin on
+  every HTML page, public ones too (/pay and /shop allow their own inline <style>, no scripts); HSTS outside dev;
+  FastAPI /docs, /redoc and /openapi.json only in dev (test pass 2026-12-18).
 - Flash messages are signed, so crafted links can't put text on our pages. Jinja autoescape on.
 - `WEB_SECRET` (32+ chars) required in production: it keys code/session hashes, flash signatures and token encryption.
   Rotating it logs everyone out and makes stored social tokens unreadable (owners reconnect).

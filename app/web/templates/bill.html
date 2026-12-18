@@ -37,6 +37,7 @@
   </ul>
   {% if not (bill.cgst_paise or bill.sgst_paise or bill.igst_paise) %}<p class="mut small">{{ t('bill_no_gst_lines') }}</p>{% endif %}
   {% else %}
+  {% if bill.round_off_paise %}<p class="small mut" data-round-off>{{ t('pur_round_off') }}: {{ inr(bill.round_off_paise) }}</p>{% endif %}
   <p class="b">{{ t('pur_total') }}: {{ inr(bill.total_paise) }}</p>
   {% if v.is_owner %}<p class="mut small" data-no-gst>{{ t('bill_no_gst') }} <a class="btn alt sm" href="/app/settings">⚙ {{ t('settings') }}</a></p>{% endif %}
   {% endif %}

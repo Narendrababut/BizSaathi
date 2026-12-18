@@ -17,8 +17,9 @@ from test_web import login
 from test_web import web as web  # noqa: F401 - fixture
 
 TEMPLATES = pathlib.Path(__file__).resolve().parents[1] / "app" / "web" / "templates"
-SHOP = [p for p in TEMPLATES.glob("*.html") if not p.name.startswith(("admin", "landing", "partner", "card", "login",
-                                                                         "setup", "privacy", "terms", "delete_acc"))]
+SHOP = [p for p in TEMPLATES.glob("*.html") if not p.name.startswith(("admin", "landing", "partner", "card_", "login",
+                                                                         "setup", "privacy", "terms", "delete_acc"))
+        or p.name == "card_owner.html"]
 
 
 def _text(html: str) -> str:
@@ -45,7 +46,8 @@ PAGES = ("/app/bills/new", "/app/customers/new", "/app/items", "/app/items/new",
          "/app/items/labels", "/app/invite", "/app/books", "/app/gst", "/app/import", "/app/settings/bill",
          "/app/books/pnl", "/app/books/balance-sheet", "/app/books/trial", "/app/books/daybook",
          "/app/books/cashbook", "/app/books/voucher/new", "/app/books/opening", "/app/books/year-end", "/app/expenses",
-         "/app/reports", "/app/staff", "/app/leads", "/app/places", "/app/settings", "/app/plan", "/app/more")
+         "/app/reports", "/app/staff", "/app/leads", "/app/places", "/app/settings", "/app/plan", "/app/more",
+         "/app/card")
 
 
 def test_page_name_is_said_once(web, fake_wa, db):

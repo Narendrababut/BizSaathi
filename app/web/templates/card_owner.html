@@ -4,7 +4,7 @@
 {% block content %}
 {% set on = v.business.card_on %}
 <div class="card">
-  <h2>📇 {{ t('card_title') }} <span class="vc-status {{ 'on' if on else 'off' }}">{{ t('card_live') if on else t('card_off_badge') }}</span></h2>
+  <p><span class="vc-status {{ 'on' if on else 'off' }}">{{ t('card_live') if on else t('card_off_badge') }}</span></p>
   <p class="mut small">{{ t('card_owner_help') }}</p>
   {% if on %}
   <p class="small mut center">👁 {{ t('card_preview') }}</p>

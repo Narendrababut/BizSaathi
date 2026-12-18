@@ -7,7 +7,7 @@
 <div class="card">
   <h2>📍 {{ p.name }}</h2>
   {% if p.note %}<p class="mut">{{ p.note }}</p>{% endif %}
-  {{ gallery(p, photos) }}
+  {{ gallery(p, photos, video) }}
 </div>
 <div class="card" id="additem">
   <h2>{{ t('place_items_here') }} <span class="pcount">{{ items|length }}</span></h2>
@@ -29,7 +29,7 @@
 <form method="post" action="/app/places/{{ p.id }}/read" enctype="multipart/form-data" class="card">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {{ place_media('rphoto', required=True) }}
-  <p class="mut small">{{ t('place_video_note') }} {{ t('place_ai_left', left=ai_left) if ai_on else t('place_ai_off') }}</p>
+  <p class="mut small">{{ t('place_video_note2') }} {{ t('place_ai_left', left=ai_left) if ai_on else t('place_ai_off') }}</p>
   <button class="block">{{ t('place_read_btn') if ai_on else t('place_save_photos') }}</button>
   {{ cancel(reset=True) }}
 </form>

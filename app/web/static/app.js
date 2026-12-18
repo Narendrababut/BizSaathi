@@ -251,9 +251,78 @@
     box.querySelector("[data-live-close]").addEventListener("click", stop);
     window.addEventListener("pagehide", stop);
   });
-  // Places page: a video picked in the photo field itself -> its frames (same as the video button on bill pages)
+  // Places: the video itself, made small on the phone so it uploads on slow 4G and plays anywhere: played (muted)
+  // into a canvas at most 480 px wide and recorded again at ~1 Mbit/s, the first 30 s only. Takes as long as the clip.
+  var CLIP_SECONDS = 30, CLIP_SIDE = 480, CLIP_BITS = 1000000;
+  function clipType() {
+    if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) { return ""; }
+    return ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"].filter(function (t) {
+      return MediaRecorder.isTypeSupported(t);
+    })[0] || "";
+  }
+  function smallVideo(file, say) {
+    var type = clipType(), c = document.createElement("canvas");
+    if (!type || !c.captureStream) { return Promise.resolve(null); }
+    return new Promise(function (ok) {
+      var url = URL.createObjectURL(file), vid = document.createElement("video"), parts = [], rec = null, raf = 0;
+      var finished = false, guard = null, ticker = null;
+      function done(f) {
+        if (finished) { return; }
+        finished = true; clearTimeout(guard); clearInterval(ticker); cancelAnimationFrame(raf);
+        try { vid.pause(); } catch (e) { /* gone */ }
+        vid.removeAttribute("src"); URL.revokeObjectURL(url); ok(f);
+      }
+      vid.muted = true; vid.playsInline = true; vid.preload = "auto";
+      vid.onerror = function () { done(null); };
+      vid.onloadeddata = function () {
+        var w = vid.videoWidth, h = vid.videoHeight, scale = Math.min(1, CLIP_SIDE / Math.max(w, h));
+        if (!w || !h) { done(null); return; }
+        c.width = Math.round(w * scale / 2) * 2; c.height = Math.round(h * scale / 2) * 2;
+        var g = c.getContext("2d"), long = Math.min(isFinite(vid.duration) ? vid.duration : CLIP_SECONDS, CLIP_SECONDS);
+        try { rec = new MediaRecorder(c.captureStream(24), { mimeType: type, videoBitsPerSecond: CLIP_BITS }); }
+        catch (e) { done(null); return; }
+        rec.ondataavailable = function (e) { if (e.data && e.data.size) { parts.push(e.data); } };
+        rec.onstop = function () {
+          var blob = new Blob(parts, { type: type.split(";")[0] });
+          done(blob.size ? new File([blob], "place." + (/mp4/.test(type) ? "mp4" : "webm"), { type: blob.type }) : null);
+        };
+        function draw() {
+          g.drawImage(vid, 0, 0, c.width, c.height);
+          if (vid.currentTime >= long || vid.ended) { if (rec.state === "recording") { rec.stop(); } return; }
+          raf = requestAnimationFrame(draw);
+        }
+        vid.onended = function () { if (rec.state === "recording") { rec.stop(); } };
+        g.drawImage(vid, 0, 0, c.width, c.height);
+        rec.start(1000);
+        vid.play().then(function () {
+          draw();
+          ticker = setInterval(function () { say(Math.max(Math.ceil(long - vid.currentTime), 0)); }, 4000);
+        }).catch(function () { done(null); });
+        guard = setTimeout(function () { if (rec.state === "recording") { rec.stop(); } }, (long + 20) * 1000);
+      };
+      vid.src = url; vid.load();
+    });
+  }
+  // Videos recorded in the browser (WebM) carry no length, so the player can't seek: find it once by asking for the end
+  function fixLength(v) {
+    function go() {
+      if (isFinite(v.duration)) { return; }
+      v.addEventListener("durationchange", function back() {
+        if (isFinite(v.duration)) { v.removeEventListener("durationchange", back); v.currentTime = 0; }
+      });
+      v.currentTime = 1e9;
+    }
+    if (v.readyState >= 1) { go(); } else { v.addEventListener("loadedmetadata", go, { once: true }); }
+  }
+  document.querySelectorAll("video.pvideo").forEach(fixLength);
+  // Places page: a video picked in the photo field itself -> its frames (same as the video button on bill pages),
+  // and, where the form has a [data-video-out] box, the small video too
+  function dropClip(input) {
+    var keep = input.form ? input.form.querySelector("[data-video-out]") : null;
+    if (keep) { setFiles(keep, []); keep.bsClip = null; }
+  }
   function expandVideos(input, files) {
-    if (!input.hasAttribute("data-video-frames") || !files.some(isVideo)) { return Promise.resolve(files); }
+    if (!input.hasAttribute("data-video-frames") || !files.some(isVideo)) { dropClip(input); return Promise.resolve(files); }
     toast(input.getAttribute("data-video-frames"));
     var source = input.form ? input.form.querySelector("[data-source]") : null, failed = false;
     return Promise.all(files.map(function (f) {
@@ -262,7 +331,16 @@
       var out = [].concat.apply([], parts);
       if (source) { source.value = out.length ? "video" : ""; }
       if (failed && input.hasAttribute("data-video-failed")) { toast(input.getAttribute("data-video-failed")); }
-      return out;
+      var keep = input.form ? input.form.querySelector("[data-video-out]") : null, first = files.filter(isVideo)[0];
+      if (!keep || !out.length || !first) { return out; }
+      var making = input.getAttribute("data-video-making") || "";
+      toast(making.replace("{n}", "…"));
+      return smallVideo(first, function (n) { toast(making.replace("{n}", n)); }).then(function (clip) {
+        setFiles(keep, clip ? [clip] : []);
+        keep.bsClip = clip;
+        toast(input.getAttribute(clip ? "data-video-ready" : "data-video-only-pics") || "");
+        return out;
+      });
     });
   }
 
@@ -297,6 +375,12 @@
     if (!box || !window.URL) { return; }
     box.querySelectorAll("img").forEach(function (im) { URL.revokeObjectURL(im.src); });
     box.textContent = "";
+    var keep = input.form ? input.form.querySelector("[data-video-out]") : null;
+    if (keep && keep.bsClip) {
+      var v = document.createElement("video");
+      v.src = URL.createObjectURL(keep.bsClip); v.controls = true; v.muted = true; v.playsInline = true;
+      v.className = "pclip"; box.appendChild(v); fixLength(v);
+    }
     files.filter(isImage).forEach(function (f) {
       var im = document.createElement("img");
       im.src = URL.createObjectURL(f); im.alt = ""; im.width = 72; im.height = 72;
@@ -315,7 +399,7 @@
       count.textContent = (input.getAttribute("data-pages") || "{n}").replace("{n}", kept.length) + " ";
       var clear = document.createElement("button");
       clear.type = "button"; clear.className = "link"; clear.textContent = input.getAttribute("data-pages-clear") || "×";
-      clear.addEventListener("click", function () { kept = []; setFiles(input, []); input.value = ""; show(); });
+      clear.addEventListener("click", function () { kept = []; setFiles(input, []); input.value = ""; dropClip(input); show(); thumbs(input, []); });
       count.appendChild(clear);
     }
     // video frames / live camera shots (below): replace = start a new set of pages

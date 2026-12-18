@@ -1,7 +1,8 @@
-{# every picture of a place, swipe sideways; a video shows as the pictures taken from it #}
-{% macro gallery(p, photos) %}
+{# a place's video (made small on the phone) and every picture of it, swipe sideways #}
+{% macro gallery(p, photos, video='') %}
+{% if video %}<video class="pvideo" src="{{ video }}" controls playsinline muted preload="metadata"{% if photos %} poster="{{ photos[0] }}"{% endif %}></video>{% endif %}
 {% if photos %}
-<div class="pgallery{{ ' one' if photos|length == 1 }}">{% for u in photos %}<a href="{{ u }}" target="_blank" rel="noopener"><img src="{{ u }}" alt="{{ p.name }} {{ loop.index }}" loading="lazy"></a>{% endfor %}</div>
+<div class="pgallery{{ ' one' if photos|length == 1 }}{{ ' small' if video }}">{% for u in photos %}<a href="{{ u }}" target="_blank" rel="noopener"><img src="{{ u }}" alt="{{ p.name }} {{ loop.index }}" loading="lazy"></a>{% endfor %}</div>
 {% if p.from_video %}<p class="mut small">{{ t('place_from_video', n=photos|length) }}</p>{% elif photos|length > 1 %}<p class="mut small">{{ t('place_photos_n', n=photos|length) }}</p>{% endif %}
 {% endif %}
 {% endmacro %}

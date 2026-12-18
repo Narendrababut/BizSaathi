@@ -32,7 +32,7 @@
   <label for="pnote">{{ t('place_note') }}</label><input id="pnote" name="note" maxlength="200" placeholder="{{ t('place_note_ph') }}">
   <label for="pphoto">{{ t('place_media') }}</label>
   {{ place_media('pphoto') }}
-  <p class="mut small">{{ t('place_video_note') }} {{ t('place_ai_left', left=ai_left) if ai_on else t('place_ai_off') }}</p>
+  <p class="mut small">{{ t('place_video_note2') }} {{ t('place_ai_left', left=ai_left) if ai_on else t('place_ai_off') }}</p>
   <button class="block">{{ t('place_save') }}</button>
   {{ cancel(reset=True) }}
 </form></div></details>
@@ -40,7 +40,7 @@
 <h2 class="sect">{{ t('places_list') }}</h2>
 <div class="pgrid">
   {% for p in rows %}<a class="pcard" href="/app/places/{{ p.id }}">
-    {% if photos.get(p.id) %}<img src="{{ photos[p.id] }}" alt="" loading="lazy">{% if p.from_video %}<span class="pvid" aria-hidden="true">🎥</span>{% endif %}{% else %}<span class="pph" aria-hidden="true">📦</span>{% endif %}
+    {% if photos.get(p.id) %}<img src="{{ photos[p.id] }}" alt="" loading="lazy">{% if p.video_id or p.from_video %}<span class="pvid" aria-hidden="true">🎥</span>{% endif %}{% else %}<span class="pph" aria-hidden="true">📦</span>{% endif %}
     <span class="pbody"><b>{{ p.name }}</b>{% if p.note %}<span class="mut small pnote">{{ p.note }}</span>{% endif %}
     <span class="pcount">{{ t('place_items_n', n=counts.get(p.id, 0)) }}</span></span>
   </a>{% endfor %}

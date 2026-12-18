@@ -2,8 +2,9 @@
 {% macro place_media(fid, required=False) %}
   <input type="hidden" name="source" value="" data-source>
   <div class="camrow">
-  <input id="{{ fid }}" name="photo" type="file" accept="image/jpeg,image/png,image/webp,video/*" multiple{{ ' required' if required }} data-shrink data-video-frames="{{ t('place_video_frames') }}" data-video-failed="{{ t('place_video_failed') }}" data-pages="{{ t('place_pics_n', n='{n}') }}" data-pages-clear="{{ t('doc_pages_clear') }}" data-camera="{{ t('take_photo') }}" data-video="{{ t('take_video') }}" aria-label="{{ t('place_media') }}">
+  <input id="{{ fid }}" name="photo" type="file" accept="image/jpeg,image/png,image/webp,video/*" multiple{{ ' required' if required }} data-shrink data-video-frames="{{ t('place_video_frames') }}" data-video-failed="{{ t('place_video_failed') }}" data-video-making="{{ t('place_video_making', n='{n}') }}" data-video-ready="{{ t('place_video_ready') }}" data-video-only-pics="{{ t('place_video_only_pics') }}" data-pages="{{ t('place_pics_n', n='{n}') }}" data-pages-clear="{{ t('doc_pages_clear') }}" data-camera="{{ t('take_photo') }}" data-video="{{ t('take_video') }}" aria-label="{{ t('place_media') }}">
   </div>
+  <input type="file" name="video" accept="video/webm,video/mp4" data-video-out hidden tabindex="-1" aria-hidden="true">
   <div class="pthumbs" data-thumbs hidden></div>
   <p class="small" data-pages-count hidden></p>
 {% endmacro %}

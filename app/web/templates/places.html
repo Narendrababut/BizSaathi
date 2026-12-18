@@ -9,6 +9,17 @@
   {% include "_find_box.html" %}
   <details class="hint"><summary class="mut small">{{ t('how_it_works') }}</summary><p class="mut small">{{ t('places_help') }}</p></details>
 </div>
+<details class="addbox"><summary class="btn alt block"><b class="plus" aria-hidden="true">+</b> {{ t('place_add') }}</summary>
+<div class="card"><form method="post" action="/app/places" enctype="multipart/form-data">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label for="pname">{{ t('place_name_short') }}</label><input id="pname" name="name" maxlength="60" required placeholder="{{ t('place_name_ph') }}">
+  <label for="pnote">{{ t('place_note') }}</label><input id="pnote" name="note" maxlength="200" placeholder="{{ t('place_note_ph') }}">
+  <label for="pphoto">{{ t('place_media') }}</label>
+  {{ place_media('pphoto') }}
+  <p class="mut small">{{ t('place_video_note2') }} {{ t('place_ai_left', left=ai_left) if ai_on else t('place_ai_off') }}</p>
+  <button class="block">{{ t('place_save') }}</button>
+  {{ cancel(reset=True) }}
+</form></div></details>
 {% if rows %}
 <div class="grid3 pstats">
   <div class="stat"><b>{{ rows|length }}</b><span class="mut small">{{ t('places_stat_places') }}</span></div>
@@ -25,17 +36,6 @@
   </ol>
 </div>
 {% endif %}
-<details class="addbox"><summary class="btn alt block"><b class="plus" aria-hidden="true">+</b> {{ t('place_add') }}</summary>
-<div class="card"><form method="post" action="/app/places" enctype="multipart/form-data">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <label for="pname">{{ t('place_name_short') }}</label><input id="pname" name="name" maxlength="60" required placeholder="{{ t('place_name_ph') }}">
-  <label for="pnote">{{ t('place_note') }}</label><input id="pnote" name="note" maxlength="200" placeholder="{{ t('place_note_ph') }}">
-  <label for="pphoto">{{ t('place_media') }}</label>
-  {{ place_media('pphoto') }}
-  <p class="mut small">{{ t('place_video_note2') }} {{ t('place_ai_left', left=ai_left) if ai_on else t('place_ai_off') }}</p>
-  <button class="block">{{ t('place_save') }}</button>
-  {{ cancel(reset=True) }}
-</form></div></details>
 {% if rows %}
 <h2 class="sect">{{ t('places_list') }}</h2>
 <div class="pgrid">

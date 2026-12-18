@@ -931,6 +931,16 @@ only the files the task needs.
   page. Purchases list uses `_books_start.html` like Expenses / New purchase. Customers: Add on top, Upload as a
   tool, then search (like Items and Bills). File pickers styled (::file-selector-button). Tests:
   tests/test_consistency.py (new pages must not repeat the top bar, use + not ➕, chips, data-auto on date filters).
+- 2026-12-18: Item picture + place (founder screenshot: "add picture from web not working", "find picture not proper",
+  "add place not properly placed"). item_images.queries_for = full name, then without sizes/models ("18W", "1200mm"),
+  first 3 words, last 2 (free searches need every word to match: long names found nothing); get_search() =
+  chain(Brave or Openverse, Wikimedia Commons); Openverse uses its https `thumbnail` (originals were often http / huge
+  / redirects, which download() refuses); look() -> found | none | failed (search unreachable: own message, item not
+  marked "none" so the job retries; stops after the first unreachable try). Item page: Take photo / From gallery
+  save at once (form[data-photo-pick]; plain file box + Save only without JS), Find on the web + Google Images link
+  (owner saves a picture, then From gallery), "Kept at" card (POST /app/items/{id}/place: pick a place or type a new
+  one). /app/places: Add a place sits right under the search. NOT TRIED LIVE: Openverse / Commons from DigitalOcean
+  (anonymous limits on cloud IPs are tight: set BRAVE_SEARCH_KEY for product photos).
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

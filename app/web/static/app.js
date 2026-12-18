@@ -425,6 +425,33 @@
     });
   });
 
+  // ---- Item picture: Take photo / From gallery pick a file and save it at once (no file box, no extra Save) ----
+  document.querySelectorAll("form[data-photo-pick]").forEach(function (form) {
+    var input = form.querySelector("input[type=file]"), buttons = form.querySelector("[data-pick-buttons]");
+    var plain = form.querySelector("[data-pick-plain]");
+    if (!input || !buttons || !plain) { return; }
+    buttons.hidden = false; plain.hidden = true;
+    buttons.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-pick]");
+      if (!b) { return; }
+      if (b.getAttribute("data-pick") === "camera") { input.setAttribute("capture", "environment"); }
+      else { input.removeAttribute("capture"); }
+      input.click();
+    });
+    var sent = false;
+    input.addEventListener("change", function () {
+      if (sent || !input.files || !input.files.length) { return; }
+      sent = true;
+      toast(form.getAttribute("data-saving-text") || "");
+      buttons.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
+      setTimeout(function () {  // after data-shrink has started making the photo smaller
+        Promise.resolve(input.bsBusy).catch(function () {}).then(function () {
+          if (form.requestSubmit) { form.requestSubmit(); } else { form.submit(); }
+        });
+      }, 0);
+    });
+  });
+
   // ---- Share: links (Android share sheet; else copy) and posters/videos as files (WhatsApp Status) ----
   document.addEventListener("click", function (e) {
     if (e.target.closest("[data-print-page]")) { e.preventDefault(); window.print(); return; }  // card poster

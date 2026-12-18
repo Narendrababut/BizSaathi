@@ -41,7 +41,8 @@ def test_plain_bill_58mm_is_text_only_and_fits(web, db):
     assert p.has("To: Ravi") and p.has("Cement bag 50kg") and p.has("2 bag x 420.00") and p.has("840.00")
     assert p.has("10.5 m x 23.50") and p.has("246.75")
     total = [x for x in p.out if x.text.startswith("TOTAL")][0]
-    assert total.text.endswith("Rs.1,086.75") and len(total.text) == 32 and total.bold  # too long for big letters
+    assert p.has("Round off") and p.has("0.25")  # ₹1,086.75 rounded to the rupee
+    assert total.text == "TOTAL Rs.1,087" and total.bold
     c2, small = _plain_bill(db, b, lines=[LineIn("Tape", "2", 4500)])
     t2 = [x for x in _print(b, c2, small, 58).out if x.text.startswith("TOTAL")][0]
     assert t2.text == "TOTAL Rs.90" and t2.big and t2.align == 1  # big + centred when it fits

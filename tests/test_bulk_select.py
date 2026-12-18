@@ -254,3 +254,24 @@ def test_quotations_many_lost(web, fake_wa, db):
     assert "Done for 2" in r.text
     db.expire_all()
     assert [db.get(Quote, q.id).status for q in qs] == ["lost", "lost", "open"]
+
+
+def test_select_sits_in_the_list_heading_and_row_buttons_hide_while_ticking(web, fake_wa, db):
+    """Founder, 2026-12-18: "Select option ui adjustment is required": Select sits on the list's heading line (not a
+    row of its own), says Cancel while ticking, and each row's own buttons are hidden then (data-rowacts)."""
+    from app.engines import wanted
+
+    login(web, fake_wa, OWNER)
+    b = biz(db)
+    for n in ("Fevicol 1kg", "Wire 1.5mm"):
+        wanted.add(db, b, n, "2")
+    _items(db, b, "Cement bag", "Wire roll")
+    db.commit()
+    html = web.get("/app/wanted").text
+    assert 'class="withsel"' in html and html.index('class="withsel"') < html.index("data-bulk-toggle")
+    assert '<div class="actions"><button type="button" class="alt sm" data-bulk-toggle' not in html
+    assert 'data-on="✕ Cancel"' in html and html.count("data-rowacts") >= 2
+    items = web.get("/app/items").text
+    assert 'class="countrow"' in items and 'class="ed" data-rowacts' in items
+    css = web.get("/static/web/app.css").text
+    assert "body.picking [data-rowacts]{display:none" in css

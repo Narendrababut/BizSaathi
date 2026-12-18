@@ -9,7 +9,7 @@
    app.js [data-bulk] keeps the ticks through search-as-you-type and sends ticked rows that are no longer shown.
    Without JS the tick boxes and the bar are simply always on the page. #}
 {% macro toggle(form_id) -%}
-<button type="button" class="alt sm" data-bulk-toggle="{{ form_id }}" aria-pressed="false" aria-controls="{{ form_id }}">☑ {{ t('sel_btn') }}</button>
+<button type="button" class="alt sm" data-bulk-toggle="{{ form_id }}" aria-pressed="false" aria-controls="{{ form_id }}" data-on="✕ {{ t('cancel') }}">☑ {{ t('sel_btn') }}</button>
 {%- endmacro %}
 
 {% macro box(form_id, id, name) -%}

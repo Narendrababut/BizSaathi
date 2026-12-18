@@ -994,6 +994,10 @@ only the files the task needs.
   "Find the items" (GET data-live: search + category/brand/supplier, matching items listed live with prices, first 30
   + "and n more"; hidden copies of the filters inside the live block go with form=rpform), step 2 "How to change";
   "No item found" told apart from "found, but no price would change". Tests: tests/test_price_search.py.
+- 2026-12-18: Select tidied (founder: "Select option ui adjustment is required"): ☑ Select sits on the list's heading
+  line (h2.withsel / .countrow, not a row of its own) and reads "✕ Cancel" while ticking (data-on); each row's own
+  buttons carry data-rowacts and hide while ticking (body.picking); a tap anywhere on a row ticks it (a row's link
+  doesn't open). Tests: tests/test_bulk_select.py.
 - 2026-12-18: Full test pass (founder: unit, UAT, regression, penetration, load, security, compliance; menus with mock
   data). 1,014 tests, ruff, bandit, pip-audit clean; migrations up/down/up + `alembic check` on Postgres 16; 40 Home/More
   menu links open the page they name; 48 UAT steps (GST intra/inter bills, walk-in, purchase, return, payment,

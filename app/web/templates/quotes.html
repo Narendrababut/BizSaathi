@@ -8,8 +8,7 @@
   {% for key in ('open', 'billed', 'lost', 'all') %}<a href="/app/quotes?status={{ key }}" class="{{ 'on' if status == key }}">{{ t('qt_st_' ~ key) }}</a>{% endfor %}
 </div>
 <div class="card">
-{% if rows %}<p class="mut">{{ t('qt_count', n=rows|length, amt=inr(total)) }}</p>
-{% if open_rows|length > 1 %}<div class="actions">{{ bulk.toggle('bk-qt') }}</div>{% endif %}
+{% if rows %}<div class="countrow"><p class="mut">{{ t('qt_count', n=rows|length, amt=inr(total)) }}</p>{% if open_rows|length > 1 %}{{ bulk.toggle('bk-qt') }}{% endif %}</div>
 <ul class="list">
 {% for q in rows %}<li>{% if open_rows|length > 1 and q.status == 'open' %}{{ bulk.box('bk-qt', q.id, q.number) }}{% endif %}<a class="row" href="/app/quotes/{{ q.id }}"><span>{{ q.number }} · {{ names.get(q.contact_id, '') }}
   {% if expired(q, today) %}<span class="tag due">{{ t('qt_expired') }}</span>{% elif q.status != 'open' %}<span class="tag {{ 'paid' if q.status == 'billed' else 'unpaid' }}">{{ t('qt_st_' ~ q.status) }}</span>{% endif %}

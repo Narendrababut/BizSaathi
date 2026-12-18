@@ -1919,9 +1919,13 @@
       var shown = boxes();
       all.textContent = shown.length && shown.every(function (b) { return b.checked; }) ? all.getAttribute("data-none") : allText;
     }
+    toggles.forEach(function (t) { t.setAttribute("data-off", t.textContent); });
     function open(on) {
       document.body.classList.toggle("picking", on);
-      toggles.forEach(function (t) { t.setAttribute("aria-pressed", on ? "true" : "false"); });
+      toggles.forEach(function (t) {
+        t.setAttribute("aria-pressed", on ? "true" : "false");
+        t.textContent = t.getAttribute(on ? "data-on" : "data-off") || t.textContent;
+      });
       if (!on) {
         chosen.clear();
         boxes().forEach(function (b) { b.checked = false; row(b); });
@@ -1936,6 +1940,15 @@
       if (!b.matches || !b.matches('input.selbox[form="' + id + '"]')) { return; }
       if (b.checked) { chosen.add(b.value); } else { chosen.delete(b.value); }
       row(b); show();
+    });
+    // While ticking, a tap anywhere on a row ticks it (row buttons are hidden, a row's link doesn't open).
+    document.addEventListener("click", function (e) {
+      if (!document.body.classList.contains("picking") || e.target.closest(".bulkbar, input.selbox")) { return; }
+      var r = e.target.closest("tr, li"), b = r && r.querySelector('input.selbox[form="' + id + '"]');
+      if (!b) { return; }
+      e.preventDefault();
+      b.checked = !b.checked;
+      b.dispatchEvent(new Event("change", { bubbles: true }));
     });
     document.addEventListener("bs:swapped", function () {
       boxes().forEach(function (b) { b.checked = chosen.has(b.value); row(b); });

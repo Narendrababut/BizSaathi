@@ -1,0 +1,8 @@
+{# Status chips + the days shown, inside [data-live-results] of bills.html / purchases.html (same names as _past_filters.html). #}
+{% set pf_keep = {'q': q, 'item': item, 'amin': amin, 'amax': amax, 'sort': sort if sort != 'new' else ''} %}
+{% if per.key == 'custom' %}{% set _ = pf_keep.update({'frm': per.start.isoformat(), 'to': per.end.isoformat()}) %}{% else %}{% set _ = pf_keep.update({'period': per.key}) %}{% endif %}
+{% set pf_base = pf_keep | dictsort | selectattr(1) | list %}
+<div class="chips" role="group">
+  {% for val, label in pf_chips %}<a href="{{ pf_action }}?{{ (pf_base + ([(pf_chip, val)] if val else [])) | urlencode }}" class="{{ 'on' if pf_now == val }}">{{ label }}</a>{% endfor %}
+</div>
+<p class="mut small">📅 {% if per.key == 'all' %}{{ t('pb_all') }}{% elif per.start == per.end %}{{ per.start.strftime('%d %b %Y') }}{% else %}{{ t('pb_range', a=per.start.strftime('%d %b %Y'), b=per.end.strftime('%d %b %Y')) }}{% endif %}{% if pf_base | rejectattr(0, 'equalto', 'period') | list or per.key not in ('month', '') or pf_now %} · <a class="btn alt sm" href="{{ pf_action }}">✕ {{ t('pb_clear') }}</a>{% endif %}</p>

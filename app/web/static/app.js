@@ -1883,7 +1883,7 @@
       if (!e.target.matches("input[type=search],input[type=text],input:not([type])")) { return; }
       clearTimeout(timer); timer = setTimeout(run, 300);
     });
-    form.addEventListener("change", function (e) { if (e.target.matches("select")) { clearTimeout(timer); run(); } });
+    form.addEventListener("change", function (e) { if (e.target.matches("select,input[type=date]")) { clearTimeout(timer); run(); } });
     form.addEventListener("submit", function (e) { e.preventDefault(); clearTimeout(timer); run(); });
   });
 })();
@@ -2070,3 +2070,26 @@ document.addEventListener("click", function (e) {
   var box = document.getElementById("icat");
   if (box) { box.value = b.getAttribute("data-cat"); box.dispatchEvent(new Event("input", { bubbles: true })); }
 });
+
+// Past bills filters (_past_filters.html): a quick period clears the From / To dates, a typed date makes the period
+// "Dates I pick", and picking "Dates I pick" opens More filters at From. Capture phase: runs before the live search.
+(function () {
+  document.querySelectorAll("form[data-pastf]").forEach(function (form) {
+    var sel = form.querySelector("[data-pf-period]"), dates = form.querySelectorAll("[data-pf-date]");
+    if (!sel) { return; }
+    form.addEventListener("change", function (e) {
+      if (e.target === sel) {
+        if (sel.value === "custom") {
+          var d = form.querySelector("details.more"), first = dates[0];
+          if (d) { d.open = true; }
+          if (first) { first.focus(); }
+          if (!dates[0].value && !dates[1].value) { e.stopImmediatePropagation(); }  // nothing to show yet
+        } else {
+          dates.forEach(function (x) { x.value = ""; });
+        }
+      } else if (e.target.matches("[data-pf-date]")) {
+        sel.value = "custom";
+      }
+    }, true);
+  });
+})();

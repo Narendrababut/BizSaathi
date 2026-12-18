@@ -143,10 +143,10 @@ NAV_OF = (("/app/bills", "bills"), ("/app/credit-notes", "bills"), ("/app/quotes
 # tell where they were). Exact paths first, then the section a deeper page belongs to; Home keeps the shop's name,
 # and a template's own {% block heading %} (customer name, voice, card) still wins.
 PAGE_TITLES = {
-    "/app/bills": "bills", "/app/bills/new": "bt_sales", "/app/bills/photo": "photo_bill_title",
+    "/app/bills": "bt_sales", "/app/bills/new": "bt_sales", "/app/bills/photo": "photo_bill_title",
     "/app/payments": "q_payment",
     "/app/quotes": "qt_list", "/app/quotes/new": "qt_new", "/app/pricelist": "pricelist",
-    "/app/purchases": "pur_bills", "/app/purchases/new": "pur_new_title", "/app/purchases/upload": "pur_from_doc",
+    "/app/purchases": "pur_new_title", "/app/purchases/new": "pur_new_title", "/app/purchases/upload": "pur_from_doc",
     "/app/suppliers": "suppliers", "/app/items": "items_title", "/app/items/labels": "lb_title",
     "/app/stock": "stock_title", "/app/invite": "inv_title",
     "/app/stock/count": "count_title", "/app/stock/adjust": "adj_title", "/app/prices": "rp_title",

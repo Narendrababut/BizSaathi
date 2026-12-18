@@ -1,0 +1,29 @@
+{# Filters for past bills (bills.html, purchases.html). Needs: pf_action, pf_search, pf_chip ('status' | 'kind'),
+   pf_now = the chip picked, per, months, periods, q, item, amin, amax, sort, more_on. #}
+<form method="get" action="{{ pf_action }}" class="card pastf" data-live data-pastf>
+  <input name="q" type="search" autocomplete="off" value="{{ q }}" placeholder="{{ t(pf_search) }}" aria-label="{{ t(pf_search) }}">
+  <label for="pf-period" class="mut small">{{ t('pb_period') }}</label>
+  <select id="pf-period" name="period" data-pf-period>
+    {% for p in periods %}<option value="{{ p }}"{% if per.key == p %} selected{% endif %}>{{ t('pb_' ~ p) }}</option>{% endfor %}
+    <optgroup label="{{ t('pb_months') }}">{% for m in months %}{% set mk = m.strftime('%Y-%m') %}<option value="{{ mk }}"{% if per.key == mk %} selected{% endif %}>{{ m.strftime('%b %Y') }}</option>{% endfor %}
+    {% if per.key|length == 7 and per.key[4] == '-' and per.start not in months %}<option value="{{ per.key }}" selected>{{ per.start.strftime('%b %Y') }}</option>{% endif %}</optgroup>
+    <option value="custom"{% if per.key == 'custom' %} selected{% endif %}>{{ t('pb_custom') }}</option>
+  </select>
+  <details class="more"{% if more_on %} open{% endif %}>
+    <summary>{{ t('pb_more') }}{% if more_on %} <span class="tag">{{ t('pb_more_on', n=more_on) }}</span>{% endif %}</summary>
+    <div class="fields dates">
+      <div><label for="pf-frm">{{ t('pb_from') }}</label><input id="pf-frm" name="frm" type="date" value="{{ per.start.isoformat() if per.key == 'custom' else '' }}" data-pf-date></div>
+      <div><label for="pf-to">{{ t('pb_to') }}</label><input id="pf-to" name="to" type="date" value="{{ per.end.isoformat() if per.key == 'custom' else '' }}" data-pf-date></div>
+    </div>
+    <label for="pf-item">{{ t('pb_item') }}</label>
+    <input id="pf-item" name="item" type="search" autocomplete="off" maxlength="60" value="{{ item }}" placeholder="{{ t('pb_item_ph') }}">
+    <div class="fields dates">
+      <div><label for="pf-amin">{{ t('pb_amin') }}</label><input id="pf-amin" name="amin" type="text" inputmode="decimal" maxlength="12" value="{{ amin }}"></div>
+      <div><label for="pf-amax">{{ t('pb_amax') }}</label><input id="pf-amax" name="amax" type="text" inputmode="decimal" maxlength="12" value="{{ amax }}"></div>
+    </div>
+    <label for="pf-sort">{{ t('pb_sort') }}</label>
+    <select id="pf-sort" name="sort">{% for s in ['new', 'old', 'big', 'small'] %}<option value="{{ s }}"{% if sort == s %} selected{% endif %}>{{ t('pb_sort_' ~ s) }}</option>{% endfor %}</select>
+  </details>
+  <input type="hidden" name="{{ pf_chip }}" value="{{ pf_now }}">
+  <button class="alt block" data-live-hide>🔍 {{ t('bl_show') }}</button>
+</form>

@@ -374,45 +374,55 @@ BILLS_SHOWN = 200
 
 
 @router.get("/bills")
-def bill_list(request: Request, q: str = "", status: str = "", month: str = "",
+def bill_list(request: Request, q: str = "", status: str = "", month: str = "", period: str = "", frm: str = "",
+              to: str = "", item: str = "", amin: str = "", amax: str = "", sort: str = "",
               v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session), now: datetime = Depends(get_now)):
-    """Sales list like the leading apps: one month at a time (this month first), search by bill number or customer,
-    All | On credit | Paid, and the month's total. "On credit" = not fully paid when the bill was made (later
-    payments go to the customer's account, not to one bill)."""
+    """Past sales bills, inside the Sales bill screen (founder 2026-12-18): a New bill | Past bills switch on top,
+    then filters to find the right bill: bill no. / customer / phone, a period (today, this week, a month, this FY...)
+    or From-To dates, On credit | Paid | Cancelled, an item on the bill, amount from-to, sort. "On credit" = not fully
+    paid when the bill was made (later payments go to the customer's account, not to one bill)."""
+    from app.web import pastbills as pb
+
     b = v.business
     today = to_ist(now).date()
-    try:
-        first = date(int(month[:4]), int(month[5:7]), 1) if month else today.replace(day=1)
-    except ValueError:
-        first = today.replace(day=1)
-    nxt = (first.replace(day=28) + timedelta(days=4)).replace(day=1)
-    where = [Bill.business_id == b.id, Bill.created_at >= datetime.combine(first, time(0), IST),
-             Bill.created_at < datetime.combine(nxt, time(0), IST)]
-    names = {c.id: c.name for c in db.scalars(select(Contact).where(Contact.business_id == b.id))}
+    per = pb.period(today, period, frm, to, month)
+    where = [Bill.business_id == b.id, Bill.created_at >= datetime.combine(per.start, time(0), IST),
+             Bill.created_at < datetime.combine(per.end + timedelta(days=1), time(0), IST)]
+    contacts = {c.id: c for c in db.scalars(select(Contact).where(Contact.business_id == b.id))}
+    names = {cid: c.name for cid, c in contacts.items()}
     q = q.strip()[:60]
     if q:
         ql = q.lower().lstrip("#")
-        ids = [cid for cid, n in names.items() if ql in (n or "").lower()]
+        digits = "".join(ch for ch in ql if ch.isdigit())
+        ids = [cid for cid, c in contacts.items() if ql in (c.name or "").lower()
+               or (len(digits) >= 4 and digits == ql.replace(" ", "") and digits in (c.wa_id or ""))]
         conds = [Bill.contact_id.in_(ids)] if ids else []
         conds.append(Bill.invoice_no.ilike(f"%{ql}%"))
         if ql.isdigit():
             conds.append(Bill.number == int(ql))
         where.append(or_(*conds))
-    rows = db.scalars(select(Bill).where(*where).order_by(Bill.id.desc())).all()
+    rows = db.scalars(select(Bill).where(*where).order_by(Bill.created_at.desc(), Bill.id.desc())).all()
 
     def state(x: Bill) -> str:
         return "paid" if x.paid else ("part" if (x.paid_now_paise or 0) > 0 else "unpaid")
 
-    if status in ("paid", "unpaid"):
-        rows = [x for x in rows if (state(x) == "paid") == (status == "paid")]
+    status = status if status in ("paid", "unpaid", "cancelled") else ""
+    if status == "cancelled":
+        rows = [x for x in rows if x.cancelled_at]
+    elif status:
+        rows = [x for x in rows if not x.cancelled_at and (state(x) == "paid") == (status == "paid")]
+    lo, hi, ws = pb.amount(amin), pb.amount(amax), pb.words(item)
+    rows = [x for x in rows if pb.in_amount(x.total_paise, lo, hi) and pb.has_item(x.items, ws)]
+    sort = pb.sort_key(sort)
+    if sort == "old":
+        rows = rows[::-1]
+    elif sort in ("big", "small"):
+        rows = sorted(rows, key=lambda x: x.total_paise, reverse=sort == "big")
     live = [x for x in rows if not x.cancelled_at]
-    months = []
-    m = today.replace(day=1)
-    for _ in range(12):
-        months.append(m)
-        m = (m - timedelta(days=1)).replace(day=1)
     return render(request, "bills.html", v, tab="bills", rows=rows[:BILLS_SHOWN], names=names, to_ist=to_ist,
-                  q=q, status=status if status in ("paid", "unpaid") else "", month=first, months=months,
+                  q=q, status=status, per=per, months=pb.months(today), periods=pb.PERIODS,
+                  item=item.strip()[:60], amin=amin.strip()[:12], amax=amax.strip()[:12], sort=sort,
+                  more_on=pb.filters_on(lo, hi, ws, sort, per.key == "custom"),
                   total=sum(x.total_paise for x in live), count=len(live), state=state,
                   more=len(rows) > BILLS_SHOWN)
 

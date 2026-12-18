@@ -1,0 +1,8 @@
+{# One screen for a kind of bill (founder 2026-12-18): New bill | Past bills on top of the Sales bill and Purchase bill
+   pages, so the old bills are found from inside the bill screen. Set bt_kind = 'sales' | 'purchase', bt_on = 'new' | 'past'. #}
+{% set bt_new = '/app/bills/new' if bt_kind == 'sales' else '/app/purchases/new' %}
+{% set bt_past = '/app/bills' if bt_kind == 'sales' else '/app/purchases' %}
+<nav class="billtabs" aria-label="{{ t('q_sale') if bt_kind == 'sales' else t('q_purchase') }}">
+  <a href="{{ bt_new }}" class="{{ 'on' if bt_on == 'new' }}"{% if bt_on == 'new' %} aria-current="page"{% endif %}><b class="plus" aria-hidden="true">+</b> {{ t('pb_new') }}</a>
+  <a href="{{ bt_past }}" class="{{ 'on' if bt_on == 'past' }}"{% if bt_on == 'past' %} aria-current="page"{% endif %}>📄 {{ t('pb_past_sales') if bt_kind == 'sales' else t('pb_past_purchase') }}</a>
+</nav>

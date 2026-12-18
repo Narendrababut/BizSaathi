@@ -56,7 +56,7 @@ def test_purchase_list_works_like_the_sales_list(web, fake_wa, db):
     pb = db.scalar(select(PurchaseBill))
     month = pb.doc_date.strftime("%Y-%m")
     page = web.get(f"/app/purchases?month={month}").text
-    assert "New purchase bill" in page and 'href="/app/purchases/new?kind=return"' in page
+    assert "Past purchase bills" in page and 'href="/app/purchases/new?kind=return"' in page
     assert f'href="/app/purchases/{pb.id}"' in page and "Bills: 1" in page
     assert f'href="/app/purchases/{pb.id}"' not in web.get(f"/app/purchases?month={month}&kind=return").text
     assert f'href="/app/purchases/{pb.id}"' not in web.get(f"/app/purchases?month={month}&q=zzzz").text

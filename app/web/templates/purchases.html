@@ -1,32 +1,21 @@
 {% extends "base.html" %}
 {% set back_to = '/app/more' %}
-{# Laid out like the Sales list (bills.html): new bill + suppliers, from a document, month + search, filters, total. #}
+{# Past purchase bills inside the Purchase bill screen (founder 2026-12-18): New bill | Past bills, then filters. #}
 {% block content %}
+{% set bt_kind, bt_on = 'purchase', 'past' %}{% include "_bill_tabs.html" %}
 {% if not books_on %}{% set books_msg = 'pur_books_needed' %}{% include "_books_start.html" %}{% endif %}
-<div class="row2"><a class="btn" href="/app/purchases/new"><b class="plus" aria-hidden="true">+</b> {{ t('pur_new_btn') }}</a><a class="btn alt" href="/app/suppliers">🚚 {{ t('suppliers') }}</a></div>
-<div class="actions tools"><a class="btn alt" href="/app/purchases/upload">📷 {{ t('pur_from_doc') }}</a><a class="btn alt" href="/app/purchases/new?kind=return">↩ {{ t('pur_return_btn') }}</a></div>
+<div class="actions tools"><a class="btn alt" href="/app/purchases/upload">📷 {{ t('pur_from_doc') }}</a><a class="btn alt" href="/app/purchases/new?kind=return">↩ {{ t('pur_return_btn') }}</a><a class="btn alt" href="/app/suppliers">🚚 {{ t('suppliers') }}</a></div>
 {% if not gstin %}<p class="mut small">{{ t('pur_gstin_hint') }} <a class="btn alt sm" href="/app/settings">⚙ {{ t('settings') }}</a></p>{% endif %}
-<br>
-<form method="get" action="/app/purchases" class="card" data-live>
-  <div class="row2">
-    <input name="q" type="search" autocomplete="off" value="{{ q }}" placeholder="{{ t('pur_search') }}" aria-label="{{ t('pur_search') }}">
-    <select name="month" aria-label="{{ t('bl_month') }}">{% for m in months %}<option value="{{ m.strftime('%Y-%m') }}"{% if m == month %} selected{% endif %}>{{ m.strftime('%b %Y') }}</option>{% endfor %}</select>
-  </div>
-  <input type="hidden" name="kind" value="{{ kind }}">
-  <button class="alt block" data-live-hide>🔍 {{ t('bl_show') }}</button>
-</form>
+{% set pf_action, pf_search, pf_chip, pf_now = '/app/purchases', 'pb_search_pur', 'kind', kind %}
+{% set pf_chips = [('', t('bl_all')), ('purchase', t('purchases')), ('return', t('pur_returns')), ('cancelled', t('pb_cancelled'))] %}
+{% include "_past_filters.html" %}
 <div data-live-results id="lr-purchases">
-{% set mq = 'month=' ~ month.strftime('%Y-%m') ~ ('&q=' ~ q|urlencode if q else '') %}
-<div class="chips" role="group">
-  <a href="/app/purchases?{{ mq }}" class="{{ 'on' if not kind }}">{{ t('bl_all') }}</a>
-  <a href="/app/purchases?{{ mq }}&kind=purchase" class="{{ 'on' if kind == 'purchase' }}">{{ t('purchases') }}</a>
-  <a href="/app/purchases?{{ mq }}&kind=return" class="{{ 'on' if kind == 'return' }}">{{ t('pur_returns') }}</a>
-</div>
+{% include "_past_chips.html" %}
 <div class="card">
 <p class="mut">{{ t('bl_total', n=count, amt=inr(total)) }}</p>
 {% if rows %}<ul class="list">
-{% for pb in rows %}<li><span><a href="/app/purchases/{{ pb.id }}">{{ pb.doc_no.split('~x')[0] }}</a> · {{ names.get(pb.supplier_id, '') }}{% if pb.kind == 'return' %} <span class="tag">{{ t('pur_return_tag') }}</span>{% endif %}{% if pb.cancelled_at %} <span class="tag due">{{ t('pur_cancelled_tag') }}</span>{% endif %}<br><span class="mut small">{{ pb.doc_date.strftime('%d %b %Y') }}</span></span><span class="amt">{{ '−' if pb.kind == 'return' }}{{ inr(pb.total_paise) }}</span></li>{% endfor %}
-</ul>{% else %}<p class="empty">{{ t('pur_none') }}</p>{% endif %}
+{% for pb in rows %}{% set its = pb.lines or [] %}<li><span><a href="/app/purchases/{{ pb.id }}">{{ pb.doc_no.split('~x')[0] }}</a> · {{ names.get(pb.supplier_id, '') }}{% if pb.kind == 'return' %} <span class="tag">{{ t('pur_return_tag') }}</span>{% endif %}{% if pb.cancelled_at %} <span class="tag due">{{ t('pur_cancelled_tag') }}</span>{% endif %}<br><span class="mut small">{{ pb.doc_date.strftime('%d %b %Y') }}{% if its %} · {{ its[:2] | map(attribute='name') | join(', ') }}{% if its|length > 2 %} {{ t('pb_and_more', n=its|length - 2) }}{% endif %}{% endif %}</span></span><span class="amt">{{ '−' if pb.kind == 'return' }}{{ inr(pb.total_paise) }}</span></li>{% endfor %}
+</ul>{% if more %}<p class="mut small">{{ t('pb_first_n', n=rows|length) }}</p>{% endif %}{% else %}<p class="empty">{{ t('pur_none') }}</p>{% endif %}
 </div>
 </div>
 {% endblock %}

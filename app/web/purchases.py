@@ -15,7 +15,7 @@ from app.dates import to_ist
 from app.db import get_session
 from app.engines import barcodes, books, gst, item_images, pricing, purchases, reports, stock, units
 from app.engines.purchases import PurchaseError
-from app.models import Account, Item
+from app.models import Account, Item, PurchaseBill, Supplier
 from app.money import format_inr, line_total, parse_amount
 from app.web import lines
 from app.web.deps import Viewer, audit, back, fail, get_now, owner_viewer, render
@@ -103,36 +103,46 @@ def purchase_form_from_draft(request: Request, v: Viewer, now: datetime, d, db: 
 
 
 @router.get("/purchases")
-def purchase_list(request: Request, q: str = "", kind: str = "", month: str = "", v: Viewer = Depends(owner_viewer),
-                  db: Session = Depends(get_session), now: datetime = Depends(get_now)):
-    """Purchase bills laid out like the Sales list (founder 2026-12-18): one month at a time, search by supplier or
-    bill number, All | Purchases | Returns, and the month's total (returns take away)."""
-    from datetime import timedelta
+def purchase_list(request: Request, q: str = "", kind: str = "", month: str = "", period: str = "", frm: str = "",
+                  to: str = "", item: str = "", amin: str = "", amax: str = "", sort: str = "",
+                  v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session),
+                  now: datetime = Depends(get_now)):
+    """Past purchase bills, inside the Purchase bill screen (founder 2026-12-18): a New bill | Past bills switch on
+    top, then filters to find the right bill: supplier / bill no. / supplier GSTIN, a period or From-To dates,
+    Purchases | Returns | Cancelled, an item on the bill, amount from-to, sort; the total (returns take away)."""
+    from app.web import pastbills as pbx
 
     today = to_ist(now).date()
-    try:
-        first = date(int(month[:4]), int(month[5:7]), 1) if month else today.replace(day=1)
-    except ValueError:
-        first = today.replace(day=1)
-    nxt = (first.replace(day=28) + timedelta(days=4)).replace(day=1)
-    names = {s.id: s.name for s, _ in purchases.suppliers(db, v.business)}
-    rows = [pb for pb in purchases.bills(db, v.business, limit=5000) if first <= pb.doc_date < nxt]
+    per = pbx.period(today, period, frm, to, month)
+    sups = {s.id: s for s in db.scalars(select(Supplier).where(Supplier.business_id == v.business.id))}
+    names = {sid: s.name for sid, s in sups.items()}
+    rows = [pb for pb in db.scalars(select(PurchaseBill).where(
+        PurchaseBill.business_id == v.business.id, PurchaseBill.doc_date >= per.start,
+        PurchaseBill.doc_date <= per.end).order_by(PurchaseBill.doc_date.desc(), PurchaseBill.id.desc()))]
     q = q.strip()[:60]
     if q:
-        ql = q.lower()
-        rows = [pb for pb in rows if ql in (names.get(pb.supplier_id) or "").lower() or ql in pb.doc_no.lower()]
-    kind = kind if kind in ("purchase", "return") else ""
-    if kind:
-        rows = [pb for pb in rows if pb.kind == kind]
+        ql = q.lower().lstrip("#")
+        rows = [pb for pb in rows if ql in (names.get(pb.supplier_id) or "").lower() or ql in pb.doc_no.lower()
+                or ql in (pb.ref_no or "").lower()
+                or (len(ql) >= 4 and ql.upper() in (getattr(sups.get(pb.supplier_id), "gstin", "") or ""))]
+    kind = kind if kind in ("purchase", "return", "cancelled") else ""
+    if kind == "cancelled":
+        rows = [pb for pb in rows if pb.cancelled_at]
+    elif kind:
+        rows = [pb for pb in rows if pb.kind == kind and not pb.cancelled_at]
+    lo, hi, ws = pbx.amount(amin), pbx.amount(amax), pbx.words(item)
+    rows = [pb for pb in rows if pbx.in_amount(pb.total_paise, lo, hi) and pbx.has_item(pb.lines, ws)]
+    sort = pbx.sort_key(sort)
+    if sort == "old":
+        rows = rows[::-1]
+    elif sort in ("big", "small"):
+        rows = sorted(rows, key=lambda pb: pb.total_paise, reverse=sort == "big")
     live = [pb for pb in rows if not pb.cancelled_at]
-    months, m = [], today.replace(day=1)
-    for _ in range(12):
-        months.append(m)
-        m = (m - timedelta(days=1)).replace(day=1)
-    if first not in months:
-        months.append(first)
     return render(request, "purchases.html", v, tab="more", rows=rows[:200], names=names, q=q, kind=kind,
-                  month=first, months=months, count=len(live),
+                  per=per, months=pbx.months(today), periods=pbx.PERIODS, item=item.strip()[:60],
+                  amin=amin.strip()[:12], amax=amax.strip()[:12], sort=sort,
+                  more_on=pbx.filters_on(lo, hi, ws, sort, per.key == "custom"), count=len(live),
+                  more=len(rows) > 200,
                   total=sum(-pb.total_paise if pb.kind == "return" else pb.total_paise for pb in live),
                   books_on=books.is_on(v.business), gstin=v.business.gstin)
 

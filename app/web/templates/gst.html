@@ -2,11 +2,10 @@
 {% set back_to = '/app/more' %}
 {% block content %}
 <div class="card">
-  <h2>🧮 {{ t('gst_title') }}</h2>
   <p class="mut small">{{ t('gst_help') }}</p>
-  <form method="get" action="/app/gst" class="row">
+  <form method="get" action="/app/gst" class="row" data-auto>
     <label for="gmonth">{{ t('gst_month') }}</label><input id="gmonth" name="month" type="month" value="{{ month }}">
-    <button class="small">{{ t('gst_show') }}</button>
+    <button class="small" data-auto-hide>{{ t('gst_show') }}</button>
   </form>
   <p class="small">{{ t('gst_sales_count', n=rep.sales_register|length) }}</p>
   {% set tot = rep.totals %}

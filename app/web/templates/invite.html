@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="card">
-  <h2>🤝 {{ t('inv_title') }}</h2>
   <p>{{ t('inv_help', days=days) if days and both else (t('inv_help_one', days=days) if days else t('inv_help_none')) }}</p>
   <div class="center">{{ qr|safe }}</div>
   <p class="center"><code>{{ url }}</code></p>

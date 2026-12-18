@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% set back_to = '/app/bills' %}
 {% block content %}
-<p><a class="btn block" href="/app/quotes/new">+ {{ t('qt_new') }}</a></p>
+<p><a class="btn block" href="/app/quotes/new"><b class="plus" aria-hidden="true">+</b> {{ t('qt_new') }}</a></p>
 <div class="chips" role="group">
   {% for key in ('open', 'billed', 'lost', 'all') %}<a href="/app/quotes?status={{ key }}" class="{{ 'on' if status == key }}">{{ t('qt_st_' ~ key) }}</a>{% endfor %}
 </div>

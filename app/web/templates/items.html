@@ -1,12 +1,13 @@
 {% extends "base.html" %}
+{% block heading %}{{ (t('it_edit') ~ ': ' ~ edit.name) if edit else (t('it_new') if new else (page_title or t('items_title'))) }}{% endblock %}
 {% set back_to = '/app/items' if edit or new else None %}
 {% from "_cancel.html" import cancel with context %}
 {% block content %}
 {% if not edit and not new %}
 <div class="card wideform">
-  <h2>📦 {{ t('items_title') }} <span class="mut small">({{ count }})</span></h2>
+  <p class="mut small count">{{ t('it_count', n=count) }}</p>
   <div class="actions">
-    {% if v.is_owner %}<a class="btn" href="/app/items/new">➕ {{ t('it_new') }}</a>{% endif %}
+    {% if v.is_owner %}<a class="btn" href="/app/items/new"><b class="plus" aria-hidden="true">+</b> {{ t('it_new') }}</a>{% endif %}
     <button type="button" class="alt" data-scan="find" data-scan-default>📷 {{ t('scan_btn') }}</button>
   </div>
   <form method="get" action="/app/items" class="fields find" data-live>
@@ -24,7 +25,7 @@
     <a class="btn alt" href="/app/prices">💱 {{ t('rp_title') }}</a>{% endif %}
   </div>
   <div data-live-results id="lr-items">
-  {% if no_code and not count %}<p class="notice" role="status">{{ t('it_barcode_none', code=no_code) }}{% if v.is_owner %} <a class="btn" href="/app/items/new?barcode={{ no_code|urlencode }}">➕ {{ t('it_barcode_add') }}</a>{% endif %}</p>{% endif %}
+  {% if no_code and not count %}<p class="notice" role="status">{{ t('it_barcode_none', code=no_code) }}{% if v.is_owner %} <a class="btn" href="/app/items/new?barcode={{ no_code|urlencode }}"><b class="plus" aria-hidden="true">+</b> {{ t('it_barcode_add') }}</a>{% endif %}</p>{% endif %}
   {% for name, items in groups %}
   {% if name or groups|length > 1 %}<h3 class="it-cat">{{ name or t('it_no_category') }} <span class="mut small">({{ items|length }})</span></h3>{% endif %}
   <div class="scroll"><table class="items">
@@ -36,7 +37,7 @@
       <td class="ed"><a href="/app/items/{{ it.id }}#item-form" aria-label="{{ t('it_edit') }} {{ it.name }}">✏️</a></td>{% endif %}
     </tr>{% endfor %}
   </table></div>
-  {% else %}<p class="mut">{{ t('no_items_yet') }}</p>{% endfor %}
+  {% else %}<p class="empty">{{ t('no_items_yet') }}</p>{% endfor %}
   </div>
   {% if v.is_owner %}<details class="hint"><summary class="mut small">{{ t('how_it_works') }}</summary><p class="mut small">{{ t('it_cost_help') }}</p></details>{% endif %}
 </div>
@@ -45,7 +46,6 @@
 <form method="post" action="/app/items" class="card wideform" id="item-form" data-storeincl="{{ '1' if gst_shop and not sale_ex }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% if e %}<input type="hidden" name="item_id" value="{{ e.id }}">{% endif %}
-  <h2>{{ ('✏️ ' ~ t('it_edit') ~ ': ' ~ e.name) if e else ('➕ ' ~ t('it_new')) }}</h2>
   <datalist id="catlist">{% for c in categories %}<option value="{{ c }}">{% endfor %}</datalist>
   <datalist id="brandlist">{% for b in brands %}<option value="{{ b }}">{% endfor %}</datalist>
   <div class="fields">

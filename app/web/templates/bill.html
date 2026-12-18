@@ -5,8 +5,8 @@
 {% if made %}
 <div class="card next" id="next">
   <h2>✅ {{ t('bill_saved_title') }} · {{ inr(bill.total_paise) }}</h2>
-  <a class="btn block" href="/app/bills/new">➕ {{ t('next_bill') }}</a>
-  {% if not walkin %}<a class="btn alt block" href="/app/bills/new?contact={{ contact.id }}">➕ {{ t('next_bill_for', name=contact.name) }}</a>{% endif %}
+  <a class="btn block" href="/app/bills/new"><b class="plus" aria-hidden="true">+</b> {{ t('next_bill') }}</a>
+  {% if not walkin %}<a class="btn alt block" href="/app/bills/new?contact={{ contact.id }}"><b class="plus" aria-hidden="true">+</b> {{ t('next_bill_for', name=contact.name) }}</a>{% endif %}
   <div class="row2">
     {% if not walkin %}<a class="btn alt" href="/app/customers/{{ contact.id }}">👤 {{ t('open_customer', name=contact.name) }}</a>{% endif %}
     <a class="btn alt" href="/app">🏠 {{ t('home') }}</a>

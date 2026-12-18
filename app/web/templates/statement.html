@@ -1,14 +1,14 @@
 {% extends "base.html" %}
+{% block heading %}{{ t('st_title', name=c.name) }}{% endblock %}
 {% set back_to = '/app/customers/' ~ c.id %}
 {% block content %}
 <div class="card">
-  <h2>📄 {{ t('st_title', name=c.name) }}</h2>
-  <form method="get" action="/app/customers/{{ c.id }}/statement">
+  <form method="get" action="/app/customers/{{ c.id }}/statement" data-auto>
     <div class="row2">
       <div><label for="sstart">{{ t('rpt_from') }}</label><input id="sstart" name="start" type="date" value="{{ st.start }}" max="{{ today }}"></div>
       <div><label for="send">{{ t('rpt_to') }}</label><input id="send" name="end" type="date" value="{{ st.end }}" max="{{ today }}"></div>
     </div>
-    <button class="alt block">{{ t('bl_show') }}</button>
+    <button class="alt block" data-auto-hide>{{ t('bl_show') }}</button>
   </form>
 </div>
 <div class="card">

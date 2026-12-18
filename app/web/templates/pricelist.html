@@ -4,7 +4,6 @@
 {% block content %}
 <form method="post" action="/app/pricelist" class="card">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <h2>{{ t('pricelist') }}</h2>
   <p class="mut small">{{ t('pricelist_help', code=code) }}</p>
   <textarea name="text" rows="10">{{ v.business.price_list or '' }}</textarea>
   <button class="block">{{ t('save') }}</button>

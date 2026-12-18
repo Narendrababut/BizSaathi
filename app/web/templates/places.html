@@ -25,7 +25,7 @@
   </ol>
 </div>
 {% endif %}
-<details class="addbox"><summary class="btn alt block">➕ {{ t('place_add') }}</summary>
+<details class="addbox"><summary class="btn alt block"><b class="plus" aria-hidden="true">+</b> {{ t('place_add') }}</summary>
 <div class="card"><form method="post" action="/app/places" enctype="multipart/form-data">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <label for="pname">{{ t('place_name_short') }}</label><input id="pname" name="name" maxlength="60" required placeholder="{{ t('place_name_ph') }}">

@@ -6,7 +6,6 @@
 {% if step == 'enter' %}
 <form method="post" action="/app/prices" class="card">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <h2>🏷 {{ t('rp_title') }}</h2>
   <details class="hint"><summary class="mut small">{{ t('how_it_works') }}</summary><p class="mut small">{{ t('rp_help') }}</p></details>
   <h3>{{ t('rp_which') }}</h3>
   <div class="row2">

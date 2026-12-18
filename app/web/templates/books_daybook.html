@@ -2,8 +2,6 @@
 {% set back_to = '/app/books' %}
 {% block content %}
 <div class="card">
-  <h2>{{ t('daybook') }}</h2>
-  <p class="small"><a class="btn alt sm" href="/app/books/daybook.xlsx">⬇ {{ t('download_xlsx') }}</a> <span class="mut">{{ t('daybook_xlsx_help') }}</span></p>
   <ul class="list">
   {% for x, lines in rows %}
     <li class="stack"><b>{{ x.number }}</b> · {{ labels[x.vtype] }} · {{ x.on.strftime('%d-%m-%Y') }}{% if x.id in cancelled %} · <span class="bad">{{ t('cancelled_tag') }}</span>{% endif %}
@@ -13,7 +11,9 @@
       <form method="post" action="/app/books/voucher/{{ x.id }}/cancel"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="bad small" data-confirm="{{ t('voucher_cancel_confirm') }}">{{ t('voucher_cancel') }}</button></form>
       {% endif %}
     </li>
-  {% else %}<li class="mut">{{ t('no_vouchers') }}</li>{% endfor %}
+  {% else %}<li class="empty">{{ t('no_vouchers') }}</li>{% endfor %}
   </ul>
+  <p class="actions tools"><a class="btn alt" href="/app/books/daybook.xlsx">⬇ {{ t('download_xlsx') }}</a></p>
+  <p class="mut small">{{ t('daybook_xlsx_help') }}</p>
 </div>
 {% endblock %}

@@ -143,7 +143,7 @@ def test_web_year_end_page_close_and_reopen(web, fake_wa, db):
     bills.create_invoice(db, b, c, [LineIn("Cable", "5", 10000, "", "pcs", 0)], paid=True, at=MAR)
     db.commit()
     page = web.get("/app/books/year-end").text
-    assert "Year-end closing 2025-26" in page and "Close year 2025-26" in page and "opening balances of 2026-27" in page
+    assert "📅 2025-26" in page and "Close year 2025-26" in page and "opening balances of 2026-27" in page
     assert "/app/books/year-end" in web.get("/app/books").text
     x = web.get("/app/books/year-end.xlsx?fy=2025-26")
     assert x.status_code == 200 and x.content[:2] == b"PK"

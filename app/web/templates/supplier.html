@@ -23,7 +23,7 @@
 <div class="card">
   <h2>{{ t('purchases') }}</h2>
   <ul class="list">{% for pb in bills %}<li><a class="row" href="/app/purchases/{{ pb.id }}"><span>{{ pb.doc_date.strftime('%d-%m-%Y') }} · {{ shown_no(pb.doc_no) }}{% if pb.kind == 'return' %} ({{ t('pur_kind_return') }}){% endif %}{% if pb.cancelled_at %} ({{ t('pur_cancelled_tag') }}){% endif %}</span><span>{{ inr(pb.total_paise) }}</span></a></li>
-  {% else %}<li class="mut">{{ t('pur_none') }}</li>{% endfor %}</ul>
+  {% else %}<li class="empty">{{ t('pur_none') }}</li>{% endfor %}</ul>
 </div>
 <div class="card">
   <h2>{{ t('ledger') }}</h2>
@@ -32,7 +32,7 @@
     {% for r in lines %}<tr><td>{{ r.voucher.on.strftime('%d-%m-%Y') }}<br><span class="mut small">{{ r.voucher.number }}</span></td><td class="small">{{ r.voucher.narration or '' }}</td>
       <td>{{ inr(r.amount) if r.amount > 0 else '' }}</td><td>{{ inr(-r.amount) if r.amount < 0 else '' }}</td>
       <td>{{ inr(r.running|abs) }} {{ 'Dr' if r.running > 0 else ('Cr' if r.running < 0 else '') }}</td></tr>
-    {% else %}<tr><td colspan="5" class="mut">{{ t('no_vouchers') }}</td></tr>{% endfor %}
+    {% else %}<tr><td colspan="5" class="empty">{{ t('no_vouchers') }}</td></tr>{% endfor %}
   </table>
 </div>
 {% endblock %}

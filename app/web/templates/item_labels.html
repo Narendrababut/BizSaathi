@@ -2,7 +2,6 @@
 {% set back_to = ('/app/purchases/' ~ purchase) if purchase else ('/app/items/' ~ id ~ '#item-form' if id and v.is_owner else '/app/items') %}
 {% block content %}
 <div class="card wideform">
-  <h2>🏷 {{ t('lb_title') }}</h2>
   <p class="mut small">{{ t('lb_help') }}</p>
   {% if missing and v.is_owner %}
   <form method="post" action="/app/items/barcodes" class="notice">
@@ -64,6 +63,6 @@
   </div>
   <p class="small" data-print-status aria-live="polite"></p>
   <p class="mut small">{{ t('lb_bt_help') }}</p>
-  {% else %}<p class="mut">{{ t('lb_none') }}</p>{% endif %}
+  {% else %}<p class="empty">{{ t('lb_none') }}</p>{% endif %}
 </form>
 {% endblock %}

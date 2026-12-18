@@ -1826,6 +1826,28 @@
   });
 })();
 
+// A link to a form folded behind "+ Add ..." (e.g. /app/leads#add) opens it.
+(function () {
+  var id = window.location.hash.slice(1), el = id && document.getElementById(id), box = el && el.closest("details.addbox");
+  if (box) { box.open = true; }
+})();
+
+// Period and month pickers (GST, reports, books, expenses, statement) work like the lists that filter as you type:
+// a new date, month or choice shows that page at once and the Show button is hidden (it stays for no-JS).
+(function () {
+  document.querySelectorAll("form[data-auto]").forEach(function (form) {
+    form.querySelectorAll("[data-auto-hide]").forEach(function (b) { b.hidden = true; });
+    var timer = null;
+    form.addEventListener("change", function (e) {
+      var el = e.target;
+      if (!el.matches("select,input[type=date],input[type=month]")) { return; }
+      if (el.type !== "select-one" && !/^(19|20)\d\d-/.test(el.value)) { return; }  // a year still being typed
+      clearTimeout(timer);
+      timer = setTimeout(function () { if (!form.checkValidity || form.checkValidity()) { form.submit(); } }, 500);
+    });
+  });
+})();
+
 (function () {
   // sticky Save bar on long count / adjust lists: says how many rows were typed so far (review 2026-12-17)
   document.querySelectorAll("[data-savecount]").forEach(function (out) {

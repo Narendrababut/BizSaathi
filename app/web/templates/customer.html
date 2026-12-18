@@ -27,7 +27,7 @@
 <div class="grid2">
   <form method="post" action="/app/customers/{{ c.id }}/entry" class="card">
     <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="credit">
-    <h2 class="cr">➕ {{ t('gave_credit') }}</h2>
+    <h2 class="cr"><b class="plus" aria-hidden="true">+</b> {{ t('gave_credit') }}</h2>
     <input name="amount" inputmode="decimal" placeholder="{{ t('amount') }}" aria-label="{{ t('amount') }}" required>
     <input name="note" placeholder="{{ t('note') }}" aria-label="{{ t('note') }}" maxlength="200">
     <button class="block bad">{{ t('save') }}</button>

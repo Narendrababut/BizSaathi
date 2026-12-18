@@ -16,7 +16,7 @@
 {% else %}
   <p>{{ t('voice_no_match', name=new_name) }}</p>
 {% endif %}
-{% if new_name %}<a class="btn block" href="/app/customers/new?name={{ new_name | urlencode }}">+ {{ t('voice_add_new', name=new_name) }}</a>{% endif %}
+{% if new_name %}<a class="btn block" href="/app/customers/new?name={{ new_name | urlencode }}"><b class="plus" aria-hidden="true">+</b> {{ t('voice_add_new', name=new_name) }}</a>{% endif %}
 <a class="btn alt block" href="/app/voice">🎤 {{ t('voice_mic') }}</a>
 </div>
 {% endblock %}

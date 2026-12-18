@@ -2,12 +2,10 @@
 {% set back_to = '/app/books' %}
 {% block content %}
 <div class="card">
-  <h2>{{ t('bs_title') }}</h2>
-  <form method="get" class="row2">
+  <form method="get" class="row2" data-auto>
     <label>{{ t('bs_upto') }} <input type="date" name="upto" value="{{ bs.upto.isoformat() }}"></label>
-    <button class="alt">{{ t('show') }}</button>
+    <button class="alt" data-auto-hide>{{ t('show') }}</button>
   </form>
-  <p class="actions tools"><a class="btn alt" href="/app/books/balance-sheet.xlsx?upto={{ bs.upto.isoformat() }}">⬇ {{ t('download_xlsx') }}</a></p>
   <table>
     <tr><th colspan="2">{{ t('bs_capital') }}</th></tr>
     {% for x in bs.capital %}<tr><td>{{ x.name }}</td><td>{{ inr(x.amount) }}</td></tr>{% endfor %}
@@ -24,5 +22,6 @@
   </table>
   <p class="small {{ '' if bs.balanced else 'bad' }}">{{ t('bs_ok') if bs.balanced else t('bs_bad') }}</p>
   <p class="small mut">{{ t('pnl_help') }}</p>
+  <p class="actions tools"><a class="btn alt" href="/app/books/balance-sheet.xlsx?upto={{ bs.upto.isoformat() }}">⬇ {{ t('download_xlsx') }}</a></p>
 </div>
 {% endblock %}

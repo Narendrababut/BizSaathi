@@ -4,7 +4,6 @@
 {% block content %}
 <form method="post" action="/app/books/opening" class="card">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <h2>{{ t('opening_title') }}</h2>
   <p class="mut small">{{ t('opening_help') }}</p>
   {% if not done.cash %}<label for="ocash">{{ t('opening_cash') }}</label><input id="ocash" name="cash" inputmode="decimal">{% endif %}
   {% if not done.bank %}<label for="obank">{{ t('opening_bank') }}</label><input id="obank" name="bank" inputmode="decimal" placeholder="-5000 = overdrawn">{% endif %}

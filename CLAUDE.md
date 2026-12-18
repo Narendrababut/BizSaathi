@@ -919,6 +919,18 @@ only the files the task needs.
   frame; fixLength() for WebM without a length). Phones without MediaRecorder keep the frames only (toast). Tests in
   tests/test_places.py; checked in headless Chrome with a real mp4. NOT TRIED on a real Android phone. Videos sit in
   the database like other media: move to DO Spaces when volume grows.
+- 2026-12-18: Same look on every screen (founder: "check the similar user experience across the application"; pass
+  over ~40 shop pages at 412 px). The top bar names the page, so a page no longer repeats it as its first h2 (~30
+  pages; titles that change go in `{% block heading %}`: Add item / Edit: X, Tax invoice, Upload a supplier bill,
+  Bank book, Statement: X, a ledger's name; /app/items shows "n items"). Add buttons use `<b class="plus">+</b>`
+  (no ➕ emoji: it showed grey on green). Filters are `.chips` everywhere (stock + year-end had amber `.picks`).
+  GET forms with a date/month (GST, reports, P&L, balance sheet, cash book, expenses, statement) have `data-auto`:
+  a change opens that period at once, Show button only without JS. Add forms sit on top behind `details.addbox`
+  (enquiries, wanted list; open when the list is empty; #add in the link opens it). Empty lists = `.empty`
+  (purchases no longer shows table headings over nothing). Excel downloads = `.actions.tools` at the end of the
+  page. Purchases list uses `_books_start.html` like Expenses / New purchase. Customers: Add on top, Upload as a
+  tool, then search (like Items and Bills). File pickers styled (::file-selector-button). Tests:
+  tests/test_consistency.py (new pages must not repeat the top bar, use + not ➕, chips, data-auto on date filters).
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

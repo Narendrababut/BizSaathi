@@ -9,8 +9,8 @@
     {% if v.is_owner %}<a class="btn" href="/app/items/new">➕ {{ t('it_new') }}</a>{% endif %}
     <button type="button" class="alt" data-scan="find" data-scan-default>📷 {{ t('scan_btn') }}</button>
   </div>
-  <form method="get" action="/app/items" class="fields" data-live>
-    <div><label for="q">{{ t('it_search') }}</label><input id="q" name="q" type="search" autocomplete="off" value="{{ q }}" placeholder="{{ t('search') }}"></div>
+  <form method="get" action="/app/items" class="fields find" data-live>
+    <div><label for="q">{{ t('it_search_lbl') }}</label><input id="q" name="q" type="search" autocomplete="off" value="{{ q }}" placeholder="{{ t('it_search_ph') }}"></div>
     <div><label for="cat">{{ t('it_category') }}</label><select id="cat" name="cat">
       <option value="">{{ t('it_all') }}</option>
       {% for c in categories %}<option value="{{ c }}" {{ 'selected' if cat|lower == c|lower }}>{{ c }}</option>{% endfor %}
@@ -19,14 +19,14 @@
   </form>
   <div class="actions tools">
     <a class="btn alt" href="/app/places">📍 {{ t('places_title') }}</a>
-    <a class="btn alt" href="/app/items/labels">🏷 {{ t('lb_btn') }}</a>
-    {% if v.is_owner %}<a class="btn alt" href="/app/import">⬆ {{ t('import_title') }}</a>
+    <a class="btn alt" href="/app/items/labels">🏷 {{ t('it_labels_short') }}</a>
+    {% if v.is_owner %}<a class="btn alt" href="/app/import">⬆ {{ t('it_import_short') }}</a>
     <a class="btn alt" href="/app/prices">💱 {{ t('rp_title') }}</a>{% endif %}
   </div>
   <div data-live-results id="lr-items">
   {% if no_code and not count %}<p class="notice" role="status">{{ t('it_barcode_none', code=no_code) }}{% if v.is_owner %} <a class="btn" href="/app/items/new?barcode={{ no_code|urlencode }}">➕ {{ t('it_barcode_add') }}</a>{% endif %}</p>{% endif %}
   {% for name, items in groups %}
-  <h3 class="it-cat">{{ name or t('it_no_category') }} <span class="mut small">({{ items|length }})</span></h3>
+  {% if name or groups|length > 1 %}<h3 class="it-cat">{{ name or t('it_no_category') }} <span class="mut small">({{ items|length }})</span></h3>{% endif %}
   <div class="scroll"><table class="items">
     <tr><th>{{ t('item') }}</th><th class="num">{{ t('it_sale_ex') if sale_ex else t('it_sale') }}</th>{% if v.is_owner %}<th class="num">{{ t('it_cost') }}</th><th class="num">{{ t('it_margin') }}</th><th class="num">{{ t('it_stock') }}</th><th></th>{% endif %}</tr>
     {% for it in items %}{% set x = info.get(it.id, {}) %}<tr>

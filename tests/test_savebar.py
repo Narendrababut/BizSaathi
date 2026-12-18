@@ -73,3 +73,20 @@ def test_masters_add_on_top(web, fake_wa, db):
                        ("/app/books", 'action="/app/books/accounts"')):
         html = web.get(path).text
         assert 'details class="addbox"' in html and html.index('details class="addbox"') < html.index(form), path
+
+
+def test_item_list_top_is_compact(web, fake_wa, db):
+    """Founder screenshot, 2026-12-18: search + category side by side, short tool labels, no "No category (n)"
+    heading when the shop has no categories at all."""
+    login(web, fake_wa, OWNER)
+    b = biz(db)
+    db.add_all([Item(business_id=b.id, name=f"Saw {n}", gst_bp=1800, price_paise=100 * n) for n in range(1, 4)])
+    db.commit()
+    html = web.get("/app/items").text
+    assert 'class="fields find"' in html and 'placeholder="Name, brand or HSN"' in html
+    assert "Import items" in html and "Import from your old software" not in html
+    assert '<h3 class="it-cat">' not in html  # one group, no category: the card heading already says Items (3)
+    db.add(Item(business_id=b.id, name="Fan", category="Fans", gst_bp=1800, price_paise=100))
+    db.commit()
+    html = web.get("/app/items").text
+    assert '<h3 class="it-cat">Fans' in html and '<h3 class="it-cat">No category' in html

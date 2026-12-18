@@ -45,9 +45,9 @@
     <p class="mut small">{{ t('buyer_help') }}</p>
   </details>
   {% if not edit and not quote_mode %}{% include "_gst_pick.html" %}{% endif %}
-  {% if taxed %}<label class="check"><input type="checkbox" data-inclbox name="incl" value="1" {{ 'checked' if (incl if incl is defined else v.business.prices_incl_gst) }}><span>{{ t('rates_incl_gst') }}</span></label><p class="mut small">{{ t('rates_incl_help') }}</p>{% endif %}
+  {% if taxed %}<input type="hidden" data-inclbox name="incl" value="1">{# rates on a GST bill are the prices with GST; the line shows the same before GST beside it (pages._bill_form turns rates typed before GST into these) #}{% endif %}
   {% set purchase = False %}{% include "_lines.html" %}
-  <p class="mut small">{{ t('items_help_gst') if taxed else t('items_help') }}</p>
+  <p class="mut small">{{ t('s_items_help_gst') if taxed else t('items_help') }}</p>
   <details class="more" {{ 'open' if bill_disc }}>
     <summary>{{ t('more_options') }}<span class="mut"> · {{ t('bill_discount') }}</span></summary>
     <label for="bill_disc">{{ t('bill_discount') }}</label><input id="bill_disc" name="bill_disc" inputmode="decimal" value="{{ bill_disc or '' }}" placeholder="0">

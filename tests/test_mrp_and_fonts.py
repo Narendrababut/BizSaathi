@@ -41,7 +41,7 @@ def test_web_bill_with_rates_including_gst(web, fake_wa, db):
     web.post("/app/settings", data={"csrf": page_csrf(web, "/app/settings"), "gst_scheme": "regular",
                                     "gstin": KA, "prices_incl_gst": "1"})
     page = web.get("/app/bills/new").text
-    assert 'name="incl" value="1" checked' in page
+    assert 'name="incl" value="1"' in page
     web.post("/app/bills/new", data={"csrf": page_csrf(web, "/app/bills/new"), "new_name": "Ravi",
                                      "item0": "Tape", "rate0": "118", "gst0": "18", "incl": "1"})
     db.expire_all()

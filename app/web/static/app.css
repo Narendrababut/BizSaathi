@@ -465,3 +465,6 @@ td.empty{text-align:center;padding:14px 8px}
 .actions.three{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0 6px}
 .actions.three>*,.actions.three form button{width:100%;margin:0;min-height:40px;padding:6px 8px;font-size:13px;display:flex;align-items:center;justify-content:center;text-align:center}
 .actions.three form{display:block}
+/* sales line: the price the customer pays stands out, one sum under the fields */
+.ln-final{font-weight:700;font-size:1.05em}
+.ln-sum{margin:6px 0 0;font-weight:600}.ln-sum:empty{display:none}

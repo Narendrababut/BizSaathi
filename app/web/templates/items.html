@@ -50,7 +50,9 @@
   <datalist id="brandlist">{% for b in brands %}<option value="{{ b }}">{% endfor %}</datalist>
   <div class="fields">
   <div><label for="iname">{{ t('item') }}</label><input id="iname" name="name" maxlength="80" required value="{{ e.name if e else '' }}"></div>
-  <div><label for="icat">{{ t('it_category') }}</label><input id="icat" name="category" maxlength="60" list="catlist" placeholder="{{ t('it_category_ph') }}" value="{{ e.category or '' if e else '' }}"></div>
+  <div><label for="icat">{{ t('it_category') }}</label><input id="icat" name="category" maxlength="60" list="catlist" placeholder="{{ t('it_category_ph') }}" value="{{ e.category or '' if e else '' }}" aria-describedby="icat-help">
+    {% if categories %}<div class="chips" data-catpick>{% for c in categories %}<button type="button" class="chip" data-cat="{{ c }}">{{ c }}</button>{% endfor %}</div>{% endif %}
+    <p class="mut small" id="icat-help">{{ t('it_category_help') if categories else t('it_category_help_first') }}</p></div>
   <div><label for="ibrand">{{ t('it_brand') }}</label><input id="ibrand" name="brand" maxlength="60" list="brandlist" value="{{ e.brand or '' if e else '' }}"></div>
   {% set bc = (e.barcode or '') if e else (new_barcode or '') %}
   <div><label for="ibarcode">{{ t('it_barcode') }}</label><div class="scanfield"><input id="ibarcode" name="barcode" maxlength="60" autocomplete="off" spellcheck="false" data-barcode-field value="{{ bc }}" aria-describedby="ibarcode-help"><button type="button" class="alt" data-scan="field" data-scan-to="#ibarcode" aria-label="{{ t('scan_btn') }}" title="{{ t('scan_btn') }}">📷</button></div>

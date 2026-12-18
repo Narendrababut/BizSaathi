@@ -416,6 +416,12 @@ def _bill_form(request, v, db, **kw):
     used = lines.on_lines(db, v.business, kw.get("rows") or [])
     taxed = gst_engine.charges_gst(v.business)
     incl = kw.get("incl") if "incl" in kw else bool(v.business.prices_incl_gst)
+    if taxed and not incl:  # a GST bill's rates are typed with GST (founder: "make the rates simple"): rows from a
+        if kw.get("bill_disc"):
+            kw["bill_disc"] = lines.bill_disc_incl(kw.get("rows") or [], used, kw["bill_disc"])
+        kw["rows"] = lines.to_incl(kw.get("rows") or [], used)  # draft, a quotation or an older bill come before GST
+    incl = incl or taxed
+    kw["incl"] = incl
     kw["rows"] = lines.rows_view(kw.get("rows") or [], used, taxed=taxed, incl=bool(incl) and taxed, t=v.t,
                                  names=stock.item_names(db, v.business) if kw.get("rows") else [])
     kw["totals"] = lines.bill_totals(kw["rows"], taxed=taxed, incl=bool(incl) and taxed)

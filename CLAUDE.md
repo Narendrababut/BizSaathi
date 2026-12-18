@@ -956,6 +956,17 @@ only the files the task needs.
   (owner saves a picture, then From gallery), "Kept at" card (POST /app/items/{id}/place: pick a place or type a new
   one). /app/places: Add a place sits right under the search. NOT TRIED LIVE: Openverse / Commons from DigitalOcean
   (anonymous limits on cloud IPs are tight: set BRAVE_SEARCH_KEY for product photos).
+- 2026-12-18: Simple sales rates (founder: "after GST field should show the final price of the item", "make the rates
+  simple", "after making a bill the page shows all the items again", "how does a new item category get added"):
+  a GST bill's line = Qty, GST %, "Price per piece with GST" (rate<i>, the price the customer pays) + "Price before
+  GST" (ratex<i>; app.js keeps them in step, a changed GST % works the with-GST price out from the before-GST one;
+  billform.parse takes ratex when rate is empty), one sum "2 × ₹2,950 = ₹5,900 · GST ₹900 included"; discount, HSN,
+  unit folded. The "Rates include GST" tick is gone: bill_new.html posts a hidden incl=1 on GST bills, and
+  pages._bill_form turns rows typed before GST (older bills, drafts, quotations) into with-GST rates
+  (lines.to_incl; bill discount via lines.bill_disc_incl so an edit keeps the bill exactly). Page after Make bill
+  (?made=1) folds the bill's items (details data-billfold) and the stock card (open when stock went below zero).
+  Item form: category chips (tap fills) + "type a new name to start a new category"; a category typed another way
+  joins the existing one (catalog._same_category). Tests: tests/test_simple_sale_rates.py.
 - 2026-12-18: Spacing on every screen (founder: "many buttons are touching the next fields"; "why wasn't testing done
   at this level"): the HTML tests never drew a page, so touching boxes went unseen. tests/layout_check.py draws every
   shop page (+ public login/card pages) in headless Chrome at 390 px via Playwright, requests served in-process by the

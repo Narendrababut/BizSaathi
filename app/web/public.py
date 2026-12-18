@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.db import get_session
-from app.models import MediaAsset
+from app.models import MediaAsset, SocialPost
 from app.web.assets import sw_text
 from app.web.deps import render
 
@@ -79,6 +79,18 @@ def service_worker():
 @router.get("/privacy")
 def privacy(request: Request, lang: str = "en"):
     return render(request, "privacy.html", None, lang=lang if lang in ("en", "hi", "ta", "te") else "en")
+
+
+@router.get("/s/{token}.{ext}")
+def social_media(token: str, ext: str, db: Session = Depends(get_session)):
+    """Image / video of one of BizSaathi's own posts, for Facebook/Instagram to fetch. Drafts are not served."""
+    post = db.scalar(select(SocialPost).where(SocialPost.token == token,
+                                              SocialPost.status.in_(("approved", "posting", "posted"))))
+    data = None if post is None else post.video if ext == "mp4" else post.image if ext == "png" else None
+    if not data:
+        raise HTTPException(404)
+    return Response(data, media_type="video/mp4" if ext == "mp4" else "image/png",
+                    headers={"Cache-Control": "public, max-age=86400"})
 
 
 @router.get("/m/{token}")

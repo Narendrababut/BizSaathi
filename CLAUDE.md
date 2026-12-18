@@ -59,6 +59,17 @@ only the files the task needs.
   first payment = Business.first_paid_at set in apply_event), /p/<code> = landing as src=partner&tag=<code>, partner's
   own page /partner/<token> (no login, no-referrer, 4 languages: link, QR, shops + stage, earned/owed), founder
   /admin/partners (add, month payout list, Mark paid = PartnerPayout; founder pays outside the app, never BizSaathi)
+  Social autopilot `app/founder/social.py` (BizSaathi's OWN Facebook Page + Instagram, env META_PAGE_ID/
+  META_PAGE_TOKEN/META_IG_ID): SocialPost (no business_id; token = public /s/<token>.png|mp4 once approved) +
+  SocialStat (followers a day). tick -> run() (only after the founder starts it or the Page is set): plan() 7 days
+  ahead, 1-3 a day (AppState social_per_day) at best_hours() (most views per hour once 3+ posts, else 9/13/19:30
+  IST), 2 of 3 Tamil, every 2nd a Reel (media.video of the story poster), THEMES picked by score (views + 10 x
+  engagement + 500 x sign-ups; unused topics first, 25% explore, no repeat in 3), festival greeting 1-3 days ahead;
+  drafts wait for /admin/social (edit, Approve week, Skip) unless social_auto; social_paused stops posting;
+  publish_due() -> promote/social.fb_photo|fb_video|ig_container+ig_status+ig_publish (Reels published once
+  FINISHED, next tick; 3 tries); refresh() metrics every 6 h for 30 days + followers; sign-ups = Facebook link
+  ?src=facebook&tag=s<id>, Instagram (no links) = last IG post within 48 h. Monday report has social lines.
+  Landing page shows Follow links (SOCIAL_INSTAGRAM_URL / FACEBOOK / YOUTUBE, https only)
 - `AGENT.md` — charter for the daily product agent (ethics rules, approval gates, PR template)
 - `SECURITY.md` — release checklist + open security/DPDP items
 - `app/main.py` — FastAPI app, `/health`; routers: webhook, `/pay/{token}`, `/internal/tick`
@@ -823,6 +834,14 @@ only the files the task needs.
   (old margin kept on the new cost, GST added when prices are shown with GST, rounded up to the rupee, never above the
   MRP; strings ln_margin_drop / ln_use_price). Same check live in app.js marginDrop; the button fills Sell at (still
   confirmed on Save like any price change). Tests: tests/test_margin_warning.py.
+- 2026-12-18: Social autopilot (founder: "full automation ... not only Monday, aim to improve the views and
+  subscriptions"): daily BizSaathi posts to its own Facebook Page + Instagram with learning (see file map), founder
+  page /admin/social, Follow links on the landing page. Migration 1a94a898edef (social_posts, social_stats).
+  Tests: tests/test_social.py (fake Graph API). NOT TRIED LIVE: needs the Meta app with pages_manage_posts,
+  pages_read_engagement, instagram_basic, instagram_content_publish, instagram_manage_insights (app review) and a
+  long-lived Page token; Meta renames insight metrics often (post_impressions* went in 2025-26). Not built yet:
+  YouTube Shorts upload (YouTube Data API + OAuth audit), Google Business Profile posts (API access request),
+  WhatsApp Channel (no API). Captions/Tamil are Claude drafts: native-speaker check.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

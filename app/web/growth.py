@@ -26,9 +26,13 @@ def _lang(lang: str | None) -> str:
 
 
 def _landing(request: Request, lang: str, came: referrals.Came, invited_by: str | None = None):
-    days = max(0, int(get_settings().referral_reward_days))
+    st = get_settings()
+    days = max(0, int(st.referral_reward_days))
+    links = (("Instagram", st.social_instagram_url), ("Facebook", st.social_facebook_url),
+             ("YouTube", st.social_youtube_url))
+    follow = [(name, url) for name, url in links if url.startswith("https://")]
     resp = render(request, "landing.html", None, lang=_lang(lang), invited_by=invited_by, days=days,
-                  both=get_settings().referral_reward_both, langs=LANGS, here=request.url.path)
+                  both=st.referral_reward_both, langs=LANGS, here=request.url.path, follow=follow)
     if came.source or came.ref:  # a new pick replaces an older one (the last link they used brought them)
         resp.set_cookie(referrals.SOURCE_COOKIE, referrals.to_cookie(came), max_age=referrals.SOURCE_DAYS * 86400,
                         httponly=True, samesite="lax", secure=get_settings().env != "dev")

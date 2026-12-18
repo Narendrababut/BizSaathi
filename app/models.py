@@ -1003,3 +1003,40 @@ class SocialAccount(Base):
     name: Mapped[str | None] = mapped_column(String(120))
     token_enc: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class SocialPost(Base):
+    """BizSaathi's OWN marketing post (founder's Facebook Page + Instagram), planned by app/founder/social.py.
+    Not a shop's post: no business_id. token = unguessable public name for the image/video Meta fetches.
+    status: draft (waiting for the founder) | approved | posting | posted | failed | skipped."""
+
+    __tablename__ = "social_posts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token: Mapped[str] = mapped_column(String(40), unique=True, index=True)
+    theme: Mapped[str] = mapped_column(String(30), index=True)
+    lang: Mapped[str] = mapped_column(String(4))
+    kind: Mapped[str] = mapped_column(String(8))  # post | reel
+    title: Mapped[str] = mapped_column(String(160))
+    body: Mapped[str] = mapped_column(String(400))
+    caption: Mapped[str] = mapped_column(Text)
+    at: Mapped[datetime] = mapped_column(UTCDateTime, index=True)  # when it goes out
+    status: Mapped[str] = mapped_column(String(10), default="draft", index=True)
+    image: Mapped[bytes | None] = mapped_column(LargeBinary)
+    video: Mapped[bytes | None] = mapped_column(LargeBinary)
+    results: Mapped[dict | None] = mapped_column(JSON)  # {network: {"id", "post_id", "container", "error"}}
+    metrics: Mapped[dict | None] = mapped_column(JSON)  # {network: {"views", "reach", "likes", ...}}
+    metrics_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    tries: Mapped[int] = mapped_column(default=0, server_default="0")
+    posted_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class SocialStat(Base):
+    """Followers of BizSaathi's own Page / Instagram account, once a day (app/founder/social.py)."""
+
+    __tablename__ = "social_stats"
+    __table_args__ = (UniqueConstraint("day", "network"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    day: Mapped[date] = mapped_column(Date)
+    network: Mapped[str] = mapped_column(String(12))
+    followers: Mapped[int] = mapped_column(Integer)

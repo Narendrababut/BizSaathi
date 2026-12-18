@@ -40,6 +40,8 @@ model or outside service. `[x]` = in place and tested, `[ ]` = open (owner and p
 | `/admin/*` | founder session (code + PIN) + CSRF | 403 for owners/staff |
 | `GET /app/media/{token}` | session, same business | posters/videos/photos |
 | `GET /m/{token}` | 192-bit random token, only `public=True` assets | posters the owner chose to post on Facebook/Instagram |
+| `GET /s/{token}.png\|.mp4` | 192-bit random token, only approved/posted posts | BizSaathi's own social posts for Meta to fetch (no customer data) |
+| `/admin/social*` | founder session + PIN, CSRF on POST | plan, edit, approve, pause BizSaathi's own posts |
 | `GET /app/social/callback` | session + OAuth `state` bound to the session | Meta page tokens stored encrypted (Fernet key from `WEB_SECRET`) |
 | `POST /app/push/subscribe`, `/app/push/unsubscribe` | owner session + CSRF | endpoint must be https on a known push service (FCM, Mozilla, Apple, Windows) and the key a valid P-256 point: the server POSTs there, so no other host (SSRF) |
 | `GET /app/share-in` | session (shop) | page only; the shared file reaches the server only through the normal upload forms above (CSRF, limits) |

@@ -989,6 +989,18 @@ only the files the task needs.
   "Find the items" (GET data-live: search + category/brand/supplier, matching items listed live with prices, first 30
   + "and n more"; hidden copies of the filters inside the live block go with form=rpform), step 2 "How to change";
   "No item found" told apart from "found, but no price would change". Tests: tests/test_price_search.py.
+- 2026-12-18: Full test pass (founder: unit, UAT, regression, penetration, load, security, compliance; menus with mock
+  data). 1,014 tests, ruff, bandit, pip-audit clean; migrations up/down/up + `alembic check` on Postgres 16; 40 Home/More
+  menu links open the page they name; 48 UAT steps (GST intra/inter bills, walk-in, purchase, return, payment,
+  statement, expense, quotation, every PDF size, every Excel export) on SQLite and Postgres; scripted pen test over all
+  255 routes (no /app or /admin route without login, every /app POST needs CSRF, shop B can't open shop A's ids,
+  webhooks/tick signatures, lockout, XXE, zip bomb, 13 MB upload, open redirect, XSS/SQL-like input); every voucher
+  balances. Fixed: /, /signup, /forgot and other public pages had no CSP / X-Frame-Options (SecurityHeaders now on
+  every HTML response; /pay and /shop allow their inline <style>), no HSTS (now outside dev), staging served /docs +
+  /openapi.json (off outside dev), items list thumbnail used a style attribute the CSP blocked, Stock page built a
+  StockMove object per move (now column rows; 10k items 456 -> 152 ms). Load (4-core box, 1 uvicorn process, all users
+  on one 10k-item shop): ~12 requests/s, p95 under 0.5 s for 1 user, ~4 s at 25 users, ~8-10 s at 50: one process
+  is the limit (add instances or workers when shops grow). Tests: tests/test_security_headers.py.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

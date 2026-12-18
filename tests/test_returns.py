@@ -110,7 +110,8 @@ def test_plain_bill_return_has_no_tax(db):
     c = credit.create_contact(db, b, "Anil")
     bill = bills.create_invoice(db, b, c, [LineIn("Soap", "4", 4050, "", "", 1800)], paid=False, at=NOW)
     cn = returns.credit_note(db, b, bill, [Decimal(1)], at=NOW)
-    assert cn.total_paise == 4050 and cn.cgst_paise == 0 and credit.balance(db, c) == 3 * 4050
+    assert cn.total_paise == 4100 and cn.round_off_paise == 50 and cn.cgst_paise == 0  # rounded to the rupee
+    assert credit.balance(db, c) == 4 * 4050 - 4100
 
 
 def test_undo_of_a_bill_marks_it_cancelled_and_returns_block_undo(db):

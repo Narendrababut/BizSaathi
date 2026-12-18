@@ -187,7 +187,9 @@ def credit_note(session: Session, business: Business, bill: Bill, qtys: list[Dec
         index.append(i)
     if refund and not bill.paid and credit.balance(session, session.get(Contact, bill.contact_id)) > 0:
         raise ReturnError("refund_unpaid")  # the customer still owes: lower the dues instead
-    t = gst.compute(lines, intra=bill.igst_paise == 0, taxed=_taxed(bill), round_rupee=bill.invoice_no is not None)
+    # rounded to the rupee like its bill (older simple bills kept exact paise: their credit notes do too)
+    whole = bill.invoice_no is not None or bool(bill.round_off_paise) or bill.total_paise % 100 == 0
+    t = gst.compute(lines, intra=bill.igst_paise == 0, taxed=_taxed(bill), round_rupee=whole)
     fy = gst.fy_of(to_ist(at).date())
     seq = (session.scalar(select(func.max(CreditNote.seq)).where(CreditNote.business_id == business.id,
                                                                 CreditNote.fy == fy)) or 0) + 1

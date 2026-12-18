@@ -218,6 +218,7 @@ table.items td:first-child{min-width:140px}table.items td,table.items th{vertica
 .ln-lot>div{flex:1}
 .ln-lot[hidden],.ln-lot>[hidden]{display:none}
 .ln-photo,.item-photo{border-radius:6px;object-fit:cover;border:1px solid #ddd;background:#fafafa}
+.list-photo{float:left;margin-right:6px}  /* item list thumbnail (was an inline style the CSP blocked) */
 .item-photo{width:160px;height:160px}
 .ipic{display:flex;gap:12px;align-items:center;margin:0 0 12px}
 .ipic .item-photo{width:120px;height:120px;flex:none}

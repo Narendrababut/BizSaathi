@@ -975,6 +975,13 @@ only the files the task needs.
   found 21 pages. Fix = one rule at the end of app.css ("Spacing system"): stacked controls / control rows get 10 px
   top margin at zero specificity unless the parent is a row/grid with its own gap; components set margin-bottom, not
   `margin:0 0 x` (that zeroes the top). New pages: add them to layout_check.STATIC (or pages()).
+- 2026-12-18: Round off (founder: "Invoice round off to the nearest value final total; price should be rounded off
+  for all the items"): gst.compute rounds EVERY sales total to the nearest rupee (round_rupee default True; False only
+  for line workings and purchase bills, which must match the supplier's printed total), so simple bills, WhatsApp
+  bills (bills.create_bill: taxable = exact, round_off line; books post it), quotations and credit notes (older
+  exact-paise bills' notes stay exact) end on a whole rupee. Bill page shows Round off on simple bills; the New bill
+  totals box (data-round) shows the round off + rounded total live. pricing.with_gst (+ app.js withGst) always
+  rounds the price with GST to the rupee (₹85 + 18% = ₹100, not ₹100.30). Tests: tests/test_round_off.py.
 - 2026-12-18: Change prices search (founder: "Price Change is not able to search material ... not clear and user
   friendly"): the words box only matched exact text in name/brand/HSN ("stabilizer" never found "Stblzr 4KVA"), and the
   owner saw nothing until a % was typed. repricing.matching_words = the bills' item_search (short forms, spellings,
@@ -994,6 +1001,18 @@ only the files the task needs.
   Cancelled; purchases: search also supplier GSTIN / original invoice no., chips All | Purchases | Returns | Cancelled.
   Rows show the first item names. app.js: date inputs trigger the live search; a quick period clears the dates.
   Tests: tests/test_past_bills.py.
+- 2026-12-18: Full test pass (founder: unit, UAT, regression, penetration, load, security, compliance; menus with mock
+  data). 1,014 tests, ruff, bandit, pip-audit clean; migrations up/down/up + `alembic check` on Postgres 16; 40 Home/More
+  menu links open the page they name; 48 UAT steps (GST intra/inter bills, walk-in, purchase, return, payment,
+  statement, expense, quotation, every PDF size, every Excel export) on SQLite and Postgres; scripted pen test over all
+  255 routes (no /app or /admin route without login, every /app POST needs CSRF, shop B can't open shop A's ids,
+  webhooks/tick signatures, lockout, XXE, zip bomb, 13 MB upload, open redirect, XSS/SQL-like input); every voucher
+  balances. Fixed: /, /signup, /forgot and other public pages had no CSP / X-Frame-Options (SecurityHeaders now on
+  every HTML response; /pay and /shop allow their inline <style>), no HSTS (now outside dev), staging served /docs +
+  /openapi.json (off outside dev), items list thumbnail used a style attribute the CSP blocked, Stock page built a
+  StockMove object per move (now column rows; 10k items 456 -> 152 ms). Load (4-core box, 1 uvicorn process, all users
+  on one 10k-item shop): ~12 requests/s, p95 under 0.5 s for 1 user, ~4 s at 25 users, ~8-10 s at 50: one process
+  is the limit (add instances or workers when shops grow). Tests: tests/test_security_headers.py.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

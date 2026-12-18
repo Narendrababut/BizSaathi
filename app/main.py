@@ -65,7 +65,15 @@ async def lifespan(_: FastAPI):
         task.cancel()
 
 
-app = FastAPI(title="BizSaathi", lifespan=lifespan)
+def docs_urls(env: str) -> dict:
+    """API docs only on a developer's machine: on staging/production they listed every endpoint to anyone (test pass
+    2026-12-18)."""
+    on = env == "dev"
+    return {"docs_url": "/docs" if on else None, "redoc_url": "/redoc" if on else None,
+            "openapi_url": "/openapi.json" if on else None}
+
+
+app = FastAPI(title="BizSaathi", lifespan=lifespan, **docs_urls(get_settings().env))
 app.include_router(whatsapp_router)
 app.include_router(pay_router)
 app.include_router(internal_router)

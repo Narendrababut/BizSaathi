@@ -727,7 +727,11 @@
   }
   function rupees(p) { return p % 100 ? (p / 100).toFixed(2) : String(p / 100); }
   function exGst(p, g) { return g ? Math.round(p * 100 / (100 + g)) : p; }  // pricing.ex_gst
-  function withGst(p, g) {  // pricing.with_gst: a whole-rupee price when it gives back the same price before GST
+  function withGst(p, g) {  // pricing.with_gst: the price with GST, rounded to the nearest rupee
+    if (!g) { return p; }
+    return Math.floor((Math.round(p * (100 + g) / 100) + 50) / 100) * 100;
+  }
+  function addGst(p, g) {  // pricing.add_gst: a typed price before GST with GST added exactly
     if (!g) { return p; }
     var exact = Math.round(p * (100 + g) / 100), whole = Math.floor((exact + 50) / 100) * 100;
     return exGst(whole, g) === p ? whole : exact;
@@ -900,7 +904,10 @@
         ln.dataset.calc.split(",").forEach(function (v, i) { sum[i] += parseInt(v, 10); });
       });
       totBox.hidden = !any;
-      var vals = { taxable: sum[0], cgst: sum[1], sgst: sum[2], igst: sum[3], total: sum[0] + sum[1] + sum[2] + sum[3] };
+      var exact = sum[0] + sum[1] + sum[2] + sum[3];
+      // a sales bill's final total is rounded to the nearest rupee (gst.compute), the difference shown as round off
+      var whole = totBox.hasAttribute("data-round") ? Math.floor((exact + 50) / 100) * 100 : exact;
+      var vals = { taxable: sum[0], cgst: sum[1], sgst: sum[2], igst: sum[3], round: whole - exact, total: whole };
       Object.keys(vals).forEach(function (k) {
         var cell = totBox.querySelector("[data-tot=" + k + "]");
         if (cell) { cell.textContent = inr(vals[k]); }
@@ -1225,7 +1232,7 @@
       if (f === "ratex" || (f === "gst" && !purchase && val(ln, "ratex"))) {  // sales line: typed before GST, or the
         // GST % changed: the price with GST is worked out from the price before GST (as the item list keeps it)
         var px = toPaise(val(ln, "ratex")), rf = field(ln, "rate");
-        if (rf && (px || f === "ratex")) { rf.value = px ? rupees(withGst(px, lineGst(ln))) : ""; }
+        if (rf && (px || f === "ratex")) { rf.value = px ? rupees(addGst(px, lineGst(ln))) : ""; }
         update(ln, false); return;
       }
       if (f === "cost") { costTyped(ln); update(ln, false, false, true); return; }

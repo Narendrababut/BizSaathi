@@ -22,8 +22,10 @@ def create_bill(session: Session, business: Business, contact: Contact, items: l
     lines = [{"name": i["name"], "qty": i["qty"], "price_paise": i["price"],
               "total_paise": line_total(i["qty"], i["price"])} for i in items]
     number = (session.scalar(select(func.max(Bill.number)).where(Bill.business_id == business.id)) or 0) + 1
+    exact = sum(x["total_paise"] for x in lines)
+    total = gst.to_rupee(exact)  # the final total is rounded to the nearest rupee like every other bill
     bill = Bill(business_id=business.id, contact_id=contact.id, number=number, items=lines,
-                total_paise=sum(x["total_paise"] for x in lines), paid=paid)
+                total_paise=total, paid=paid, taxable_paise=exact, round_off_paise=total - exact)
     if at is not None:
         bill.created_at = at
     session.add(bill)

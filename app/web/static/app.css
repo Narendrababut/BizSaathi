@@ -45,7 +45,7 @@ p.actions{margin:8px 0 12px}
 .btn.bad,button.bad{background:#fbe9e7;color:var(--red)}
 .btn.block,button.block{display:block;width:100%;margin-top:12px}
 .row2{display:flex;gap:8px;flex-wrap:wrap}.row2>*{flex:1 1 90px}
-.actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .actions .btn{flex:1 1 auto}
 .actions.tools .btn{flex:1 1 40%;padding:8px 10px;font-size:13px;font-weight:600}
 /* Items list (review 2026-12-18): search + category side by side, tools as an even 2 x 2 grid with room above */
@@ -164,7 +164,7 @@ body:has(.toast:not(.out)) .mic-fab{opacity:0;pointer-events:none}
 .mic-big .mic-svg{width:30px;height:30px}
 @media (prefers-reduced-motion:reduce){.voice.on .voice-mic{animation:none}}
 /* bill entry: bill type switch, one card per line (fields wrap on phones), less-used fields folded away */
-.seg{display:flex;gap:4px;background:var(--g2);padding:4px;border-radius:12px;margin:0 0 12px}
+.seg{display:flex;gap:4px;background:var(--g2);padding:4px;border-radius:12px;margin-bottom:12px}
 .seg a{flex:1;text-align:center;padding:9px 6px;border-radius:9px;text-decoration:none;font-weight:600;font-size:14px;color:var(--g)}
 .seg a.on{background:var(--g);color:#fff}
 .lns{display:flex;flex-direction:column;gap:10px;margin:6px 0 8px}
@@ -237,7 +237,7 @@ table.items td:first-child{min-width:140px}table.items td,table.items th{vertica
 .chat-q{background:var(--g2);border-radius:12px 12px 2px 12px;padding:10px 12px;margin:0 0 6px auto;max-width:85%;width:fit-content}
 .chat-a{background:#fff;border:1px solid var(--line);border-radius:12px 12px 12px 2px;padding:10px 12px;margin:0 auto 12px 0;max-width:90%;width:fit-content;white-space:pre-line}
 .asst-card{border-color:var(--g)}
-.ask-box{display:flex;gap:8px;margin:0 0 12px}.ask-box input{flex:1}
+.ask-box{display:flex;gap:8px;margin-bottom:12px}.ask-box input{flex:1}
 .ln-top{position:relative}
 .isugg{list-style:none;margin:4px 0 0;padding:0;border:1px solid var(--line);border-radius:10px;background:#fff;max-height:52vh;overflow-y:auto;box-shadow:0 4px 14px rgba(0,0,0,.12)}
 .isugg li{padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer;min-height:44px}
@@ -282,7 +282,7 @@ details.more-actions>summary{cursor:pointer;color:var(--g);font-weight:600;paddi
 .scan-line{position:absolute;left:10%;right:10%;top:50%;height:2px;background:var(--red);box-shadow:0 0 8px var(--red)}
 .scan-status{font-weight:700;min-height:1.4em;margin:6px 0;color:var(--g)}
 .scan-status.bad{color:var(--red)}
-.scanrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+.scanrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
 .scanrow button{width:auto}
 .scanrow .small{flex:1;min-width:180px}
 tr.scanned td{background:var(--g2)}
@@ -301,7 +301,7 @@ body:has(nav.quick){padding-bottom:80px}
 .menu-grp h2{font-size:14px;color:var(--mut);text-transform:none;margin-bottom:10px}
 @media (max-width:440px){nav.quick.tiles{grid-template-columns:repeat(3,1fr)}}
 @media (max-width:360px){.tiles{grid-template-columns:repeat(3,1fr)}}
-.chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .chips a{padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:#fff;color:var(--ink);text-decoration:none;font-size:14px}
 .chips a.on{background:var(--g);border-color:var(--g);color:#fff}
 .tag.paid{background:var(--g2);color:var(--g)}.tag.part{background:#fff4d6;color:var(--amb)}.tag.unpaid{background:#fbe9e7;color:var(--red)}
@@ -338,7 +338,7 @@ details.hint{margin:2px 0 6px}details.hint>summary{cursor:pointer;list-style:non
 table.items td.ed a{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:99px;background:var(--g2);text-decoration:none}
 [data-live-results][aria-busy=true]{opacity:.6;transition:opacity .15s}
 .in-play [data-buy]{display:none!important}
-.gstinfill{margin:4px 0 6px}.gstinfill p{margin:4px 0}
+.gstinfill{margin:8px 0 6px}.gstinfill p{margin:4px 0}
 /* Where things are (/app/places, /app/find): search first, stats, places as photo cards */
 .findcard{padding:16px}
 form.findbar label{font-weight:600;color:var(--ink);font-size:15px;margin-top:0}
@@ -483,3 +483,13 @@ body.picking main{padding-bottom:170px}
 .countrow{display:flex;align-items:center;justify-content:space-between;gap:8px}.countrow p{margin:0}
 button[data-bulk-toggle][aria-pressed=true]{background:var(--g);color:#fff}
 .actions:has(>button[data-bulk-toggle]:only-child){justify-content:flex-end}
+/* Spacing system (founder 2026-12-18: "many buttons are touching the next fields"). Any two controls or rows of
+   controls stacked one under the other get 10 px between them, wherever they sit (pages, cards, forms), unless the
+   parent lays them out itself in a row or grid with its own gap. Hidden inputs / datalists between them don't count.
+   :where() keeps this at zero specificity, so a component's own margin still wins: components set margin-bottom
+   (never a 0 top margin in a shorthand). tests/test_layout_spacing.py draws every page at 390 px and fails when two
+   buttons/fields come closer than 6 px. */
+:where(main,.voice-box,.login,:is(main,.voice-box,.login) :not(.row2,.countrow,.fields,.actions,.scanfield,.findrow,.ask-box,.seg,.chips,.savebar,.ln-top,.camrow,.scanrow,.undo-bar,.ln-lot,.ln-unit,.ln-grid,.ln-cost,.ln-tot,.grid2,.grid3,.today,.tiles,.catbar,.pthumbs,.pgallery,.qr-grid,.vc-acts,.vc-needs,.toggle,.ipick,.three,.voice-langs,.scanrow,td,th,li,summary,label))>:where(input:not([type=hidden],[type=checkbox],[type=radio]),select,textarea,button,.btn,.row2,.actions,.scanrow,.scanfield,.chips,.seg,.findrow,.camrow,.ask-box,.fields,.gstinfill,.cpick,.check,.countrow,form)+:where(input:not([type=hidden],[type=checkbox],[type=radio]),select,textarea,button,.btn,.row2,.actions,.scanrow,.scanfield,.chips,.seg,.findrow,.camrow,.ask-box,.fields,.cpick,.countrow,form,.card,details,[data-live-results]),
+:where(main,.voice-box,.login,:is(main,.voice-box,.login) :not(.row2,.countrow,.fields,.actions,.scanfield,.findrow,.ask-box,.seg,.chips,.savebar,.ln-top,.camrow,.scanrow,.undo-bar,.ln-lot,.ln-unit,.ln-grid,.ln-cost,.ln-tot,.grid2,.grid3,.today,.tiles,.catbar,.pthumbs,.pgallery,.qr-grid,.vc-acts,.vc-needs,.toggle,.ipick,.three,.voice-langs,.scanrow,td,th,li,summary,label))>:where(input:not([type=hidden],[type=checkbox],[type=radio]),select,textarea,button,.btn,.row2,.actions,.scanrow,.scanfield,.chips,.seg,.findrow,.camrow,.ask-box,.fields,.gstinfill,.cpick,.check,.countrow,form)+:where(input[type=hidden],datalist)+:where(input:not([type=hidden],[type=checkbox],[type=radio]),select,textarea,button,.btn,.row2,.actions,.scanrow,.scanfield,.chips,.seg,.findrow,.camrow,.ask-box,.fields,.cpick,.countrow,form,.card,details,[data-live-results]),
+:where(main,.voice-box,.login,:is(main,.voice-box,.login) :not(.row2,.countrow,.fields,.actions,.scanfield,.findrow,.ask-box,.seg,.chips,.savebar,.ln-top,.camrow,.scanrow,.undo-bar,.ln-lot,.ln-unit,.ln-grid,.ln-cost,.ln-tot,.grid2,.grid3,.today,.tiles,.catbar,.pthumbs,.pgallery,.qr-grid,.vc-acts,.vc-needs,.toggle,.ipick,.three,.voice-langs,.scanrow,td,th,li,summary,label))>:where(input:not([type=hidden],[type=checkbox],[type=radio]),select,textarea,button,.btn,.row2,.actions,.scanrow,.scanfield,.chips,.seg,.findrow,.camrow,.ask-box,.fields,.gstinfill,.cpick,.check,.countrow,form)+:where(input[type=hidden],datalist)+:where(input[type=hidden],datalist)+:where(input:not([type=hidden],[type=checkbox],[type=radio]),select,textarea,button,.btn,.row2,.actions,.scanrow,.scanfield,.chips,.seg,.findrow,.camrow,.ask-box,.fields,.cpick,.countrow,form,.card,details,[data-live-results]),
+:where(main,.voice-box,.login,:is(main,.voice-box,.login) :not(.row2,.countrow,.fields,.actions,.scanfield,.findrow,.ask-box,.seg,.chips,.savebar,.ln-top,.camrow,.scanrow,.undo-bar,.ln-lot,.ln-unit,.ln-grid,.ln-cost,.ln-tot,.grid2,.grid3,.today,.tiles,.catbar,.pthumbs,.pgallery,.qr-grid,.vc-acts,.vc-needs,.toggle,.ipick,.three,.voice-langs,.scanrow,td,th,li,summary,label))>:where(input:not([type=hidden],[type=checkbox],[type=radio]),select,textarea,button,.btn,.row2,.actions,.scanrow,.scanfield,.chips,.seg,.findrow,.camrow,.ask-box,.fields,.gstinfill,.cpick,.check,.countrow,form)+:where(input[type=hidden],datalist)+:where(input[type=hidden],datalist)+:where(input[type=hidden],datalist)+:where(input:not([type=hidden],[type=checkbox],[type=radio]),select,textarea,button,.btn,.row2,.actions,.scanrow,.scanfield,.chips,.seg,.findrow,.camrow,.ask-box,.fields,.cpick,.countrow,form,.card,details,[data-live-results]){margin-top:10px}

@@ -964,6 +964,13 @@ only the files the task needs.
   found 21 pages. Fix = one rule at the end of app.css ("Spacing system"): stacked controls / control rows get 10 px
   top margin at zero specificity unless the parent is a row/grid with its own gap; components set margin-bottom, not
   `margin:0 0 x` (that zeroes the top). New pages: add them to layout_check.STATIC (or pages()).
+- 2026-12-18: Change prices search (founder: "Price Change is not able to search material ... not clear and user
+  friendly"): the words box only matched exact text in name/brand/HSN ("stabilizer" never found "Stblzr 4KVA"), and the
+  owner saw nothing until a % was typed. repricing.matching_words = the bills' item_search (short forms, spellings,
+  typos, brand/category words) + plain text in name/brand/category/HSN/barcode + scanned barcode. /app/prices = step 1
+  "Find the items" (GET data-live: search + category/brand/supplier, matching items listed live with prices, first 30
+  + "and n more"; hidden copies of the filters inside the live block go with form=rpform), step 2 "How to change";
+  "No item found" told apart from "found, but no price would change". Tests: tests/test_price_search.py.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

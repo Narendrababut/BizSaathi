@@ -1,6 +1,7 @@
 """Price adjustment: change many items' sale price (or MRP) at once, and undo it.
 
-- Which items: all, a category, a brand, the items bought from one supplier, or typed words (name/brand/HSN);
+- Which items: all, a category, a brand, the items bought from one supplier, or typed words (the bills' item
+  search: short forms, spellings, typos; plus name/brand/HSN/barcode text);
   only active items that already have the price being changed (a margin needs a cost price instead).
 - How: up or down by a % or by Rs per piece, or (sale price only) set to a margin % on the cost price
   (Item.cost_paise, the final purchase rate of the latest purchase; Item.purchase_paise when there is none).
@@ -26,7 +27,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.engines import gst, pricing, stock
+from app.engines import barcodes, gst, item_search, pricing, stock
 from app.models import Business, Item, PriceChange, PurchaseBill, StockBatch, StockMove, Supplier, utcnow
 
 FIELDS = ("sale", "mrp")
@@ -172,10 +173,32 @@ def items(session: Session, business: Business, which: Which) -> list[Item]:
                          PurchaseBill.cancelled_at.is_(None)))
         q = q.where(Item.id.in_(bought))
     rows = list(session.scalars(q.order_by(Item.name)))
-    words = [w for w in which.q.lower().split() if w]
-    if words:
-        rows = [i for i in rows if all(w in f"{i.name} {i.brand or ''} {i.hsn or ''}".lower() for w in words)]
-    return rows
+    return matching_words(session, business, rows, which.q)
+
+
+def matching_words(session: Session, business: Business, rows: list[Item], typed: str) -> list[Item]:
+    """The rows the typed words mean, best first: the item search used on bills (short forms "stblzr" ~ "Stabilizer",
+    other spellings, typos, brand/category words), plus plain text inside name / brand / HSN / barcode, plus a
+    scanned barcode. Nothing typed = all rows."""
+    typed = " ".join((typed or "").split())
+    if not typed:
+        return rows
+    words = typed.lower().split()
+    by_id = {i.id: i for i in rows}
+    order: dict[int, float] = {}
+    if barcodes.looks_like(typed):
+        hit = barcodes.find(session, business.id, typed)
+        if hit is not None and hit.id in by_id:
+            order[hit.id] = 1e9
+    idx = item_search.index_for(business.id, item_search.rows_of(session, business.id))
+    for h in idx.search(typed, limit=len(idx.names) or 1, miss=False):
+        if h.id in by_id:
+            order.setdefault(h.id, h.score)
+    for i in rows:
+        if i.id not in order and all(w in f"{i.name} {i.brand or ''} {i.category or ''} {i.hsn or ''} "
+                                          f"{i.barcode or ''}".lower() for w in words):
+            order[i.id] = 0.0
+    return sorted((by_id[i] for i in order), key=lambda it: (-order[it.id], it.name.lower()))
 
 
 def preview(session: Session, business: Business, which: Which, rule: Rule) -> list[Change]:

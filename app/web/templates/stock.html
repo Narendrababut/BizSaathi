@@ -2,10 +2,14 @@
 {% set back_to = '/app/more' %}
 {% block content %}
 <div class="card">
+  {# the shop's numbers first, then what the list shows (founder 2026-12-18: the filters weren't clear) #}
+  <div class="grid3">
+    <div class="stat"><span class="mut small">{{ t('stock_value') }}</span><b>{{ inr(total) }}</b></div>
+    <a class="stat" href="/app/stock?show=in"><span class="mut small">{{ t('stock_f_in') }}</span><b>{{ counts['in'] }}</b><span class="mut small">{{ t('stock_of_items', n=counts['all']) }}</span></a>
+    <a class="stat{{ ' warn' if low }}" href="/app/stock?show=low"><span class="mut small">{{ t('stock_f_low') }}</span><b>{{ low }}</b></a>
+  </div>
   <p class="mut small">{{ t('stock_help') }}</p>
-  <p>{{ t('stock_value') }}: <b>{{ inr(total) }}</b>{% if low %} · <span class="warn">{{ t('low_stock_n', n=low) }}</span> <a class="btn alt sm" href="/app/wanted">📝 {{ t('wanted_title') }}</a>{% endif %}</p>
-  <p><a class="btn block" href="/app/stock/count">🔢 {{ t('count_open') }}</a></p>
-  <p><a class="btn block alt" href="/app/stock/adjust">🧾 {{ t('adj_open') }}</a></p>
+  <p class="actions tools">{% if low %}<a class="btn alt" href="/app/wanted">📝 {{ t('wanted_title') }}</a>{% endif %}<a class="btn alt" href="/app/stock/count">🔢 {{ t('count_open') }}</a><a class="btn alt" href="/app/stock/adjust">🧾 {{ t('adj_open') }}</a></p>
   <form method="get" action="/app/stock" class="stock-find" data-live>
     <label for="sq">{{ t('stock_find') }}</label>
     <input id="sq" name="q" value="{{ q }}" maxlength="40" placeholder="{{ t('item_find') }}" autocomplete="off">
@@ -13,7 +17,10 @@
     <button class="block alt" data-live-hide>🔍 {{ t('find_btn') }}</button>
   </form>
   <div data-live-results id="lr-stock">
-  <div class="chips" role="group">{% for f in filters %}{% if f != 'neg' or neg %}<a class="{{ 'on' if f == show }}" href="/app/stock?show={{ f }}{{ ('&q=' ~ q|urlencode) if q }}"{% if f == show %} aria-current="true"{% endif %}>{{ t('stock_f_' ~ f) }}{% if f == 'low' and low %} ({{ low }}){% elif f == 'neg' %} ({{ neg }}){% endif %}</a>{% endif %}{% endfor %}</div>
+  <p class="small"><b>{{ t('stock_show') }}</b></p>
+  <div class="chips" role="group" aria-label="{{ t('stock_show') }}">{% for f in filters %}{% if f != 'neg' or neg %}<a class="{{ 'on' if f == show }}" href="/app/stock?show={{ f }}{{ ('&q=' ~ q|urlencode) if q }}"{% if f == show %} aria-current="true"{% endif %}>{{ t('stock_f_' ~ f) }} ({{ counts[f] }})</a>{% endif %}{% endfor %}</div>
+  <p class="mut small">{{ t('stock_fh_' ~ show) }}</p>
+  <p>{{ t('stock_list_sum', n=count, amt=inr(picked_value)) }}</p>
   {% if count > rows|length %}<p class="mut small">{{ t('stock_showing', n=rows|length, total=count) }}</p>{% endif %}
   <div class="scroll"><table>
     <tr><th>{{ t('item') }}</th><th>{{ t('stock_qty') }}</th><th>{{ t('stock_avg') }}</th><th>{{ t('stock_value') }}</th></tr>

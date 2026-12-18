@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% set back_to = '/app' %}
+{# Get payment (Home tile): the customers who owe, most first; a tap opens their Received payment box ready to type. #}
+{% block content %}
+<div class="card">
+  <p class="mut small">{{ t('pay_help') }}</p>
+  {% if v.is_owner and total %}<p class="cr"><b>{{ t('pay_owing', amt=inr(total)) }}</b></p>{% endif %}
+  <form method="get" action="/app/payments" class="row2" data-live><input name="q" type="search" autocomplete="off" value="{{ q }}" placeholder="{{ t('pay_find') }}" aria-label="{{ t('pay_find') }}"><button class="alt" aria-label="{{ t('pay_find') }}" data-live-hide>🔍</button></form>
+  <div data-live-results id="lr-payments">
+  {% if rows %}<ul class="list">
+  {% for c, bal in rows %}<li><a class="row" href="/app/customers/{{ c.id }}?pay=1#pay"><span>{{ c.name }}<br><span class="mut small">{{ t('cust_advance_short', amt=inr(-bal)) if bal < 0 else inr(bal) }}</span></span><span class="btn sm">✔ {{ t('pay_tap') }}</span></a></li>{% endfor %}
+  </ul>{% else %}<p class="empty">{{ t('pay_none') if not q else t('no_customers') }}</p>{% endif %}
+  </div>
+</div>
+{% endblock %}

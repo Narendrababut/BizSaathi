@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% set back_to = ('/app/quotes/' ~ from_quote) if from_quote else '/app/quotes' if quote_mode else ('/app/bills/' ~ edit.id) if edit else (('/app/customers/' ~ selected) if (selected and selected is number) else '/app') %}
 {% from "_cancel.html" import cancel with context %}
-{% block heading %}{% if quote_mode %}{{ t('qt_new') }}{% elif edit %}{{ t('bill_edit_title') }}{% else %}{{ t('tax_invoice') if taxed else t('new_bill') }}{% endif %}{% endblock %}
+{% block heading %}{% if quote_mode %}{{ t('qt_new') }}{% elif edit %}{{ t('bill_edit_title') }}{% else %}{{ t('tax_invoice') if taxed else t('bt_sales') }}{% endif %}{% endblock %}
 {% from "_gstin_fill.html" import gstin_fill with context %}
 {% block content %}
 {% set rows = rows or [] %}{% set buyer = buyer or {} %}
@@ -15,7 +15,6 @@
 <form method="post" action="{{ '/app/quotes/new' if quote_mode else ('/app/bills/' ~ edit.id ~ '/edit') if edit else '/app/bills/new' }}" class="card wideform billform" data-billform data-taxed="{{ '1' if taxed else '' }}" data-storeincl="{{ '1' if taxed and v.business.prices_incl_gst else '' }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% if from_quote %}<input type="hidden" name="from_quote" value="{{ from_quote }}">{% endif %}
-  {% if not edit and not quote_mode %}{% set bill_type = 'sales' %}{% include "_bill_type.html" %}{% endif %}
   {% for n in notes or [] %}<p class="{{ 'mut small' if loop.first else 'warn small' }}">{{ n }}</p>{% endfor %}
   {% if quote_mode %}<p class="mut small">{{ t('qt_help') }}</p>
   {% elif not edit %}<div class="actions tools"><a class="btn alt" href="/app/bills/photo">📄 {{ t('fill_from_doc') }}</a>{% if not from_quote %}<a class="btn alt" href="/app/quotes/new">📝 {{ t('qt_instead') }}</a>{% endif %}</div>{% endif %}

@@ -101,7 +101,7 @@ def test_web_stock_items_and_opening(web, fake_wa, db):
     db.expire_all()
     assert db.scalar(select(Item)).reorder_level == "6"
     page = web.get("/app/stock").text
-    assert "Bulb" in page and "1 items low on stock" in page and "₹150" in page
+    assert "Bulb" in page and "Running low (1)" in page and "₹150" in page
     assert "low on stock" in web.get("/app").text
     web.post("/app/books/enable", data={"csrf": page_csrf(web, "/app/books")})
     page = web.get("/app/books/opening").text

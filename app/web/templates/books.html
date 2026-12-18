@@ -3,9 +3,8 @@
 {% from "_cancel.html" import cancel with context %}
 {% block content %}
 <div class="card">
-  <h2>📚 {{ t('books_title') }}</h2>
   <p class="row2">
-    <a class="btn" href="/app/books/voucher/new">➕ {{ t('new_voucher') }}</a>
+    <a class="btn" href="/app/books/voucher/new"><b class="plus" aria-hidden="true">+</b> {{ t('new_voucher') }}</a>
     <a class="btn alt" href="/app/books/daybook">{{ t('daybook') }}</a>
     <a class="btn alt" href="/app/books/trial">{{ t('trial_balance') }}</a>
     <a class="btn alt" href="/app/books/opening">{{ t('opening_title') }}</a>
@@ -19,7 +18,7 @@
 </div>
 <div class="card">
   <h2>{{ t('accounts_title') }}</h2>
-  <details class="addbox"><summary class="btn alt block">➕ {{ t('add_account') }}</summary>
+  <details class="addbox"><summary class="btn alt block"><b class="plus" aria-hidden="true">+</b> {{ t('add_account') }}</summary>
   <form method="post" action="/app/books/accounts">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <label for="aname">{{ t('name') }}</label><input id="aname" name="name" maxlength="100" required>

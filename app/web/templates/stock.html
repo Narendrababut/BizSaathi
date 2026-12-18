@@ -2,12 +2,10 @@
 {% set back_to = '/app/more' %}
 {% block content %}
 <div class="card">
-  <h2>📦 {{ t('stock_title') }}</h2>
   <p class="mut small">{{ t('stock_help') }}</p>
   <p>{{ t('stock_value') }}: <b>{{ inr(total) }}</b>{% if low %} · <span class="warn">{{ t('low_stock_n', n=low) }}</span> <a class="btn alt sm" href="/app/wanted">📝 {{ t('wanted_title') }}</a>{% endif %}</p>
   <p><a class="btn block" href="/app/stock/count">🔢 {{ t('count_open') }}</a></p>
   <p><a class="btn block alt" href="/app/stock/adjust">🧾 {{ t('adj_open') }}</a></p>
-  <p class="actions tools"><a class="btn alt" href="/app/stock.xlsx">⬇ {{ t('download_xlsx') }}</a></p>
   <form method="get" action="/app/stock" class="stock-find" data-live>
     <label for="sq">{{ t('stock_find') }}</label>
     <input id="sq" name="q" value="{{ q }}" maxlength="40" placeholder="{{ t('item_find') }}" autocomplete="off">
@@ -15,13 +13,14 @@
     <button class="block alt" data-live-hide>🔍 {{ t('find_btn') }}</button>
   </form>
   <div data-live-results id="lr-stock">
-  <p class="picks">{% for f in filters %}{% if f != 'neg' or neg %}<a class="chip{{ ' on' if f == show }}" href="/app/stock?show={{ f }}{{ ('&q=' ~ q|urlencode) if q }}"{% if f == show %} aria-current="true"{% endif %}>{{ t('stock_f_' ~ f) }}{% if f == 'low' and low %} ({{ low }}){% elif f == 'neg' %} ({{ neg }}){% endif %}</a>{% endif %}{% endfor %}</p>
+  <div class="chips" role="group">{% for f in filters %}{% if f != 'neg' or neg %}<a class="{{ 'on' if f == show }}" href="/app/stock?show={{ f }}{{ ('&q=' ~ q|urlencode) if q }}"{% if f == show %} aria-current="true"{% endif %}>{{ t('stock_f_' ~ f) }}{% if f == 'low' and low %} ({{ low }}){% elif f == 'neg' %} ({{ neg }}){% endif %}</a>{% endif %}{% endfor %}</div>
   {% if count > rows|length %}<p class="mut small">{{ t('stock_showing', n=rows|length, total=count) }}</p>{% endif %}
   <div class="scroll"><table>
     <tr><th>{{ t('item') }}</th><th>{{ t('stock_qty') }}</th><th>{{ t('stock_avg') }}</th><th>{{ t('stock_value') }}</th></tr>
     {% for r in rows %}<tr class="{{ 'warn' if r.low }}"><td><a href="/app/stock/{{ r.item.id }}">{{ r.item.name }}</a>{% if r.low %} ⚠{% endif %}</td><td>{{ qty(r.qty) }} {{ r.item.unit or '' }}{% set c = conv(r.item) %}{% if c %}<br><span class="mut small">= {{ qty(r.qty * c.per) }} {{ c.unit }}</span>{% endif %}</td><td>{{ inr(r.avg_paise) }}</td><td>{{ inr(r.value_paise) }}</td></tr>
-    {% else %}<tr><td colspan="4" class="mut">{{ t('stock_none') if q or show != 'all' else t('no_items_yet') }}</td></tr>{% endfor %}
+    {% else %}<tr><td colspan="4" class="empty">{{ t('stock_none') if q or show != 'all' else t('no_items_yet') }}</td></tr>{% endfor %}
   </table></div>
   </div>
+  <p class="actions tools"><a class="btn alt" href="/app/stock.xlsx">⬇ {{ t('download_xlsx') }}</a></p>
 </div>
 {% endblock %}

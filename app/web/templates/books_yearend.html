@@ -2,9 +2,9 @@
 {% set back_to = '/app/books' %}
 {% block content %}
 <div class="card">
-  <h2>📅 {{ t('ye_title') }} {{ fy }}</h2>
+  <h2>📅 {{ fy }}</h2>
   <p class="mut small">{{ t('ye_help') }}</p>
-  {% if years|length > 1 %}<p class="picks">{% for y in years %}<a class="chip{{ ' on' if y == fy }}" href="/app/books/year-end?fy={{ y }}"{% if y == fy %} aria-current="true"{% endif %}>{{ y }}</a>{% endfor %}</p>{% endif %}
+  {% if years|length > 1 %}<div class="chips" role="group">{% for y in years %}<a class="{{ 'on' if y == fy }}" href="/app/books/year-end?fy={{ y }}"{% if y == fy %} aria-current="true"{% endif %}>{{ y }}</a>{% endfor %}</div>{% endif %}
   {% if closed %}
   <p class="notice">🔒 {{ t('ye_is_closed', day=s.end.strftime('%d %b %Y')) }}{% if yc %} · {{ t('ye_closed_by', who=yc.actor, at=to_ist(yc.created_at).strftime('%d %b %Y')) }}{% endif %}</p>
   {% elif not over %}

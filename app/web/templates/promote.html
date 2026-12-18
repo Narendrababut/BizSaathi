@@ -19,6 +19,6 @@
 {% if rows %}<ul class="list">
 {% for p, r in rows %}<li><a class="row" href="/app/promote/{{ p.id }}"><span>{{ p.title }}<br><span class="mut small">OFFER {{ p.code }}</span></span>
 <span class="small">🎯 {{ r.enquiries }} · ✅ {{ r.won }}</span></a></li>{% endfor %}
-</ul>{% else %}<p class="mut">{{ t('no_promos') }}</p>{% endif %}
+</ul>{% else %}<p class="empty">{{ t('no_promos') }}</p>{% endif %}
 </div>
 {% endblock %}

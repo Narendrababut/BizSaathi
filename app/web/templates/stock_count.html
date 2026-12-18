@@ -4,7 +4,6 @@
 {% block content %}
 {% if step == 'enter' %}
 <div class="card">
-  <h2>🔢 {{ t('count_title') }}</h2>
   <p class="mut small">{{ t('count_help') }}</p>
   <form method="get" action="/app/stock/count">
     <input name="q" value="{{ q }}" placeholder="{{ t('count_search') }}" aria-label="{{ t('count_search') }}">

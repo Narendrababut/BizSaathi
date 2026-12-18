@@ -2,10 +2,9 @@
 {% set back_to = '/app/settings' %}
 {% from "_cancel.html" import cancel with context %}
 {% block content %}
-<h1>🧾 {{ t('bd_title') }}</h1>
-<details class="hint"><summary class="mut small">{{ t('how_it_works') }}</summary><p class="mut small">{{ t('bd_help') }}</p></details>
 <form method="post" action="/app/settings/bill" enctype="multipart/form-data" class="card" data-bill-design>
   <input type="hidden" name="csrf" value="{{ csrf }}">
+  <details class="hint"><summary class="mut small">{{ t('how_it_works') }}</summary><p class="mut small">{{ t('bd_help') }}</p></details>
   <h2>{{ t('bd_parts') }}</h2>
   <p class="mut small">{{ t('bd_law') }}</p>
   {% for group, parts in groups %}

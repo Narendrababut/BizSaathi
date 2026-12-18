@@ -16,13 +16,13 @@
     <label for="aname">{{ t('place_add_item') }}</label>
     <div class="findrow" data-findbox>
       <input id="aname" name="name" placeholder="{{ t('find_ph') }}" data-find="/app/items/find?for=name" data-tstock="{{ t('find_stock', qty='{qty}') }}" maxlength="80" required>
-      <button>➕ <span>{{ t('place_add_btn') }}</span></button>
+      <button><b class="plus" aria-hidden="true">+</b> <span>{{ t('place_add_btn') }}</span></button>
     </div>
   </form>
   <ul class="list">
   {% for it in items %}<li class="row"><span><b>{{ it.name }}</b></span>
     <form method="post" action="/app/places/{{ p.id }}/off"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="item_id" value="{{ it.id }}"><button class="alt small">{{ t('place_off') }}</button></form></li>
-  {% else %}<li class="mut">{{ t('place_empty') }}</li>{% endfor %}
+  {% else %}<li class="empty">{{ t('place_empty') }}</li>{% endfor %}
   </ul>
 </div>
 <details class="addbox"{{ ' open' if not photos }}><summary class="btn alt block">📷 {{ t('place_new_photos') }}</summary>

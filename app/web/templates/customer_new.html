@@ -3,7 +3,7 @@
 {% from "_cancel.html" import cancel with context %}
 {% from "_gstin_fill.html" import gstin_fill with context %}
 {% block content %}
-<div class="card"><h2>{{ t('add_customer') }}</h2>
+<div class="card">
 {% for n in notes or [] %}<p class="mut small">{{ n }}</p>{% endfor %}
 <p><a class="btn alt" href="/app/customers/scan">📇 {{ t('scan_card_title') }}</a></p>
 <form method="post" action="/app/customers/new">

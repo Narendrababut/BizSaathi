@@ -26,9 +26,9 @@
   <p class="mut small">{{ t('ex_help') }}</p>
   <div class="savebar plain" data-savebar>{{ cancel(reset=True) }}<button class="savebar-btn">{{ t('ex_save') }}</button></div>
 </form>
-<form method="get" action="/app/expenses" class="row2">
+<form method="get" action="/app/expenses" class="row2" data-auto>
   <select name="month" aria-label="{{ t('bl_month') }}">{% for m in months %}<option value="{{ m.strftime('%Y-%m') }}"{% if m == month %} selected{% endif %}>{{ m.strftime('%b %Y') }}</option>{% endfor %}</select>
-  <button class="alt">{{ t('bl_show') }}</button>
+  <button class="alt" data-auto-hide>{{ t('bl_show') }}</button>
 </form>
 <br>
 <div class="card">

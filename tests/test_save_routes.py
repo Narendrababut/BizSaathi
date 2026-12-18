@@ -4,7 +4,6 @@ another bill for the same customer, share / print, the customer, Home); a purcha
 next typed bill / pay the supplier). Save loads only the items on the bill's lines, and the bill PDF is made only
 when it really goes to the customer."""
 
-import re
 import time
 
 import supplier_doc as sd
@@ -32,8 +31,9 @@ def test_saved_bill_offers_the_next_bill(web, fake_wa, db):
     assert r.status_code == 303 and r.headers["location"].startswith(f"/app/bills/{bill.id}?made=1")
     html = web.get(r.headers["location"]).text
     assert "Bill saved" in html and "Bill #1 made" in html  # the flash message still says what was saved
-    assert re.search(r'<a class="btn block" href="/app/bills/new">➕ Next bill</a>', html)
-    assert f'href="/app/bills/new?contact={bill.contact_id}">➕ Another bill for Ramesh' in html
+    plus = '<b class="plus" aria-hidden="true">+</b>'
+    assert f'<a class="btn block" href="/app/bills/new">{plus} Next bill</a>' in html
+    assert f'href="/app/bills/new?contact={bill.contact_id}">{plus} Another bill for Ramesh' in html
     assert f'data-share-file="/app/bills/{bill.id}.pdf?size=' in html
     assert f'href="/app/customers/{bill.contact_id}"' in html
     assert web.get(f"/app/bills/{bill.id}").text.count("Next bill") == 0  # opened later: just the bill

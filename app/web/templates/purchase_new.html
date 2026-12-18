@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block heading %}{{ t('pur_edit_title') if edit_of else (t('pur_return_title') if kind == 'return' else t('pur_new_title')) }}{% endblock %}
 {% set back_to = ('/app/purchases/' ~ edit_of) if edit_of else '/app/purchases' %}
 {% from "_cancel.html" import cancel with context %}
 {% from "_gstin_fill.html" import gstin_fill with context %}
@@ -10,7 +11,6 @@
   {% if read_id %}<input type="hidden" name="read_id" value="{{ read_id }}">{% endif %}
   {% if edit_of %}<input type="hidden" name="edit_of" value="{{ edit_of }}">{% endif %}
   {% set bill_type = 'purchase' %}{% include "_bill_type.html" %}
-  <h2>{{ t('pur_edit_title') if edit_of else (t('pur_return_title') if kind == 'return' else t('pur_new_title')) }}</h2>
   {% for n in notes or [] %}<p class="{{ 'mut small' if loop.first else 'warn small' }}">{{ n }}</p>{% endfor %}
   <p class="actions tools"><a class="btn alt" href="/app/purchases/upload">📄 {{ t('fill_from_doc') }}</a></p>
   <div class="fields">

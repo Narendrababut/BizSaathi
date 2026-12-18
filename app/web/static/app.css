@@ -466,3 +466,21 @@ td.empty{text-align:center;padding:14px 8px}
 .actions.three{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0 6px}
 .actions.three>*,.actions.three form button{width:100%;margin:0;min-height:40px;padding:6px 8px;font-size:13px;display:flex;align-items:center;justify-content:center;text-align:center}
 .actions.three form{display:block}
+
+/* Bulk selection (_bulk.html): tick boxes on rows + a bar above the tabs. Without JS both simply show. */
+input.selbox{flex:none;width:22px;height:22px;margin:2px 10px 0 2px;transform:none;accent-color:var(--g);vertical-align:top;float:left}
+.has-bulk:not(.picking) input.selbox,.has-bulk:not(.picking) .bulkbar{display:none}
+tr.picked,li.picked{background:#eef7f1}
+.bulkbar{margin:14px 0;padding:10px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 -4px 16px rgba(0,0,0,.16)}
+.has-bulk .bulkbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(68px + env(safe-area-inset-bottom));z-index:7;width:min(calc(100% - 16px),720px);margin:0;max-height:70vh;overflow:auto}
+.bulk-top{display:flex;align-items:center;gap:8px}.bulk-n{flex:1;font-size:16px}
+.bulk-top .btn.sm,.bulk-top button.sm,.bulk-acts button.sm,button.sm[data-bulk-toggle]{display:inline-flex;align-items:center;gap:4px;width:auto;margin:0;padding:8px 12px;border-radius:99px;font-size:14px;min-height:38px}
+.bulk-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.bulk-acts button:disabled{opacity:.45}
+.bulk-panel{flex:1 1 100%;border-top:1px solid var(--line);padding-top:8px;margin-top:2px}
+.bulk-panel label{margin-top:4px}.bulk-acts .bulk-panel button.savebar-btn{width:100%;justify-content:center;margin-top:8px;font-size:16px}
+body.picking .mic-fab{display:none}
+body.picking main{padding-bottom:170px}
+.countrow{display:flex;align-items:center;justify-content:space-between;gap:8px}.countrow p{margin:0}
+button[data-bulk-toggle][aria-pressed=true]{background:var(--g);color:#fff}
+.actions:has(>button[data-bulk-toggle]:only-child){justify-content:flex-end}

@@ -50,11 +50,16 @@ def _bought(db: Session, v: Viewer, purchase_id: int) -> dict[int, int]:
 
 
 @router.get("/items/labels")
-def labels_page(request: Request, q: str = "", cat: str = "", id: str = "", purchase: str = "",
+def labels_page(request: Request, q: str = "", cat: str = "", id: str = "", purchase: str = "", ids: str = "",
                 v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session)):
+    """ids=1,2,3: the items ticked on the item list (one label each to start with)."""
     base = select(Item).where(Item.business_id == v.business.id, Item.active.is_(True))
     preset: dict[int, int] = {}
-    if purchase.isdigit():
+    picked = [int(x) for x in ids.split(",") if x.strip().isdigit()][:SHOWN] if ids else []
+    if picked:
+        rows = list(db.scalars(base.where(Item.id.in_(picked)).order_by(Item.name)))
+        preset = {r.id: 1 for r in rows}
+    elif purchase.isdigit():
         preset = _bought(db, v, int(purchase))
         rows = list(db.scalars(base.where(Item.id.in_(list(preset) or [0])).order_by(Item.name)))
     elif id.isdigit():
@@ -81,7 +86,7 @@ def labels_page(request: Request, q: str = "", cat: str = "", id: str = "", purc
     on_hand = stock.on_hand(db, v.business, rows)
     rw = str(v.business.receipt_width or 58)
     return render(request, "item_labels.html", v, tab="more", rows=rows, q=q, cat=cat, categories=categories,
-                  preset=preset, id=id, purchase=purchase if purchase.isdigit() else "", rw=rw,
+                  preset=preset, id=id, picked=bool(picked), purchase=purchase if purchase.isdigit() else "", rw=rw,
                   stock={k: _whole(qty) for k, qty in on_hand.items() if qty is not None and qty > 0},
                   price_of=lambda it: labels.price_text(v.business, it), missing=barcodes.missing(db, v.business.id),
                   qty=gst.qty_text, shown_max=SHOWN, sizes=SIZES, price_incl=pricing.incl_prices(v.business))

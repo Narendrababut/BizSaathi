@@ -2,10 +2,11 @@
 {% block heading %}{{ (t('it_edit') ~ ': ' ~ edit.name) if edit else (t('it_new') if new else (page_title or t('items_title'))) }}{% endblock %}
 {% set back_to = '/app/items' if edit or new else None %}
 {% from "_cancel.html" import cancel with context %}
+{% import "_bulk.html" as bulk with context %}
 {% block content %}
 {% if not edit and not new %}
 <div class="card wideform">
-  <p class="mut small count">{{ t('it_count', n=count) }}</p>
+  <div class="countrow"><p class="mut small count">{{ t('it_count', n=count) }}</p>{% if v.is_owner and count %}{{ bulk.toggle('bk-items') }}{% endif %}</div>
   <div class="actions">
     {% if v.is_owner %}<a class="btn" href="/app/items/new"><b class="plus" aria-hidden="true">+</b> {{ t('it_new') }}</a>{% endif %}
     <button type="button" class="alt" data-scan="find" data-scan-default>📷 {{ t('scan_btn') }}</button>
@@ -31,7 +32,7 @@
   <div class="scroll"><table class="items">
     <tr><th>{{ t('item') }}</th><th class="num">{{ t('it_sale_ex') if sale_ex else t('it_sale') }}</th>{% if v.is_owner %}<th class="num">{{ t('it_cost') }}</th><th class="num">{{ t('it_margin') }}</th><th class="num">{{ t('it_stock') }}</th><th></th>{% endif %}</tr>
     {% for it in items %}{% set x = info.get(it.id, {}) %}<tr>
-      <td>{% if photos.get(it.id) %}<img src="{{ photos[it.id] }}" alt="" width="40" height="40" loading="lazy" class="ln-photo list-photo">{% endif %}<b>{{ it.name }}</b><br><span class="mut small">{% if it.brand %}<b>{{ it.brand }}</b> · {% endif %}{% if it.hsn %}HSN {{ it.hsn }} · {% endif %}{% if it.barcode %}▥ {{ it.barcode }} · {% endif %}GST {{ '%g' % (it.gst_bp / 100) }}%{% if it.unit %} · {{ it.unit }}{% endif %}{% if spots.get(it.place_id) %} · <a href="/app/places/{{ it.place_id }}">📍 {{ spots[it.place_id] }}</a>{% endif %}</span></td>
+      <td>{% if v.is_owner %}{{ bulk.box('bk-items', it.id, it.name) }}{% endif %}{% if photos.get(it.id) %}<img src="{{ photos[it.id] }}" alt="" width="40" height="40" loading="lazy" class="ln-photo list-photo">{% endif %}<b>{{ it.name }}</b><br><span class="mut small">{% if it.brand %}<b>{{ it.brand }}</b> · {% endif %}{% if it.hsn %}HSN {{ it.hsn }} · {% endif %}{% if it.barcode %}▥ {{ it.barcode }} · {% endif %}GST {{ '%g' % (it.gst_bp / 100) }}%{% if it.unit %} · {{ it.unit }}{% endif %}{% if spots.get(it.place_id) %} · <a href="/app/places/{{ it.place_id }}">📍 {{ spots[it.place_id] }}</a>{% endif %}</span></td>
       <td class="num" data-l="{{ t('it_sale_ex') if sale_ex else t('it_sale') }}">{{ inr(it.price_paise) if it.price_paise else '' }}{% if it.mrp_paise %}<br><span class="mut small">MRP {{ inr(it.mrp_paise) }}</span>{% endif %}{% if it.alt_price_paise and it.alt_unit %}<br><span class="mut small">{{ inr(it.alt_price_paise) }} / {{ it.alt_unit }}</span>{% endif %}</td>
       {% if v.is_owner %}<td class="num" data-l="{{ t('it_cost') }}">{{ x.cost }}</td><td class="num {{ 'cr' if x.loss else 'pd' }}" data-l="{{ t('it_margin') }}">{{ x.margin }}</td><td class="num" data-l="{{ t('it_stock') }}">{{ x.stock }}{% if x.stock_alt %}<br><span class="mut small">= {{ x.stock_alt }}</span>{% endif %}</td>
       <td class="ed"><a href="/app/items/{{ it.id }}#item-form" aria-label="{{ t('it_edit') }} {{ it.name }}">✏️</a></td>{% endif %}
@@ -41,6 +42,32 @@
   </div>
   {% if v.is_owner %}<details class="hint"><summary class="mut small">{{ t('how_it_works') }}</summary><p class="mut small">{{ t('it_cost_help') }}</p></details>{% endif %}
 </div>
+{% if v.is_owner and count %}{% call bulk.bar('bk-items', '/app/items/bulk', files=True) %}
+  {{ bulk.panel_btn('place', '📍 ' ~ t('bk_place')) }}
+  {{ bulk.panel_btn('cat', '🗂 ' ~ t('bk_cat')) }}
+  {{ bulk.panel_btn('photo', '🖼 ' ~ t('bk_photo')) }}
+  {{ bulk.act('labels', '🏷 ' ~ t('bk_labels')) }}
+  {{ bulk.act('delete', '🗑 ' ~ t('bk_remove'), 'bad', t('bk_remove_q', n='{n}')) }}
+  <div class="bulk-panel" data-panel="place">
+    <label for="bk-place">{{ t('bk_place_to') }}</label>
+    <select id="bk-place" name="place_id"><option value="">{{ t('bk_place_pick') }}</option>
+      {% for pid, pname in spots.items() %}<option value="{{ pid }}">{{ pname }}</option>{% endfor %}
+      <option value="0">{{ t('bk_place_none') }}</option></select>
+    <label for="bk-newplace">{{ t('bk_place_new') }}</label><input id="bk-newplace" name="new_place" maxlength="60" autocomplete="off">
+    {{ bulk.act('place', t('bk_apply'), 'savebar-btn') }}
+  </div>
+  <div class="bulk-panel" data-panel="cat">
+    <datalist id="bk-catlist">{% for c in categories %}<option value="{{ c }}">{% endfor %}</datalist>
+    <label for="bk-cat">{{ t('it_category') }}</label><input id="bk-cat" name="category" maxlength="60" list="bk-catlist" placeholder="{{ t('bk_cat_ph') }}" autocomplete="off">
+    {{ bulk.act('category', t('bk_apply'), 'savebar-btn') }}
+  </div>
+  <div class="bulk-panel" data-panel="photo">
+    <label for="bk-photo">{{ t('bk_photo_help') }}</label>
+    <input id="bk-photo" name="photo" type="file" accept="image/*" data-camera="{{ t('take_photo') }}" data-shrink>
+    {{ bulk.act('photo', t('bk_photo_save'), 'savebar-btn') }}
+    {% if web_on %}{{ bulk.act('webphoto', '🔎 ' ~ t('bk_web')) }}{% endif %}
+  </div>
+{% endcall %}{% endif %}
 {% endif %}
 {% if v.is_owner and (edit or new) %}{% set e = edit %}
 <form method="post" action="/app/items" class="card wideform" id="item-form" data-storeincl="{{ '1' if gst_shop and not sale_ex }}">

@@ -18,7 +18,7 @@ from app.engines import bills, credit, quotes
 from app.engines.quotes import QuoteError
 from app.models import Contact, Quote
 from app.money import format_inr
-from app.web.deps import Viewer, audit, back, fail, get_now, render, shop_viewer
+from app.web.deps import Viewer, audit, back, fail, get_now, picked_ids, render, shop_viewer
 from app.web.pages import _bill_form, _contact, _refill, shop_post
 
 router = APIRouter(prefix="/app", tags=["web-quotes"])
@@ -136,6 +136,29 @@ def quote_to_bill(request: Request, quote_id: int, v: Viewer = Depends(shop_view
     kept = {k: val for k, val in (q.form or {}).items() if k in ("rows", "buyer", "bill_disc", "incl")}
     return _bill_form(request, v, db, now=now, selected=q.contact_id, from_quote=q.id,
                       notes=[v.t("qt_bill_note", n=q.number)], **kept)
+
+
+@router.post("/quotes/bulk")
+async def quotes_bulk(request: Request, v: Viewer = Depends(shop_post), db: Session = Depends(get_session),
+                      now: datetime = Depends(get_now)):
+    """Mark the ticked open quotations lost (the customer didn't buy); billed or lost ones are left as they are."""
+    form = await request.form()
+    status = str(form.get("status", "open"))
+    to = f"/app/quotes?status={status}" if status in ("open", "billed", "lost", "all") else "/app/quotes"
+    if str(form.get("action", "")) != "lost":
+        raise back(to)
+    done = 0
+    for quote_id in picked_ids(form):
+        q = db.get(Quote, quote_id)
+        if q is None or q.business_id != v.business.id or q.status != "open":
+            continue
+        quotes.mark_lost(q, now)
+        audit(db, v, "quote_lost", q.number, now)
+        done += 1
+    if not done:
+        raise fail(to, v.t("sel_none"))
+    db.commit()
+    raise back(to, v.t("bk_done", n=done))
 
 
 @router.post("/quotes/{quote_id:int}/lost")

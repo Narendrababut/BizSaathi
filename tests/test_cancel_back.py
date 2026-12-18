@@ -63,7 +63,7 @@ def test_tab_pages_have_no_back_and_list_forms_have_clear(web, fake_wa, db):
     login(web, fake_wa, OWNER)
     for path in ("/app", "/app/bills", "/app/customers", "/app/items", "/app/more"):
         assert _back(web.get(path).text) is None, path
-    for path in ("/app/leads", "/app/staff", "/app/wanted", "/app/places", "/app/items"):
+    for path in ("/app/leads", "/app/staff", "/app/wanted", "/app/places", "/app/books"):
         assert 'type="reset" class="alt block" data-cancel' in web.get(path).text, path
 
 

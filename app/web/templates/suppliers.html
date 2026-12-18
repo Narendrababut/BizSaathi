@@ -2,10 +2,10 @@
 {% set back_to = '/app/purchases' %}
 {% block content %}
 <div class="card">
-  <p class="small"><a href="/app/purchases">← {{ t('purchases') }}</a></p>
   <h2>{{ t('suppliers') }}</h2>
   <p>{{ t('pur_owed_total') }}: <b>{{ inr(total) }}</b></p>
-  {% if rows %}<p class="small"><a href="/app/suppliers.xlsx">⬇ {{ t('download_xlsx') }}</a></p>{% endif %}
+  <div class="actions"><a class="btn" href="/app/purchases/new">➕ {{ t('pur_new_title') }}</a></div>
+  {% if rows %}<p><a class="btn alt" href="/app/suppliers.xlsx">⬇ {{ t('download_xlsx') }}</a></p>{% endif %}
   <ul class="list">
     {% for s, owed in rows %}<li><a class="row" href="/app/suppliers/{{ s.id }}"><span>{{ s.name }}</span>
       <span>{% if owed > 0 %}{{ inr(owed) }}{% elif owed < 0 %}<span class="mut small">{{ t('pur_they_owe', amount=inr(-owed)) }}</span>{% else %}<span class="mut small">✔</span>{% endif %}</span></a></li>

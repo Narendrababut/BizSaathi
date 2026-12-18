@@ -19,6 +19,15 @@
 </div>
 <div class="card">
   <h2>{{ t('accounts_title') }}</h2>
+  <details class="addbox"><summary class="btn alt block">➕ {{ t('add_account') }}</summary>
+  <form method="post" action="/app/books/accounts">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label for="aname">{{ t('name') }}</label><input id="aname" name="name" maxlength="100" required>
+  <label for="agroup">{{ t('group') }}</label>
+  <select id="agroup" name="group">{% for key, (label, nature, parent) in all_groups.items() if key not in ('sundry_debtors', 'sundry_creditors') %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
+  <button class="block">{{ t('save') }}</button>
+  {{ cancel(reset=True) }}
+</form></details>
   {% for key, label, accs in groups %}
   <h3 class="small mut">{{ label }}</h3>
   <ul class="list">
@@ -26,13 +35,5 @@
   </ul>
   {% endfor %}
 </div>
-<form method="post" action="/app/books/accounts" class="card">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <h2>➕ {{ t('add_account') }}</h2>
-  <label for="aname">{{ t('name') }}</label><input id="aname" name="name" maxlength="100" required>
-  <label for="agroup">{{ t('group') }}</label>
-  <select id="agroup" name="group">{% for key, (label, nature, parent) in all_groups.items() if key not in ('sundry_debtors', 'sundry_creditors') %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
-  <button class="block">{{ t('save') }}</button>
-  {{ cancel(reset=True) }}
-</form>
+
 {% endblock %}

@@ -842,6 +842,15 @@ only the files the task needs.
   long-lived Page token; Meta renames insight metrics often (post_impressions* went in 2025-26). Not built yet:
   YouTube Shorts upload (YouTube Data API + OAuth audit), Google Business Profile posts (API access request),
   WhatsApp Channel (no API). Captions/Tamil are Claude drafts: native-speaker check.
+- 2026-12-18: Master screens (founder: "Hyperlinks are present"; "Why update and add item in the last, Item Master long
+  scroll"; "check all the masters"): /app/items has ➕ Add item + Scan on top and no form at the end; the form is its
+  own page GET /app/items/new (?barcode= prefills; old /app/items?barcode= links redirect), ✏️ = /app/items/{id}
+  (form + photo + batches + new "Remove this item" = POST /items/{id}/remove); a saved item opens the list searched
+  for it (?q=). Text links became buttons (`.actions`, `.actions.tools`) on Items, Customers, Suppliers, Expenses,
+  item form, New customer; duplicate "← Purchases/Suppliers" links dropped (header Back). Phone item cards hide
+  empty Cost/Profit/Stock (td[data-l]:empty), pencil stays right; cost help folded. Staff, Places and Ledgers: the
+  add form sits above the list behind ➕ (details.addbox, open when the list is empty). Suppliers: ➕ Purchase bill.
+  Tests: tests/test_savebar.py (item list + masters).
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

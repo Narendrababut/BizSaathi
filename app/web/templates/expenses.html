@@ -36,7 +36,7 @@
   <div class="big cr" data-ex-total>{{ inr(total) }}</div>
   {% for a, n in cats %}<div class="catbar"><span>{{ t('ex_cat_' ~ a.key[4:]) if a.key and a.key.startswith('exp_') else a.name }}</span><span class="amt">{{ inr(n) }}</span></div>
   <div class="bar"><i class="w{{ ((n * 10 / top)|round(0, 'ceil')|int * 10) if top else 0 }}"></i></div>{% endfor %}
-  <p class="small"><a href="/app/books/pnl">{{ t('ex_see_pnl') }} ›</a></p>
+  <p><a class="btn alt" href="/app/books/pnl">📊 {{ t('ex_see_pnl') }}</a></p>
 </div>
 <div class="card"><h2>{{ t('ex_list') }}</h2>
 {% if items %}<ul class="list">

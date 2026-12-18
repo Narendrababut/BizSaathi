@@ -4,7 +4,7 @@
 {% block content %}
 <div class="card"><h2>{{ t('add_customer') }}</h2>
 {% for n in notes or [] %}<p class="mut small">{{ n }}</p>{% endfor %}
-<p class="small"><a href="/app/customers/scan">📇 {{ t('scan_card_title') }}</a></p>
+<p><a class="btn alt" href="/app/customers/scan">📇 {{ t('scan_card_title') }}</a></p>
 <form method="post" action="/app/customers/new">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <label for="name">{{ t('name') }}</label><input id="name" name="name" value="{{ nm or '' }}" required maxlength="120">

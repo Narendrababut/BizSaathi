@@ -1,6 +1,7 @@
 """Items (product master with HSN/GST) and customer billing details. Owner edits prices; staff can view."""
 
 from datetime import datetime
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import JSONResponse
@@ -157,8 +158,19 @@ def item_find(q: str = "", code: str = "", kind: str = Query("sale", alias="for"
 @router.get("/items")
 def item_list(request: Request, q: str = "", cat: str = "", scan: str = "", barcode: str = "",
               v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session)):
-    """scan=1: q is a scanned barcode (letters too); barcode= fills the add form's Barcode box."""
-    return _items_page(request, v, db, q, cat, scan=scan == "1", barcode=barcodes.clean(barcode) if barcode else None)
+    """scan=1: q is a scanned barcode (letters too). The add form is its own page (/app/items/new); an old
+    ?barcode= link goes there."""
+    if barcode and v.is_owner:
+        raise back(f"/app/items/new?barcode={quote(barcode)}")
+    return _items_page(request, v, db, q, cat, scan=scan == "1")
+
+
+@router.get("/items/new")
+def item_new(request: Request, barcode: str = "", v: Viewer = Depends(owner_viewer),
+             db: Session = Depends(get_session)):
+    """Add an item: the form alone, so the owner doesn't scroll past the whole item list to reach it.
+    barcode= fills the Barcode box (a scanned code no item has)."""
+    return _items_page(request, v, db, "", "", new=True, barcode=barcodes.clean(barcode) if barcode else None)
 
 
 @router.get("/items/{item_id:int}")
@@ -254,7 +266,7 @@ def item_save(request: Request, item_id: str = Form(""), name: str = Form(""), h
     item = db.get(Item, int(item_id)) if item_id.isdigit() else None
     if item is not None and item.business_id != v.business.id:
         raise fail("/app/items", v.t("not_found"))
-    form_at = f"/app/items/{item.id}#item-form" if item is not None else "/app/items#item-form"  # a problem: back to it
+    form_at = f"/app/items/{item.id}" if item is not None else "/app/items/new"  # a problem: back to the form
     if not name or bp is None or (hsn and not gst.HSN_RX.match(hsn)):
         raise fail(form_at, v.t("bad_line"))
     code = None
@@ -298,7 +310,7 @@ def item_save(request: Request, item_id: str = Form(""), name: str = Form(""), h
     alt_unit = " ".join(alt_unit.split())[:10]
     per = units.dec(alt_per) if alt_per.strip() else None
     if alt_unit and alt_unit != units.NONE and (per is None or per <= 0):
-        raise fail(f"/app/items/{item.id}#item-form" if item.id else "/app/items", v.t("unit_bad_per"))
+        raise fail(f"/app/items/{item.id}" if item.id else "/app/items/new", v.t("unit_bad_per"))
     item.alt_unit = alt_unit or (units.NONE if item.alt_unit or units.guess(name, item.unit, item.hsn) else None)
     item.alt_per = gst.qty_text(per) if alt_unit and alt_unit != units.NONE and per else None
     item.alt_price_paise = parse_amount(alt_price) if alt_unit and alt_price.strip() else None
@@ -307,7 +319,7 @@ def item_save(request: Request, item_id: str = Form(""), name: str = Form(""), h
     barcodes.assign(db, item)  # no barcode on the pack: the shop's own one, to print on a label
     audit(db, v, "item", name, now)
     db.commit()
-    raise back("/app/items", v.t("saved"))
+    raise back(f"/app/items?q={quote(name)}", v.t("saved"))  # the list, showing the item just saved
 
 
 @router.post("/items/{item_id}/remove")

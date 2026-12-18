@@ -7,17 +7,9 @@
   <details class="hint"><summary class="mut small">{{ t('how_it_works') }}</summary><p class="mut small">{{ t('places_help') }}</p></details>
   {% include "_find_box.html" %}
 </div>
-<div class="card">
-  <h2>{{ t('places_list') }}</h2>
-  <ul class="list">
-  {% for p in rows %}<li><a class="row" href="/app/places/{{ p.id }}"><span>{% if photos.get(p.id) %}<img class="thumb" src="{{ photos[p.id] }}" alt="" width="56" height="56" loading="lazy"> {% endif %}<b>{{ p.name }}</b>{% if p.note %}<br><span class="mut small">{{ p.note }}</span>{% endif %}</span><span class="mut small">{{ t('place_items_n', n=counts.get(p.id, 0)) }}</span></a></li>
-  {% else %}<li class="mut">{{ t('places_none') }}</li>{% endfor %}
-  </ul>
-  {% if counts.get(0) %}<p class="small">{{ t('places_unplaced', n=counts[0]) }}</p>{% endif %}
-</div>
-<form method="post" action="/app/places" enctype="multipart/form-data" class="card">
+<details class="addbox"{{ ' open' if not rows }}><summary class="btn block">➕ {{ t('place_add') }}</summary>
+<div class="card"><form method="post" action="/app/places" enctype="multipart/form-data">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <h2>➕ {{ t('place_add') }}</h2>
   <label for="pname">{{ t('place_name') }}</label><input id="pname" name="name" maxlength="60" required>
   <label for="pnote">{{ t('place_note') }}</label><input id="pnote" name="note" maxlength="200">
   <label for="pphoto">{{ t('place_media') }}</label>
@@ -27,5 +19,14 @@
   <p class="mut small">{{ t('place_ai_left', left=ai_left) if ai_on else t('place_ai_off') }}</p>
   <button class="block">{{ t('place_save') }}</button>
   {{ cancel(reset=True) }}
-</form>
+</form></div></details>
+<div class="card">
+  <h2>{{ t('places_list') }}</h2>
+  <ul class="list">
+  {% for p in rows %}<li><a class="row" href="/app/places/{{ p.id }}"><span>{% if photos.get(p.id) %}<img class="thumb" src="{{ photos[p.id] }}" alt="" width="56" height="56" loading="lazy"> {% endif %}<b>{{ p.name }}</b>{% if p.note %}<br><span class="mut small">{{ p.note }}</span>{% endif %}</span><span class="mut small">{{ t('place_items_n', n=counts.get(p.id, 0)) }}</span></a></li>
+  {% else %}<li class="mut">{{ t('places_none') }}</li>{% endfor %}
+  </ul>
+  {% if counts.get(0) %}<p class="small">{{ t('places_unplaced', n=counts[0]) }}</p>{% endif %}
+</div>
+
 {% endblock %}

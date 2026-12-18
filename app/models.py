@@ -335,6 +335,8 @@ class ShopPlace(Base):
     # (the video itself is never uploaded); None = only photo_id (places saved before 2026-12-18)
     photo_ids: Mapped[list | None] = mapped_column(JSON)
     from_video: Mapped[bool] = mapped_column(default=False, server_default=false())
+    # the place's video itself, made small on the phone (<= 30 s, ~480 px, a few MB: app.js smallVideo); None = none
+    video_id: Mapped[int | None] = mapped_column(ForeignKey("media_assets.id"))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 

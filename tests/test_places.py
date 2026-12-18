@@ -346,3 +346,38 @@ def test_place_saved_without_photo_reading_is_not_shown_as_an_error(web_ai, fake
     assert 'id="additem"' in r.text and 'data-pickgo' in r.text
     p = db.scalar(select(ShopPlace).where(ShopPlace.name == "Rack 6"))
     assert p.photo_id and "Save photos" in r.text
+
+
+def test_place_keeps_its_small_video_and_plays_it(web_ai, fake_wa, db):
+    """Founder 2026-12-18: "video capturing is converted in images ... can we correct it": the phone now sends a small
+    copy of the video with its frames; it is kept and played (with byte ranges, as phones ask for parts)."""
+    login(web_ai, fake_wa, OWNER)
+    clip = b"\x1a\x45\xdf\xa3" + bytes(range(256)) * 40
+    frames = [("photo", (f"frame-{n}.jpg", png(), "image/jpeg")) for n in range(2)]
+    data = {"csrf": page_csrf(web_ai, "/app/places"), "name": "Rack 7", "source": "video"}
+    web_ai.post("/app/places", data=data, files=frames + [("video", ("place.webm", clip, "video/webm"))])
+    p = db.scalar(select(ShopPlace).where(ShopPlace.name == "Rack 7"))
+    assert p.video_id and p.from_video
+    html = web_ai.get(f"/app/places/{p.id}").text
+    url = re.search(r'<video class="pvideo" src="([^"]+)"', html)[1]
+    full = web_ai.get(url)
+    assert full.status_code == 200 and full.content == clip and full.headers["content-type"] == "video/webm"
+    part = web_ai.get(url, headers={"Range": "bytes=0-99"})
+    assert part.status_code == 206 and part.content == clip[:100]
+    assert part.headers["content-range"] == f"bytes 0-99/{len(clip)}"
+    assert web_ai.get(url, headers={"Range": f"bytes={len(clip) + 5}-"}).status_code == 416
+    (drill,) = _items(db, biz(db), "Drill")
+    places.put(db, biz(db), p, [drill.id])
+    db.commit()
+    assert url in web_ai.get("/app/find?q=drill").text
+    login(web_ai, fake_wa, OTHER)
+    assert web_ai.get(url).status_code == 404
+
+
+def test_place_video_that_is_not_a_video_is_ignored(web_ai, fake_wa, db):
+    login(web_ai, fake_wa, OWNER)
+    data = {"csrf": page_csrf(web_ai, "/app/places"), "name": "Rack 8", "source": "video"}
+    web_ai.post("/app/places", data=data, files=[("photo", ("f.jpg", png(), "image/jpeg")),
+                                                 ("video", ("x.webm", b"<html>nope</html>", "video/webm"))])
+    p = db.scalar(select(ShopPlace).where(ShopPlace.name == "Rack 8"))
+    assert p.photo_id and p.video_id is None

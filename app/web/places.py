@@ -5,6 +5,7 @@ Photos and video frames go to the AI (app/ai/shelf.py) only to SUGGEST which ite
 them and taps Save (invariant 9). Finding an item never needs the AI, except "find by photo", which reads what the
 product in the photo is (1 doc_ai unit, like a bill photo). Every lookup is scoped to v.business.id."""
 
+import re
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
@@ -26,6 +27,7 @@ from app.web.promote import _asset
 
 router = APIRouter(prefix="/app", tags=["web-places"])
 MAX_BYTES = 12 * 1024 * 1024
+MAX_VIDEO = 12 * 1024 * 1024  # the phone makes it small first (app.js smallVideo: <= 30 s, ~480 px, ~1 Mbit/s)
 PHOTO_SIDE = 1280  # enough to read labels on a rack; keeps the AI call and the stored photo small
 
 
@@ -67,10 +69,13 @@ def _photo_url(db: Session, place: ShopPlace) -> str:
     return urls[0] if urls else ""
 
 
-def _keep_photos(db: Session, v: Viewer, place: ShopPlace, images: list[bytes], source: str, now: datetime) -> None:
-    """The new pictures replace the place's old ones (the newest view of the rack is what people need)."""
+def _keep_photos(db: Session, v: Viewer, place: ShopPlace, images: list[bytes], source: str, now: datetime,
+                 video: tuple[bytes, str] | None = None) -> None:
+    """The new pictures (and video) replace the place's old ones (the newest view of the rack is what people need).
+    A video always comes with its frames (the pictures the AI reads and the cards show)."""
     ids = [_asset(db, v.business.id, "photo", "image/jpeg", img, now).id for img in images]
     place.photo_id, place.photo_ids, place.from_video = ids[0], ids, source == "video"
+    place.video_id = _asset(db, v.business.id, "video", video[1], video[0], now).id if video and ids else None
 
 
 async def _photos(uploads: list[UploadFile] | None) -> list[bytes] | None:
@@ -83,6 +88,28 @@ async def _photos(uploads: list[UploadFile] | None) -> list[bytes] | None:
             return None
         out.append(cleaned)
     return out
+
+
+async def _video(upload: UploadFile | None) -> tuple[bytes, str] | None:
+    """The small video the phone made (WebM or MP4, checked by its first bytes, not its name), or None."""
+    if upload is None or not upload.filename:
+        return None
+    data = await upload.read(MAX_VIDEO + 1)
+    if not data or len(data) > MAX_VIDEO:
+        return None
+    if data[:4] == b"\x1a\x45\xdf\xa3":
+        return data, "video/webm"
+    if data[4:8] == b"ftyp":
+        return data, "video/mp4"
+    return None
+
+
+def _video_url(db: Session, place: ShopPlace) -> str:
+    if not place.video_id:
+        return ""
+    a = db.get(MediaAsset, place.video_id)
+    ok = a is not None and a.business_id == place.business_id and a.kind == "video"
+    return f"/app/places/video/{a.token}" if ok else ""
 
 
 def _ai_left(db: Session, v: Viewer, now: datetime) -> int:
@@ -123,7 +150,8 @@ def place_list(request: Request, v: Viewer = Depends(shop_viewer), db: Session =
 
 @router.post("/places")
 async def place_add(request: Request, name: str = Form(""), note: str = Form(""), source: str = Form(""),
-                    photo: list[UploadFile] | None = File(None), v: Viewer = Depends(shop_post),
+                    photo: list[UploadFile] | None = File(None), video: UploadFile | None = File(None),
+                    v: Viewer = Depends(shop_post),
                     db: Session = Depends(get_session), now: datetime = Depends(get_now), ai=Depends(get_place_ai)):
     images = await _photos(photo)
     if images is None:
@@ -134,7 +162,7 @@ async def place_add(request: Request, name: str = Form(""), note: str = Form("")
         db.rollback()
         raise fail("/app/places", v.t(f"place_err_{e}")) from None
     if images:
-        _keep_photos(db, v, p, images, source, now)
+        _keep_photos(db, v, p, images, source, now, await _video(video))
     audit(db, v, "place_add", p.name, now)
     db.commit()
     if not images:
@@ -167,23 +195,47 @@ def place_photo(token: str, v: Viewer = Depends(shop_viewer), db: Session = Depe
     return Response(a.data, media_type=a.mime, headers={"Cache-Control": "private, max-age=86400"})
 
 
+@router.get("/places/video/{token}")
+def place_video(token: str, request: Request, v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session)):
+    """A place's video, with byte ranges (phones ask for parts of it to start playing and to seek)."""
+    a = db.scalar(select(MediaAsset).where(MediaAsset.token == token, MediaAsset.business_id == v.business.id,
+                                           MediaAsset.kind == "video"))
+    used = a is not None and db.scalar(select(ShopPlace.id).where(ShopPlace.business_id == v.business.id,
+                                                                  ShopPlace.video_id == a.id))
+    if not used:
+        raise HTTPException(404, v.t("not_found"))
+    data, size = a.data, len(a.data)
+    head = {"Accept-Ranges": "bytes", "Cache-Control": "private, max-age=86400"}
+    m = re.fullmatch(r"bytes=(\d*)-(\d*)", request.headers.get("range", "").strip())
+    if m and (m[1] or m[2]):
+        start, end = (int(m[1]), int(m[2]) if m[2] else size - 1) if m[1] else (max(size - int(m[2]), 0), size - 1)
+        end = min(end, size - 1)
+        if start > end:
+            return Response(status_code=416, headers={"Content-Range": f"bytes */{size}"})
+        return Response(data[start:end + 1], status_code=206, media_type=a.mime,
+                        headers={**head, "Content-Range": f"bytes {start}-{end}/{size}"})
+    return Response(data, media_type=a.mime, headers=head)
+
+
 @router.get("/places/{place_id:int}")
 def place_view(request: Request, place_id: int, v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session),
                ai=Depends(get_place_ai), now: datetime = Depends(get_now)):
     p = _place(db, v, place_id)
     return render(request, "place.html", v, tab="more", p=p, items=places.items_at(db, v.business, p),
-                  photos=_photo_urls(db, p), ai_on=ai is not None, ai_left=_ai_left(db, v, now))
+                  photos=_photo_urls(db, p), video=_video_url(db, p), ai_on=ai is not None,
+                  ai_left=_ai_left(db, v, now))
 
 
 @router.post("/places/{place_id:int}/read")
 async def place_read(request: Request, place_id: int, photo: list[UploadFile] | None = File(None),
-                     source: str = Form(""), v: Viewer = Depends(shop_post), db: Session = Depends(get_session),
+                     video: UploadFile | None = File(None), source: str = Form(""),
+                     v: Viewer = Depends(shop_post), db: Session = Depends(get_session),
                      now: datetime = Depends(get_now), ai=Depends(get_place_ai)):
     p = _place(db, v, place_id)
     images = await _photos(photo)
     if not images:
         raise fail(f"/app/places/{p.id}", v.t("place_bad_photo"))
-    _keep_photos(db, v, p, images, source, now)  # the newest view
+    _keep_photos(db, v, p, images, source, now, await _video(video))  # the newest view
     db.commit()
     return _check(request, v, db, now, ai, p, images)
 
@@ -237,7 +289,8 @@ def place_remove(place_id: int, v: Viewer = Depends(shop_post), db: Session = De
 def _results(request: Request, v: Viewer, db: Session, q: str, found: list, seen: list[str] | None = None,
              none_msg: str = ""):
     photos = {f.place.id: _photo_urls(db, f.place) for f in found if f.place is not None}
-    return render(request, "find.html", v, tab="more", q=q, found=found, photos=photos, seen=seen or [],
+    videos = {f.place.id: _video_url(db, f.place) for f in found if f.place is not None}
+    return render(request, "find.html", v, tab="more", q=q, found=found, photos=photos, videos=videos, seen=seen or [],
                   none_msg=none_msg)
 
 

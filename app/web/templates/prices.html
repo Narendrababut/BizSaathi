@@ -4,17 +4,35 @@
 {% macro keep() %}{% for k in ('cat', 'brand', 'supplier', 'q', 'field', 'how', 'value', 'rounding') %}<input type="hidden" name="{{ k }}" value="{{ f[k] }}">{% endfor %}{% endmacro %}
 {% block content %}
 {% if step == 'enter' %}
-<form method="post" action="/app/prices" class="card">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="card">
   <details class="hint"><summary class="mut small">{{ t('how_it_works') }}</summary><p class="mut small">{{ t('rp_help') }}</p></details>
-  <h3>{{ t('rp_which') }}</h3>
-  <div class="row2">
-    {% if cats %}<div><label for="rcat">{{ t('count_cat') }}</label><select id="rcat" name="cat"><option value="">{{ t('count_all_cats') }}</option>{% for c in cats %}<option value="{{ c }}" {{ 'selected' if c == f.cat }}>{{ c }}</option>{% endfor %}</select></div>{% endif %}
-    {% if brands %}<div><label for="rbrand">{{ t('rp_brand') }}</label><select id="rbrand" name="brand"><option value="">{{ t('rp_all_brands') }}</option>{% for b in brands %}<option value="{{ b }}" {{ 'selected' if b == f.brand }}>{{ b }}</option>{% endfor %}</select></div>{% endif %}
-    {% if suppliers %}<div><label for="rsup">{{ t('rp_supplier') }}</label><select id="rsup" name="supplier"><option value="">{{ t('rp_any_supplier') }}</option>{% for s in suppliers %}<option value="{{ s.id }}" {{ 'selected' if s.id|string == f.supplier }}>{{ s.name }}</option>{% endfor %}</select></div>{% endif %}
+  <h3>{{ t('rp_step1') }}</h3>
+  <form method="get" action="/app/prices" data-live>
+    <label for="rq">{{ t('rp_words') }}</label>
+    <input id="rq" name="q" type="search" autocomplete="off" value="{{ f.q }}" maxlength="60" placeholder="{{ t('rp_search_ph') }}">
+    {% if cats or brands or suppliers %}<div class="row2">
+      {% if cats %}<div><label for="rcat">{{ t('count_cat') }}</label><select id="rcat" name="cat"><option value="">{{ t('count_all_cats') }}</option>{% for c in cats %}<option value="{{ c }}" {{ 'selected' if c == f.cat }}>{{ c }}</option>{% endfor %}</select></div>{% endif %}
+      {% if brands %}<div><label for="rbrand">{{ t('rp_brand') }}</label><select id="rbrand" name="brand"><option value="">{{ t('rp_all_brands') }}</option>{% for b in brands %}<option value="{{ b }}" {{ 'selected' if b == f.brand }}>{{ b }}</option>{% endfor %}</select></div>{% endif %}
+      {% if suppliers %}<div><label for="rsup">{{ t('rp_supplier') }}</label><select id="rsup" name="supplier"><option value="">{{ t('rp_any_supplier') }}</option>{% for s in suppliers %}<option value="{{ s.id }}" {{ 'selected' if s.id|string == f.supplier }}>{{ s.name }}</option>{% endfor %}</select></div>{% endif %}
+    </div>{% endif %}
+    <div data-live-hide><button class="alt block">{{ t('rp_find') }}</button></div>
+  </form>
+  <div data-live-results id="lr-prices" aria-live="polite">
+    {% for k in ('cat', 'brand', 'supplier', 'q') %}<input type="hidden" name="{{ k }}" value="{{ f[k] }}" form="rpform">{% endfor %}
+    {% if find_problem == 'too_many' %}<p class="notice">{{ t('rp_err_too_many', what=total) }}</p>
+    {% elif not total %}<p class="empty">{{ t('rp_none_found') }}</p>
+    {% else %}
+    <p class="small"><b>{{ t('rp_all_items', n=total) if not (f.q or f.cat or f.brand or f.supplier) else t('rp_found', n=total) }}</b></p>
+    <ul class="list small">
+      {% for it in shown %}<li class="row"><span>{{ it.name }}{% if it.brand %} <span class="mut">· {{ it.brand }}</span>{% endif %}</span><span class="num">{{ inr(it.price_paise) if it.price_paise else '—' }}{% if it.mrp_paise %}<br><span class="mut">MRP {{ inr(it.mrp_paise) }}</span>{% endif %}</span></li>{% endfor %}
+    </ul>
+    {% if more %}<p class="mut small">{{ t('rp_and_more', n=more) }}</p>{% endif %}
+    {% endif %}
   </div>
-  <label for="rq">{{ t('rp_words') }}</label><input id="rq" name="q" value="{{ f.q }}" maxlength="60" placeholder="{{ t('count_search') }}">
-  <h3>{{ t('rp_how') }}</h3>
+</div>
+<form method="post" action="/app/prices" class="card" id="rpform">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h3>{{ t('rp_step2') }}</h3>
   <div class="row2">
     <div><label for="rfield">{{ t('rp_field') }}</label><select id="rfield" name="field"><option value="sale" {{ 'selected' if f.field != 'mrp' }}>{{ t('rp_f_sale') }}</option><option value="mrp" {{ 'selected' if f.field == 'mrp' }}>{{ t('rp_f_mrp') }}</option></select></div>
     <div><label for="rhow">{{ t('rp_change') }}</label><select id="rhow" name="how">{% for h in hows %}<option value="{{ h }}" {{ 'selected' if h == (f.how or 'up_pct') }}>{{ t('rp_h_' ~ h) }}</option>{% endfor %}</select></div>
@@ -22,6 +40,7 @@
     <div><label for="rround">{{ t('rp_rounding') }}</label><select id="rround" name="rounding">{% for r in roundings %}<option value="{{ r }}" {{ 'selected' if r|string == (f.rounding or '0') }}>{{ t('rp_round_' ~ r) }}</option>{% endfor %}</select></div>
   </div>
   <details class="hint"><summary class="mut small">{{ t('how_it_works') }}</summary><p class="mut small">{{ t('rp_how_help') }}</p></details>
+  <p class="mut small">{{ t('rp_step3') }}</p>
   <button class="block" name="step" value="check">{{ t('rp_check') }}</button>
   {{ cancel() }}
 </form>

@@ -103,17 +103,44 @@ def purchase_form_from_draft(request: Request, v: Viewer, now: datetime, d, db: 
 
 
 @router.get("/purchases")
-def purchase_list(request: Request, v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session)):
-    rows = purchases.bills(db, v.business)
+def purchase_list(request: Request, q: str = "", kind: str = "", month: str = "", v: Viewer = Depends(owner_viewer),
+                  db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    """Purchase bills laid out like the Sales list (founder 2026-12-18): one month at a time, search by supplier or
+    bill number, All | Purchases | Returns, and the month's total (returns take away)."""
+    from datetime import timedelta
+
+    today = to_ist(now).date()
+    try:
+        first = date(int(month[:4]), int(month[5:7]), 1) if month else today.replace(day=1)
+    except ValueError:
+        first = today.replace(day=1)
+    nxt = (first.replace(day=28) + timedelta(days=4)).replace(day=1)
     names = {s.id: s.name for s, _ in purchases.suppliers(db, v.business)}
-    return render(request, "purchases.html", v, tab="more", rows=rows, names=names,
+    rows = [pb for pb in purchases.bills(db, v.business, limit=5000) if first <= pb.doc_date < nxt]
+    q = q.strip()[:60]
+    if q:
+        ql = q.lower()
+        rows = [pb for pb in rows if ql in (names.get(pb.supplier_id) or "").lower() or ql in pb.doc_no.lower()]
+    kind = kind if kind in ("purchase", "return") else ""
+    if kind:
+        rows = [pb for pb in rows if pb.kind == kind]
+    live = [pb for pb in rows if not pb.cancelled_at]
+    months, m = [], today.replace(day=1)
+    for _ in range(12):
+        months.append(m)
+        m = (m - timedelta(days=1)).replace(day=1)
+    if first not in months:
+        months.append(first)
+    return render(request, "purchases.html", v, tab="more", rows=rows[:200], names=names, q=q, kind=kind,
+                  month=first, months=months, count=len(live),
+                  total=sum(-pb.total_paise if pb.kind == "return" else pb.total_paise for pb in live),
                   books_on=books.is_on(v.business), gstin=v.business.gstin)
 
 
 @router.get("/purchases/new")
-def purchase_new(request: Request, v: Viewer = Depends(owner_viewer), now: datetime = Depends(get_now),
+def purchase_new(request: Request, kind: str = "", v: Viewer = Depends(owner_viewer), now: datetime = Depends(get_now),
                  db: Session = Depends(get_session)):
-    return _form(request, v, now, db)
+    return _form(request, v, now, db, kind="return" if kind == "return" else "purchase")
 
 
 @router.get("/purchases/upload")

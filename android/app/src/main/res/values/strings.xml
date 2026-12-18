@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appName">BizSaathi</string>
+    <string name="launcherName">BizSaathi</string>
+    <string name="sc_bill">New bill</string>
+    <string name="sc_customers">Customers</string>
+</resources>

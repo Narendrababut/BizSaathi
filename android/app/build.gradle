@@ -1,0 +1,78 @@
+// BizSaathi for Google Play: a Trusted Web Activity. Chrome shows the BizSaathi web app full screen once
+// https://<host>/.well-known/assetlinks.json names this package and its signing key (app/web/legal.py).
+// Build: see ../README.md. -PtwaHost=<host> picks the server (default staging until production has its domain).
+plugins {
+    id "com.android.application"
+}
+
+def host = project.findProperty("twaHost") ?: "whale-app-3nqe2.ondigitalocean.app"
+def origin = "https://" + host
+def shareTarget = groovy.json.JsonOutput.toJson([
+    action : origin + "/app/share-in",
+    method : "POST",
+    enctype: "multipart/form-data",
+    params : [title: "title", text: "text",
+              files: [[name: "file", accept: ["image/*", "application/pdf", "text/*", "application/xml",
+                                              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                              "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                                              ".pdf", ".xlsx", ".docx", ".csv", ".xml", ".txt", ".vcf"]]]]
+])
+def assetStatements = groovy.json.JsonOutput.toJson([[
+    relation: ["delegate_permission/common.handle_all_urls"],
+    target  : [namespace: "web", site: origin]
+]])
+
+android {
+    namespace "in.bizsaathi.app"
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "in.bizsaathi.app"
+        minSdk 24
+        targetSdk 36
+        // versionCode must go up by one for every upload to Play (CI passes -PversionCode=<run number>).
+        versionCode((project.findProperty("versionCode") ?: "1") as int)
+        versionName project.findProperty("versionName") ?: "1.0.0"
+
+        resValue "string", "hostName", host
+        resValue "string", "launchUrl", origin + "/app?twa=1"  // app.js: hides plan purchase (Play payments policy)
+        resValue "string", "manageUrl", origin + "/app/settings"
+        resValue "string", "assetStatements", assetStatements.replace('"', '\\"')
+        resValue "string", "shareTarget", shareTarget.replace('"', '\\"')
+        resValue "string", "sc_bill_url", origin + "/app/bills/new"
+        resValue "string", "sc_customers_url", origin + "/app/customers"
+        resValue "string", "providerAuthority", "in.bizsaathi.app.fileprovider"
+    }
+
+    signingConfigs {
+        release {
+            // Upload key from CI secrets (never in the repo: the repo is public). Missing = unsigned build.
+            def ks = System.getenv("ANDROID_KEYSTORE_FILE")
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS") ?: "upload"
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD") ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt")
+            if (System.getenv("ANDROID_KEYSTORE_FILE")) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.8.0"
+}

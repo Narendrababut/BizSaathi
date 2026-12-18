@@ -47,6 +47,8 @@ model or outside service. `[x]` = in place and tested, `[ ]` = open (owner and p
 | `GET /app/share-in` | session (shop) | page only; the shared file reaches the server only through the normal upload forms above (CSRF, limits) |
 | `POST /app/share-in` | none | reached only without the service worker; reads nothing, redirects to the GET page |
 | `GET /privacy`, `/manifest.webmanifest`, `/sw.js`, `/static/web/*` | none | static; service worker caches only CSS/JS/icons, never pages |
+| `GET /terms`, `/delete-account`, `/.well-known/assetlinks.json` | none | static text; assetlinks = package + public key fingerprints from env |
+| `GET/POST /app/settings/delete` | owner + CSRF | only opens a founder ticket (one open at a time); nothing is deleted by the app |
 
 ## Tenant isolation
 - [x] Every customer-data row carries `business_id`; handlers filter on it

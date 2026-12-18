@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% set back_to = '/app/more' if v else '/' %}
+{% block heading %}BizSaathi · Terms{% endblock %}
+{% block content %}
+<div class="card">
+<p class="small mut">⚖️ DRAFT — to be reviewed by a lawyer before launch. Last updated 18 December 2026.</p>
+<h2>1. What BizSaathi is</h2>
+<p>BizSaathi is software for running a shop: bills and GST invoices, credit book and payment reminders, purchases,
+stock, books of accounts, enquiries and offers to customers. You use it in a browser, as an installed web app, or
+through the BizSaathi Android app, which shows the same service.</p>
+<h2>2. Your account</h2>
+<p>You must be 18 or older and running a real business. Keep your password and login codes to yourself; you are
+responsible for what is done with your login and by staff you add. Tell us at once if you think someone else got in.</p>
+<h2>3. Your data stays yours</h2>
+<p>The customers, bills, accounts and other records you put in belong to you. We use them only to run the service for
+you (see the <a href="/privacy">privacy notice</a>). You can download them at any time and ask us to
+<a href="/delete-account">delete your account</a>.</p>
+<h2>4. Messages to your customers</h2>
+<p>Only send reminders, bills and offers to people who agreed to get them, and stop when they say STOP. BizSaathi
+blocks messages to people who haven't agreed, but you are responsible for the numbers and words you add.
+No spam, no false claims about prices or products, nothing illegal.</p>
+<h2>5. Plans and payment</h2>
+<p>New shops get a free trial. After it, a paid plan is needed to keep sending messages to customers; your records,
+billing and books keep working without one. Plans renew until you cancel. Prices are shown in the app before you pay.
+Payments are handled by Razorpay. Refunds are decided case by case: message us.</p>
+<h2>6. Accounts, GST and AI</h2>
+<p>BizSaathi works out totals, GST and reports from what you enter, but it is not a chartered accountant or tax
+adviser and does not file returns for you. Check your returns with your accountant before filing. AI features
+(reading bill photos, the assistant) can make mistakes: everything they draft is shown to you before it is saved.</p>
+<h2>7. Fair use</h2>
+<p>Don't try to break into, overload, copy or resell the service, or use it for someone else's business without
+their permission. We may pause an account that does, after telling you why where we can.</p>
+<h2>8. Service and liability</h2>
+<p>We work to keep BizSaathi running and your data safe, but we can't promise it will never be down or never have a
+mistake. To the extent the law allows, our liability for any claim is limited to what you paid us in the 3 months
+before it. Nothing here limits your rights under Indian consumer law.</p>
+<h2>9. Changes and ending</h2>
+<p>We may update these terms; we'll tell you in the app before a change that matters takes effect. You can stop
+using BizSaathi at any time. These terms follow Indian law, and courts in Tamil Nadu decide disputes.</p>
+<h2>10. Contact</h2>
+<p>Message BizSaathi on WhatsApp{% if support_contact() and support_contact().email %} or email {{ support_contact().email }}{% endif %}.</p>
+</div>
+{% include "_contact.html" %}
+{% endblock %}

@@ -852,6 +852,16 @@ only the files the task needs.
   empty Cost/Profit/Stock (td[data-l]:empty), pencil stays right; cost help folded. Staff, Places and Ledgers: the
   add form sits above the list behind ➕ (details.addbox, open when the list is empty). Suppliers: ➕ Purchase bill.
   Tests: tests/test_savebar.py (item list + masters).
+- 2026-12-18: Google Play (founder: "how to proceed" with publishing; earlier PWA-only decision reversed): `android/` =
+  Trusted Web Activity on android-browser-helper 2.8.0 (package in.bizsaathi.app, target SDK 36, opens /app?twa=1,
+  share target -> /app/share-in, web push via DelegationService), built + signed by Actions "Android app" (manual
+  run; secrets ANDROID_KEYSTORE_B64/PASSWORD; upload key kept by the founder, never in the repo). `app/web/legal.py`:
+  /.well-known/assetlinks.json (ANDROID_PACKAGE, ANDROID_CERT_SHA256 = upload key default + Google's app signing key
+  to add), /terms, /delete-account (public) and /app/settings/delete (owner: founder ticket category
+  account_delete + WhatsApp alert; deleting the data is manual for now). Privacy notice rewritten for Play (camera,
+  mic, contacts picker, processors). Play payments policy: app.js hides [data-buy] (plan page) inside the Play app.
+  New icon (B + gold rupee coin) for web + Android. Tests: tests/test_play_store.py. NOT BUILT HERE (sandbox can't
+  reach dl.google.com): the PR's Actions run is the first build; not tried on a phone.
 - 2026-12-18: All master files in one go (founder: "3 or 4 item master files, customer master and vendor/supplier
   master separately; upload them once"): /app/import top section = `<input name=file multiple>` (up to
   importer.MAX_FILES=10, each <= 12 MB; the form is read by hand in imports.import_upload because a browser sends an

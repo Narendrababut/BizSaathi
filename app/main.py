@@ -26,6 +26,7 @@ from app.web.expenses import router as expenses_router
 from app.web.growth import router as growth_router
 from app.web.imports import router as import_router
 from app.web.labels import router as labels_router
+from app.web.legal import router as legal_router
 from app.web.pages import router as web_router
 from app.web.phone import router as phone_router
 from app.web.places import router as places_router
@@ -94,6 +95,7 @@ app.include_router(voice_router)
 app.include_router(assistant_router)
 app.include_router(admin_router)
 app.include_router(web_public_router)
+app.include_router(legal_router)
 app.add_middleware(SecurityHeaders)
 
 

@@ -7,6 +7,8 @@
   <p class="small">{{ label }}: <b>{{ used }}</b> / {{ limit }}</p><div class="bar"><i class="w{{ pct }}"></i></div>
 {% endfor %}
 </div>
+<div class="card" data-play-note hidden><p class="small">{{ t('play_plan_note') }}</p></div>
+<div data-buy>
 {% for p, m, y in offers %}
 <div class="card"><h2>{{ p|capitalize }}</h2>
 <div class="row2">
@@ -18,5 +20,6 @@
 {% for counter, units, price in packs %}
 <form method="post" action="/app/plan/topup"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="counter" value="{{ counter }}"><button class="alt block">{{ t('buy_pack', units=units, price=price) }} ({{ t('usage_reminders') if counter == 'reminder' else t('usage_broadcasts') }})</button></form>
 {% endfor %}
+</div>
 </div>
 {% endblock %}

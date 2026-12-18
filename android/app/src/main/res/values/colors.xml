@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same colours as the web manifest (app/web/public.py). -->
+<resources>
+    <color name="colorPrimary">#0B7A4B</color>
+    <color name="colorPrimaryDark">#065433</color>
+    <color name="navigationColor">#FFFFFF</color>
+    <color name="navigationColorDark">#000000</color>
+    <color name="backgroundColor">#F6F8F7</color>
+    <color name="iconBackground">#0B7A4B</color>
+</resources>

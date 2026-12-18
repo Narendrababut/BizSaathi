@@ -33,5 +33,5 @@
   <a class="btn block" href="/signup?lang={{ lang }}">{{ t('lp_start') }}</a>
 </div>
 {% if follow %}<p class="center">{{ t('lp_follow') }}<br>{% for name, url in follow %}<a class="btn alt small" href="{{ url }}" target="_blank" rel="noopener">{{ name }}</a> {% endfor %}</p>{% endif %}
-<p class="small mut center">{{ t('lp_trust') }} · <a href="/privacy?lang={{ lang }}">{{ t('privacy') }}</a></p>
+<p class="small mut center">{{ t('lp_trust') }} · <a href="/privacy?lang={{ lang }}">{{ t('privacy') }}</a> · <a href="/terms">{{ t('terms') }}</a></p>
 {% endblock %}

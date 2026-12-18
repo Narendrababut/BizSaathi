@@ -817,6 +817,12 @@ only the files the task needs.
 - 2026-12-17: Goal raised to 250 paying shops (founder: "best of best to get 250+ customers"); partner program
   (see file map; migration 2a00b0d03c30: partners, partner_payouts, Business.first_paid_at). Commission per partner is
   typed by the founder when adding them. Tests in tests/test_growth_agent.py.
+- 2026-12-18: Margin warning on purchase lines (founder): when this bill's final purchase rate is above the item's
+  last cost (pricing.last_costs) and the Sell at now gives less than the usual margin (form's "Usual margin" box),
+  pricing.margin_drop -> "Supplier price went up: margin dropped from 20% to 9.1% (your usual 20%)" + "Use ₹156"
+  (old margin kept on the new cost, GST added when prices are shown with GST, rounded up to the rupee, never above the
+  MRP; strings ln_margin_drop / ln_use_price). Same check live in app.js marginDrop; the button fills Sell at (still
+  confirmed on Save like any price change). Tests: tests/test_margin_warning.py.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

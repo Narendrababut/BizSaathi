@@ -330,6 +330,8 @@ W: dict[str, dict[str, str]] = {
     "sell_f_tax": {"en": "Selling price per piece incl. GST ₹", "hi": "बिक्री दाम प्रति नग GST सहित ₹", "ta": "விற்கும் விலை ஒன்றுக்கு GST உட்பட ₹", "te": "అమ్మే ధర ఒక్కోదానికి GST తో ₹"},
     "sell_f": {"en": "Selling price per piece ₹", "hi": "बिक्री दाम प्रति नग ₹", "ta": "விற்கும் விலை ஒன்றுக்கு ₹", "te": "అమ్మే ధర ఒక్కోదానికి ₹"},
     "ln_profit": {"en": "Profit {amt} per piece ({pct}%)", "hi": "मुनाफ़ा {amt} प्रति नग ({pct}%)", "ta": "லாபம் ஒன்றுக்கு {amt} ({pct}%)", "te": "లాభం ఒక్కోదానికి {amt} ({pct}%)"},
+    "ln_margin_drop": {"en": "⚠ Supplier price went up: margin dropped from {was}% to {now}% (your usual {usual}%). Update the selling price?", "hi": "⚠ सप्लायर का दाम बढ़ा: मार्जिन {was}% से घटकर {now}% हुआ (आपका आम {usual}%)। बेचने का दाम बदलें?", "ta": "⚠ சப்ளையர் விலை ஏறியது: லாபம் {was}% இலிருந்து {now}% ஆகக் குறைந்தது (உங்கள் வழக்கமான {usual}%). விற்பனை விலையை மாற்றவா?", "te": "⚠ సప్లయర్ ధర పెరిగింది: మార్జిన్ {was}% నుండి {now}% కి తగ్గింది (మీ సాధారణం {usual}%). అమ్మకం ధర మార్చాలా?"},
+    "ln_use_price": {"en": "Use {price}", "hi": "{price} रखें", "ta": "{price} வைக்கவும்", "te": "{price} పెట్టండి"},
     "ltot_f": {"en": "Line total incl. GST ₹", "hi": "लाइन का कुल GST सहित ₹", "ta": "வரி மொத்தம் GST உட்பட ₹", "te": "లైన్ మొత్తం GST తో ₹"},
     "ln_qty_x_rate": {"en": "= {qty} × {rate}", "hi": "= {qty} × {rate}", "ta": "= {qty} × {rate}", "te": "= {qty} × {rate}"},
     "ln_more_pur": {"en": "Rate before discount, discount, MRP, HSN", "hi": "छूट से पहले दर, छूट, MRP, HSN", "ta": "தள்ளுபடிக்கு முன் விலை, தள்ளுபடி, MRP, HSN", "te": "తగ్గింపు ముందు ధర, తగ్గింపు, MRP, HSN"},

@@ -210,8 +210,8 @@ def test_web_stock_adjust_flow(web, fake_wa, db):
     it = _item(db, b, "Paint 1L", opening="12")
     db.commit()
     page = web.get("/app/stock/adjust").text
-    assert "Stock adjustment" in page and f'name="c{it.id}"' in page and "Expired" in page
-    assert "/app/stock/adjust" in web.get("/app/stock").text
+    assert "Add / remove" in page and f'name="c{it.id}"' in page and "Expired" in page
+    assert "/app/stock/count" in web.get("/app/stock").text  # one menu: count + adjust
     tok = page_csrf(web, "/app/stock/adjust")
     r = web.post("/app/stock/adjust", data={"csrf": tok, "reason": "expired", "on": "", f"c{it.id}": "2",
                                             "step": "check"})

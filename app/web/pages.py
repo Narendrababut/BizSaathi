@@ -39,6 +39,7 @@ from app.web.deps import (
     get_now,
     gstin_error,
     owner_viewer,
+    picked_ids,
     render,
     shop_ai_client,
     shop_viewer,
@@ -1340,6 +1341,30 @@ def lead_close(lead_id: int, status: str = Form(...), v: Viewer = Depends(shop_p
     audit(db, v, f"lead_{status}", lead.name, now)
     db.commit()
     raise back(f"/app/customers/{contact.id}" if contact else "/app/leads", v.t("saved"))
+
+
+@router.post("/leads/bulk")
+async def leads_bulk(request: Request, v: Viewer = Depends(shop_post), db: Session = Depends(get_session),
+                     now: datetime = Depends(get_now)):
+    """The ticked enquiries at once: lost (not interested), won (each becomes a customer) or a follow-up day."""
+    form = await request.form()
+    action = str(form.get("action", ""))
+    rows = [lead for lead in (db.get(Lead, i) for i in picked_ids(form))
+            if lead is not None and lead.business_id == v.business.id and lead.status == "open"]
+    if not rows:
+        raise fail("/app/leads", v.t("sel_none"))
+    if action in ("won", "lost"):
+        for lead in rows:
+            leads.close(db, v.business, lead, action, now)
+            audit(db, v, f"lead_{action}", lead.name, now)
+    elif action == "follow":
+        when = _ten_am(_day(str(form.get("follow", "")), now))
+        for lead in rows:
+            leads.set_follow_up(db, v.business, lead, when)
+    else:
+        raise back("/app/leads")
+    db.commit()
+    raise back("/app/leads", v.t("bk_done", n=len(rows)))
 
 
 # ---------------- more / plan / settings / staff / export ----------------

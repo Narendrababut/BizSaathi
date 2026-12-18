@@ -931,6 +931,17 @@ only the files the task needs.
   page. Purchases list uses `_books_start.html` like Expenses / New purchase. Customers: Add on top, Upload as a
   tool, then search (like Items and Bills). File pickers styled (::file-selector-button). Tests:
   tests/test_consistency.py (new pages must not repeat the top bar, use + not ➕, chips, data-auto on date filters).
+- 2026-12-18: Bulk selection (founder: "Item master multiple line item selection ... bulk delete or add similar
+  location or add similar picture; likewise wherever we do bulk activities"): `_bulk.html` (toggle ☑ Select, row
+  box `input.selbox name=ids form=<bar id>`, fixed bar above the tabs with n selected / Select all / Close, actions
+  + panels) + app.js [data-bulk] (ticks kept through search-as-you-type via event bs:swapped, ticked rows no longer
+  shown sent as hidden ids, Enter in a panel = its own button); deps.picked_ids (<= 500, handlers still filter by
+  business_id). Items (owner): POST /app/items/bulk remove | place (existing, new, none) | category | photo (one
+  MediaAsset shared by all; photo_urls maps per item) | webphoto (item_images jobs of 30, clears photo_src "none")
+  | labels (-> /app/items/labels?ids=). Place page: /places/{id}/bulk off | move; wanted list /wanted/bulk;
+  expenses /expenses/bulk delete (closed-year ones skipped + counted); enquiries /leads/bulk won | lost | follow;
+  quotations /quotes/bulk lost (open only). Not done on purpose: bills/purchases (delete needs a reason each and
+  reverses GST/stock), customers (reminders send messages; ask first). Tests: tests/test_bulk_select.py.
 - 2026-12-18: One open line on bills (founder: "Why always 3 row open in purchase and sales bill, only 1 row"):
   `_lines.html` shows the filled lines + ONE empty card (was at least 3); app.js growLines() shows the next card once
   every shown card has an item and a price (rate, purchase rate or line total); "+ Add line" only while no empty card

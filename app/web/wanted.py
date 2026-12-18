@@ -13,7 +13,7 @@ from app.engines import wanted
 from app.engines.gst import qty_text
 from app.engines.wanted import WantedError
 from app.models import Item
-from app.web.deps import Viewer, audit, back, fail, get_now, render, shop_viewer
+from app.web.deps import Viewer, audit, back, fail, get_now, picked_ids, render, shop_viewer
 from app.web.pages import shop_post
 
 router = APIRouter(prefix="/app", tags=["web-wanted"])
@@ -41,6 +41,28 @@ def wanted_add(name: str = Form(""), qty: str = Form(""), asked_by: str = Form("
     audit(db, v, "wanted_add", f"{w.name} {w.qty or ''}".strip(), now)
     db.commit()
     raise back("/app/wanted", v.t("wanted_added", name=w.name))
+
+
+@router.post("/wanted/bulk")
+async def wanted_bulk(request: Request, v: Viewer = Depends(shop_post), db: Session = Depends(get_session),
+                      now: datetime = Depends(get_now)):
+    """The ticked requests at once: ordered / arrived / done / drop / reopen (same as each row's own buttons)."""
+    form = await request.form()
+    action = str(form.get("action", ""))
+    if action not in ACTIONS:
+        raise back("/app/wanted")
+    done = 0
+    for wanted_id in picked_ids(form):
+        try:
+            wanted.set_status(db, v.business, wanted.get(db, v.business, wanted_id), ACTIONS[action], now)
+        except WantedError:
+            continue  # not this shop's: left alone
+        done += 1
+    if not done:
+        raise fail("/app/wanted", v.t("sel_none"))
+    audit(db, v, "wanted_" + action, f"{done} at once", now)
+    db.commit()
+    raise back("/app/wanted", v.t("bk_done", n=done))
 
 
 @router.post("/wanted/{wanted_id:int}")

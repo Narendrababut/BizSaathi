@@ -441,7 +441,7 @@ def _bill_form(request, v, db, **kw):
     kw["incl"] = incl
     kw["rows"] = lines.rows_view(kw.get("rows") or [], used, taxed=taxed, incl=bool(incl) and taxed, t=v.t,
                                  names=stock.item_names(db, v.business) if kw.get("rows") else [])
-    kw["totals"] = lines.bill_totals(kw["rows"], taxed=taxed, incl=bool(incl) and taxed)
+    kw["totals"] = lines.bill_totals(kw["rows"], taxed=taxed, incl=bool(incl) and taxed, round_rupee=True)
     kw["intra"] = True
     from app.web.catalog import photo_urls
 

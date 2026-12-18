@@ -206,7 +206,7 @@ def _describe(x: Ctx, cmd: C.Cmd) -> str:
                           else f"{i.name} {format_inr(i.price)}" for i in cmd.items)
         total = (gst.compute(_invoice_lines(x, cmd), taxed=gst.charges_gst(x.b),
                              round_rupee=True if gst.numbered_doc(x.b) else None).total if _is_invoice(x, cmd)
-                 else sum(line_total(i.qty, i.price) for i in cmd.items))
+                 else gst.to_rupee(sum(line_total(i.qty, i.price) for i in cmd.items)))
         paid = f" ({x.t('bill_paid')})" if cmd.paid else ""
         return x.t("desc_bill", name=cmd.name, items=items, amount=format_inr(total), paid=paid)
     if isinstance(cmd, C.Remind):

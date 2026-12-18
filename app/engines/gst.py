@@ -67,6 +67,11 @@ def invoice_problem(business, lines: list["LineIn"], buyer: dict, total_paise: i
     return None
 
 
+def to_rupee(paise: int) -> int:
+    """Nearest whole rupee, half up (paise 50 and over go up)."""
+    return _rhu(Decimal(paise) / 100) * 100
+
+
 def _rhu(value: Decimal) -> int:
     return int(value.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
@@ -214,7 +219,9 @@ def _allocate(amount: int, weights: list[int]) -> list[int]:
 
 def compute(lines: list[LineIn], bill_discount: int = 0, intra: bool = True, taxed: bool = True,
             round_rupee: bool | None = None) -> Totals:
-    """round_rupee defaults to taxed (tax invoices are rounded to the rupee; simple bills keep exact paise)."""
+    """round_rupee defaults to True: every bill's final total is rounded to the nearest rupee, with the difference
+    on a round-off line (tax invoices, bills of supply and simple bills alike). False = exact paise (line workings,
+    purchase bills that must match the supplier's printed total)."""
     t = Totals()
     gross = [line_total(x.qty, x.price) for x in lines]
     line_disc = []
@@ -275,7 +282,7 @@ def compute(lines: list[LineIn], bill_discount: int = 0, intra: bool = True, tax
             h["sgst_paise"] += sgst
             h["igst_paise"] += igst
     exact = t.taxable + t.cgst + t.sgst + t.igst
-    t.total = _rhu(Decimal(exact) / 100) * 100 if (taxed if round_rupee is None else round_rupee) else exact
+    t.total = _rhu(Decimal(exact) / 100) * 100 if round_rupee is not False else exact
     t.round_off = t.total - exact
     t.hsn_summary = list(hsn.values())
     return t

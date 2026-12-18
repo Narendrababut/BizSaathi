@@ -82,7 +82,7 @@ def test_purchase_and_import_items_get_codes_and_a_scanned_pack_code_replaces_ou
     pb = db.scalar(select(PurchaseBill).where(PurchaseBill.business_id == b.id))
     assert f"/app/items/labels?purchase={pb.id}" in r.text  # print labels right after the goods come in
     r = _post(web, [{"item": "LED Bulb 9W", "qty": "5", "rate": "100", "gst": "18", "bc": EAN}], doc_no="P-2")
-    assert "Barcodes saved on 1 items." in r.text and _item(db, b, "LED Bulb 9W").barcode == EAN
+    assert "Barcodes saved on 1 item." in r.text and _item(db, b, "LED Bulb 9W").barcode == EAN
     _import(web, [ITEMS[0], ["PVC Pipe 1 inch", "3917", "Mtr", "18", "250", "180", "100"]])
     assert barcodes.generated(_item(db, b, "PVC Pipe 1 inch").barcode)
 

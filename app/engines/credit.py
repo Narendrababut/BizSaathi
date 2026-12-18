@@ -53,6 +53,16 @@ def cash_sale_contact(session: Session, business: Business) -> Contact:
     return c or create_contact(session, business, CASH_SALE)
 
 
+def contact_for_typed_name(session: Session, business: Business, name: str) -> tuple[Contact | None, int]:
+    """A name typed in the bill / quotation customer box without tapping a suggestion. Exactly one customer with this
+    name (case and spaces ignored) -> that customer, so "Ramesh" typed again doesn't make a second Ramesh (walkthrough
+    2026-12-18: the list filled with same-named customers nobody could tell apart). Returns (contact, how many)."""
+    key = " ".join(name.split()).lower()
+    same = [c for c in session.scalars(select(Contact).where(Contact.business_id == business.id)).all()
+            if " ".join(c.name.split()).lower() == key and c.name != CASH_SALE]
+    return (same[0] if len(same) == 1 else None), len(same)
+
+
 def create_contact(session: Session, business: Business, name: str, wa_id: str | None = None,
                    opt_in_source: str | None = None, at: datetime | None = None) -> Contact:
     """at = the request time (like ledger rows), so weekly counts of new customers follow the message, not the clock."""

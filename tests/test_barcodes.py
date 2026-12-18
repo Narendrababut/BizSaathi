@@ -128,7 +128,7 @@ def test_barcode_scanned_on_a_purchase_is_saved_with_the_new_item(web, fake_wa, 
     fan = {"item": "Ceiling Fan 1200mm", "qty": "4", "rate": "1000", "gst": "18", "bc": EAN}
     bulb = {"item": "LED Bulb 9W", "qty": "10", "rate": "100", "gst": "18"}
     r = _post(web, [fan, bulb])
-    assert "Saved in the books" in r.text and "Barcodes saved on 1 items." in r.text
+    assert "Saved in the books" in r.text and "Barcodes saved on 1 item." in r.text
     bulb_code = _item(db, b, "LED Bulb 9W").barcode
     assert _item(db, b, "Ceiling Fan 1200mm").barcode == EAN and barcodes.generated(bulb_code)  # shop's own code
     # next purchase: the same code on another item is not moved over, the item's own code is never replaced

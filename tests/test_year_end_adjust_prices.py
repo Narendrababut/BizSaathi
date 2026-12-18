@@ -306,13 +306,13 @@ def test_web_price_change_flow(web, fake_wa, db):
     r = web.post("/app/prices", data=form | {"step": "check"})
     assert "Check the new prices" in r.text and f'name="on{a.id}"' in r.text and "Fan" not in r.text.split("Check")[1]
     r = web.post("/app/prices", data=form | {"step": "save", f"on{a.id}": "1", "note": "Anchor rate list Dec"})
-    assert "New prices saved for 1 items" in r.text
+    assert "New prices saved for 1 item" in r.text
     db.expire_all()
     pc = db.scalar(select(PriceChange))
     assert db.get(Item, a.id).price_paise == pc.lines[0]["new"] != 5000 and pc.note == "Anchor rate list Dec"
     r = web.post("/app/prices", data=form | {"value": "abc", "step": "check"})
     assert "as a number" in r.text
     r = web.post(f"/app/prices/{pc.id}/undo", data={"csrf": tok})
-    assert "Old prices back on 1 items" in r.text
+    assert "Old prices back on 1 item" in r.text
     db.expire_all()
     assert db.get(Item, a.id).price_paise == 5000

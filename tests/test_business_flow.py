@@ -168,7 +168,7 @@ def test_suppliers_import_from_tally_and_excel(web, fake_wa, db):
     b = _shop(db, web, fake_wa)
     r = web.post("/app/import", data={"csrf": page_csrf(web, "/app/import")},
                  files={"file": ("Master.xml", TALLY, "text/xml")})
-    assert "Chennai Gas Agency" in r.text and "1 suppliers" in r.text
+    assert "Chennai Gas Agency" in r.text and "1 supplier" in r.text
     batch = re.search(r"/app/import/(\d+)/apply", r.text).group(1)
     r = _post(web, f"/app/import/{batch}/apply", {}, "/app/import")
     assert "Suppliers: 1 new" in r.text

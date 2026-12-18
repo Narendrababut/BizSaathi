@@ -88,7 +88,7 @@ def test_gst_invoice_from_web_with_item_master_and_buyer(web, fake_wa, db):
                                  "hsn": "8467", "unit": "pcs", "gst_rate": "18", "price": "2,500"})
     assert db.scalar(select(Item).where(Item.business_id == b.id)).price_paise == 250000
     page = web.get("/app/bills/new").text
-    assert "Tax invoice" in page and 'name="hsn0"' in page
+    assert 'name="print_style"' in page and 'name="hsn0"' in page  # GST bill (the top bar now says "Sales bill")
     buyer_gstin = valid("29ABCDE1234F1Z")  # Karnataka: inter-state
     r = web.post("/app/bills/new", data={
         "csrf": csrf_of(page), "new_name": "Kumar", "b_company": "Kumar Hardware", "b_gstin": buyer_gstin,

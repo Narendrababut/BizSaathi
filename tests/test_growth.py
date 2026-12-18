@@ -77,7 +77,7 @@ def test_winback_offer_goes_only_to_lapsed(shop, db, fake_wa, client):
     db.commit()
     login(client, fake_wa, OWNER)
     home = client.get("/app").text
-    assert "1 customers haven" in home and "/app/promote?winback=1" in home
+    assert "1 customer hasn" in home and "/app/promote?winback=1" in home
     assert "We miss you" in client.get("/app/promote?winback=1").text
     csrf = page_csrf(client, "/app/promote")
     client.post("/app/promote", data={"title": "We miss you!", "details": "10% off", "csrf": csrf})
@@ -86,10 +86,10 @@ def test_winback_offer_goes_only_to_lapsed(shop, db, fake_wa, client):
     page = client.get(f"/app/promote/{p.id}").text
     assert "customers who stopped coming (1)" in page
     confirm = client.get(f"/app/promote/{p.id}/send?aud=lapsed30")
-    assert "Send to 1 customers" in confirm.text and 'action="/app/promote/' in confirm.text
+    assert "Send to 1 customer" in confirm.text and 'action="/app/promote/' in confirm.text
     action = re.search(r'action="(/app/promote/\d+/send\?aud=\w+)"', confirm.text).group(1)
     r = client.post(action, data={"csrf": csrf_of(confirm.text)})
-    assert "Sent to 1 customers" in r.text
+    assert "Sent to 1 customer" in r.text
     assert templates_to(fake_wa, A) == ["promo_offer"] and templates_to(fake_wa, B) == []
 
 

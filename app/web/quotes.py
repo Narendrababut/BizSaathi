@@ -76,7 +76,11 @@ async def quote_create(request: Request, v: Viewer = Depends(shop_post), db: Ses
     if contact_id.isdigit():
         c = _contact(db, v, int(contact_id))
     elif new_name and not any(ch.isdigit() for ch in new_name):
-        c = credit.create_contact(db, v.business, new_name, at=now)
+        c, same = credit.contact_for_typed_name(db, v.business, new_name)
+        if same > 1:  # several customers already have this name: the owner picks the right one
+            return _form(request, v, db, now, error=v.t("cp_many_same", name=new_name), error_field="contact_id",
+                         **again)
+        c = c or credit.create_contact(db, v.business, new_name, at=now)
     else:
         return _form(request, v, db, now, error=v.t("qt_pick_customer"), error_field="contact_id", **again)
     for key in ("company", "gstin", "address", "state_code", "email"):  # remember the customer's details

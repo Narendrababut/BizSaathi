@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% set back_to = ('/app/quotes/' ~ from_quote) if from_quote else '/app/quotes' if quote_mode else ('/app/bills/' ~ edit.id) if edit else (('/app/customers/' ~ selected) if (selected and selected is number) else '/app') %}
 {% from "_cancel.html" import cancel with context %}
-{% block heading %}{% if quote_mode %}{{ t('qt_new') }}{% elif edit %}{{ t('bill_edit_title') }}{% else %}{{ t('tax_invoice') if taxed else t('bt_sales') }}{% endif %}{% endblock %}
+{% block heading %}{% if quote_mode %}{{ t('qt_new') }}{% elif edit %}{{ t('bill_edit_title') }}{% else %}{{ t('bt_sales') }}{% endif %}{% endblock %}
 {% from "_gstin_fill.html" import gstin_fill with context %}
 {% block content %}
 {% set rows = rows or [] %}{% set buyer = buyer or {} %}
@@ -17,7 +17,7 @@
   {% if from_quote %}<input type="hidden" name="from_quote" value="{{ from_quote }}">{% endif %}
   {% for n in notes or [] %}<p class="{{ 'mut small' if loop.first else 'warn small' }}">{{ n }}</p>{% endfor %}
   {% if quote_mode %}<p class="mut small">{{ t('qt_help') }}</p>
-  {% elif not edit %}<div class="actions tools"><a class="btn alt" href="/app/bills/photo">📄 {{ t('fill_from_doc') }}</a>{% if not from_quote %}<a class="btn alt" href="/app/quotes/new">📝 {{ t('qt_instead') }}</a>{% endif %}</div>{% endif %}
+  {% elif not edit %}{# small pills: two big buttons above the customer pushed the first item line off the screen #}<div class="chips"><a class="chip" href="/app/bills/photo">📄 {{ t('fill_from_doc') }}</a>{% if not from_quote %}<a class="chip" href="/app/quotes/new">📝 {{ t('qt_instead') }}</a>{% endif %}</div>{% endif %}
   {% if quote_mode %}<label for="qvalid">📅 {{ t('qt_valid_days') }}</label><input id="qvalid" name="valid_days" inputmode="numeric" maxlength="3" value="{{ valid_days }}" required>
   {% else %}<div class="datefield"><label for="bdate">📅 {{ t('bill_date') }}</label><input id="bdate" name="bill_date" type="date" value="{{ bill_date or today }}" max="{{ today }}" min="{{ earliest }}" required>
   <details class="hint"><summary class="mut small">{{ t('bill_date_old_q') }}</summary><p class="mut small">{{ t('bill_date_help', day=earliest_shown) }}</p></details></div>{% endif %}
@@ -57,7 +57,7 @@
   <select id="bpay" name="pay">{% for key in ('credit', 'cash', 'upi', 'bank') %}<option value="{{ key }}" {{ 'selected' if (pay or 'cash') == key }}>{{ t('pay_' + key) }}</option>{% endfor %}</select>
   <label for="bpaid">{{ t('paid_amount') }}</label><input id="bpaid" name="paid_amount" inputmode="decimal" value="{{ paid_amount or '' }}">
   {% endif %}
-  {% if not quote_mode %}<label class="check"><input type="checkbox" name="send" value="1" {{ '' if edit else 'checked' }}><span>{{ t('bill_edit_send') if edit else 'WhatsApp ✔' }}</span></label>{% endif %}
+  {% if not quote_mode %}<label class="check"><input type="checkbox" name="send" value="1" {{ '' if edit else 'checked' }}><span>{{ t('bill_edit_send') if edit else t('bill_send_wa') }}</span></label>{% endif %}
   <div class="savebar" data-savebar>
     <span class="savebar-tot" data-savetotal aria-live="polite">{{ (t('pur_total') ~ ' ' ~ totals.total) if totals and totals.total else '' }}</span>
     <button class="savebar-btn">{{ t('qt_save') if quote_mode else t('bill_edit_save') if edit else t('make_bill') }}</button>

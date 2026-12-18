@@ -251,9 +251,9 @@ def test_promote_offer_to_enquiry_to_result(web, fake_wa, db):
     assert web.get(f"/m/{poster.token}").status_code == 404  # not public until posted to social
     # send to opted-in customers (confirm page shows count and cost first)
     confirm = web.get(f"/app/promote/{p.id}/send")
-    assert "Send to 1 customers" in confirm.text
+    assert "Send to 1 customer" in confirm.text
     r = web.post(f"/app/promote/{p.id}/send", data={"csrf": csrf_of(confirm.text)})
-    assert "Sent to 1 customers" in r.text
+    assert "Sent to 1 customer" in r.text
     msg = fake_wa.to(CUSTOMER)[-1]["template"]
     assert msg["name"] == "promo_offer" and msg["components"][0]["parameters"][0]["type"] == "image"
     # a new person replies OFFER <code> -> enquiry for the owner, tagged with the offer

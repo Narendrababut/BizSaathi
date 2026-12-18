@@ -1018,6 +1018,22 @@ only the files the task needs.
   vendor or general to all vendors; share in WhatsApp; PDF export; edit, delete; mark ordered; multiple lists for the
   same vendor"): see file map (orderlists). Migration 9289fc4c714a. Lines change only while the list is not ordered
   ("Not ordered yet" first). Tests: tests/test_order_lists.py; layout_check covers the new pages.
+- 2026-12-18: Usability walkthrough (founder: "Lot of issues I have identified, still how many would be available?"):
+  every shop page drawn at 390 px with mock data + the bill / payment / credit / purchase flows tapped through in
+  headless Chrome. Fixed: a purchase price typed WITH GST changed by itself when the item's GST % filled in from the
+  search or was changed (₹118 -> ₹139.24; app.js reanchor(): the typed cost / line total stays and the rate is worked
+  out again); a customer name typed on New bill / quotation without tapping a suggestion made a duplicate customer
+  (credit.contact_for_typed_name: one exact match = that customer, several = "pick the right one", strings
+  cp_many_same); English counts of one ("1 bill", "1 item was", strings._one in t()); customers list shows the mobile;
+  no reminder button for a customer who can't get messages (link to the number + consent box instead); Home's second
+  "Total due" card is "Dues by age"; "0 days" -> Today; low stock / to order are buttons; More tiles 3 across on phones
+  (words broke mid-word); shorter search placeholders; New bill top bar says "Sales bill", photo/quotation as chips,
+  "Send the bill to the customer on WhatsApp"; voucher lines stacked (ledger names readable); purchase view laid out
+  like the sales bill (no empty columns); purchase rate box at the top of its column; price change selects two across;
+  expense "New category name" only after + New category (generic data-show-if="name:value" in app.js); visiting-card
+  scan says "Read the card"; delete account button red; headings inside long forms spaced; label copies/stock labelled.
+  Tests: tests/test_walkthrough_fixes.py (incl. a headless-Chrome check of the purchase price). Left for other threads:
+  past bills/filters inside the bill screens, Stock count + adjustment in one menu.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

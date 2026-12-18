@@ -503,7 +503,11 @@ async def bill_create(request: Request, v: Viewer = Depends(shop_post), db: Sess
     elif contact_id.isdigit():
         c = _contact(db, v, int(contact_id))
     elif new_name and not any(ch.isdigit() for ch in new_name):
-        c = credit.create_contact(db, v.business, new_name)
+        c, same = credit.contact_for_typed_name(db, v.business, new_name)
+        if same > 1:  # several customers already have this name: the owner picks the right one
+            return _bill_form(request, v, db, now=now, error=v.t("cp_many_same", name=new_name),
+                              error_field="contact_id", **_refill(form))
+        c = c or credit.create_contact(db, v.business, new_name)
     else:
         return _bill_form(request, v, db, now=now, error=v.t("bill_pick_customer"), error_field="contact_id",
                           **_refill(form))

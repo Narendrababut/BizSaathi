@@ -37,8 +37,8 @@
     <tr><th>{{ t('item') }}</th><th class="num">{{ t('it_stock') }}</th><th class="num">{{ t('lb_copies') }}</th></tr>
     {% for it in rows %}<tr>
       <td><b>{{ it.name }}</b><br><span class="mut small">{% if it.barcode %}▥ {{ it.barcode }}{% else %}<span class="cr">{{ t('lb_no_code') }}</span>{% endif %}{% set p = price_of(it) %}{% if p %} · {{ p }}{% endif %}</span></td>
-      <td class="num">{{ stock.get(it.id, '') }}</td>
-      <td class="num">{% if it.barcode %}<input name="n{{ it.id }}" type="number" min="0" max="200" inputmode="numeric" class="copies" data-code="{{ it.barcode }}" value="{{ preset.get(it.id, 0) }}" data-stock="{{ stock.get(it.id, 0) }}" aria-label="{{ t('lb_copies') }}: {{ it.name }}">{% endif %}</td>
+      <td class="num" data-l="{{ t('it_stock') }}">{{ stock.get(it.id, '') }}</td>{# labelled: on a phone the card showed a bare "4" next to the box #}
+      <td class="num" data-l="{{ t('lb_copies') }}">{% if it.barcode %}<input name="n{{ it.id }}" type="number" min="0" max="200" inputmode="numeric" class="copies" data-code="{{ it.barcode }}" value="{{ preset.get(it.id, 0) }}" data-stock="{{ stock.get(it.id, 0) }}" aria-label="{{ t('lb_copies') }}: {{ it.name }}">{% endif %}</td>
     </tr>{% endfor %}
   </table></div>
   {% if rows|length >= shown_max %}<p class="mut small">{{ t('lb_more', n=shown_max) }}</p>{% endif %}

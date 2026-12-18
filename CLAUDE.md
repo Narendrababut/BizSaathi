@@ -862,6 +862,17 @@ only the files the task needs.
   mic, contacts picker, processors). Play payments policy: app.js hides [data-buy] (plan page) inside the Play app.
   New icon (B + gold rupee coin) for web + Android. Tests: tests/test_play_store.py. NOT BUILT HERE (sandbox can't
   reach dl.google.com): the PR's Actions run is the first build; not tried on a phone.
+- 2026-12-18: All master files in one go (founder: "3 or 4 item master files, customer master and vendor/supplier
+  master separately; upload them once"): /app/import top section = `<input name=file multiple>` (up to
+  importer.MAX_FILES=10, each <= 12 MB; the form is read by hand in imports.import_upload because a browser sends an
+  empty file box as a nameless part). importer.parse_many -> parse() per file (a broken/empty file is listed in
+  ImportData.files with error bad|nothing, not fatal) -> combine(): customers/suppliers deduped across files,
+  _dedupe_items (same name once, blanks filled: an item list + a stock list), warnings prefixed with the file name.
+  kind_hint(file or sheet name: item/product/stock/material/price list | supplier/vendor/creditor | customer/debtor/
+  client, + hi/ta/te words; two kinds named = None) settles sheets the columns can't (only Name + Price -> items,
+  Name + Qty -> items under a "Stock" name, "Name" in a vendor file -> suppliers); _rows now gives (sheet title,
+  rows). Party.bal_raw keeps the balance cell so POST /app/import/{id}/kind (f, to) = importer.move_file re-reads
+  balances the other way when the owner says a file's people are suppliers/customers. Tests: tests/test_import_many.py.
 - 2026-12-18: GSTIN lookup (founder: "extract customer details using GST number"): `app/engines/gst_lookup.py`
   basics() = state + PAN + holder kind from the GSTIN itself (free); lookup() = legal/trade name, address, pincode,
   status from the GST registry via Cashfree Secure ID (env GST_LOOKUP_CLIENT_ID / _SECRET / _SANDBOX; unset = free

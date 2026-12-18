@@ -5,6 +5,14 @@
 <div class="card">
   <h2>⬆ {{ t('import_title') }}</h2>
   {% if step == 'upload' %}
+  <h3>📂 {{ t('import_all_title') }}</h3>
+  <p class="mut small">{{ t('import_all_help') }}</p>
+  <form method="post" action="/app/import" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="files">{{ t('import_all_label', n=max_files) }}</label>
+    <input id="files" name="file" type="file" multiple accept=".xml,.xlsx,.csv,.txt,.vcf,text/vcard,text/x-vcard" required>
+    <button class="block">{{ t('import_all_check') }}</button>
+  </form>
   <h3>👥 {{ t('import_cust_title') }}</h3>
   <p class="mut small">{{ t('import_cust_help') }}</p>
   {% include "_contacts_pick.html" %}
@@ -30,6 +38,16 @@
   <p class="small">{{ t('import_templates') }} <a href="/app/import/template-customers.xlsx">{{ t('customers') }}</a> · <a href="/app/import/template-items.csv">{{ t('items_title') }}</a> · <a href="/app/import/template-suppliers.csv">{{ t('suppliers') }}</a></p>
   {{ cancel() }}
   {% else %}
+  {% if parts %}<h3>📂 {{ t('import_files_title') }}</h3><ul class="list small">
+  {% for i, f, d in parts %}<li class="stack"><b>{{ f.name }}</b>
+    {% if not d %}<span class="warn">{{ t('import_file_bad') if f.error == 'bad' else t('import_file_nothing') }}</span>
+    {% else %}<span>{% if d.items %}📦 {{ t('import_file_items', n=d.items|length) }} {% endif %}{% if d.customers %}👥 {{ t('import_file_customers', n=d.customers|length) }} {% endif %}{% if d.suppliers %}🚚 {{ t('import_file_suppliers', n=d.suppliers|length) }}{% endif %}</span>
+    {% if d.customers or d.suppliers %}<form method="post" action="/app/import/{{ batch.id }}/kind" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="f" value="{{ i }}">
+      {% if d.customers %}<button class="alt small" name="to" value="suppliers">{{ t('import_as_suppliers') }}</button>{% endif %}
+      {% if d.suppliers %}<button class="alt small" name="to" value="customers">{{ t('import_as_customers') }}</button>{% endif %}
+    </form>{% endif %}{% endif %}</li>{% endfor %}
+  </ul>{% endif %}
   <p>{{ t('import_found', source=data.source, customers=data.customers|length, items=data.items|length, dues=dues) }}</p>
   {% if data.suppliers %}<p>{{ t('import_found_suppliers', n=data.suppliers|length, owed=owed) }}</p>{% endif %}
   {% if data.customers %}<p class="small">{{ t('import_with_phone', n=with_phone, total=data.customers|length) }}</p>{% endif %}

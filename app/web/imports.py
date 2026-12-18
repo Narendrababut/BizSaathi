@@ -4,9 +4,10 @@ import csv
 import io
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
+from starlette.datastructures import UploadFile as StarletteUpload
 
 from app.db import get_session
 from app.engines import importer
@@ -36,7 +37,7 @@ CUSTOMER_SAMPLE = [  # (heading the importer reads, help string key, example)
 
 @router.get("/import")
 def import_form(request: Request, v: Viewer = Depends(owner_viewer)):
-    return render(request, "import.html", v, tab="more", step="upload")
+    return render(request, "import.html", v, tab="more", step="upload", max_files=importer.MAX_FILES)
 
 
 @router.get("/import/template-customers.xlsx")
@@ -84,13 +85,24 @@ def import_template(kind: str, v: Viewer = Depends(owner_viewer)):
 
 
 @router.post("/import")
-async def import_upload(request: Request, file: UploadFile | None = File(None), pasted: str = Form(""),
+async def import_upload(request: Request, pasted: str = Form(""),
                         src: str = Form(""), v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
                         now: datetime = Depends(get_now)):
-    """A file (Excel, CSV, Tally XML, phone contacts .vcf), or a pasted list / contacts picked on the phone
-    (app.js writes them into `pasted` as tab-separated rows, src=contacts)."""
-    data = await file.read(MAX_BYTES + 1) if file is not None and file.filename else b""
-    if not data and pasted.strip():
+    """One or several files (Excel, CSV, Tally XML, phone contacts .vcf: item lists, customer list, supplier list
+    together), or a pasted list / contacts picked on the phone (app.js writes them into `pasted` as tab-separated
+    rows, src=contacts)."""
+    form = await request.form()  # read by hand: a browser sends an empty file box as a part with no file name
+    picked = [f for f in form.getlist("file") if isinstance(f, StarletteUpload) and f.filename]
+    if len(picked) > importer.MAX_FILES:
+        raise fail("/app/import", v.t("import_too_many", n=importer.MAX_FILES))
+    files = []
+    for f in picked:
+        data = await f.read(MAX_BYTES + 1)
+        if not data or len(data) > MAX_BYTES:
+            raise fail("/app/import", v.t("import_bad_file") if len(picked) == 1 else
+                       v.t("import_file_too_big", name=(f.filename or "")[:60]))
+        files.append((f.filename or "", data))
+    if not files and pasted.strip():
         if len(pasted) > MAX_BYTES:
             raise fail("/app/import", v.t("import_bad_file"))
         parsed = importer.finish(importer.parse_text(pasted))
@@ -98,34 +110,55 @@ async def import_upload(request: Request, file: UploadFile | None = File(None), 
             parsed.source = "Phone contacts"
         filename = parsed.source
     else:
-        if not data or len(data) > MAX_BYTES:
+        if not files:
             raise fail("/app/import", v.t("import_bad_file"))
-        filename = file.filename or ""
-        try:
-            parsed = importer.parse(data, filename)
-        except Exception:  # noqa: BLE001 - any broken file: same friendly answer
-            raise fail("/app/import", v.t("import_bad_file")) from None
+        parsed = importer.parse_many(files)
+        if len(files) == 1 and parsed.files and parsed.files[0]["error"] == "bad":
+            raise fail("/app/import", v.t("import_bad_file"))
+        filename = ", ".join(n for n, _ in files)
     if not parsed.customers and not parsed.items and not parsed.suppliers:
         raise fail("/app/import", v.t("import_nothing"))
-    batch = ImportBatch(business_id=v.business.id, source=parsed.source, filename=filename[:120],
+    batch = ImportBatch(business_id=v.business.id, source=parsed.source[:20], filename=filename[:120],
                         data=parsed.to_json(), created_at=now)
     db.add(batch)
     db.commit()
+    return _preview(request, v, db, batch, parsed)
+
+
+def _preview(request: Request, v: Viewer, db: Session, batch: ImportBatch, parsed: importer.ImportData):
     dues = sum(p.balance for p in parsed.customers if p.balance > 0)
     owed = sum(p.balance for p in parsed.suppliers if p.balance > 0)
     return render(request, "import.html", v, tab="more", step="preview", batch=batch, data=parsed,
                   dues=format_inr(dues), owed=format_inr(owed), already=importer.already(db, v.business, parsed),
-                  with_phone=sum(1 for p in parsed.customers if p.phone))
+                  with_phone=sum(1 for p in parsed.customers if p.phone),
+                  parts=[(i, f, importer.ImportData.from_json(f["data"]) if f.get("data") else None)
+                         for i, f in enumerate(parsed.files)] if len(parsed.files) > 1 else [])
 
 
-@router.post("/import/{batch_id}/apply")
-def import_apply(batch_id: int, v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
-                 now: datetime = Depends(get_now)):
+def _open_batch(db: Session, v: Viewer, batch_id: int) -> ImportBatch:
     batch = db.get(ImportBatch, batch_id)
     if batch is None or batch.business_id != v.business.id:
         raise HTTPException(404, v.t("not_found"))
     if batch.applied_at is not None:
         raise fail("/app/import", v.t("import_done_before"))
+    return batch
+
+
+@router.post("/import/{batch_id}/kind")
+def import_file_kind(request: Request, batch_id: int, f: int = Form(...), to: str = Form(...),
+                     v: Viewer = Depends(owner_post), db: Session = Depends(get_session)):
+    """Before importing: the people in one of the files are suppliers (or customers) after all."""
+    batch = _open_batch(db, v, batch_id)
+    parsed = importer.move_file(importer.ImportData.from_json(batch.data), f, to)
+    batch.data = parsed.to_json()
+    db.commit()
+    return _preview(request, v, db, batch, parsed)
+
+
+@router.post("/import/{batch_id}/apply")
+def import_apply(batch_id: int, v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
+                 now: datetime = Depends(get_now)):
+    batch = _open_batch(db, v, batch_id)
     res = importer.apply(db, v.business, importer.ImportData.from_json(batch.data), now)
     batch.applied_at = now
     audit(db, v, "import", f"{batch.source}: {res.customers_new}+{res.customers_updated} customers, "

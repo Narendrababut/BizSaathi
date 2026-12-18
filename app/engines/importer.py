@@ -36,6 +36,7 @@ class Party:
     balance: int = 0  # paise; customers: > 0 = owes the shop; suppliers: > 0 = the shop owes them
     credit_limit: int | None = None  # paise
     credit_days: int | None = None
+    bal_raw: str = ""  # the balance cell as written (sheets), so a file moved customers <-> suppliers is re-read
 
 
 @dataclass
@@ -59,6 +60,8 @@ class ImportData:
     suppliers: list[Party] = field(default_factory=list)
     used_cols: list[str] = field(default_factory=list)  # the file's own headings that were read (customer sheets)
     unused_cols: list[str] = field(default_factory=list)  # headings that were not
+    files: list[dict] = field(default_factory=list)  # several files at once: {name, error, data} per file
+
 
     def to_json(self) -> dict:
         return asdict(self)
@@ -67,7 +70,8 @@ class ImportData:
     def from_json(cls, d: dict) -> "ImportData":
         return cls(d.get("source", ""), [Party(**p) for p in d.get("customers", [])],
                    [Product(**p) for p in d.get("items", [])], d.get("warnings", []),
-                   [Party(**p) for p in d.get("suppliers", [])], d.get("used_cols", []), d.get("unused_cols", []))
+                   [Party(**p) for p in d.get("suppliers", [])], d.get("used_cols", []), d.get("unused_cols", []),
+                   d.get("files", []))
 
 
 def _clean(s) -> str:
@@ -266,8 +270,8 @@ def _map(headers: list[str], spec: dict) -> dict[str, int]:
 HELP_SHEET = "How to fill"  # the template's guide sheet: never read as data
 
 
-def _rows(data: bytes, filename: str) -> list[list[list]]:
-    """Every sheet as rows. xlsx via openpyxl; anything else as CSV text."""
+def _rows(data: bytes, filename: str) -> list[tuple[str, list[list]]]:
+    """Every sheet as (sheet name, rows). xlsx via openpyxl; anything else as CSV text."""
     if data[:2] == b"PK":
         from openpyxl import load_workbook
 
@@ -275,7 +279,7 @@ def _rows(data: bytes, filename: str) -> list[list[list]]:
 
         check_zip(data)
         wb = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
-        return [[list(r) for r in ws.iter_rows(values_only=True)][:MAX_ROWS + 20] for ws in wb.worksheets
+        return [(ws.title, [list(r) for r in ws.iter_rows(values_only=True)][:MAX_ROWS + 20]) for ws in wb.worksheets
                 if not _norm(ws.title).startswith(HELP_SHEET.lower())]
     try:
         text = data.decode("utf-8-sig")
@@ -283,25 +287,55 @@ def _rows(data: bytes, filename: str) -> list[list[list]]:
         text = data.decode("latin-1")
     first = text.split("\n", 1)[0]
     delim = "\t" if first.count("\t") > first.count(",") else (";" if first.count(";") > first.count(",") else ",")
-    return [list(csv.reader(io.StringIO(text), delimiter=delim))[:MAX_ROWS + 20]]
+    return [("", list(csv.reader(io.StringIO(text), delimiter=delim))[:MAX_ROWS + 20])]
 
 
 def _cell(row: list, m: dict, k: str):
     return row[m[k]] if k in m and m[k] < len(row) and row[m[k]] is not None else ""
 
 
-def parse_sheet(data: bytes, filename: str = "") -> ImportData:
+# what a file or sheet name says it holds ("Item Master.xlsx", "Vendor list", sheet "Customers")
+KIND_WORDS = {
+    "items": ("item", "product", "stock", "inventory", "material", "sku", "goods", "price list", "pricelist",
+              "catalog", "catalogue", "सामान", "माल", "பொருள்", "பொருட்கள்", "சரக்கு", "వస్తువ", "సరుకు"),
+    "suppliers": ("supplier", "vendor", "creditor", "सप्लायर", "विक्रेता", "சப்ளையர்", "விநியோக", "సరఫరా",
+                  "సప్లయర్"),
+    "customers": ("customer", "debtor", "client", "buyer", "contacts", "ग्राहक", "வாடிக்கையாளர்", "கஸ்டமர்",
+                  "కస్టమర్", "ఖాతాదారు"),
+}
+
+
+def kind_hint(name: str) -> str | None:
+    """items | suppliers | customers when a file or sheet name says so (one kind only), else None."""
+    n = _norm(re.sub(r"\.[A-Za-z0-9]{2,4}$", "", str(name or ""))).replace("-", " ")
+    if not n:
+        return None
+    found = [k for k, words in KIND_WORDS.items()
+             if any(re.search(r"(?<![a-z])" + re.escape(w), n) for w in words)]
+    return found[0] if len(found) == 1 else None
+
+
+def parse_sheet(data: bytes, filename: str = "", kind: str | None = None) -> ImportData:
+    """kind (or a hint in the file name / sheet name) settles what a sheet with only a Name column holds."""
     out = ImportData(source="Excel/CSV")
-    for rows in _rows(data, filename):
+    file_hint = kind or kind_hint(filename)
+    for title, rows in _rows(data, filename):
+        hint = kind or kind_hint(title) or file_hint
         # the header is the first row (in the top 10) that names a name column
         for h, header in enumerate(rows[:10]):  # noqa: B007 - h is used after the loop
             heads = ["" if c is None else str(c) for c in header]
             cmap, imap = _map(heads, CUSTOMER_COLS), _map(heads, ITEM_COLS)
             is_items = "name" in imap and len(set(imap) & {"hsn", "rate", "price", "stock", "unit"}) >= 2 and (
                 _norm(heads[imap["name"]]) in ITEM_COLS["name"][:5] or "hsn" in imap)
+            if hint == "items" and "name" in imap:
+                is_items = True
+            elif hint in ("customers", "suppliers") and "name" in cmap:
+                is_items = False
             if is_items or "name" in cmap:
                 break
         else:
+            if hint == "items":
+                continue
             guessed = _guess_columns(rows)
             if guessed is None:
                 continue
@@ -323,9 +357,9 @@ def parse_sheet(data: bytes, filename: str = "") -> ImportData:
                 if p:
                     out.items.append(p)
             else:
-                kind = _norm(cell(cmap, "type"))
-                supplier = bool(heads) and (_norm(heads[cmap["name"]]) in SUPPLIER_NAMES
-                                            or any(w in kind for w in SUPPLIER_WORDS))
+                ptype = _norm(cell(cmap, "type"))
+                supplier = hint == "suppliers" or (hint != "customers" and bool(heads) and (
+                    _norm(heads[cmap["name"]]) in SUPPLIER_NAMES or any(w in ptype for w in SUPPLIER_WORDS)))
                 raw = cell(cmap, "balance")
                 bal = _supplier_money(raw) if supplier else _money(raw)
                 if bal is None and ("get" in cmap or "give" in cmap):
@@ -341,6 +375,7 @@ def parse_sheet(data: bytes, filename: str = "") -> ImportData:
                            cell(cmap, "state"), cell(cmap, "email"), bal, out.warnings, cell(cmap, "limit"),
                            cell(cmap, "days"))
                 if p:
+                    p.bal_raw = _clean(raw)[:40]
                     (out.suppliers if supplier else out.customers).append(p)
     return out
 
@@ -502,6 +537,81 @@ def finish(out: ImportData) -> ImportData:
     out.customers = _dedupe(out.customers, out.warnings)
     out.suppliers = _dedupe(out.suppliers, out.warnings)
     return out
+
+
+# ---------------- several files at once (item lists, customer list, supplier list) ----------------
+
+MAX_FILES = 10
+
+
+def parse_many(files: list[tuple[str, bytes]]) -> ImportData:
+    """Each file read on its own (what it holds from its columns, its name and its sheet names), then put together:
+    the same customer, supplier or item in two files is added once. A file that can't be read is listed, not fatal."""
+    parts = []
+    for name, data in files[:MAX_FILES]:
+        try:
+            d = parse(data, name)
+        except Exception:  # noqa: BLE001 - any broken file: listed as not read
+            parts.append({"name": name[:80], "error": "bad", "data": None})
+            continue
+        empty = not (d.customers or d.items or d.suppliers)
+        parts.append({"name": name[:80], "error": "nothing" if empty else "", "data": None if empty else d.to_json()})
+    return combine(parts)
+
+
+def combine(parts: list[dict]) -> ImportData:
+    read = [(f, ImportData.from_json(f["data"])) for f in parts if f.get("data")]
+    if len(parts) == 1 and read:
+        out = read[0][1]
+        out.files = parts
+        return out
+    out = ImportData(source=f"{len(parts)} files", files=parts)
+    for f, d in read:
+        out.customers += d.customers
+        out.suppliers += d.suppliers
+        out.items += d.items
+        out.warnings += [f"{f['name']}: {w}" for w in d.warnings]
+        out.used_cols += [c for c in d.used_cols if c not in out.used_cols]
+        out.unused_cols += [c for c in d.unused_cols if c not in out.unused_cols]
+    out.customers = _dedupe(out.customers, out.warnings)
+    out.suppliers = _dedupe(out.suppliers, out.warnings)
+    out.items = _dedupe_items(out.items, out.warnings)
+    return out
+
+
+def _dedupe_items(rows: list[Product], warnings: list[str]) -> list[Product]:
+    """The same item in two files (an item list and a stock list): kept once, blanks filled from the other file."""
+    out: list[Product] = []
+    seen: dict[str, Product] = {}
+    for p in rows:
+        first = seen.get(p.name.lower())
+        if first is None:
+            seen[p.name.lower()] = p
+            out.append(p)
+            continue
+        for attr in ("hsn", "unit", "gst_bp", "price", "purchase", "stock", "mrp"):
+            if not getattr(first, attr) and getattr(p, attr):
+                setattr(first, attr, getattr(p, attr))
+        warnings.append(f"{p.name} is in the files twice: added once")
+    return out
+
+
+def move_file(data: ImportData, index: int, to: str) -> ImportData:
+    """The owner says a file's people are suppliers (or customers) after all: move them and read the balances again
+    the other way (a plain amount is owed both ways; Dr/Cr and you-get/you-give swap)."""
+    parts = [dict(f) for f in data.files]
+    if to not in ("customers", "suppliers") or not 0 <= index < len(parts) or not parts[index].get("data"):
+        return data
+    d = ImportData.from_json(parts[index]["data"])
+    for p in d.customers if to == "suppliers" else d.suppliers:
+        if p.bal_raw:
+            p.balance = (_supplier_money(p.bal_raw) if to == "suppliers" else _money(p.bal_raw)) or 0
+        else:
+            p.balance = -p.balance
+    people = d.customers + d.suppliers
+    d.customers, d.suppliers = (people, []) if to == "customers" else ([], people)
+    parts[index] = {**parts[index], "data": d.to_json()}
+    return combine(parts)
 
 
 # ---------------- what the import changes for records already here (shown before Import now) ----------------

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% set back_to = ('/app/purchases/' ~ edit_of) if edit_of else '/app/purchases' %}
 {% from "_cancel.html" import cancel with context %}
+{% from "_gstin_fill.html" import gstin_fill with context %}
 {% block content %}
 {% set rows = rows or [] %}
 {% if not books_on %}{% set books_msg = 'pur_books_needed' %}{% include "_books_start.html" %}{% endif %}
@@ -23,7 +24,8 @@
   <details class="more">
     <summary>{{ t('more_supplier') }}{% if s_gstin %}<span class="mut"> · {{ s_gstin }}</span>{% endif %}</summary>
     <div class="fields">
-    <div><label for="s_gstin">{{ t('pur_supplier_gstin') }}</label><input id="s_gstin" name="s_gstin" maxlength="24" spellcheck="false" autocomplete="off" autocapitalize="characters" value="{{ s_gstin or '' }}" placeholder="33ABCDE1234F1Z5"></div>
+    <div><label for="s_gstin">{{ t('pur_supplier_gstin') }}</label><input id="s_gstin" name="s_gstin" maxlength="24" spellcheck="false" autocomplete="off" autocapitalize="characters" value="{{ s_gstin or '' }}" placeholder="33ABCDE1234F1Z5">
+      {{ gstin_fill('s_gstin', name='s_name', address='s_address') }}</div>
     <div><label for="s_address">{{ t('address') }}</label><input id="s_address" name="s_address" maxlength="300" value="{{ s_address or '' }}"></div>
     <div><label for="ref_no">{{ t('pur_ref_no') }}</label><input id="ref_no" name="ref_no" maxlength="40" value="{{ ref_no or '' }}"></div>
     </div>

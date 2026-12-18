@@ -107,6 +107,7 @@ only the files the task needs.
 - `app/ai/claude.py` — ClaudeAI: `interpret()` (structured output intent) and `support()` (tool loop); `get_ai()`
 - `app/ai/intent.py` — AI intent -> Cmd, re-parsing amounts/dates with our own code (AI never computes them)
 - `app/ai/stt.py` — Sarvam speech-to-text; `get_stt()`
+- `app/engines/gst_lookup.py` — GSTIN -> state/PAN (free) + registry name/address/status (Cashfree, cached in GstinRecord)
 - `app/engines/gst.py` — GST maths (paise, half-up): GSTIN checksum, STATES, rates in basis points, line % / ₹
   discounts + bill discount (largest remainder), CGST+SGST or IGST, round-off, FY + invoice numbers, amount in words.
   `bills.create_invoice` + `render_gst_pdf` (Rule 46 fields, HSN summary) use it when the shop has a GSTIN or a line has
@@ -862,6 +863,16 @@ only the files the task needs.
   Name + Qty -> items under a "Stock" name, "Name" in a vendor file -> suppliers); _rows now gives (sheet title,
   rows). Party.bal_raw keeps the balance cell so POST /app/import/{id}/kind (f, to) = importer.move_file re-reads
   balances the other way when the owner says a file's people are suppliers/customers. Tests: tests/test_import_many.py.
+- 2026-12-18: GSTIN lookup (founder: "extract customer details using GST number"): `app/engines/gst_lookup.py`
+  basics() = state + PAN + holder kind from the GSTIN itself (free); lookup() = legal/trade name, address, pincode,
+  status from the GST registry via Cashfree Secure ID (env GST_LOOKUP_CLIENT_ID / _SECRET / _SANDBOX; unset = free
+  part only), cached in GstinRecord (public registry data, NO business_id on purpose) 30 days (not found: 2 days);
+  only real provider calls count: plan kind `gst_lookup` (basic 25, pro/trial 100, clinic 50 a month; give_back()
+  when the call fails). POST /app/gstin/lookup (CSRF, owner + staff, JSON; `web/catalog.py`). `_gstin_fill.html`
+  under the GSTIN box on New customer, customer page, New bill buyer details, purchase supplier: app.js sets the state
+  from the first 2 digits as typed, a full GSTIN (or the button) fills only EMPTY name/company/address; Cancelled /
+  unknown GSTIN = amber warning. Nothing is saved until Save. Migration 6bcd0593a7cd. NOT TRIED LIVE: needs a
+  Cashfree account (sandbox first). Tests: tests/test_gstin_lookup.py.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

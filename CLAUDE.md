@@ -956,6 +956,14 @@ only the files the task needs.
   (owner saves a picture, then From gallery), "Kept at" card (POST /app/items/{id}/place: pick a place or type a new
   one). /app/places: Add a place sits right under the search. NOT TRIED LIVE: Openverse / Commons from DigitalOcean
   (anonymous limits on cloud IPs are tight: set BRAVE_SEARCH_KEY for product photos).
+- 2026-12-18: Spacing on every screen (founder: "many buttons are touching the next fields"; "why wasn't testing done
+  at this level"): the HTML tests never drew a page, so touching boxes went unseen. tests/layout_check.py draws every
+  shop page (+ public login/card pages) in headless Chrome at 390 px via Playwright, requests served in-process by the
+  TestClient, all <details> opened, and measures every pair of buttons / button-links / chips / fields: closer than
+  6 px = fail (tests/test_layout_spacing.py; never skipped in CI; LAYOUT_SHOTS=<dir> saves screenshots). First run
+  found 21 pages. Fix = one rule at the end of app.css ("Spacing system"): stacked controls / control rows get 10 px
+  top margin at zero specificity unless the parent is a row/grid with its own gap; components set margin-bottom, not
+  `margin:0 0 x` (that zeroes the top). New pages: add them to layout_check.STATIC (or pages()).
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

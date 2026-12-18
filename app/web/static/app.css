@@ -44,6 +44,12 @@ button.link{background:none;color:var(--g);padding:0 4px;text-decoration:underli
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 .actions .btn{flex:1 1 auto}
 .actions.tools .btn{flex:1 1 40%;padding:8px 10px;font-size:13px;font-weight:600}
+/* Items list (review 2026-12-18): search + category side by side, tools as an even 2 x 2 grid with room above */
+.fields.find{grid-template-columns:minmax(0,11fr) minmax(0,9fr)}
+.fields.find input,.fields.find select{padding-left:10px;padding-right:8px}
+.fields.find label{margin-top:4px}
+.fields.find+.actions.tools{display:grid;grid-template-columns:1fr 1fr;margin-top:12px}
+.fields.find+.actions.tools .btn{display:flex;align-items:center;justify-content:center;min-height:44px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .actions.top{margin-top:12px}
 /* "➕ Add ..." on top of a list: tap opens the small add form right there (staff, ledgers, places) */
 details.addbox{margin:0 0 12px}details.addbox>summary{list-style:none}details.addbox>summary::-webkit-details-marker{display:none}
@@ -315,9 +321,10 @@ details.hint{margin:2px 0 6px}details.hint>summary{cursor:pointer;list-style:non
   table.items td{display:block;border:0;padding:0;text-align:left}
   table.items td:first-child{grid-column:1/-1}
   table.items td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:var(--mut);font-weight:400}
-  table.items td.ed{grid-column:-2;grid-row:2;justify-self:end;align-self:center;font-size:20px}
+  table.items td.ed{grid-column:-2;grid-row:2;justify-self:end;align-self:center;font-size:18px}
   table.items td[data-l]:empty{display:none}
 }
+table.items td.ed a{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:99px;background:var(--g2);text-decoration:none}
 [data-live-results][aria-busy=true]{opacity:.6;transition:opacity .15s}
 .in-play [data-buy]{display:none!important}
 .gstinfill{margin:4px 0 6px}.gstinfill p{margin:4px 0}

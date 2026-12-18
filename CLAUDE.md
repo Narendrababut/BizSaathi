@@ -883,6 +883,9 @@ only the files the task needs.
   from the first 2 digits as typed, a full GSTIN (or the button) fills only EMPTY name/company/address; Cancelled /
   unknown GSTIN = amber warning. Nothing is saved until Save. Migration 6bcd0593a7cd. NOT TRIED LIVE: needs a
   Cashfree account (sandbox first). Tests: tests/test_gstin_lookup.py.
+- 2026-12-18: Items list top (founder screenshot): search + category side by side (`.fields.find`, placeholder
+  it_search_ph), the 4 tools an even 2 x 2 grid with room above (short labels it_labels_short / it_import_short),
+  no "No category (n)" heading when it is the only group, ✏️ a round 40 px button. Tests: tests/test_savebar.py.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

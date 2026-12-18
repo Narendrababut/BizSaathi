@@ -2,6 +2,7 @@
 voice and photo. Kept per business; staff can use it."""
 
 import io
+import re
 from datetime import datetime
 
 import pytest
@@ -298,3 +299,50 @@ def test_find_also_matches_short_forms_on_a_big_list(web, fake_wa, db):
     names = [f.item.name for f in places.find(db, b, "stabilizer 4kva", limit=20)]
     assert "Stblzr 4KVA Zeta" in names
     assert all("4kva" in n.lower() for n in names)
+
+
+def test_places_page_layout(web, fake_wa, db):
+    """Founder screenshot 2026-12-18 ("Better UI required"): the page title was shown twice, the add form filled the
+    screen and places were a plain list. Now: search first (no second title), a 3-step start when empty, the add form
+    folded behind a button, then counts and the places as cards."""
+    login(web, fake_wa, OWNER)
+    empty = web.get("/app/places").text
+    assert "<h2>📍" not in empty and 'class="findbar"' in empty and "Set up in 3 steps" in empty
+    assert '<details class="addbox">' in empty  # folded even with no places
+    assert empty.index('class="findbar"') < empty.index('details class="addbox"')
+    b = biz(db)
+    (drill, _saw) = _items(db, b, "Drill", "Saw")
+    p = places.add(db, b, "Rack 1")
+    places.put(db, b, p, [drill.id])
+    db.commit()
+    html = web.get("/app/places").text
+    assert "Set up in 3 steps" not in html and f'class="pcard" href="/app/places/{p.id}"' in html
+    assert "Items placed" in html and "No place yet" in html and 'data-find="/app/items/find?for=name"' in html
+    assert "<h2>📍" not in web.get("/app/find?q=drill").text
+
+
+def test_all_photos_and_video_frames_are_kept_and_shown(web_ai, fake_wa, db):
+    """Founder 2026-12-18: "Video not show in where things". A video arrives as 6 frames (cut on the phone): all of
+    them are kept and shown on the place, marked as from the video; before, only the first frame was kept."""
+    login(web_ai, fake_wa, OWNER)
+    frames = [("photo", (f"frame-{n}.jpg", png(c), "image/jpeg")) for n, c in enumerate(("red", "blue", "green"))]
+    data = {"csrf": page_csrf(web_ai, "/app/places"), "name": "Rack 5", "source": "video"}
+    web_ai.post("/app/places", data=data, files=frames)
+    p = db.scalar(select(ShopPlace).where(ShopPlace.name == "Rack 5"))
+    assert p.from_video and len(p.photo_ids) == 3 and p.photo_id == p.photo_ids[0]
+    html = web_ai.get(f"/app/places/{p.id}").text
+    assert html.count('<img src="/app/places/photo/') == 3 and "From your video: 3 pictures" in html
+    for url in re.findall(r'src="(/app/places/photo/[^"]+)"', html):
+        assert web_ai.get(url).status_code == 200
+    assert "🎥" in web_ai.get("/app/places").text
+
+
+def test_place_saved_without_photo_reading_is_not_shown_as_an_error(web_ai, fake_wa, db):
+    """Flow: a place saved with photos while photo reading is off went to a red "Not saved yet" box."""
+    login(web_ai, fake_wa, OWNER)
+    app.dependency_overrides[get_place_ai] = lambda: None
+    r = _add_place(web_ai, "Rack 6", files=[("photo", ("a.jpg", png(), "image/jpeg"))])
+    assert "/app/places/" in str(r.url) and "k=error" not in str(r.url) and "switched on" in r.text
+    assert 'id="additem"' in r.text and 'data-pickgo' in r.text
+    p = db.scalar(select(ShopPlace).where(ShopPlace.name == "Rack 6"))
+    assert p.photo_id and "Save photos" in r.text

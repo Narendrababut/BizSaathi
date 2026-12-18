@@ -1,32 +1,50 @@
 {% extends "base.html" %}
 {% set back_to = '/app/more' %}
 {% from "_cancel.html" import cancel with context %}
+{% from "_place_media.html" import place_media with context %}
 {% block content %}
-<div class="card">
-  <h2>📍 {{ t('places_title') }}</h2>
-  <details class="hint"><summary class="mut small">{{ t('how_it_works') }}</summary><p class="mut small">{{ t('places_help') }}</p></details>
+{% set unplaced = counts.get(0, 0) %}
+{% set placed = (counts.values()|sum) - unplaced %}
+<div class="card findcard">
   {% include "_find_box.html" %}
+  <details class="hint"><summary class="mut small">{{ t('how_it_works') }}</summary><p class="mut small">{{ t('places_help') }}</p></details>
 </div>
-<details class="addbox"{{ ' open' if not rows }}><summary class="btn block">➕ {{ t('place_add') }}</summary>
+{% if rows %}
+<div class="grid3 pstats">
+  <div class="stat"><b>{{ rows|length }}</b><span class="mut small">{{ t('places_stat_places') }}</span></div>
+  <div class="stat"><b>{{ placed }}</b><span class="mut small">{{ t('places_stat_placed') }}</span></div>
+  <div class="stat{{ ' warn' if unplaced }}"><b>{{ unplaced }}</b><span class="mut small">{{ t('places_stat_unplaced') }}</span></div>
+</div>
+{% else %}
+<div class="card psteps">
+  <h2>{{ t('places_start') }}</h2>
+  <ol>
+    <li><span class="pn">1</span>{{ t('places_step1') }}</li>
+    <li><span class="pn">2</span>{{ t('places_step2') }}</li>
+    <li><span class="pn">3</span>{{ t('places_step3') }}</li>
+  </ol>
+</div>
+{% endif %}
+<details class="addbox"><summary class="btn alt block">➕ {{ t('place_add') }}</summary>
 <div class="card"><form method="post" action="/app/places" enctype="multipart/form-data">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <label for="pname">{{ t('place_name') }}</label><input id="pname" name="name" maxlength="60" required>
-  <label for="pnote">{{ t('place_note') }}</label><input id="pnote" name="note" maxlength="200">
+  <label for="pname">{{ t('place_name_short') }}</label><input id="pname" name="name" maxlength="60" required placeholder="{{ t('place_name_ph') }}">
+  <label for="pnote">{{ t('place_note') }}</label><input id="pnote" name="note" maxlength="200" placeholder="{{ t('place_note_ph') }}">
   <label for="pphoto">{{ t('place_media') }}</label>
-  <input id="pphoto" name="photo" type="file" accept="image/jpeg,image/png,image/webp,video/*" multiple data-shrink data-video-frames="{{ t('place_video_frames') }}" data-pages="{{ t('doc_pages_n', n='{n}') }}" data-pages-clear="{{ t('doc_pages_clear') }}" data-camera="{{ t('take_photo') }}" data-video="{{ t('take_video') }}">
-  <p class="small" data-pages-count hidden></p>
-  <details class="hint"><summary class="mut small">{{ t('how_it_works') }}</summary><p class="mut small">{{ t('place_media_help') }}</p></details>
-  <p class="mut small">{{ t('place_ai_left', left=ai_left) if ai_on else t('place_ai_off') }}</p>
+  {{ place_media('pphoto') }}
+  <p class="mut small">{{ t('place_video_note') }} {{ t('place_ai_left', left=ai_left) if ai_on else t('place_ai_off') }}</p>
   <button class="block">{{ t('place_save') }}</button>
   {{ cancel(reset=True) }}
 </form></div></details>
-<div class="card">
-  <h2>{{ t('places_list') }}</h2>
-  <ul class="list">
-  {% for p in rows %}<li><a class="row" href="/app/places/{{ p.id }}"><span>{% if photos.get(p.id) %}<img class="thumb" src="{{ photos[p.id] }}" alt="" width="56" height="56" loading="lazy"> {% endif %}<b>{{ p.name }}</b>{% if p.note %}<br><span class="mut small">{{ p.note }}</span>{% endif %}</span><span class="mut small">{{ t('place_items_n', n=counts.get(p.id, 0)) }}</span></a></li>
-  {% else %}<li class="mut">{{ t('places_none') }}</li>{% endfor %}
-  </ul>
-  {% if counts.get(0) %}<p class="small">{{ t('places_unplaced', n=counts[0]) }}</p>{% endif %}
+{% if rows %}
+<h2 class="sect">{{ t('places_list') }}</h2>
+<div class="pgrid">
+  {% for p in rows %}<a class="pcard" href="/app/places/{{ p.id }}">
+    {% if photos.get(p.id) %}<img src="{{ photos[p.id] }}" alt="" loading="lazy">{% if p.from_video %}<span class="pvid" aria-hidden="true">🎥</span>{% endif %}{% else %}<span class="pph" aria-hidden="true">📦</span>{% endif %}
+    <span class="pbody"><b>{{ p.name }}</b>{% if p.note %}<span class="mut small pnote">{{ p.note }}</span>{% endif %}
+    <span class="pcount">{{ t('place_items_n', n=counts.get(p.id, 0)) }}</span></span>
+  </a>{% endfor %}
 </div>
-
+{% if unplaced %}<p class="mut small">{{ t('places_unplaced', n=unplaced) }}</p>{% endif %}
+{% endif %}
 {% endblock %}

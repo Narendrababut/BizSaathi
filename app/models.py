@@ -331,6 +331,10 @@ class ShopPlace(Base):
     name: Mapped[str] = mapped_column(String(60))
     note: Mapped[str | None] = mapped_column(String(200))  # how to get there: "behind the counter, left"
     photo_id: Mapped[int | None] = mapped_column(ForeignKey("media_assets.id"))
+    # every picture of the place, first = photo_id: the photos taken, or the 6 frames cut from a video on the phone
+    # (the video itself is never uploaded); None = only photo_id (places saved before 2026-12-18)
+    photo_ids: Mapped[list | None] = mapped_column(JSON)
+    from_video: Mapped[bool] = mapped_column(default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 

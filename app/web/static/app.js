@@ -169,22 +169,34 @@
   function videoFrames(file) {
     return new Promise(function (ok, fail) {
       var url = URL.createObjectURL(file), vid = document.createElement("video"), out = [], i = 0, times = [];
-      var done = function (err) { URL.revokeObjectURL(url); if (err) { fail(err); } else { ok(out); } };
-      vid.muted = true; vid.playsInline = true; vid.preload = "auto";
-      vid.onerror = function () { done(new Error("video")); };
-      vid.onloadedmetadata = function () {
+      var finished = false, guard = setTimeout(function () { done(out.length ? null : new Error("slow")); }, 45000);
+      var done = function (err) {
+        if (finished) { return; }
+        finished = true; clearTimeout(guard); vid.removeAttribute("src"); URL.revokeObjectURL(url);
+        if (err && !out.length) { fail(err); } else { ok(out); }
+      };
+      var started = false;
+      function start() {  // after the first picture is decoded: seeking earlier never fires "seeked" on some phones
         var d = vid.duration;
-        if (!isFinite(d) || d <= 0 || !vid.videoWidth) { done(new Error("video")); return; }
+        if (started || !vid.videoWidth) { return; }
+        if (!isFinite(d) || d <= 0) { vid.currentTime = 1e9; return; }  // Android recordings without a length yet
+        started = true;
         for (var k = 0; k < FRAMES; k++) { times.push(d * (k + 0.5) / FRAMES); }
         vid.currentTime = times[0];
-      };
+      }
+      vid.muted = true; vid.playsInline = true; vid.preload = "auto";
+      vid.onerror = function () { done(new Error("video")); };
+      vid.onloadeddata = start;
+      vid.ondurationchange = function () { if (!started && isFinite(vid.duration) && vid.currentTime > 0) { vid.currentTime = 0; start(); } };
       vid.onseeked = function () {
+        if (!started) { if (isFinite(vid.duration) && vid.duration > 0) { start(); } return; }
         frameFile(vid, vid.videoWidth, vid.videoHeight, i + 1).then(function (f) {
           out.push(f); i += 1;
           if (i < times.length) { vid.currentTime = times[i]; } else { done(); }
         }).catch(done);
       };
       vid.src = url;
+      vid.load();
     });
   }
   document.querySelectorAll("[data-camera-tools]").forEach(function (box) {
@@ -243,9 +255,15 @@
   function expandVideos(input, files) {
     if (!input.hasAttribute("data-video-frames") || !files.some(isVideo)) { return Promise.resolve(files); }
     toast(input.getAttribute("data-video-frames"));
+    var source = input.form ? input.form.querySelector("[data-source]") : null, failed = false;
     return Promise.all(files.map(function (f) {
-      return isVideo(f) ? videoFrames(f).catch(function () { return []; }) : [f];
-    })).then(function (parts) { return [].concat.apply([], parts); });
+      return isVideo(f) ? videoFrames(f).catch(function () { failed = true; return []; }) : [f];
+    })).then(function (parts) {
+      var out = [].concat.apply([], parts);
+      if (source) { source.value = out.length ? "video" : ""; }
+      if (failed && input.hasAttribute("data-video-failed")) { toast(input.getAttribute("data-video-failed")); }
+      return out;
+    });
   }
 
   // ---- Shrink big photos before upload: cheap phones take 8-12 MB photos, slow 4G uploads them ----
@@ -273,6 +291,19 @@
     catch (e) { return false; }
   }
   function isImage(f) { return /^image\//.test(f.type); }
+  // Places: small pictures of what will be saved (a video shows as its 6 frames), so the owner sees it worked
+  function thumbs(input, files) {
+    var box = input.form ? input.form.querySelector("[data-thumbs]") : null;
+    if (!box || !window.URL) { return; }
+    box.querySelectorAll("img").forEach(function (im) { URL.revokeObjectURL(im.src); });
+    box.textContent = "";
+    files.filter(isImage).forEach(function (f) {
+      var im = document.createElement("img");
+      im.src = URL.createObjectURL(f); im.alt = ""; im.width = 72; im.height = 72;
+      box.appendChild(im);
+    });
+    box.hidden = !box.children.length;
+  }
   function isVideo(f) { return /^video\//.test(f.type); }
   // Several photos = pages of one bill: each pick (or camera shot) adds pages, up to 6; "Start again" clears them.
   document.querySelectorAll("input[type=file][data-shrink]").forEach(function (input) {
@@ -305,6 +336,7 @@
         }
         kept = input.hasAttribute("data-pages") ? pages : [];
         show();
+        thumbs(input, Array.prototype.slice.call(input.files || []));
       }).finally(function () { buttons.forEach(function (x) { x.disabled = false; }); });
     });
   });
@@ -705,6 +737,10 @@
       var list = finder.cache[url + "|" + q.toLowerCase()] || [];
       if (list[finder.active]) { finderPick(finder.input, list[finder.active]); }
     }
+  });
+  document.addEventListener("itempick", function (e) {  // Where things are: picking a suggestion looks it up / adds it
+    var f = e.target.closest && e.target.closest("form.findbar, form[data-pickgo]");
+    if (f) { if (f.requestSubmit) { f.requestSubmit(); } else { f.submit(); } }
   });
   document.addEventListener("click", function (e) {  // "Which one?" buttons under a line the voice or a document filled
     var b = e.target.closest("[data-pickname]");

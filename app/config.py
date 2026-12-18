@@ -103,6 +103,15 @@ class Settings(BaseSettings):
     support_email: str = ""
     support_phone: str = ""
 
+    # Android app on Google Play (a Trusted Web Activity around this web app, see android/README.md).
+    # /.well-known/assetlinks.json tells Chrome the app may open these pages full screen. ANDROID_CERT_SHA256 =
+    # comma-separated SHA-256 fingerprints (AA:BB:...) of the keys the app is signed with: the upload key below
+    # plus Google's "App signing key" from Play Console > Test and release > App integrity, added on the host.
+    # These are public values, not secrets.
+    android_package: str = "in.bizsaathi.app"
+    android_cert_sha256: str = ("05:57:B5:9D:E4:35:A3:F4:E2:2B:67:C9:3B:C1:47:3E:97:AB:2B:B9:6A:D9:7F:3B:A1:46:CB:10:"
+                                "02:9D:0B:AB")
+
     # Phone notifications (Web Push). Keys from `python -m app.scripts.vapid_keys`; empty = alerts button hidden.
     vapid_public_key: str = ""
     vapid_private_key: str = ""

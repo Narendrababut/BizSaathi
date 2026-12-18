@@ -1,0 +1,71 @@
+name: Android app
+
+# Builds the Google Play app (android/: a Trusted Web Activity around the web app).
+# Pull requests that touch android/: an unsigned build, to prove it still compiles.
+# Actions -> "Android app" -> Run workflow: a signed .aab to upload to Play Console (and an .apk to try on a phone).
+# Needs repository secrets ANDROID_KEYSTORE_B64 (the upload key, base64) and ANDROID_KEYSTORE_PASSWORD.
+# Nothing here uploads to Google Play: the founder uploads the .aab by hand.
+
+on:
+  pull_request:
+    paths: ["android/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+    inputs:
+      host:
+        description: "Server the app opens (production domain once it exists)"
+        required: true
+        default: "whale-app-3nqe2.ondigitalocean.app"
+      version_name:
+        description: "Version shown on Play (e.g. 1.0.0)"
+        required: true
+        default: "1.0.0"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+      - name: Upload key
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then echo "::error::Add the ANDROID_KEYSTORE_B64 secret first (android/README.md)"; exit 1; fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+      - name: Build
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          HOST: ${{ inputs.host || 'whale-app-3nqe2.ondigitalocean.app' }}
+          VERSION_NAME: ${{ inputs.version_name || '0.0.0' }}
+        run: >
+          gradle --no-daemon bundleRelease assembleRelease
+          -PtwaHost="$HOST" -PversionName="$VERSION_NAME" -PversionCode=${{ github.run_number }}
+      - name: Check the app's key is in assetlinks.json
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          HOST: ${{ inputs.host }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          fp=$(keytool -list -v -keystore "$ANDROID_KEYSTORE_FILE" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias upload | sed -n 's/.*SHA256: //p')
+          echo "Upload key SHA-256: $fp"
+          curl -fsS "https://$HOST/.well-known/assetlinks.json" | grep -q "$fp" \
+            && echo "assetlinks.json on $HOST lists this key" \
+            || echo "::warning::assetlinks.json on $HOST does not list $fp yet: the app will show an address bar until it does"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bizsaathi-android-${{ github.run_number }}
+          path: |
+            android/app/build/outputs/bundle/release/*.aab
+            android/app/build/outputs/apk/release/*.apk

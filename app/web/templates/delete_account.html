@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% set back_to = '/' %}
+{% block heading %}BizSaathi · Delete your account{% endblock %}
+{% block content %}
+<div class="card">
+<h2>How to delete your BizSaathi account</h2>
+<p>BizSaathi (Android app and web app at this address) lets a shop owner ask for their account and all their
+shop's data to be deleted at any time.</p>
+<h2>In the app</h2>
+<ol>
+  <li>Open BizSaathi and log in.</li>
+  <li>Go to <b>More → Shop settings</b> and tap <b>Delete my account</b> at the bottom.</li>
+  <li>Tick the box and tap <b>Ask to delete my account</b>.</li>
+</ol>
+<div class="actions"><a class="btn" href="/app/settings/delete">Log in and delete my account</a></div>
+<h2>Without the app</h2>
+<p>Send "delete my account" on WhatsApp from the shop owner's registered number{% if support_contact() and support_contact().email %},
+or email {{ support_contact().email }} from the email address you log in with{% endif %}. We check that the request
+comes from the shop owner before deleting.</p>
+<h2>What is deleted</h2>
+<p>Your login (mobile, email, password, Google sign-in link), the shop and its staff logins, customers and their
+numbers, credit book, bills, quotations, purchases, suppliers, stock, books of accounts, photos, posters, enquiries
+and message history. It is done within 30 days, and we tell you on WhatsApp when it's finished.</p>
+<h2>What we keep</h2>
+<p>Only BizSaathi's own records of what you paid us for your plan (payment id, amount, date), which tax law asks us to
+keep for 8 years, and backups, which are overwritten within 35 days. Download your data before you ask
+(More → Download my data): GST law asks you to keep your own bills and books for about 6 years.</p>
+<p class="small"><a href="/privacy">Privacy notice</a> · <a href="/terms">Terms</a></p>
+</div>
+{% include "_contact.html" %}
+{% endblock %}

@@ -3,6 +3,21 @@
 (function () {
   "use strict";
 
+  // Opened from the Google Play app (android/: a Trusted Web Activity)? Play's payments policy doesn't allow
+  // selling the plan with our own payment page inside the Play app, so [data-buy] parts are hidden there and
+  // [data-play-note] shown. The app opens /app?twa=1 and Chrome passes android-app:// as the referrer; the
+  // flag lives in this tab's sessionStorage only, so the same phone's Chrome browser still shows the plans.
+  try {
+    if (/[?&]twa=1/.test(location.search) || document.referrer.indexOf("android-app://in.bizsaathi.app") === 0) {
+      sessionStorage.setItem("bs-play", "1");
+    }
+    if (sessionStorage.getItem("bs-play") === "1") {
+      document.documentElement.classList.add("in-play");
+      document.querySelectorAll("[data-buy]").forEach(function (el) { el.hidden = true; });
+      document.querySelectorAll("[data-play-note]").forEach(function (el) { el.hidden = false; });
+    }
+  } catch (err) { /* storage blocked: show the page as it is */ }
+
   // "Are you sure?" on buttons with data-confirm
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-confirm]");

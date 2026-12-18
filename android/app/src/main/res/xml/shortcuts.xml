@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the launcher icon: same shortcuts as the web manifest. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="new_bill" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_bill">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="in.bizsaathi.app"
+            android:targetClass="com.google.androidbrowserhelper.trusted.LauncherActivity"
+            android:data="@string/sc_bill_url" />
+    </shortcut>
+    <shortcut android:shortcutId="customers" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_customers">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="in.bizsaathi.app"
+            android:targetClass="com.google.androidbrowserhelper.trusted.LauncherActivity"
+            android:data="@string/sc_customers_url" />
+    </shortcut>
+</shortcuts>

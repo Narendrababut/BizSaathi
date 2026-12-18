@@ -4,26 +4,70 @@
 {% block content %}
 <div class="card">
 <p class="small mut">⚖️ DRAFT — to be reviewed by a lawyer before launch (Digital Personal Data Protection Act, 2023).
-Hindi, Tamil and Telugu versions will follow the reviewed English text.</p>
+Hindi, Tamil and Telugu versions will follow the reviewed English text. Last updated 18 December 2026.</p>
+<p>This notice covers BizSaathi on the web, as an installed web app, and the BizSaathi Android app from Google Play
+(which shows the same web app). BizSaathi is for shop owners and their staff, not for children.</p>
+
 <h2>What BizSaathi keeps</h2>
-<p>BizSaathi helps shop owners keep their credit book, send bills and payment reminders, and reach customers who
-agreed to hear from them. For each shop we keep: the owner's WhatsApp number and shop details; the customers the
-owner adds (name, WhatsApp number, whether they agreed to messages); credit and payment entries; bills; enquiries;
-and the messages sent and received.</p>
+<p><b>About you, the owner or staff member:</b> name, mobile number, email address, your password (stored only as a
+scrambled hash), your Google account id if you sign in with Google, and the shop's details (name, city, address,
+GSTIN, UPI id, bank details you choose to print on bills).</p>
+<p><b>What you put in for your shop:</b> customers and suppliers (names, phone numbers, GSTIN, addresses), credit and
+payment entries, bills, quotations, purchases, items, stock, books of accounts, enquiries, offers, and the photos,
+documents, logos and posters you upload.</p>
+<p><b>Messages:</b> WhatsApp messages BizSaathi sends and receives for your shop.</p>
+<p><b>Technical:</b> login sessions, the device's push-notification address if you turn phone alerts on, and a
+record of who did what in your shop (for your safety). We don't use advertising ids, don't track you across other
+apps or sites, and don't collect your location.</p>
+
+<h2>Camera, microphone, contacts, files</h2>
+<p>The app asks for these only when you tap a button that needs them, and you can say no:</p>
+<ul>
+  <li><b>Camera</b>: to photograph a bill or visiting card, or scan a barcode. Barcodes are read on your phone.</li>
+  <li><b>Microphone</b>: for speaking commands. Your browser turns speech into text (Chrome does this through
+      Google); BizSaathi receives only the text. Voice notes sent on WhatsApp are turned into text by Sarvam AI.</li>
+  <li><b>Contacts</b>: only the contacts you pick in the phone's contact picker, to add them as customers.
+      We never read your whole address book.</li>
+  <li><b>Files and Bluetooth</b>: files you choose to upload or share into BizSaathi, and the receipt printer you pick.</li>
+</ul>
+
 <h2>Why</h2>
-<p>Only to run the service for the shop: keep accounts, send the messages the owner asks for, and bill the owner for
-their plan. We do not sell data and do not use one shop's data for another shop.</p>
+<p>Only to run the service for your shop: keep your accounts, make your bills, send the messages you ask for, alert
+you, give support, keep the service secure, and bill you for your plan. We do not sell data, do not show ads, and
+do not use one shop's data for another shop.</p>
+
+<h2>Who else handles it</h2>
+<p>Only these service providers, each only for the job named:</p>
+<ul>
+  <li>DigitalOcean (servers and database, Bangalore, India): stores everything.</li>
+  <li>Meta (WhatsApp Business Platform): delivers WhatsApp messages; Facebook/Instagram if you connect them for posts.</li>
+  <li>Razorpay: takes payment for your BizSaathi plan. We never see your card or UPI PIN.</li>
+  <li>Anthropic (Claude AI): only if you turn on AI features in Settings, to read bill photos and documents you send
+      and answer questions you ask the assistant. Anthropic does not use this data to train its models.
+      Your customers' messages are never sent to AI.</li>
+  <li>Sarvam AI: turns WhatsApp voice notes into text.</li>
+  <li>MSG91 and our email provider: send login codes. Google: "Sign in with Google", if you use it.</li>
+  <li>Push services of your browser (for example Google's): deliver phone alerts you turned on.</li>
+</ul>
+<p>Data is sent over encrypted connections (HTTPS). We share data with the government only when the law requires it.</p>
+
 <h2>Customers' choice</h2>
 <p>A customer gets reminders or offers only after they agree. Anyone can reply <b>STOP</b> at any time and we stop
-sending. Customers' messages are never sent to AI.</p>
+sending.</p>
+
 <h2>How long</h2>
-<p>Message text is deleted after 180 days. Accounts stay while the shop uses BizSaathi. An owner can download all
-their data (More → Download my data) and ask us to delete their account by sending "delete my account" on WhatsApp.</p>
-<h2>Where</h2>
-<p>Data is stored in India (DigitalOcean, Bangalore). Payments for plans are handled by Razorpay. Messages go through
-Meta's WhatsApp Business Platform.</p>
+<p>Message text is deleted after 180 days. Everything else stays while the shop uses BizSaathi. You can download all
+your data (More → Download my data) and <a href="/delete-account">delete your account</a> (Shop settings →
+Delete my account) at any time; we delete it within 30 days, except our own records of your plan payments, which
+tax law asks us to keep.</p>
+
+<h2>Your rights</h2>
+<p>You can see, correct, download and delete your data, and withdraw consent, as the DPDP Act allows. Write to us
+(below) and we answer within 30 days.</p>
+
 <h2>Contact</h2>
-<p>Questions or complaints: message BizSaathi on WhatsApp and write "privacy"{% if support_contact() and support_contact().email %}, or email {{ support_contact().email }}{% endif %}.</p>
+<p>Questions or complaints: message BizSaathi on WhatsApp and write "privacy"{% if support_contact() and support_contact().email %}, or email {{ support_contact().email }}{% endif %}.
+See also the <a href="/terms">terms</a>.</p>
 </div>
 {% include "_contact.html" %}
 {% endblock %}

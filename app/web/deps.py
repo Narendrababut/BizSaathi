@@ -155,6 +155,7 @@ PAGE_TITLES = {
     "/app/books/pnl": "pnl_title", "/app/books/balance-sheet": "bs_title", "/app/books/cashbook": "cashbook",
     "/app/books/opening": "opening_title", "/app/books/voucher/new": "new_voucher", "/app/books/year-end": "ye_title",
     "/app/gst": "gst_title", "/app/settings": "settings", "/app/settings/bill": "bd_title", "/app/staff": "staff",
+    "/app/settings/delete": "del_title",
     "/app/plan": "plan", "/app/import": "import_title", "/app/customers": "customers",
     "/app/customers/new": "add_customer", "/app/customers/scan": "add_customer", "/app/more": "more",
 }

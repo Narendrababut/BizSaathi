@@ -74,6 +74,16 @@ class Settings(BaseSettings):
     # Facebook/Instagram posting (Meta app; needs Meta app review). Empty = "connect" button hidden.
     meta_app_id: str = ""
     meta_app_secret: str = ""
+    # BizSaathi's OWN Facebook Page + Instagram account (founder's social posts, app/founder/social.py).
+    # Page token = long-lived Page access token (pages_manage_posts, pages_read_engagement, instagram_basic,
+    # instagram_content_publish, instagram_manage_insights). Empty = posts are planned but not sent.
+    meta_page_id: str = ""
+    meta_page_token: str = ""
+    meta_ig_id: str = ""
+    # Shown on the landing page so visitors can follow BizSaathi (full https links, optional).
+    social_instagram_url: str = ""
+    social_facebook_url: str = ""
+    social_youtube_url: str = ""
 
     # Login one-time codes. SMS: MSG91 (needs DLT-registered sender + OTP template). Empty key = dry-run (code logged).
     msg91_authkey: str = ""

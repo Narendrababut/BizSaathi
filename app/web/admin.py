@@ -2,10 +2,11 @@
 WhatsApp and web decisions behave the same. English only (founder-facing; see CLAUDE.md invariant 10)."""
 
 import re
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 
 import segno
-from fastapi import APIRouter, Depends, Form, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -13,13 +14,13 @@ from app.billing.costs import all_costs
 from app.billing.plans import PAID
 from app.bot.outbox import Outbox
 from app.config import get_settings
-from app.dates import ist_today, to_ist
+from app.dates import IST, ist_today, to_ist
 from app.db import get_session
 from app.engines import referrals
 from app.engines.credit import normalize_phone
-from app.founder import console, growth, partners
+from app.founder import console, growth, partners, social
 from app.founder.brief import brief_text, mrr_paise
-from app.models import Approval, Business, Partner, Prospect, SupportTicket
+from app.models import Approval, Business, Partner, Prospect, SocialPost, SupportTicket
 from app.money import parse_amount
 from app.web.deps import Viewer, audit, back, csrf_ok, fail, founder_viewer, get_now, render
 from app.whatsapp.webhook import get_wa_client
@@ -213,3 +214,97 @@ def partner_active(partner_id: int, v: Viewer = Depends(founder_post), db: Sessi
     audit(db, v, "partner_on" if p.active else "partner_off", p.code, now)
     db.commit()
     raise back("/admin/partners", f"{p.name}: link {'on' if p.active else 'off'}.")
+
+
+# ---------------- social: BizSaathi's own Facebook + Instagram posts (app/founder/social.py) ----------------
+
+@router.get("/social")
+def social_page(request: Request, v: Viewer = Depends(founder_viewer), db: Session = Depends(get_session),
+                now: datetime = Depends(get_now)):
+    upcoming = db.scalars(select(SocialPost).where(SocialPost.status.in_(("draft", "approved", "posting")))
+                          .order_by(SocialPost.at).limit(40)).all()
+    done = db.scalars(select(SocialPost).where(SocialPost.status.in_(("posted", "failed")))
+                      .order_by(SocialPost.at.desc()).limit(60)).all()
+    joined = social.signups(db, list(done))
+    rows = [(p, *social.engagement(p), *joined.get(p.id, (0, 0))) for p in done]
+    scores = sorted(social.theme_scores(db).items(), key=lambda t: -t[1][1])
+    return render(request, "admin_social.html", v, upcoming=upcoming, rows=rows, scores=scores,
+                  s=social.summary(db, now), on=social.opt(db, "on") == "1" or bool(social.channels()),
+                  per_day=social.per_day(db), auto=social.auto(db), paused=social.paused(db),
+                  hours=social.best_hours(db, social.per_day(db)), to_ist=to_ist, back_to="/admin/growth")
+
+
+@router.get("/social/{post_id}.png")
+def social_preview(post_id: int, v: Viewer = Depends(founder_viewer), db: Session = Depends(get_session)):
+    p = db.get(SocialPost, post_id)
+    if p is None or not p.image:
+        raise HTTPException(404)
+    return Response(p.image, media_type="image/png", headers={"Cache-Control": "private, max-age=600"})
+
+
+@router.post("/social/settings")
+def social_settings(per_day: str = Form("1"), auto: str = Form(""), paused: str = Form(""),
+                    v: Viewer = Depends(founder_post), db: Session = Depends(get_session),
+                    now: datetime = Depends(get_now)):
+    was = social.per_day(db)
+    first = social.opt(db, "on") != "1"
+    social.set_opt(db, "on", "1")
+    social.set_opt(db, "per_day", per_day if per_day in ("1", "2", "3") else "1")
+    social.set_opt(db, "auto", "1" if auto else "0")
+    social.set_opt(db, "paused", "1" if paused else "0")
+    audit(db, v, "social_settings", f"per_day={per_day} auto={bool(auto)} paused={bool(paused)}", now)
+    db.commit()
+    made = social.replan(db, now) if first or social.per_day(db) != was else 0
+    raise back("/admin/social", f"Saved.{f' Planned {made} posts.' if made else ''}")
+
+
+@router.post("/social/plan")
+def social_replan(v: Viewer = Depends(founder_post), db: Session = Depends(get_session),
+                  now: datetime = Depends(get_now)):
+    social.set_opt(db, "on", "1")
+    made = social.replan(db, now)
+    audit(db, v, "social_replan", str(made), now)
+    db.commit()
+    raise back("/admin/social", f"Planned {made} new posts. Drafts you had not approved were replaced.")
+
+
+@router.post("/social/approve-week")
+def social_approve_week(v: Viewer = Depends(founder_post), db: Session = Depends(get_session),
+                        now: datetime = Depends(get_now)):
+    n = social.approve_week(db, now)
+    audit(db, v, "social_approved", str(n), now)
+    db.commit()
+    raise back("/admin/social", f"Approved {n} posts. They go out at their times.")
+
+
+@router.post("/social/{post_id}")
+def social_edit(post_id: int, action: str = Form("save"), title: str = Form(""), body: str = Form(""),
+                caption: str = Form(""), when: str = Form(""), v: Viewer = Depends(founder_post),
+                db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    p = db.get(SocialPost, post_id)
+    if p is None or p.status not in ("draft", "approved"):
+        raise fail("/admin/social", "That post can't be changed any more.")
+    if action == "skip":
+        p.status = "skipped"
+    else:
+        if title.strip() and body.strip() and caption.strip():
+            changed = (title.strip(), body.strip()) != (p.title, p.body)
+            p.title, p.body, p.caption = title.strip()[:160], body.strip()[:400], caption.strip()[:2000]
+            if changed:
+                p.image, p.video = social.render_image(p), None
+        if when.strip():
+            try:
+                at = datetime.fromisoformat(when.strip()).replace(tzinfo=IST).astimezone(UTC)
+            except ValueError:
+                raise fail("/admin/social", "That time doesn't look right.") from None
+            if at <= now:
+                raise fail("/admin/social", "Pick a time in the future.")
+            p.at = at
+        if action == "approve":
+            p.status = "approved"
+        elif action == "unapprove":
+            p.status = "draft"
+    audit(db, v, f"social_{action}", f"#{p.id} {p.theme}", now)
+    db.commit()
+    msg = {"skip": "Post skipped.", "approve": "Approved.", "unapprove": "Back to draft."}.get(action, "Saved.")
+    raise back(f"/admin/social#p{p.id}" if action != "skip" else "/admin/social", msg)

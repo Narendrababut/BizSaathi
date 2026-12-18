@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block heading %}Social posts{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>📣 This week</h2>
+  <p>{{ s.week_posts }} posts · {{ s.week_views }} views · {{ s.week_eng }} likes, comments and shares · <b>{{ s.week_joined }} shops signed up</b> from posts ({{ s.week_paying }} paying)</p>
+  {% if s.followers %}<p>Followers: {% for net, (n, d) in s.followers.items() %}{{ net }} <b>{{ n }}</b> ({{ '%+d'|format(d) }} in 7 days){% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+  {% if s.best %}<p class="small">Best post this week: {{ s.best[0] }} ({{ s.best[1] }} views)</p>{% endif %}
+  {% if s.connected %}<p class="small mut">Posting to: {{ s.connected|join(', ') }}</p>
+  {% else %}<p class="notice">Not connected yet: posts are planned here but not sent. Set META_PAGE_ID, META_PAGE_TOKEN and META_IG_ID in the app's settings on DigitalOcean.</p>{% endif %}
+</div>
+
+<div class="card"><h2>How it posts</h2>
+<form method="post" action="/admin/social/settings">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label for="pd">Posts a day</label>
+  <select id="pd" name="per_day">{% for n in ('1', '2', '3') %}<option value="{{ n }}"{% if n == per_day|string %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+  <label><input type="checkbox" name="auto" value="1"{% if auto %} checked{% endif %}> Post on its own (no OK needed from me)</label>
+  <label><input type="checkbox" name="paused" value="1"{% if paused %} checked{% endif %}> Pause all posting</label>
+  <button>{% if on %}Save{% else %}Start planning posts{% endif %}</button>
+</form>
+<p class="small mut">Times now: {% for h in hours %}{{ h }}:30{% if not loop.last %}, {% endif %}{% endfor %} (they move to the hours that get the most views). Two in three posts are in Tamil, every second post is a Reel. Topics that bring more views and sign-ups come up more often.</p>
+</div>
+
+<div class="card"><h2>Coming up ({{ s.waiting }} waiting for your OK)</h2>
+<div class="actions">
+  <form method="post" action="/admin/social/approve-week"><input type="hidden" name="csrf" value="{{ csrf }}"><button{% if not s.waiting %} disabled{% endif %}>✓ Approve week</button></form>
+  <form method="post" action="/admin/social/plan"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="alt">Plan again</button></form>
+</div>
+{% for p in upcoming %}
+<div class="card" id="p{{ p.id }}">
+  <b>{{ to_ist(p.at).strftime('%a %d %b, %H:%M') }}</b> · {{ 'Reel' if p.kind == 'reel' else 'Post' }} · {{ 'Tamil' if p.lang == 'ta' else 'English' }} · {{ p.theme }} ·
+  {% if p.status == 'draft' %}<span class="mut">waiting for your OK</span>{% elif p.status == 'approved' %}✓ approved{% else %}posting…{% endif %}
+  <p><img src="/admin/social/{{ p.id }}.png" alt="Poster: {{ p.title }}" width="220" loading="lazy"></p>
+  <details class="hint"><summary class="small">See the words / change</summary>
+  <form method="post" action="/admin/social/{{ p.id }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="t{{ p.id }}">Poster title</label><input id="t{{ p.id }}" name="title" value="{{ p.title }}" maxlength="160">
+    <label for="b{{ p.id }}">Poster text</label><textarea id="b{{ p.id }}" name="body" maxlength="400" rows="3">{{ p.body }}</textarea>
+    <label for="c{{ p.id }}">Caption ({link} becomes the sign-up link; on Instagram "link in our bio")</label>
+    <textarea id="c{{ p.id }}" name="caption" maxlength="2000" rows="6">{{ p.caption }}</textarea>
+    <label for="w{{ p.id }}">Time</label><input id="w{{ p.id }}" type="datetime-local" name="when" value="{{ to_ist(p.at).strftime('%Y-%m-%dT%H:%M') }}">
+    <div class="actions">
+      <button name="action" value="save" class="alt small">Save</button>
+      {% if p.status == 'draft' %}<button name="action" value="approve" class="small">Approve</button>{% else %}<button name="action" value="unapprove" class="alt small">Back to draft</button>{% endif %}
+      <button name="action" value="skip" class="alt small">Skip this post</button>
+    </div>
+  </form>
+  </details>
+</div>
+{% else %}<p class="mut">Nothing planned yet.{% if not on %} Tap "Start planning posts" above.{% endif %}</p>{% endfor %}
+</div>
+
+<div class="card"><h2>Results</h2>
+<table><tr><th>When</th><th>Post</th><th>Views</th><th>Likes etc.</th><th>Sign-ups</th></tr>
+{% for p, views, eng, j, pay in rows %}<tr><td>{{ to_ist(p.at).strftime('%d %b') }}</td><td>{{ p.title }}{% if p.status == 'failed' %} <span class="mut">(failed)</span>{% endif %}</td><td>{{ views }}</td><td>{{ eng }}</td><td>{{ j }}{% if pay %} ({{ pay }} paying){% endif %}</td></tr>
+{% else %}<tr><td colspan="5" class="mut">No posts yet.</td></tr>{% endfor %}</table>
+{% if scores %}<h3>Topics that work best</h3><ul class="list">
+{% for theme, (n, sc) in scores %}<li><span>{{ theme }}</span><span>{{ n }} posts · score {{ sc|round|int }}</span></li>{% endfor %}
+</ul>{% endif %}
+<p class="small mut">Score = views + 10 × likes, comments, shares and saves + 500 × shops signed up. Instagram sign-ups count for the last Instagram post in the 48 hours before.</p>
+</div>
+{% endblock %}

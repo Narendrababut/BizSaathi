@@ -19,6 +19,7 @@ from app.billing import plans
 from app.bot.outbox import Outbox
 from app.config import get_settings
 from app.dates import ist_today, to_ist
+from app.founder import social
 from app.models import AppState, Business, Prospect
 
 STAGES = ("new", "contacted", "demo", "trial", "paying", "not_now")
@@ -207,7 +208,8 @@ def weekly_text(session: Session, now: datetime, last_paying: int | None = None)
     if f.inviters:
         b, n, p = f.inviters[0]
         lines.append(f"Top inviting shop: {b.name or b.id} ({n} invited, {p} paying)")
-    lines.append("Open /admin/growth for the list and ready messages.")
+    lines += social.weekly_lines(session, now)
+    lines.append("Open /admin/growth for the list and ready messages, /admin/social for posts.")
     return "\n".join(lines)
 
 

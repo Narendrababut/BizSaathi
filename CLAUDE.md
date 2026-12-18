@@ -902,6 +902,15 @@ only the files the task needs.
   Settings hints, pagination, card Back, login switches) are `.btn alt` / `.actions.tools` / new inline pill `.btn sm`;
   `button.link` is a pill too; "← X" links repeating the header Back removed (books pages, bill, purchase, place,
   stock item, find). Text links stay in list rows, table names, legal prose. Tests: tests/test_link_buttons.py.
+- 2026-12-18: Place video kept (founder: "video capturing is converted in images ... can we correct it"): app.js
+  smallVideo() plays the picked video muted into a canvas (<= 480 px) and records it again with MediaRecorder (WebM
+  vp9/vp8, else MP4; ~1 Mbit/s, first 30 s: a 16 MB 10 s 1080p clip became ~1 MB in ~12 s) into the hidden
+  [data-video-out] box `video`, next to the 6 frames (still what the AI reads and the cards show). ShopPlace.video_id
+  (migration 8a3c6e1f0b27), MediaAsset kind video (first bytes must be WebM/MP4, <= 12 MB), GET
+  /app/places/video/{token} with byte ranges (206/416), played on the place page + find results (poster = first
+  frame; fixLength() for WebM without a length). Phones without MediaRecorder keep the frames only (toast). Tests in
+  tests/test_places.py; checked in headless Chrome with a real mp4. NOT TRIED on a real Android phone. Videos sit in
+  the database like other media: move to DO Spaces when volume grows.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

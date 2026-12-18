@@ -13,7 +13,7 @@
   {% if f.place %}
   <p><a class="pplace" href="/app/places/{{ f.place.id }}">📍 {{ f.place.name }}</a></p>
   {% if f.place.note %}<p>{{ f.place.note }}</p>{% endif %}
-  {{ gallery(f.place, photos.get(f.place.id, [])) }}
+  {{ gallery(f.place, photos.get(f.place.id, []), videos.get(f.place.id, '')) }}
   {% else %}<p class="mut">{{ t('find_not_placed') }} <a class="btn alt sm" href="/app/places">📍 {{ t('find_set_place') }}</a></p>{% endif %}
 </div>
 {% endfor %}

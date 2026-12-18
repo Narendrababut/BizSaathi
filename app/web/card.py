@@ -34,9 +34,9 @@ from app.bot.outbox import Outbox
 from app.config import get_settings
 from app.dates import parse_when, quiet_adjust
 from app.db import get_session
-from app.engines import credit, leads
+from app.engines import bill_design, credit, leads
 from app.i18n import SUPPORTED, tr
-from app.models import Business, Contact, Item, Lead
+from app.models import Business, Contact, Item, Lead, MediaAsset
 from app.web import security
 from app.web.deps import Viewer, audit, back, csrf_ok, fail, get_now, owner_viewer, render, shop_viewer
 from app.web.strings import t as wt
@@ -177,9 +177,21 @@ def _client_ip(request: Request) -> str | None:
     return _ip(request)
 
 
+def initials(name: str | None) -> str:
+    """Up to two letters for the round badge when the shop has no logo ("Sri Lakshmi Stores" -> "SL")."""
+    words = [w for w in re.split(r"[\s&,.\-]+", name or "") if w and w[0].isalnum()]
+    return "".join(w[0] for w in words[:2]).upper() or "🏪"
+
+
+def logo_id(b: Business) -> int | None:
+    """The logo uploaded in Bill design, shown on the card too (one picture for the shop everywhere)."""
+    return bill_design.clean(b.bill_design).logo_id
+
+
 def _ctx(b: Business, lang: str) -> dict:
     code = b.code or ""
-    return {"b": b, "code": code, "phone_display": _display(number_for(b)), "wa": wa_chat(b),
+    return {"b": b, "code": code, "initials": initials(b.name), "logo": bool(logo_id(b)),
+            "phone_display": _display(number_for(b)), "wa": wa_chat(b),
             "wa_order": wa_chat(b, who="order"), "two": two_numbers(b),
             "order_display": _display(number_for(b, "order")), "calls": call_buttons(b),
             "follow_calls": calls_on(b, "follow"), "order_calls": calls_on(b, "order"),
@@ -396,6 +408,17 @@ def card_qr(code: str, ext: str, to: str | None = None, db: Session = Depends(ge
                     headers={"Content-Disposition": f'attachment; filename="card-qr-{to or "card"}-{b.code}.png"'})
 
 
+@router.get("/card/{code}/logo.png")
+def card_logo(code: str, db: Session = Depends(get_session)):
+    """The shop's logo (from Bill design) for the card's badge; 404 when the shop has none."""
+    b = _shop(db, code)
+    asset_id = logo_id(b)
+    a = db.get(MediaAsset, asset_id) if asset_id else None
+    if a is None or a.business_id != b.id or a.kind != "logo":
+        raise HTTPException(404)
+    return Response(a.data, media_type=a.mime or "image/png", headers={"Cache-Control": "public, max-age=3600"})
+
+
 @router.get("/card/{code}/poster")
 def card_poster(code: str, request: Request, lang: str | None = None, db: Session = Depends(get_session)):
     b = _shop(db, code)
@@ -419,11 +442,12 @@ def card_owner(request: Request, v: Viewer = Depends(shop_viewer), db: Session =
     members = db.scalar(select(func.count(Contact.id)).where(
         Contact.business_id == b.id, Contact.wa_id.is_not(None), Contact.opted_in_at.is_not(None),
         Contact.opted_out_at.is_(None))) or 0
-    return render(request, "card_owner.html", v, tab="more", code=code, url=card_url(code), qr=qr, wa_qrs=wa_qrs,
+    return render(request, "card_owner.html", v, tab="more", **(_ctx(b, v.lang) | {
+                  "url": card_url(code), "qr": qr, "wa_qrs": wa_qrs}),
                   join_qr=join_qr, join_url=qr_target(code, "join"), members=members,
                   phone10=phone[2:] if phone and len(phone) == 12 else "",
                   order10=b.card_order_phone[2:] if b.card_order_phone else "",
-                  phone_calls=b.card_phone_calls, order_calls=b.card_order_calls)
+                  phone_calls=b.card_phone_calls, order_calls_set=b.card_order_calls)
 
 
 async def _owner_post(v: Viewer = Depends(csrf_ok)) -> Viewer:

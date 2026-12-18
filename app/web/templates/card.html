@@ -1,16 +1,17 @@
 {% extends "base.html" %}
 {% block title %}{{ b.name or t('card_the_shop') }}{% endblock %}
-{% block heading %}{{ b.name or t('card_the_shop') }}{% endblock %}
+{% block heading %}{{ t('card_title') }}{% endblock %}
 {% block content %}
 {% include "_card_head.html" %}
-<p><a class="btn block" href="/card/{{ code }}/join?lang={{ lang }}">🎁 {{ t('card_join_btn') }}</a></p>
-<div class="card">
+<a class="vc-join" href="/card/{{ code }}/join?lang={{ lang }}"><span class="i" aria-hidden="true">🎁</span><div><b>{{ t('card_join_btn') }}</b><span>{{ t('card_join_sub') }}</span></div></a>
+<section class="card vc-help">
   <h2>{{ t('card_help_q') }}</h2>
-  <ul class="list">
-  {% for n in needs %}<li><a class="row" href="/card/{{ code }}/ask/{{ n }}?lang={{ lang }}">{{ t('card_icon_' + n) }} {{ t('card_need_' + n) }}</a></li>{% endfor %}
-  {% if has_prices and price_link %}<li><a class="row" href="{{ price_link }}">🏷 {{ t('card_price_list') }}</a></li>{% endif %}
-  </ul>
-</div>
+  <div class="vc-needs">
+  {% for n in needs %}<a class="vc-need" href="/card/{{ code }}/ask/{{ n }}?lang={{ lang }}"><span class="i" aria-hidden="true">{{ t('card_icon_' + n) }}</span>{{ t('card_need_' + n) }}</a>
+  {% endfor %}
+  {% if has_prices and price_link %}<a class="vc-need" href="{{ price_link }}"><span class="i" aria-hidden="true">📋</span>{{ t('card_price_list') }}</a>{% endif %}
+  </div>
+</section>
 {% include "_card_langs.html" %}
-<p class="center small mut">{{ t('card_powered') }}</p>
+<p class="vc-foot">{{ t('card_powered') }}</p>
 {% endblock %}

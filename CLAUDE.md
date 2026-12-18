@@ -902,6 +902,14 @@ only the files the task needs.
   Settings hints, pagination, card Back, login switches) are `.btn alt` / `.actions.tools` / new inline pill `.btn sm`;
   `button.link` is a pill too; "← X" links repeating the header Back removed (books pages, bill, purchase, place,
   stock item, find). Text links stay in list rows, table names, legal prose. Tests: tests/test_link_buttons.py.
+- 2026-12-18: Visiting card redesign (founder: "Update digital visiting card ui properly"): `_card_head.html` = card
+  face (logo from Bill design via public /card/{code}/logo.png, else initials badge `card.initials`; name, tagline,
+  city on a green band; round Call / WhatsApp / Directions / Save buttons; contact rows with "WhatsApp only" badge),
+  offers banner `.vc-join`, needs as tiles `.vc-need`, language chips; request/join/done pages start with
+  `_card_mini.html` and use `.chips.radio` choices; poster = printable standee (🖨 [data-print-page] -> window.print,
+  @media print hides the header); owner /app/card: Live/Off badge, preview of the face, QR codes in one grid
+  (`.qr-grid`), settings in fieldsets with an on/off switch. Global fix: input[type=radio] no longer 100% wide (radios
+  sat far from their labels). Tests: tests/test_card_design.py.
 - 2026-12-18: Place video kept (founder: "video capturing is converted in images ... can we correct it"): app.js
   smallVideo() plays the picked video muted into a canvas (<= 480 px) and records it again with MediaRecorder (WebM
   vp9/vp8, else MP4; ~1 Mbit/s, first 30 s: a 16 MB 10 s 1080p clip became ~1 MB in ~12 s) into the hidden

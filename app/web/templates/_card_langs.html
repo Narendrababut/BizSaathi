@@ -1,1 +1,1 @@
-<p class="center small">{% for c, n in LANGS %}{% if c != lang %}<a href="?lang={{ c }}">{{ n }}</a> {% else %}<b>{{ n }}</b> {% endif %}{% endfor %}</p>
+<nav class="chips vc-langs" aria-label="Language">{% for c, n in LANGS %}<a href="?lang={{ c }}" lang="{{ c }}"{% if c == lang %} class="on" aria-current="true"{% endif %}>{{ n }}</a>{% endfor %}</nav>

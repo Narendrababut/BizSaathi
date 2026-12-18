@@ -1,17 +1,30 @@
-<div class="card vcard">
-  {% if b.card_tagline %}<p class="tagline">{{ b.card_tagline }}</p>{% endif %}
-  {% if b.address or b.city %}<p class="small">📍 {{ b.address or '' }}{% if b.address and b.city %}, {% endif %}{{ b.city or '' }}</p>{% endif %}
-  {% if b.card_hours %}<p class="small">🕘 {{ b.card_hours }}</p>{% endif %}
-  {% if two %}<p class="small">{{ '📞' if follow_calls else '💬' }} {{ t('card_for_follow') }}: {{ phone_display }}{% if not follow_calls %} ({{ t('card_wa_only') }}){% endif %}<br>
-  🛒 {{ t('card_for_order') }}: {{ order_display }}{% if not order_calls %} ({{ t('card_wa_only') }}){% endif %}</p>
-  {% elif phone_display %}<p class="small">{{ '📞' if follow_calls else '💬' }} {{ phone_display }}{% if not follow_calls %} ({{ t('card_wa_only') }}){% endif %}</p>{% endif %}
-  <div class="actions">
-    {% for who, number in calls %}<a class="btn" href="tel:+{{ number }}">📞 {{ t('card_call_' + who) if calls|length > 1 else t('card_call') }}</a>
-    {% endfor %}
-    {% if two %}<a class="btn" href="/card/{{ code }}/wa/order?lang={{ lang }}">🛒 {{ t('card_wa_order') }}</a>
-    <a class="btn" href="/card/{{ code }}/wa/follow?lang={{ lang }}">💬 {{ t('card_wa_follow') }}</a>
-    {% elif wa %}<a class="btn" href="/card/{{ code }}/wa/follow?lang={{ lang }}">💬 WhatsApp</a>{% endif %}
-    {% if b.card_map_url %}<a class="btn alt" href="{{ b.card_map_url }}" rel="noopener noreferrer">🧭 {{ t('card_directions') }}</a>{% endif %}
-    <a class="btn alt" href="/card/{{ code }}/contact.vcf">👤 {{ t('card_save_contact') }}</a>
+{# The card face: badge + name + tagline, round actions, contact rows. Public card, "Visit" form, owner preview. #}
+<section class="vc vcard" aria-label="{{ b.name or t('card_the_shop') }}">
+  <div class="vc-top">
+    {% include "_card_badge.html" %}
+    <div class="vc-id">
+      <h2 class="vc-name">{{ b.name or t('card_the_shop') }}</h2>
+      {% if b.card_tagline %}<p class="vc-tag tagline">{{ b.card_tagline }}</p>{% endif %}
+      {% if b.city %}<p class="vc-place">📍 {{ b.city }}</p>{% endif %}
+    </div>
   </div>
-</div>
+  <nav class="vc-acts actions">
+    {% for who, number in calls %}<a class="vc-act call" href="tel:+{{ number }}"><span class="i" aria-hidden="true">📞</span>{{ t('card_call_' + who) if calls|length > 1 else t('card_call') }}</a>
+    {% endfor %}
+    {% if two %}<a class="vc-act wa" href="/card/{{ code }}/wa/order?lang={{ lang }}"><span class="i" aria-hidden="true">🛒</span>{{ t('card_wa_order') }}</a>
+    <a class="vc-act wa" href="/card/{{ code }}/wa/follow?lang={{ lang }}"><span class="i" aria-hidden="true">💬</span>{{ t('card_wa_follow') }}</a>
+    {% elif wa %}<a class="vc-act wa" href="/card/{{ code }}/wa/follow?lang={{ lang }}"><span class="i" aria-hidden="true">💬</span>WhatsApp</a>{% endif %}
+    {% if b.card_map_url %}<a class="vc-act" href="{{ b.card_map_url }}" rel="noopener noreferrer"><span class="i" aria-hidden="true">🧭</span>{{ t('card_directions') }}</a>{% endif %}
+    <a class="vc-act" href="/card/{{ code }}/contact.vcf"><span class="i" aria-hidden="true">👤</span>{{ t('card_save_contact') }}</a>
+  </nav>
+  <ul class="vc-info">
+    {% if two %}
+    <li><span class="i" aria-hidden="true">{{ '📞' if follow_calls else '💬' }}</span><div><span class="k">{{ t('card_for_follow') }}</span>{{ phone_display }}{% if not follow_calls %} <span class="vc-note">{{ t('card_wa_only') }}</span>{% endif %}</div></li>
+    <li><span class="i" aria-hidden="true">🛒</span><div><span class="k">{{ t('card_for_order') }}</span>{{ order_display }}{% if not order_calls %} <span class="vc-note">{{ t('card_wa_only') }}</span>{% endif %}</div></li>
+    {% elif phone_display %}
+    <li><span class="i" aria-hidden="true">{{ '📞' if follow_calls else '💬' }}</span><div><span class="k">{{ t('card_for_follow') }}</span>{{ phone_display }}{% if not follow_calls %} <span class="vc-note">{{ t('card_wa_only') }}</span>{% endif %}</div></li>
+    {% endif %}
+    {% if b.address or b.city %}<li><span class="i" aria-hidden="true">📍</span><div><span class="k">{{ t('card_address') }}</span>{% if b.card_map_url %}<a href="{{ b.card_map_url }}" rel="noopener noreferrer">{% endif %}{{ b.address or '' }}{% if b.address and b.city %}, {% endif %}{{ b.city or '' }}{% if b.card_map_url %}</a>{% endif %}</div></li>{% endif %}
+    {% if b.card_hours %}<li><span class="i" aria-hidden="true">🕘</span><div><span class="k">{{ t('card_hours') }}</span>{{ b.card_hours }}</div></li>{% endif %}
+  </ul>
+</section>

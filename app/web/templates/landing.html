@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}BizSaathi · {{ t('lp_title') }}{% endblock %}
+{% block heading %}BizSaathi{% endblock %}
+{% block topright %}<a class="btn alt small" href="/login?lang={{ lang }}">{{ t('login') }}</a>{% endblock %}
+{% block content %}
+<nav class="chips" aria-label="{{ t('language') }}">
+  {% for code, label in [('ta', 'தமிழ்'), ('en', 'English'), ('hi', 'हिन्दी'), ('te', 'తెలుగు')] %}
+  <a class="chip" href="{{ here }}?lang={{ code }}"{% if code == lang %} aria-current="true"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+<div class="card lp-hero">
+  {% if invited_by is not none %}<p class="notice" role="status">🎁 {{ t('lp_invited', shop=invited_by or 'BizSaathi', days=days) if both else t('lp_invited_one', shop=invited_by or 'BizSaathi') }}</p>{% endif %}
+  <h2>{{ t('lp_title') }}</h2>
+  <p>{{ t('lp_sub') }}</p>
+  <a class="btn block" href="/signup?lang={{ lang }}">{{ t('lp_start') }}</a>
+  <p class="small mut center">{{ t('lp_free') }}</p>
+</div>
+<div class="card">
+  <h2>{{ t('lp_what') }}</h2>
+  <ul class="list">
+    {% for icon, key in [('🧾', 'lp_f_bills'), ('📒', 'lp_f_credit'), ('💬', 'lp_f_remind'), ('📦', 'lp_f_stock'), ('🎤', 'lp_f_voice'), ('📈', 'lp_f_reports')] %}
+    <li><span>{{ icon }} {{ t(key) }}</span></li>
+    {% endfor %}
+  </ul>
+</div>
+<div class="card">
+  <h2>{{ t('lp_how') }}</h2>
+  <ol>
+    <li>{{ t('lp_step1') }}</li>
+    <li>{{ t('lp_step2') }}</li>
+    <li>{{ t('lp_step3') }}</li>
+  </ol>
+  <a class="btn block" href="/signup?lang={{ lang }}">{{ t('lp_start') }}</a>
+</div>
+<p class="small mut center">{{ t('lp_trust') }} · <a href="/privacy?lang={{ lang }}">{{ t('privacy') }}</a></p>
+{% endblock %}

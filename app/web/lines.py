@@ -132,6 +132,57 @@ def _calc(line: gst.LineIn, intra: bool, taxed: bool, t) -> str:
     return " · ".join(bits)
 
 
+def _sale_sum(line: gst.LineIn, net, intra: bool, taxed: bool, t) -> str:
+    """A sales line in one sentence: "Discount ₹300 · 2 × ₹2,800 = ₹5,600 · GST ₹854 included"."""
+    c = gst.compute([line], intra=intra, taxed=taxed, round_rupee=False).lines[0]
+    tax = c["cgst_paise"] + c["sgst_paise"] + c["igst_paise"]
+    each = net.unit_tax if taxed and line.gst_bp else net.unit
+    bits = [t("ln_sum_disc", amt=format_inr(c["discount_paise"]))] if c["discount_paise"] else []
+    bits.append(t("ln_sum", qty=line.qty, rate=format_inr(each), total=format_inr(c["total_paise"])))
+    if tax:
+        bits.append(t("ln_sum_tax", gst=format_inr(tax)))
+    return " · ".join(bits)
+
+
+def to_incl(rows: list[dict], items: list) -> list[dict]:
+    """Rows whose rates (and ₹ discounts) were typed before GST, as a GST bill's rates are now typed: with GST
+    (pricing.with_gst, so ₹2,500 + 18% is ₹2,950). A row's GST % is its own, else its item's. % discounts stay."""
+    by_name = {i.name.lower(): i for i in items}
+    out = []
+    for r in rows:
+        r = dict(r)
+        raw = str(r.get("gst") or "").strip()
+        item = by_name.get(str(r.get("name") or "").strip().lower())
+        bp = gst.parse_rate(raw) if raw else (item.gst_bp if item is not None else 0)
+        rate = parse_amount(str(r.get("rate") or "").strip()) if r.get("rate") else None
+        if bp and rate:
+            r["rate"] = _rupees(pricing.with_gst(rate, bp))
+            disc = str(r.get("disc") or "").strip()
+            amt = parse_amount(disc) if disc and not disc.endswith("%") else None
+            if amt:
+                r["disc"] = _rupees(pricing.with_gst(amt, bp))
+        out.append(r)
+    return out
+
+
+def bill_disc_incl(rows: list[dict], items: list, bill_disc: str) -> str:
+    """A bill discount typed on a bill whose rates were before GST (it came off the taxable value) as the same
+    discount on rates with GST: what it took off the bill's total. Rows as they were (before to_incl)."""
+    amt = parse_amount(str(bill_disc or "").strip()) if bill_disc else None
+    by_name = {i.name.lower(): i for i in items}
+
+    def _gst(r):  # a row's GST % is its own, else its item's
+        item = by_name.get(str(r.get("name") or "").strip().lower())
+        return r.get("gst") or (f"{item.gst_bp / 100:g}" if item is not None else "0")
+
+    lines = [ln for ln in (line_of(r | {"gst": _gst(r)}) for r in rows if str(r.get("name") or "").strip()) if ln]
+    if not amt or not lines:
+        return bill_disc
+    full = gst.compute(lines, taxed=True, round_rupee=False).total
+    less = gst.compute(lines, bill_discount=amt, taxed=True, round_rupee=False).total
+    return _rupees(full - less)
+
+
 def bill_totals(rows: list[dict], *, intra: bool = True, taxed: bool = True, incl: bool = False,
                 written: str = "", round_rupee: bool = False) -> dict | None:
     """Taxable / CGST / SGST / IGST / total of the lines that parse, and whether that is the printed total.
@@ -259,6 +310,10 @@ def rows_view(rows: list[dict], items: list, *, taxed: bool, incl: bool = False,
                                     pct=pct, unit=conv.unit,
                                     cost=format_inr(units.per_alt(basis, conv.per) or 0))
                 r["loss_alt"] = ma.paise < 0
+        if itc is None and line is not None and t is not None:  # sales line: one sum, and the price before GST
+            r["sum"] = _sale_sum(line, net, intra, taxed, t)
+            r["ratex"] = _rupees(pricing.ex_gst(line.price, line.gst_bp)) if taxed and incl and line.gst_bp else (
+                _rupees(line.price) if taxed else "")
         bits = [r.get(k) for k in ("code", "hsn", "unit") if r.get(k)]
         r["more"] = " · ".join(str(b) for b in bits)
         out.append(r)

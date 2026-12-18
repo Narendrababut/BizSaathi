@@ -14,8 +14,11 @@
 </div>
 {% endif %}
 {% include "_bill_out.html" %}
-<div class="card">
-  <h2>{{ label }} · {{ contact.name }}</h2>
+{# just made (founder: "after making a bill the page shows all the items again"): the bill's lines are folded under
+   one line, so the page after Make bill is Next bill + share/print; tap to see the items #}
+{% if made %}<details class="card billfold" data-billfold><summary><b>🧾 {{ label }} · {{ contact.name }}</b><br><span class="mut small">{{ t('bill_fold_items', n=bill['items']|length) }} · {{ inr(bill.total_paise) }}</span></summary>
+{% else %}<div class="card">
+  <h2>{{ label }} · {{ contact.name }}</h2>{% endif %}
   {% if bill.cancelled_at %}<p class="warn">{{ t('cancelled_tag') }} {{ to_ist(bill.cancelled_at).strftime('%d %b %Y') }}{% if bill.cancel_reason %}: {{ bill.cancel_reason }}{% endif %}</p>
   {% elif v.is_owner and not notes %}<p class="small"><a class="btn bad sm" href="/app/bills/{{ bill.id }}/delete">🗑 {{ t('del_bill_link') }}</a></p>{% endif %}
   <p class="small mut">{{ to_ist(bill.created_at).strftime('%d %b %Y, %I:%M %p') }}{% if not made and not walkin %} · <a class="btn alt sm" href="/app/customers/{{ contact.id }}">👤 {{ contact.name }}</a>{% endif %}</p>
@@ -38,8 +41,8 @@
   <p class="b">{{ t('pur_total') }}: {{ inr(bill.total_paise) }}</p>
   {% if v.is_owner %}<p class="mut small" data-no-gst>{{ t('bill_no_gst') }} <a class="btn alt sm" href="/app/settings">⚙ {{ t('settings') }}</a></p>{% endif %}
   {% endif %}
-</div>
-{% with help_key = "stock_help_sale" %}{% include "_stock_effect.html" %}{% endwith %}
+{% if made %}</details>{% else %}</div>{% endif %}
+{% with help_key = "stock_help_sale", fold = made %}{% include "_stock_effect.html" %}{% endwith %}
 {% if notes %}
 <div class="card"><h2>{{ t('credit_notes') }}</h2><ul class="list">
 {% for cn in notes %}<li><span>{{ cn.number }}<br><span class="mut small">{{ to_ist(cn.created_at).strftime('%d %b %Y') }}{% if cn.reason %} · {{ cn.reason }}{% endif %}</span></span><span><span class="amt">{{ inr(cn.total_paise) }}</span> <a class="btn alt sm" href="/app/credit-notes/{{ cn.id }}.pdf">📄 PDF</a></span></li>{% endfor %}

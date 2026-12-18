@@ -104,12 +104,15 @@ def test_typed_rate_is_read_the_way_the_tick_says(web, fake_wa, db):
     assert _bill(web, db, rate0="200").total_paise == 23600  # ₹200 + 18%
 
 
-def test_bill_form_shows_the_tick_above_the_lines(web, fake_wa, db):
+def test_bill_form_rates_are_with_gst_and_before_gst_beside(web, fake_wa, db):
+    # founder 2026-12-18 "make the rates simple": no tick any more; a GST bill's rate is the price per piece with
+    # GST, with the price before GST beside it (either can be typed)
     _shop(web, fake_wa, db, incl=True)
     page = web.get("/app/bills/new").text
     assert 'data-storeincl="1"' in page
+    assert '<input type="hidden" data-inclbox name="incl" value="1">' in page
     assert page.index('name="incl"') < page.index('name="item0"')
-    assert "₹118 = ₹100 + ₹18 GST" in page
+    assert "Price per piece with GST" in page and 'name="ratex0"' in page and "₹118 = ₹100" not in page
 
 
 # ---------------- purchases ----------------

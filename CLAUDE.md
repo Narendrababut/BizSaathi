@@ -956,6 +956,17 @@ only the files the task needs.
   (owner saves a picture, then From gallery), "Kept at" card (POST /app/items/{id}/place: pick a place or type a new
   one). /app/places: Add a place sits right under the search. NOT TRIED LIVE: Openverse / Commons from DigitalOcean
   (anonymous limits on cloud IPs are tight: set BRAVE_SEARCH_KEY for product photos).
+- 2026-12-18: Simple sales rates (founder: "after GST field should show the final price of the item", "make the rates
+  simple", "after making a bill the page shows all the items again", "how does a new item category get added"):
+  a GST bill's line = Qty, GST %, "Price per piece with GST" (rate<i>, the price the customer pays) + "Price before
+  GST" (ratex<i>; app.js keeps them in step, a changed GST % works the with-GST price out from the before-GST one;
+  billform.parse takes ratex when rate is empty), one sum "2 × ₹2,950 = ₹5,900 · GST ₹900 included"; discount, HSN,
+  unit folded. The "Rates include GST" tick is gone: bill_new.html posts a hidden incl=1 on GST bills, and
+  pages._bill_form turns rows typed before GST (older bills, drafts, quotations) into with-GST rates
+  (lines.to_incl; bill discount via lines.bill_disc_incl so an edit keeps the bill exactly). Page after Make bill
+  (?made=1) folds the bill's items (details data-billfold) and the stock card (open when stock went below zero).
+  Item form: category chips (tap fills) + "type a new name to start a new category"; a category typed another way
+  joins the existing one (catalog._same_category). Tests: tests/test_simple_sale_rates.py.
 - 2026-12-18: Spacing on every screen (founder: "many buttons are touching the next fields"; "why wasn't testing done
   at this level"): the HTML tests never drew a page, so touching boxes went unseen. tests/layout_check.py draws every
   shop page (+ public login/card pages) in headless Chrome at 390 px via Playwright, requests served in-process by the
@@ -971,6 +982,13 @@ only the files the task needs.
   exact-paise bills' notes stay exact) end on a whole rupee. Bill page shows Round off on simple bills; the New bill
   totals box (data-round) shows the round off + rounded total live. pricing.with_gst (+ app.js withGst) always
   rounds the price with GST to the rupee (₹85 + 18% = ₹100, not ₹100.30). Tests: tests/test_round_off.py.
+- 2026-12-18: Change prices search (founder: "Price Change is not able to search material ... not clear and user
+  friendly"): the words box only matched exact text in name/brand/HSN ("stabilizer" never found "Stblzr 4KVA"), and the
+  owner saw nothing until a % was typed. repricing.matching_words = the bills' item_search (short forms, spellings,
+  typos, brand/category words) + plain text in name/brand/category/HSN/barcode + scanned barcode. /app/prices = step 1
+  "Find the items" (GET data-live: search + category/brand/supplier, matching items listed live with prices, first 30
+  + "and n more"; hidden copies of the filters inside the live block go with form=rpform), step 2 "How to change";
+  "No item found" told apart from "found, but no price would change". Tests: tests/test_price_search.py.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

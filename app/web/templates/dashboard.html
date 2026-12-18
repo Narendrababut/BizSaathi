@@ -18,7 +18,7 @@
 <nav class="card tiles quick" aria-label="{{ t('more') }}">
   {% for href, icon, label, show, main in [
     ('/app/bills/new', '🧾', t('q_sale'), True, True), ('/app/purchases/new', '🛒', t('q_purchase'), o, False),
-    ('/app/customers', '💰', t('q_payment'), True, False),
+    ('/app/payments', '💰', t('q_payment'), True, False),
     ('/app/expenses', '💸', t('ex_short'), o, False), ('/app/items', '🔎', t('tab_items'), not o, False),
     ('/app/leads', '🎯', t('q_enquiry'), True, False), ('/app/promote', '📣', t('q_offer'), o, False),
     ('/app/stock', '📊', t('stock_title'), o, False), ('/app/quotes/new', '📝', t('qt_short'), True, False)] if show %}

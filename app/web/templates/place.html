@@ -3,6 +3,7 @@
 {% from "_cancel.html" import cancel with context %}
 {% from "_place_media.html" import place_media with context %}
 {% from "_place_gallery.html" import gallery with context %}
+{% import "_bulk.html" as bulk with context %}
 {% block content %}
 <div class="card">
   <h2>📍 {{ p.name }}</h2>
@@ -11,6 +12,7 @@
 </div>
 <div class="card" id="additem">
   <h2>{{ t('place_items_here') }} <span class="pcount">{{ items|length }}</span></h2>
+  {% if items|length > 1 %}<div class="actions">{{ bulk.toggle('bk-place') }}</div>{% endif %}
   <form method="post" action="/app/places/{{ p.id }}/items" data-pickgo>
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label for="aname">{{ t('place_add_item') }}</label>
@@ -20,11 +22,20 @@
     </div>
   </form>
   <ul class="list">
-  {% for it in items %}<li class="row"><span><b>{{ it.name }}</b></span>
+  {% for it in items %}<li class="row"><span>{% if items|length > 1 %}{{ bulk.box('bk-place', it.id, it.name) }}{% endif %}<b>{{ it.name }}</b></span>
     <form method="post" action="/app/places/{{ p.id }}/off"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="item_id" value="{{ it.id }}"><button class="alt small">{{ t('place_off') }}</button></form></li>
   {% else %}<li class="empty">{{ t('place_empty') }}</li>{% endfor %}
   </ul>
 </div>
+{% if items|length > 1 %}{% call bulk.bar('bk-place', '/app/places/' ~ p.id ~ '/bulk') %}
+  {{ bulk.act('off', '✖ ' ~ t('bk_off')) }}
+  {% if others %}{{ bulk.panel_btn('move', '📍 ' ~ t('bk_place')) }}
+  <div class="bulk-panel" data-panel="move">
+    <label for="bk-to">{{ t('bk_place_to') }}</label>
+    <select id="bk-to" name="to"><option value="">{{ t('bk_place_pick') }}</option>{% for x in others %}<option value="{{ x.id }}">{{ x.name }}</option>{% endfor %}</select>
+    {{ bulk.act('move', t('bk_apply'), 'savebar-btn') }}
+  </div>{% endif %}
+{% endcall %}{% endif %}
 <details class="addbox"{{ ' open' if not photos }}><summary class="btn alt block">📷 {{ t('place_new_photos') }}</summary>
 <form method="post" action="/app/places/{{ p.id }}/read" enctype="multipart/form-data" class="card">
   <input type="hidden" name="csrf" value="{{ csrf }}">

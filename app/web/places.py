@@ -21,7 +21,7 @@ from app.engines import matching, places
 from app.engines.places import PlaceError
 from app.models import Item, MediaAsset, ShopPlace
 from app.promote import media
-from app.web.deps import Viewer, audit, back, fail, get_now, render, shop_ai_client, shop_viewer, viewer
+from app.web.deps import Viewer, audit, back, fail, get_now, picked_ids, render, shop_ai_client, shop_viewer, viewer
 from app.web.pages import shop_post
 from app.web.promote import _asset
 
@@ -221,7 +221,8 @@ def place_video(token: str, request: Request, v: Viewer = Depends(shop_viewer), 
 def place_view(request: Request, place_id: int, v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session),
                ai=Depends(get_place_ai), now: datetime = Depends(get_now)):
     p = _place(db, v, place_id)
-    return render(request, "place.html", v, tab="more", p=p, items=places.items_at(db, v.business, p),
+    others = [x for x in places.places(db, v.business) if x.id != p.id]
+    return render(request, "place.html", v, tab="more", p=p, items=places.items_at(db, v.business, p), others=others,
                   photos=_photo_urls(db, p), video=_video_url(db, p), ai_on=ai is not None,
                   ai_left=_ai_left(db, v, now))
 
@@ -272,6 +273,35 @@ def place_off(place_id: int, item_id: int = Form(0), v: Viewer = Depends(shop_po
         audit(db, v, "place_off", f"{p.name}: {it.name}", now)
         db.commit()
     raise back(f"/app/places/{p.id}", v.t("saved"))
+
+
+@router.post("/places/{place_id:int}/bulk")
+async def place_bulk(place_id: int, request: Request, v: Viewer = Depends(shop_post),
+                     db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    """The ticked items of this place: off = not kept here any more; move = to another place (to=<place id>)."""
+    p = _place(db, v, place_id)
+    form = await request.form()
+    ids = set(picked_ids(form))
+    rows = [it for it in places.items_at(db, v.business, p) if it.id in ids]
+    if not rows:
+        raise fail(f"/app/places/{p.id}", v.t("sel_none"))
+    action = str(form.get("action", ""))
+    if action == "move":
+        raw = str(form.get("to", ""))
+        to = places.get(db, v.business, int(raw)) if raw.isdigit() else None
+        if to is None or to.id == p.id:
+            raise fail(f"/app/places/{p.id}", v.t("bk_place_pick_err"))
+        places.put(db, v.business, to, [it.id for it in rows])
+        audit(db, v, "place_move", f"{p.name} -> {to.name}: {len(rows)}", now)
+        db.commit()
+        raise back(f"/app/places/{p.id}", v.t("bk_placed", n=len(rows), place=to.name))
+    if action != "off":
+        raise back(f"/app/places/{p.id}")
+    for it in rows:
+        it.place_id = None
+    audit(db, v, "place_off", f"{p.name}: {len(rows)}", now)
+    db.commit()
+    raise back(f"/app/places/{p.id}", v.t("bk_off_done", n=len(rows)))
 
 
 @router.post("/places/{place_id:int}/remove")

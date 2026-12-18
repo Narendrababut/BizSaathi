@@ -1,0 +1,39 @@
+{# Pick many rows, then do one thing to all of them (founder 2026-12-18: "multiple selection to bulk delete or add the
+   same location or picture ... wherever we do bulk activities"). Import with context:
+   {% import "_bulk.html" as bulk with context %}
+   bulk.toggle('bk')             -> "☑ Select" button: shows a tick box on every row and the bar below
+   bulk.box('bk', id, name)      -> the tick box of one row (name="ids", form="bk": it can sit anywhere in the page)
+   {% call bulk.bar('bk', '/app/x/bulk') %} ... {% endcall %}
+                                 -> the bar fixed above the tabs: "n selected", Select all, Done, then the caller's
+                                    buttons (<button name="action" value="...">) and panels (bulk.panel_btn + panel)
+   app.js [data-bulk] keeps the ticks through search-as-you-type and sends ticked rows that are no longer shown.
+   Without JS the tick boxes and the bar are simply always on the page. #}
+{% macro toggle(form_id) -%}
+<button type="button" class="alt sm" data-bulk-toggle="{{ form_id }}" aria-pressed="false" aria-controls="{{ form_id }}">☑ {{ t('sel_btn') }}</button>
+{%- endmacro %}
+
+{% macro box(form_id, id, name) -%}
+<input type="checkbox" class="selbox" name="ids" value="{{ id }}" form="{{ form_id }}" aria-label="{{ t('sel_one', name=name) }}">
+{%- endmacro %}
+
+{% macro bar(form_id, action, files=False) -%}
+<form method="post" action="{{ action }}" id="{{ form_id }}" class="bulkbar" data-bulk{% if files %} enctype="multipart/form-data"{% endif %} aria-label="{{ t('sel_bar') }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="bulk-top">
+    <b class="bulk-n" data-bulk-count data-tpl="{{ t('sel_n', n='{n}') }}" aria-live="polite">{{ t('sel_n', n=0) }}</b>
+    <button type="button" class="alt sm" data-bulk-all data-none="{{ t('sel_clear') }}">{{ t('sel_all') }}</button>
+    <button type="button" class="alt sm" data-bulk-close>✕ {{ t('sel_done') }}</button>
+  </div>
+  <div class="bulk-acts">{{ caller() }}</div>
+</form>
+{%- endmacro %}
+
+{# A button that opens one of the bar's small panels (a place to pick, a category to type, a photo). #}
+{% macro panel_btn(name, label) -%}
+<button type="button" class="alt sm" data-bulk-panel="{{ name }}" data-bulk-need>{{ label }}</button>
+{%- endmacro %}
+
+{# An action straight away: <button name="action" value="..."> (confirm= asks first; {n} = how many are ticked). #}
+{% macro act(value, label, cls='alt', confirm=None) -%}
+<button name="action" value="{{ value }}" class="{{ cls }} sm" data-bulk-need{% if confirm %} data-confirm="{{ confirm|replace('{n}', '0') }}" data-confirm-tpl="{{ confirm }}"{% endif %}>{{ label }}</button>
+{%- endmacro %}

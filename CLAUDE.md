@@ -931,6 +931,10 @@ only the files the task needs.
   page. Purchases list uses `_books_start.html` like Expenses / New purchase. Customers: Add on top, Upload as a
   tool, then search (like Items and Bills). File pickers styled (::file-selector-button). Tests:
   tests/test_consistency.py (new pages must not repeat the top bar, use + not ➕, chips, data-auto on date filters).
+- 2026-12-18: One open line on bills (founder: "Why always 3 row open in purchase and sales bill, only 1 row"):
+  `_lines.html` shows the filled lines + ONE empty card (was at least 3); app.js growLines() shows the next card once
+  every shown card has an item and a price (rate, purchase rate or line total); "+ Add line" only while no empty card
+  is shown. Same on New bill, quotation, purchase and their edit forms. Tests: tests/test_one_open_line.py.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

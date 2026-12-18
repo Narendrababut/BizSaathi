@@ -60,7 +60,7 @@
     {% for ln in pc.lines %}<tr><td><a href="/app/items/{{ ln.item_id }}">{{ ln.name }}</a></td><td class="num">{{ inr(ln.old) }}</td><td class="num">{{ inr(ln.new) }}</td></tr>{% endfor %}
   </table></div>
   <p class="mut small">{{ t('rp_stored_help') }}</p>
-  <p class="small"><a href="/app/items">📦 {{ t('items_title') }}</a> · <a href="/app/prices">🏷 {{ t('rp_another') }}</a></p>
+  <p class="actions tools"><a class="btn alt" href="/app/items">📦 {{ t('items_title') }}</a><a class="btn alt" href="/app/prices">🏷 {{ t('rp_another') }}</a></p>
   {% if not pc.cancelled_at %}<form method="post" action="/app/prices/{{ pc.id }}/undo">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <button class="bad block" data-confirm="{{ t('rp_undo_confirm') }}">↩ {{ t('count_undo') }}</button>

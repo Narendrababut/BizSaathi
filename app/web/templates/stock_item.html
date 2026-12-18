@@ -2,7 +2,6 @@
 {% set back_to = '/app/stock' %}
 {% block content %}
 <div class="card">
-  <p class="small"><a href="/app/stock">← {{ t('stock_title') }}</a></p>
   <h2>{{ item.name }}</h2>
   <p>{{ t('opening_stock') }}: {{ item.opening_stock or 0 }} {{ item.unit or '' }}</p>
   <div class="scroll"><table>

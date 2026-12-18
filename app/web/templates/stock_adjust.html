@@ -28,7 +28,7 @@
         <td><input name="c{{ it.id }}" data-count-for="{{ it.id }}" inputmode="decimal" size="5" autocomplete="off" aria-label="{{ t('adj_qty') }}: {{ it.name }}"></td></tr>
       {% else %}<tr data-count-empty><td colspan="3" class="mut">{{ t('no_items_yet') }}</td></tr>{% endfor %}
     </table></div>
-    {% if pages > 1 %}<p class="small">{% if page > 1 %}<a href="?q={{ q|urlencode }}&cat={{ cat|urlencode }}&reason={{ reason }}&page={{ page - 1 }}">← {{ t('count_prev') }}</a> · {% endif %}{{ t('count_page', page=page, pages=pages, n=n) }}{% if page < pages %} · <a href="?q={{ q|urlencode }}&cat={{ cat|urlencode }}&reason={{ reason }}&page={{ page + 1 }}">{{ t('count_next') }} →</a>{% endif %}</p>
+    {% if pages > 1 %}<p class="small">{% if page > 1 %}<a class="btn alt sm" href="?q={{ q|urlencode }}&cat={{ cat|urlencode }}&reason={{ reason }}&page={{ page - 1 }}">← {{ t('count_prev') }}</a> · {% endif %}{{ t('count_page', page=page, pages=pages, n=n) }}{% if page < pages %} · <a class="btn alt sm" href="?q={{ q|urlencode }}&cat={{ cat|urlencode }}&reason={{ reason }}&page={{ page + 1 }}">{{ t('count_next') }} →</a>{% endif %}</p>
     <p class="mut small">{{ t('count_page_help') }}</p>{% endif %}
     <label for="anote">{{ t('count_note') }}</label><input id="anote" name="note" maxlength="200" placeholder="{{ t('adj_note_ph') }}">
     <p class="mut small">{{ t('adj_blank_help') }}</p>
@@ -64,7 +64,7 @@
     {% for ln in sc.lines %}<tr><td><a href="/app/stock/{{ ln.item_id }}">{{ ln.name }}</a></td><td>{{ ln.was }}</td><td>{% if dec(ln.qty) > 0 %}+{% endif %}{{ ln.qty }} {{ ln.unit }}</td><td>{{ ln.counted }}</td><td class="num">{{ inr((ln.value or 0)|abs) }}</td></tr>{% endfor %}
   </table></div>
   <p class="small">{{ t('adj_total_out', amount=inr(total|abs)) if total < 0 else t('adj_total_in', amount=inr(total)) }}</p>
-  <p class="small"><a href="/app/stock">📦 {{ t('stock_title') }}</a> · <a href="/app/stock/adjust">🧾 {{ t('adj_another') }}</a></p>
+  <p class="actions tools"><a class="btn alt" href="/app/stock">📦 {{ t('stock_title') }}</a><a class="btn alt" href="/app/stock/adjust">🧾 {{ t('adj_another') }}</a></p>
   {% if not sc.cancelled_at %}<form method="post" action="/app/stock/adjust/{{ sc.id }}/undo">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <button class="bad block" data-confirm="{{ t('adj_undo_confirm') }}">↩ {{ t('count_undo') }}</button>

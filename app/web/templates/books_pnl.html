@@ -4,15 +4,14 @@
 {% for x in lines %}<tr><td>{{ x.name }}</td><td>{{ inr(x.amount) }}</td></tr>{% endfor %}{% endif %}{% endmacro %}
 {% block content %}
 <div class="card">
-  <p class="small"><a href="/app/books">← {{ t('books_title') }}</a></p>
   <h2>{{ t('pnl_title') }}</h2>
   <form method="get" class="row2">
     <label>{{ t('from_date') }} <input type="date" name="start" value="{{ p.start.isoformat() }}"></label>
     <label>{{ t('to_date') }} <input type="date" name="end" value="{{ p.end.isoformat() }}"></label>
     <button class="alt">{{ t('show') }}</button>
   </form>
-  <p class="small"><a href="/app/books/pnl.xlsx?start={{ p.start.isoformat() }}&amp;end={{ p.end.isoformat() }}">⬇ {{ t('download_xlsx') }}</a></p>
-  {% if unposted %}<p class="small bad">{{ t('stock_not_opened', amount=inr(unposted)) }} <a href="/app/books/opening">{{ t('opening_title') }}</a></p>{% endif %}
+  <p class="actions tools"><a class="btn alt" href="/app/books/pnl.xlsx?start={{ p.start.isoformat() }}&amp;end={{ p.end.isoformat() }}">⬇ {{ t('download_xlsx') }}</a></p>
+  {% if unposted %}<p class="small bad">{{ t('stock_not_opened', amount=inr(unposted)) }} <a class="btn alt sm" href="/app/books/opening">{{ t('opening_title') }}</a></p>{% endif %}
   <table>
     {{ section(t('pnl_sales'), p.sales) }}
     {{ section(t('pnl_direct_income'), p.direct_income) }}

@@ -10,7 +10,7 @@
   {% elif not over %}
   <p class="notice">{{ t('ye_not_over', day=year_end.strftime('%d %b %Y')) }}</p>
   {% elif to_close and to_close != fy %}
-  <p class="notice">{{ t('ye_first', fy=to_close) }} <a href="/app/books/year-end?fy={{ to_close }}">{{ to_close }} →</a></p>
+  <p class="notice">{{ t('ye_first', fy=to_close) }} <a class="btn alt sm" href="/app/books/year-end?fy={{ to_close }}">{{ to_close }} →</a></p>
   {% endif %}
   <h3>{{ t('ye_year_figures') }}{% if not over %} ({{ t('ye_so_far') }}){% endif %}</h3>
   <table>
@@ -37,18 +37,18 @@
     <tr><td>{{ t('pnl_closing_stock') }}</td><td class="num">{{ inr(s.closing_stock) }}</td></tr>
   </table>
   <p class="mut small">{{ t('ye_carry_help', next=next_fy) }}</p>
-  <p class="small"><a href="/app/books/pnl?start={{ s.start.isoformat() }}&amp;end={{ s.end.isoformat() }}">{{ t('pnl_title') }}</a> · <a href="/app/books/balance-sheet?upto={{ s.end.isoformat() }}">{{ t('bs_title') }}</a> · <a href="/app/books/year-end.xlsx?fy={{ fy }}">⬇ {{ t('download_xlsx') }}</a></p>
+  <div class="actions tools"><a class="btn alt" href="/app/books/pnl?start={{ s.start.isoformat() }}&amp;end={{ s.end.isoformat() }}">📈 {{ t('pnl_title') }}</a><a class="btn alt" href="/app/books/balance-sheet?upto={{ s.end.isoformat() }}">⚖ {{ t('bs_title') }}</a><a class="btn alt" href="/app/books/year-end.xlsx?fy={{ fy }}">⬇ {{ t('download_xlsx') }}</a></div>
 </div>
 {% if not closed %}
 <div class="card">
   <h3>{{ t('ye_checks') }}</h3>
-  {% if s.negative_items %}<p class="warn small">⚠ {{ t('ye_negative', n=s.negative_items|length, names=s.negative_items[:5]|join(', ')) }} <a href="/app/stock/count">🔢 {{ t('count_open') }}</a></p>{% endif %}
+  {% if s.negative_items %}<p class="warn small">⚠ {{ t('ye_negative', n=s.negative_items|length, names=s.negative_items[:5]|join(', ')) }} <a class="btn alt sm" href="/app/stock/count">🔢 {{ t('count_open') }}</a></p>{% endif %}
   {% if not s.balanced %}<p class="bad small">⚠ {{ t('ye_unbalanced') }}</p>{% endif %}
   {% if s.cash < 0 %}<p class="warn small">⚠ {{ t('ye_cash_negative') }}</p>{% endif %}
   <ul class="small">
     <li>{{ t('ye_check_bills') }}</li>
-    <li>{{ t('ye_check_stock') }} <a href="/app/stock/adjust">{{ t('adj_title') }}</a></li>
-    <li>{{ t('ye_check_cash') }} <a href="/app/books/cashbook">{{ t('cashbook') }}</a></li>
+    <li>{{ t('ye_check_stock') }} <a class="btn alt sm" href="/app/stock/adjust">{{ t('adj_title') }}</a></li>
+    <li>{{ t('ye_check_cash') }} <a class="btn alt sm" href="/app/books/cashbook">{{ t('cashbook') }}</a></li>
   </ul>
   {% if over and (not to_close or to_close == fy) %}
   <form method="post" action="/app/books/year-end/close">

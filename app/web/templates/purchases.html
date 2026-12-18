@@ -4,9 +4,9 @@
 <div class="card">
   <h2>{{ t('purchases') }}</h2>
   {% if not books_on %}<form method="post" action="/app/books/enable" class="warn small"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/app/purchases">{{ t('pur_books_needed') }} <button class="alt" data-confirm="{{ t('books_enable_confirm') }}">📚 {{ t('books_enable') }}</button></form>{% endif %}
-  {% if not gstin %}<p class="mut small">{{ t('pur_gstin_hint') }} <a href="/app/settings">⚙ {{ t('settings') }}</a></p>{% endif %}
+  {% if not gstin %}<p class="mut small">{{ t('pur_gstin_hint') }} <a class="btn alt sm" href="/app/settings">⚙ {{ t('settings') }}</a></p>{% endif %}
   <p><a class="btn" href="/app/purchases/upload">📄 {{ t('pur_upload_title') }}</a> <a class="btn alt" href="/app/purchases/new">✍ {{ t('pur_type') }}</a></p>
-  <p class="small"><a href="/app/suppliers">🏭 {{ t('suppliers') }}</a></p>
+  <p class="actions tools"><a class="btn alt" href="/app/suppliers">🏭 {{ t('suppliers') }}</a></p>
   <table>
     <tr><th>{{ t('pur_doc_date') }}</th><th>{{ t('pur_supplier') }}</th><th>{{ t('pur_doc_no') }}</th><th>{{ t('pur_total') }}</th></tr>
     {% for pb in rows %}<tr><td>{{ pb.doc_date.strftime('%d-%m-%Y') }}</td><td>{{ names.get(pb.supplier_id, '') }}</td>

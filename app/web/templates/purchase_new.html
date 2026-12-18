@@ -12,7 +12,7 @@
   {% set bill_type = 'purchase' %}{% include "_bill_type.html" %}
   <h2>{{ t('pur_edit_title') if edit_of else (t('pur_return_title') if kind == 'return' else t('pur_new_title')) }}</h2>
   {% for n in notes or [] %}<p class="{{ 'mut small' if loop.first else 'warn small' }}">{{ n }}</p>{% endfor %}
-  <p class="small"><a href="/app/purchases/upload">📄 {{ t('fill_from_doc') }}</a></p>
+  <p class="actions tools"><a class="btn alt" href="/app/purchases/upload">📄 {{ t('fill_from_doc') }}</a></p>
   <div class="fields">
   <div><label for="kind">{{ t('pur_kind') }}</label>
   <select id="kind" name="kind"><option value="purchase" {{ 'selected' if kind != 'return' }}>{{ t('pur_kind_purchase') }}</option>

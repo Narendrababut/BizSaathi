@@ -62,7 +62,7 @@
   <div class="stat"><span class="mut small">{{ t('sales_month') }}</span><b>{{ inr(sales_month) }}</b></div>
   <div class="stat"><span class="mut small">{{ t('collected_month') }}</span><b class="pd">{{ inr(collected_month) }}</b></div>
 </div>
-<p class="small"><a href="/app/reports">📈 {{ t('rpt_title') }} ›</a></p>
+<div class="actions tools"><a class="btn alt" href="/app/reports">📈 {{ t('rpt_title') }} ›</a></div>
 <br>
 {% if promises %}
 <div class="card"><h2>🤝 {{ t('promises_today') }}</h2><ul class="list">

@@ -897,6 +897,11 @@ only the files the task needs.
   not the red "Not saved yet" box; place page = add item (auto-adds on pick) above the list, new photos/video always
   possible (also without AI: "Save photos"). Templates `_place_media.html`, `_place_gallery.html`. Tests in
   tests/test_places.py; video frames checked in headless Chrome with a real mp4. NOT TRIED on a real Android phone.
+- 2026-12-18: Buttons instead of text links (founder: "Lot of HYPERLINK are found in the application, change them
+  as trendy one"): action links on ~35 pages (downloads, Fill from document, Quotation, Reports, Suppliers, Labels,
+  Settings hints, pagination, card Back, login switches) are `.btn alt` / `.actions.tools` / new inline pill `.btn sm`;
+  `button.link` is a pill too; "← X" links repeating the header Back removed (books pages, bill, purchase, place,
+  stock item, find). Text links stay in list rows, table names, legal prose. Tests: tests/test_link_buttons.py.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

@@ -4,7 +4,6 @@
 {% block content %}
 <form method="post" action="/app/books/voucher" class="card">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <p class="small"><a href="/app/books">← {{ t('books_title') }}</a></p>
   <h2>➕ {{ t('new_voucher') }}</h2>
   <label for="vtype">{{ t('voucher_type') }}</label>
   <select id="vtype" name="vtype">{% for k in types %}<option value="{{ k }}" {{ 'selected' if k == vtype }}>{{ labels[k] }}</option>{% endfor %}</select>

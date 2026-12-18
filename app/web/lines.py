@@ -155,6 +155,10 @@ def _conv(name: str, r: dict, by_name: dict):
     return units.Conv(g[0], g[1], str(r.get("unit") or "") or "pcs") if g else None
 
 
+def _pct(bp: int) -> str:
+    return f"{(Decimal(bp) / 100).quantize(Decimal('0.1')).normalize():f}"
+
+
 def rows_view(rows: list[dict], items: list, *, taxed: bool, incl: bool = False, pricer: pricing.Pricer | None = None,
               margin_bp: int | None = None, t=None, intra: bool = True, itc: bool | None = None,
               sell_tax: bool = False, names: list[str] | None = None) -> list[dict]:
@@ -236,6 +240,15 @@ def rows_view(rows: list[dict], items: list, *, taxed: bool, incl: bool = False,
                 pct = f"{(Decimal(m.bp) / 100).quantize(Decimal('0.1')).normalize():f}"
                 r["margin"] = t("ln_profit" if m.paise >= 0 else "ln_loss", amt=format_inr(abs(m.paise)), pct=pct)
                 r["loss"] = m.paise < 0
+                item = by_name.get(name.lower())
+                old = pricer.costs.get(item.id) if pricer is not None and item is not None else None
+                usual = (pricer.margin_bp if margin_bp is None else margin_bp) if pricer is not None else None
+                mrp = parse_amount(str(r.get("mrp") or "").strip()) if r.get("mrp") else None
+                d = pricing.margin_drop(sell, basis, old, g, sell_tax, usual, mrp) if usual is not None else None
+                if d is not None:
+                    r["mwarn"] = t("ln_margin_drop", was=_pct(d.was_bp), now=_pct(d.now_bp), usual=_pct(d.usual_bp))
+                    r["mwarn_price"] = _rupees(d.price) if d.price else ""
+                    r["mwarn_label"] = t("ln_use_price", price=format_inr(d.price)) if d.price else ""
             sella = parse_amount(str(r.get("sella") or "").strip()) if conv and r.get("sella") and not noalt else None
             ma = pricing.margin_of(sella, units.per_alt(basis, conv.per), g, sell_tax) if sella else None
             if ma is not None and t is not None:

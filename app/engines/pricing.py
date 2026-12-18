@@ -303,3 +303,30 @@ def margin_of(sell: int | None, cost: int | None, gst_bp: int, sell_incl: bool) 
     net = _ex_gst(sell, gst_bp) if sell_incl and gst_bp else sell
     m = net - cost
     return Margin(m, _rhu(Decimal(m) * 10000 / cost))
+
+
+@dataclass
+class MarginDrop:
+    was_bp: int  # margin the same selling price gave on the last purchase's cost
+    now_bp: int  # margin on this bill's cost
+    usual_bp: int
+    price: int | None  # selling price (as the form shows it) that keeps the old margin; None when the MRP stops it
+
+
+def margin_drop(sell: int | None, cost: int | None, old_cost: int | None, gst_bp: int, sell_incl: bool,
+                usual_bp: int, mrp: int | None = None) -> MarginDrop | None:
+    """A supplier's price rise cut this item's margin below the shop's usual margin: what it was, what it is now,
+    and the selling price that keeps the old margin (rounded up to the rupee, never above the MRP). None when the
+    cost didn't rise or the margin is still at least the usual one."""
+    if not old_cost or not cost or cost <= old_cost:
+        return None
+    now, was = margin_of(sell, cost, gst_bp, sell_incl), margin_of(sell, old_cost, gst_bp, sell_incl)
+    if now is None or was is None or now.bp >= usual_bp or was.bp - now.bp < 50:
+        return None
+    net = _rhu(Decimal(cost) * (10000 + was.bp) / 10000)
+    if sell_incl and gst_bp:
+        net = _rhu(Decimal(net) * (10000 + gst_bp) / 10000)
+    price = (net + 99) // 100 * 100
+    if mrp and price > mrp:
+        price = mrp
+    return MarginDrop(was.bp, now.bp, usual_bp, price if sell and price > sell else None)

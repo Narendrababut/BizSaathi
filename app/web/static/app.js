@@ -813,6 +813,29 @@
       var pct = String(Math.round(m * 1000 / cost) / 10);
       out.textContent = tpl(m < 0 ? "data-tloss" : "data-tmg", "amt", inr(Math.abs(m))).replace("{pct}", pct);
       out.classList.toggle("loss", m < 0);
+      marginDrop(ln, sell, sNet, cost, g);
+    }
+    function pct1(bp) { return String(Math.round(bp / 10) / 10); }
+    function marginDrop(ln, sell, sNet, cost, g) {  // pricing.margin_drop: a supplier's price rise took the margin
+      // below the usual one -> say so, with the selling price that keeps the old margin
+      var box2 = ln.querySelector("[data-mwarn]");
+      if (!box2) { return; }
+      var name = ln.querySelector(".ln-name").value.trim(), it = items[name.toLowerCase()];
+      var old = it ? parseInt(it.cost || "0", 10) : 0, mv = parseFloat(marginIn ? marginIn.value : "");
+      var usual = Math.round((isNaN(mv) ? 20 : mv) * 100);  // the form's "Usual margin for new items (%)"
+      var nowBp = Math.round((sNet - cost) * 10000 / cost), wasBp = old ? Math.round((sNet - old) * 10000 / old) : 0;
+      if (!sell || !old || cost <= old || nowBp >= usual || wasBp - nowBp < 50) { box2.hidden = true; return; }
+      var net = Math.round(cost * (10000 + wasBp) / 10000);
+      if (gstShop && g) { net = Math.round(net * (100 + g) / 100); }
+      var price = Math.ceil(net / 100) * 100, mrp = toPaise(val(ln, "mrp"));
+      if (mrp && price > mrp) { price = mrp; }
+      box2.querySelector("[data-mwarntext]").textContent = box.getAttribute("data-tmdrop")
+        .replace("{was}", pct1(wasBp)).replace("{now}", pct1(nowBp)).replace("{usual}", pct1(usual));
+      var b = box2.querySelector("[data-usesell]");
+      b.hidden = !(price > sell);
+      b.setAttribute("data-price", rupees(price));
+      b.textContent = tpl("data-tuse", "price", inr(price));
+      box2.hidden = false;
     }
     function lineGst(ln) { return taxed ? parseFloat(val(ln, "gst") || "0") || 0 : 0; }
     function syncSellx(ln) {  // purchase line: the selling price before GST beside the one with GST
@@ -985,6 +1008,14 @@
       if (sugg) { sugg.textContent = note; }
       showMargin(ln, cost, g);
     }
+    box.addEventListener("click", function (e) {  // "Use ₹x": the selling price that keeps the old margin
+      var b = e.target.closest && e.target.closest("[data-usesell]");
+      if (!b) { return; }
+      var ln = b.closest("[data-ln]"), sell = ln && field(ln, "sell");
+      if (!sell) { return; }
+      sell.value = b.getAttribute("data-price");
+      sell.dispatchEvent(new Event("input", { bubbles: true }));  // touched, before-GST box, profit (handler below)
+    });
     box.addEventListener("focusin", function (e) {  // a suggested price is replaced by what the owner types, not
       // added to (a tap on a right-aligned box puts the cursor before the number: "4" + "496" made ₹4,496)
       var t = e.target;

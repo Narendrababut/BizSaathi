@@ -10,7 +10,7 @@
     <button class="block">▥ {{ t('lb_make', n=missing) }}</button>
   </form>
   {% elif missing %}<p class="notice small">{{ t('lb_missing_staff', n=missing) }}</p>{% endif %}
-  {% if not purchase and not id %}
+  {% if not purchase and not id and not picked %}
   <form method="get" action="/app/items/labels" class="fields">
     <div><label for="lq">{{ t('it_search') }}</label><input id="lq" name="q" value="{{ q }}" placeholder="{{ t('search') }}"></div>
     <div><label for="lcat">{{ t('it_category') }}</label><select id="lcat" name="cat">

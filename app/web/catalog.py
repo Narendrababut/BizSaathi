@@ -12,7 +12,7 @@ from app.db import get_session
 from app.engines import barcodes, gst, item_images, item_search, matching, places, pricing, stock, units
 from app.models import Item, MediaAsset
 from app.money import format_inr, parse_amount
-from app.web.deps import Viewer, audit, back, fail, get_now, owner_viewer, render, shop_viewer
+from app.web.deps import Viewer, audit, back, fail, get_now, owner_viewer, picked_ids, render, shop_viewer
 from app.web.pages import _contact, owner_post, shop_post
 
 router = APIRouter(prefix="/app", tags=["web-catalog"])
@@ -28,12 +28,12 @@ def _rupees(paise: int | None) -> str:
 
 def photo_urls(db: Session, business, items: list[Item]) -> dict[int, str]:
     """Item id -> its picture's address (only items that have one)."""
-    ids = {it.photo_id: it.id for it in items if it.photo_id}
+    ids = {it.photo_id for it in items if it.photo_id}  # one picture can be several items' (bulk "Same picture")
     if not ids:
         return {}
-    return {ids[a_id]: f"/app/items/photo/{token}" for a_id, token in db.execute(
-        select(MediaAsset.id, MediaAsset.token).where(MediaAsset.business_id == business.id,
-                                                      MediaAsset.id.in_(list(ids))))}
+    tokens = dict(db.execute(select(MediaAsset.id, MediaAsset.token).where(
+        MediaAsset.business_id == business.id, MediaAsset.id.in_(list(ids)))).all())
+    return {it.id: f"/app/items/photo/{tokens[it.photo_id]}" for it in items if it.photo_id in tokens}
 
 
 def get_image_search():
@@ -157,12 +157,100 @@ def item_find(q: str = "", code: str = "", kind: str = Query("sale", alias="for"
 
 @router.get("/items")
 def item_list(request: Request, q: str = "", cat: str = "", scan: str = "", barcode: str = "",
-              v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session)):
+              v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session),
+              search=Depends(get_image_search)):
     """scan=1: q is a scanned barcode (letters too). The add form is its own page (/app/items/new); an old
     ?barcode= link goes there."""
     if barcode and v.is_owner:
         raise back(f"/app/items/new?barcode={quote(barcode)}")
-    return _items_page(request, v, db, q, cat, scan=scan == "1")
+    return _items_page(request, v, db, q, cat, scan=scan == "1", web_on=search is not None)
+
+
+@router.post("/items/bulk")
+async def items_bulk(request: Request, v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
+                     now: datetime = Depends(get_now), search=Depends(get_image_search)):
+    """The ticked items at once: remove, put at one place, one category, the same picture, look up pictures on the
+    web, or print labels. Only this shop's active items; the others in the list are left alone."""
+    form = await request.form()
+    action = str(form.get("action", ""))
+    ids = picked_ids(form)
+    items = list(db.scalars(select(Item).where(Item.business_id == v.business.id, Item.id.in_(ids or [0]),
+                                               Item.active.is_(True)).order_by(Item.name)))
+    if not items:
+        raise fail("/app/items", v.t("sel_none"))
+    n = len(items)
+    if action == "delete":
+        for it in items:
+            it.active = False  # old invoices keep their copy of the line (same as Remove on one item)
+        audit(db, v, "items_remove", f"{n}: " + ", ".join(it.name for it in items)[:400], now)
+        db.commit()
+        raise back("/app/items", v.t("bk_removed", n=n))
+    if action == "place":
+        new = places.clean_name(str(form.get("new_place", "")))
+        raw = str(form.get("place_id", "")).strip()
+        if new:
+            spot = next((p for p in places.places(db, v.business) if p.name.lower() == new.lower()), None)
+            if spot is None:
+                try:
+                    spot = places.add(db, v.business, new, at=now)
+                except places.PlaceError as e:
+                    raise fail("/app/items", v.t(f"place_err_{e}")) from None
+                db.flush()
+        elif raw == "0":
+            spot = None
+        elif raw.isdigit() and (spot := places.get(db, v.business, int(raw))) is not None:
+            pass
+        else:
+            raise fail("/app/items", v.t("bk_place_pick_err"))
+        for it in items:
+            it.place_id = spot.id if spot is not None else None
+        audit(db, v, "items_place", f"{n} -> {spot.name if spot else '-'}", now)
+        db.commit()
+        raise back("/app/items", v.t("bk_placed", n=n, place=spot.name) if spot else v.t("bk_unplaced", n=n))
+    if action == "category":
+        category = " ".join(str(form.get("category", "")).split())[:60] or None
+        for it in items:
+            it.category = category
+        audit(db, v, "items_category", f"{n} -> {category or '-'}", now)
+        db.commit()
+        raise back("/app/items", v.t("bk_cat_done", n=n, cat=category) if category else v.t("bk_cat_cleared", n=n))
+    if action == "photo":
+        from app.promote import media
+
+        photo = form.get("photo")
+        data = None
+        if photo is not None and getattr(photo, "filename", None):
+            data = media.clean_photo(await photo.read(OWN_PHOTO_BYTES + 1), max_bytes=OWN_PHOTO_BYTES,
+                                     side=item_images.SIDE)
+        if data is None:
+            raise fail("/app/items", v.t("place_bad_photo"))
+        shared = item_images.keep(db, items[0], data, "owner", now)  # one copy, shown for every ticked item
+        for it in items[1:]:
+            it.photo_id, it.photo_src = shared.id, "owner"
+        audit(db, v, "items_photo", f"{n}", now)
+        db.commit()
+        raise back("/app/items", v.t("bk_photo_done", n=n))
+    if action == "webphoto":
+        if search is None:
+            raise fail("/app/items", v.t("ip_off"))
+        todo = [it for it in items if not it.photo_id]
+        if not todo:
+            raise back("/app/items", v.t("bk_web_have"), "info")
+        for it in todo:
+            it.photo_src = None  # "nothing found" earlier: try again
+        db.flush()
+        ids = [it.id for it in todo]
+        queued = [item_images.ask_later(db, v.business, ids[k:k + item_images.MAX_PER_JOB], now)
+                  for k in range(0, len(ids), item_images.MAX_PER_JOB)]  # a job looks up at most MAX_PER_JOB
+        if not any(queued):
+            db.rollback()
+            raise fail("/app/items", v.t("ip_off"))
+        audit(db, v, "items_photo_web", f"{len(todo)}", now)
+        db.commit()
+        raise back("/app/items", v.t("bk_web_queued", n=len(todo)))
+    if action == "labels":
+        raise back("/app/items/labels?ids=" + ",".join(str(it.id) for it in items))
+    raise back("/app/items")
 
 
 @router.get("/items/new")

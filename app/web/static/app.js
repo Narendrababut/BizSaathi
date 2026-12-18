@@ -1814,6 +1814,7 @@
             el.removeAttribute("aria-busy");
           });
           if (window.history && history.replaceState) { history.replaceState(null, "", url); }
+          document.dispatchEvent(new Event("bs:swapped"));  // the ticks of a bulk bar go back on
         })
         .catch(function () {});
     }
@@ -1823,6 +1824,91 @@
     });
     form.addEventListener("change", function (e) { if (e.target.matches("select")) { clearTimeout(timer); run(); } });
     form.addEventListener("submit", function (e) { e.preventDefault(); clearTimeout(timer); run(); });
+  });
+})();
+
+// Pick many rows, then one action for all of them (_bulk.html): "☑ Select" shows a tick box on each row and the bar
+// above the tabs ("n selected", Select all, Done, the actions). The ticks are kept while the list is searched as you
+// type; rows ticked but no longer shown are still sent. An action button stays off until something is ticked.
+(function () {
+  var forms = document.querySelectorAll("form[data-bulk]");
+  if (!forms.length || !window.Set) { return; }
+  document.body.classList.add("has-bulk");
+  forms.forEach(function (form) {
+    var id = form.id, chosen = new Set(), count = form.querySelector("[data-bulk-count]");
+    var all = form.querySelector("[data-bulk-all]"), allText = all.textContent;
+    var toggles = document.querySelectorAll('[data-bulk-toggle="' + id + '"]');
+    var boxes = function () { return Array.prototype.slice.call(document.querySelectorAll('input.selbox[form="' + id + '"]')); };
+    var panels = function () { return form.querySelectorAll(".bulk-panel"); };
+    var row = function (b) { var r = b.closest("tr, li"); if (r) { r.classList.toggle("picked", b.checked); } };
+    panels().forEach(function (p) { p.hidden = true; });
+    function show() {
+      count.textContent = count.getAttribute("data-tpl").replace("{n}", chosen.size);
+      form.querySelectorAll("[data-bulk-need]").forEach(function (b) { b.disabled = !chosen.size; });
+      form.querySelectorAll("[data-confirm-tpl]").forEach(function (b) {
+        b.setAttribute("data-confirm", b.getAttribute("data-confirm-tpl").replace("{n}", chosen.size));
+      });
+      var shown = boxes();
+      all.textContent = shown.length && shown.every(function (b) { return b.checked; }) ? all.getAttribute("data-none") : allText;
+    }
+    function open(on) {
+      document.body.classList.toggle("picking", on);
+      toggles.forEach(function (t) { t.setAttribute("aria-pressed", on ? "true" : "false"); });
+      if (!on) {
+        chosen.clear();
+        boxes().forEach(function (b) { b.checked = false; row(b); });
+        panels().forEach(function (p) { p.hidden = true; });
+      }
+      show();
+    }
+    toggles.forEach(function (t) { t.addEventListener("click", function () { open(!document.body.classList.contains("picking")); }); });
+    form.querySelector("[data-bulk-close]").addEventListener("click", function () { open(false); });
+    document.addEventListener("change", function (e) {
+      var b = e.target;
+      if (!b.matches || !b.matches('input.selbox[form="' + id + '"]')) { return; }
+      if (b.checked) { chosen.add(b.value); } else { chosen.delete(b.value); }
+      row(b); show();
+    });
+    document.addEventListener("bs:swapped", function () {
+      boxes().forEach(function (b) { b.checked = chosen.has(b.value); row(b); });
+      show();
+    });
+    all.addEventListener("click", function () {
+      var shown = boxes(), every = shown.length && shown.every(function (b) { return b.checked; });
+      shown.forEach(function (b) {
+        b.checked = !every;
+        if (b.checked) { chosen.add(b.value); } else { chosen.delete(b.value); }
+        row(b);
+      });
+      show();
+    });
+    form.querySelectorAll("[data-bulk-panel]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var name = btn.getAttribute("data-bulk-panel");
+        panels().forEach(function (p) { p.hidden = !(p.getAttribute("data-panel") === name && p.hidden); });
+        var first = form.querySelector('.bulk-panel[data-panel="' + name + '"]:not([hidden]) input, .bulk-panel[data-panel="' + name + '"]:not([hidden]) select');
+        if (first && first.type !== "file") { first.focus(); }
+      });
+    });
+    // Enter in a panel's box means that panel's own button, not the bar's first one.
+    form.addEventListener("keydown", function (e) {
+      var p = e.key === "Enter" && e.target.closest(".bulk-panel");
+      var go = p && p.querySelector("button[name=action]");
+      if (go) { e.preventDefault(); go.click(); }
+    });
+    form.addEventListener("submit", function (e) {
+      if (!chosen.size) { e.preventDefault(); return; }
+      form.querySelectorAll("input[data-kept]").forEach(function (i) { i.remove(); });
+      var here = {};
+      boxes().forEach(function (b) { if (b.checked) { here[b.value] = 1; } });
+      chosen.forEach(function (val) {
+        if (here[val]) { return; }
+        var i = document.createElement("input");
+        i.type = "hidden"; i.name = "ids"; i.value = val; i.setAttribute("data-kept", "");
+        form.appendChild(i);
+      });
+    });
+    show();
   });
 })();
 

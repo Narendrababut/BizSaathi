@@ -237,3 +237,19 @@ def gstin_error(v, raw: str) -> str:
 
     key, values = gstin_problem(raw)
     return v.t(key, **values)
+
+
+BULK_MAX = 500  # rows one bulk action (_bulk.html) may touch
+
+
+def picked_ids(form) -> list[int]:
+    """The ticked rows of a bulk bar (_bulk.html): ids=<n> repeated, each once, at most BULK_MAX. The handler still
+    loads them filtered by business_id."""
+    out: list[int] = []
+    for raw in form.getlist("ids"):
+        raw = str(raw).strip()
+        if raw.isdigit() and int(raw) not in out:
+            out.append(int(raw))
+        if len(out) >= BULK_MAX:
+            break
+    return out

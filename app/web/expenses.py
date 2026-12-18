@@ -11,7 +11,7 @@ from app.db import get_session
 from app.engines import books, expenses
 from app.engines.expenses import ExpenseError
 from app.money import format_inr, parse_amount
-from app.web.deps import Viewer, audit, back, fail, get_now, owner_viewer, render
+from app.web.deps import Viewer, audit, back, fail, get_now, owner_viewer, picked_ids, render
 from app.web.pages import owner_post
 
 router = APIRouter(prefix="/app", tags=["web-expenses"])
@@ -88,6 +88,36 @@ async def expense_add(request: Request, v: Viewer = Depends(owner_post), db: Ses
     db.commit()
     raise back(f"/app/expenses?month={day.strftime('%Y-%m')}",
                v.t("ex_saved", what=format_inr(amount), cat=acc.name))
+
+
+@router.post("/expenses/bulk")
+async def expenses_bulk(request: Request, v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
+                        now: datetime = Depends(get_now)):
+    """Delete the ticked expenses (each one like its own 🗑: taken out of the books on its own date)."""
+    from app.models import Voucher
+
+    form = await request.form()
+    month = str(form.get("month", ""))[:7]
+    to = f"/app/expenses?month={month}" if len(month) == 7 and month[4] == "-" else "/app/expenses"
+    if str(form.get("action", "")) != "delete":
+        raise back(to)
+    done, left = 0, 0
+    for voucher_id in picked_ids(form):
+        vch = db.get(Voucher, voucher_id)
+        if vch is None or vch.business_id != v.business.id:
+            continue
+        try:
+            expenses.cancel(db, v.business, vch, v.actor, now)  # checks come before anything is written
+        except ExpenseError:
+            left += 1  # e.g. in a closed year: stays as it was
+            continue
+        audit(db, v, "expense_deleted", vch.number, now)
+        done += 1
+    if not done:
+        db.rollback()
+        raise fail(to, v.t("sel_none") if not left else v.t("bk_skipped", n=0, k=left))
+    db.commit()
+    raise back(to, v.t("bk_skipped", n=done, k=left) if left else v.t("bk_ex_deleted", n=done))
 
 
 @router.post("/expenses/{voucher_id:int}/delete")

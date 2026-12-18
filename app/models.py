@@ -1040,3 +1040,21 @@ class SocialStat(Base):
     day: Mapped[date] = mapped_column(Date)
     network: Mapped[str] = mapped_column(String(12))
     followers: Mapped[int] = mapped_column(Integer)
+
+
+class GstinRecord(Base):
+    """What the GST registry says about one GSTIN (engines/gst_lookup.py), kept so the same number is not paid for
+    twice. Public registry data, not a shop's customer data: no business_id, never says which shop looked it up."""
+
+    __tablename__ = "gstin_records"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    gstin: Mapped[str] = mapped_column(String(15), unique=True, index=True)
+    found: Mapped[bool] = mapped_column(default=True)
+    legal_name: Mapped[str | None] = mapped_column(String(200))
+    trade_name: Mapped[str | None] = mapped_column(String(200))
+    address: Mapped[str | None] = mapped_column(String(400))
+    pincode: Mapped[str | None] = mapped_column(String(10))
+    status: Mapped[str | None] = mapped_column(String(30))  # Active | Cancelled | Suspended ...
+    taxpayer_type: Mapped[str | None] = mapped_column(String(40))  # Regular | Composition ...
+    constitution: Mapped[str | None] = mapped_column(String(80))  # Proprietorship | Private Limited Company ...
+    fetched_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

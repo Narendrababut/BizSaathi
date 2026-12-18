@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.dates import to_ist
 from app.models import Business, UsageCounter
 
-KINDS = ("reminder", "broadcast", "ai", "doc_ai")
+KINDS = ("reminder", "broadcast", "ai", "doc_ai", "gst_lookup")
 
 
 @dataclass(frozen=True)
@@ -24,14 +24,17 @@ class Plan:
     ai: int  # AI interpreter + support answers + voice notes (each costs us money)
     # Bill/card PHOTOS (and scanned PDFs) read by AI. Excel/CSV/Word/text-PDF bills are read free and never count.
     doc_ai: int = 10
+    # GSTIN lookups that reach the paid registry provider (~₹1-2 each). Numbers looked up before are free.
+    gst_lookup: int = 25
 
 
 PLANS = {
     # Worst case if every unit is used (utility ~₹0.12, marketing ~₹0.80, AI on Haiku): basic ~₹30, pro ~₹100.
-    "trial": Plan("trial", 0, 0, 300, 50, 2, 500, doc_ai=50),  # trial gets Pro limits so owners see everything
-    "basic": Plan("basic", 100_00, 999_00, 150, 0, 0, 200, doc_ai=10),
-    "pro": Plan("pro", 200_00, 1999_00, 300, 50, 2, 500, doc_ai=50),
-    "clinic": Plan("clinic", 499_00, 4999_00, 1000, 0, 2, 500, doc_ai=25),
+    # trial gets Pro limits so owners see everything
+    "trial": Plan("trial", 0, 0, 300, 50, 2, 500, doc_ai=50, gst_lookup=100),
+    "basic": Plan("basic", 100_00, 999_00, 150, 0, 0, 200, doc_ai=10, gst_lookup=25),
+    "pro": Plan("pro", 200_00, 1999_00, 300, 50, 2, 500, doc_ai=50, gst_lookup=100),
+    "clinic": Plan("clinic", 499_00, 4999_00, 1000, 0, 2, 500, doc_ai=25, gst_lookup=50),
 }
 
 
@@ -78,7 +81,8 @@ def _counter(session: Session, business: Business, kind: str, now: datetime, cre
 
 def limit_for(business: Business, kind: str, counter: UsageCounter | None) -> int:
     p = plan_of(business)
-    base = {"reminder": p.reminders, "broadcast": p.broadcasts, "ai": p.ai, "doc_ai": p.doc_ai}[kind]
+    base = {"reminder": p.reminders, "broadcast": p.broadcasts, "ai": p.ai, "doc_ai": p.doc_ai,
+            "gst_lookup": p.gst_lookup}[kind]
     return base + (counter.extra if counter else 0)
 
 
@@ -90,7 +94,7 @@ def usage(session: Session, business: Business, kind: str, now: datetime) -> tup
 def consume(session: Session, business: Business, kind: str, now: datetime) -> tuple[bool, str | None]:
     """Use one unit. Returns (allowed, notice): notice is 'usage_80'/'usage_full' when a threshold is hit, and
     'plan_expired' / 'account_paused' when nothing may be sent (then allowed is False)."""
-    private = kind in ("ai", "doc_ai")  # only the owner sees the result: not blocked by pause / read-only
+    private = kind in ("ai", "doc_ai", "gst_lookup")  # only the owner sees the result: not blocked by pause / read-only
     if not private and business.paused:
         return False, "account_paused"
     if not private and access(business, now) == "read_only":
@@ -107,6 +111,13 @@ def consume(session: Session, business: Business, kind: str, now: datetime) -> t
     if limit >= 10 and c.count == (limit * 8) // 10:
         return True, "usage_80"
     return True, None
+
+
+def give_back(session: Session, business: Business, kind: str, now: datetime) -> None:
+    """Undo one consume() when the paid call it was for never happened (provider down)."""
+    c = _counter(session, business, kind, now, create=False)
+    if c is not None and c.count > 0:
+        c.count -= 1
 
 
 def add_cost(session: Session, business: Business, centipaise: int, now: datetime) -> None:

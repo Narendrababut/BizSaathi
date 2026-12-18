@@ -319,3 +319,4 @@ details.hint{margin:2px 0 6px}details.hint>summary{cursor:pointer;list-style:non
   table.items td[data-l]:empty{display:none}
 }
 [data-live-results][aria-busy=true]{opacity:.6;transition:opacity .15s}
+.gstinfill{margin:4px 0 6px}.gstinfill p{margin:4px 0}

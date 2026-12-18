@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% set back_to = ('/app/quotes/' ~ from_quote) if from_quote else '/app/quotes' if quote_mode else ('/app/bills/' ~ edit.id) if edit else (('/app/customers/' ~ selected) if (selected and selected is number) else '/app') %}
 {% from "_cancel.html" import cancel with context %}
+{% from "_gstin_fill.html" import gstin_fill with context %}
 {% block content %}
 {% set rows = rows or [] %}{% set buyer = buyer or {} %}
 {% if snap_on and not edit and not quote_mode %}<form method="post" action="/app/bills/snap" enctype="multipart/form-data" class="card wideform" id="snap">
@@ -34,8 +35,9 @@
   </div>{% endif %}
   <details {{ 'open' if buyer.gstin or buyer.company or buyer.address }}>
     <summary>{{ t('buyer_details') }}</summary>
-    <label for="b_company">{{ t('company') }}</label><input id="b_company" name="b_company" maxlength="120" value="{{ buyer.company or '' }}">
     <label for="b_gstin">GSTIN</label><input id="b_gstin" name="b_gstin" maxlength="24" spellcheck="false" autocomplete="off" autocapitalize="characters" value="{{ buyer.gstin or '' }}" placeholder="33ABCDE1234F1Z5">
+    {{ gstin_fill('b_gstin', company='b_company', address='b_address', state='b_state') }}
+    <label for="b_company">{{ t('company') }}</label><input id="b_company" name="b_company" maxlength="120" value="{{ buyer.company or '' }}">
     <label for="b_address">{{ t('address') }}</label><input id="b_address" name="b_address" maxlength="300" value="{{ buyer.address or '' }}">
     <label for="b_state">{{ t('state') }}</label>
     <select id="b_state" name="b_state"><option value="">—</option>{% for code, name in states.items() %}<option value="{{ code }}" {{ 'selected' if buyer.state == code }}>{{ name }}</option>{% endfor %}</select>

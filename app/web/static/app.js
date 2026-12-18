@@ -731,6 +731,11 @@
     if (!g) { return p; }
     return Math.floor((Math.round(p * (100 + g) / 100) + 50) / 100) * 100;
   }
+  function addGst(p, g) {  // pricing.add_gst: a typed price before GST with GST added exactly
+    if (!g) { return p; }
+    var exact = Math.round(p * (100 + g) / 100), whole = Math.floor((exact + 50) / 100) * 100;
+    return exGst(whole, g) === p ? whole : exact;
+  }
   // "Sale rate before GST" and "Sale rate with GST" (item form): typing one fills the other from the GST % box;
   // a changed GST % keeps the price the shop keeps (data-keep) and works out the other
   document.querySelectorAll("form").forEach(function (form) {
@@ -1227,7 +1232,7 @@
       if (f === "ratex" || (f === "gst" && !purchase && val(ln, "ratex"))) {  // sales line: typed before GST, or the
         // GST % changed: the price with GST is worked out from the price before GST (as the item list keeps it)
         var px = toPaise(val(ln, "ratex")), rf = field(ln, "rate");
-        if (rf && (px || f === "ratex")) { rf.value = px ? rupees(withGst(px, lineGst(ln))) : ""; }
+        if (rf && (px || f === "ratex")) { rf.value = px ? rupees(addGst(px, lineGst(ln))) : ""; }
         update(ln, false); return;
       }
       if (f === "cost") { costTyped(ln); update(ln, false, false, true); return; }

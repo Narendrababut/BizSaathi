@@ -146,7 +146,8 @@ def _sale_sum(line: gst.LineIn, net, intra: bool, taxed: bool, t) -> str:
 
 def to_incl(rows: list[dict], items: list) -> list[dict]:
     """Rows whose rates (and ₹ discounts) were typed before GST, as a GST bill's rates are now typed: with GST
-    (pricing.with_gst, so ₹2,500 + 18% is ₹2,950). A row's GST % is its own, else its item's. % discounts stay."""
+    (pricing.add_gst: exact, so the bill comes to the same total). A row's GST % is its own, else its item's.
+    % discounts stay."""
     by_name = {i.name.lower(): i for i in items}
     out = []
     for r in rows:
@@ -156,11 +157,11 @@ def to_incl(rows: list[dict], items: list) -> list[dict]:
         bp = gst.parse_rate(raw) if raw else (item.gst_bp if item is not None else 0)
         rate = parse_amount(str(r.get("rate") or "").strip()) if r.get("rate") else None
         if bp and rate:
-            r["rate"] = _rupees(pricing.with_gst(rate, bp))
+            r["rate"] = _rupees(pricing.add_gst(rate, bp))
             disc = str(r.get("disc") or "").strip()
             amt = parse_amount(disc) if disc and not disc.endswith("%") else None
             if amt:
-                r["disc"] = _rupees(pricing.with_gst(amt, bp))
+                r["disc"] = _rupees(pricing.add_gst(amt, bp))
         out.append(r)
     return out
 

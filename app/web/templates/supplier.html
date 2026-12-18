@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% set back_to = '/app/suppliers' %}
 {% from "_cancel.html" import cancel with context %}
+{% block heading %}{{ s.name }}{% endblock %}
 {% block content %}
 <div class="card">
-  <h2>{{ s.name }}</h2>
   {% if s.gstin %}<p class="small">GSTIN {{ s.gstin }}{% if s.state_code %} · {{ states.get(s.state_code, '') }}{% endif %}</p>{% endif %}
   {% if s.address %}<p class="mut small">{{ s.address }}</p>{% endif %}
   <p>{% if owed >= 0 %}{{ t('pur_you_owe') }}: <b>{{ inr(owed) }}</b>{% else %}{{ t('pur_they_owe', amount=inr(-owed)) }}{% endif %}</p>

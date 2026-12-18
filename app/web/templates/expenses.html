@@ -17,8 +17,9 @@
     {% for a in own %}<label><input type="radio" name="cat" value="a{{ a.id }}" {{ 'checked' if f.cat == 'a' ~ a.id }}><span>{{ a.name }}</span></label>{% endfor %}
     <label><input type="radio" name="cat" value="new" {{ 'checked' if f.cat == 'new' }}><span>+ {{ t('ex_cat_new') }}</span></label>
   </div></fieldset>
+  <div data-show-if="cat:new"{% if f.cat != 'new' %} hidden{% endif %}>{# only once "+ New category" is picked #}
   <label for="new_cat">{{ t('ex_new_name') }}</label>
-  <input id="new_cat" name="new_cat" maxlength="60" value="{{ f.new_cat or '' }}" placeholder="{{ t('ex_new_ph') }}">
+  <input id="new_cat" name="new_cat" maxlength="60" value="{{ f.new_cat or '' }}" placeholder="{{ t('ex_new_ph') }}"></div>
   <div class="row2">
     <div><label for="ex_via">{{ t('ex_paid_by') }}</label><select id="ex_via" name="via">{% for k in ('cash', 'upi', 'bank') %}<option value="{{ k }}" {{ 'selected' if (f.via or 'cash') == k }}>{{ t('pay_' ~ k) }}</option>{% endfor %}</select></div>
     <div><label for="day">📅 {{ t('ex_date') }}</label><input id="day" name="day" type="date" value="{{ f.day or today }}" max="{{ today }}"></div>

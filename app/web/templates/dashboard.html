@@ -46,18 +46,15 @@
 {% endfor %}</ul></div>
 {% endif %}
 {% if v.is_owner %}
-<div class="card">
-  <span class="mut">{{ t('total_due') }}</span>
-  <div class="big cr">{{ inr(total) }}</div>
-  <span class="mut small">{{ t('from_customers', n=owing) }}</span>
+<div class="card">{# the total due is already in the strip at the top: this card only splits it by age #}
+  <h2>{{ t('dues_by_age') }}</h2>
   <div class="grid3">
     <div class="stat"><span class="mut small">{{ t('age_0_30') }}</span><b>{{ inr(buckets['0_30']) }}</b></div>
     <div class="stat warn"><span class="mut small">{{ t('age_31_60') }}</span><b>{{ inr(buckets['31_60']) }}</b></div>
     <div class="stat bad"><span class="mut small">{{ t('age_60') }}</span><b>{{ inr(buckets['60']) }}</b></div>
   </div>
 </div>
-{% if low_stock %}<p><a class="row warn" href="/app/stock">⚠ {{ t('low_stock_n', n=low_stock) }} ›</a></p>{% endif %}
-{% if to_order %}<p><a class="row" href="/app/wanted">📝 {{ t('wanted_n', n=to_order) }} ›</a></p>{% endif %}
+{% if low_stock or to_order %}<p class="actions tools">{% if low_stock %}<a class="btn alt" href="/app/stock?show=low">⚠ {{ t('low_stock_n', n=low_stock) }} ›</a>{% endif %}{% if to_order %}<a class="btn alt" href="/app/wanted">📝 {{ t('wanted_n', n=to_order) }} ›</a>{% endif %}</p>{% endif %}
 <div class="grid2">
   <div class="stat"><span class="mut small">{{ t('sales_month') }}</span><b>{{ inr(sales_month) }}</b></div>
   <div class="stat"><span class="mut small">{{ t('collected_month') }}</span><b class="pd">{{ inr(collected_month) }}</b></div>
@@ -77,7 +74,7 @@
 {% endif %}
 <div class="card"><h2>⏳ {{ t('oldest_dues') }}</h2>
 {% if oldest %}<ul class="list">
-{% for d, days in oldest %}<li><a class="row" href="/app/customers/{{ d.contact.id }}"><span>{{ d.contact.name }} <span class="tag due">{{ t('days_ago', n=days) }}</span></span><span class="amt cr">{{ inr(d.balance) }}</span></a></li>{% endfor %}
+{% for d, days in oldest %}<li><a class="row" href="/app/customers/{{ d.contact.id }}"><span>{{ d.contact.name }} <span class="tag due">{{ t('today') if days == 0 else t('days_ago', n=days) }}</span></span><span class="amt cr">{{ inr(d.balance) }}</span></a></li>{% endfor %}
 </ul>{% else %}<p class="mut">{{ t('nothing_due') }}</p>{% endif %}
 </div>
 {% endif %}

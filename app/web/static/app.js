@@ -1080,13 +1080,25 @@
       if (tax) { bits.push(tpl("data-tsumtax", "gst", inr(tax))); }
       out.textContent = bits.join(" · ");
     }
+    function reanchor(ln) {  // purchase line: the GST % changed (typed, or filled from the item list) after the owner
+      // typed the purchase rate or line total WITH GST: keep what they typed and work the rate out again (before, the
+      // rate stayed and GST was added on top of it again: ₹118 typed became ₹139.24)
+      var a = ln.dataset.anchor;
+      if (a !== "cost" && a !== "ltot") { return false; }
+      if (!ln.dataset.rateTyped) { field(ln, "rate").value = ""; var fa0 = field(ln, "damt"); if (fa0) { fa0.value = ""; } }
+      costTyped(ln, a === "ltot");
+      update(ln, false, false, a === "cost", a === "ltot");
+      return true;
+    }
     function update(ln, picked, init, keepCost, keepTotal) {
       var name = ln.querySelector(".ln-name").value.trim(), it = items[name.toLowerCase()];
       if (it && picked) {  // fill what the owner left empty from the item list
+        var gstBefore = val(ln, "gst");
         [["hsn", "hsn"], ["unit", "unit"], ["gst", "gst"], ["mrp", "mrp"]].forEach(function (p) {
           var x = field(ln, p[0]);
           if (x && !x.value && it[p[1]]) { x.value = it[p[1]]; }
         });
+        if (purchase && val(ln, "gst") !== gstBefore && reanchor(ln)) { return; }
         var rate = field(ln, "rate");
         if (!purchase && rate && !rate.value && it.price) { rate.value = forBill(it.price, ln, inclusive()); }
       }
@@ -1235,8 +1247,10 @@
         if (rf && (px || f === "ratex")) { rf.value = px ? rupees(addGst(px, lineGst(ln))) : ""; }
         update(ln, false); return;
       }
-      if (f === "cost") { costTyped(ln); update(ln, false, false, true); return; }
-      if (f === "ltot") { costTyped(ln, true); update(ln, false, false, false, true); return; }
+      if (f === "cost") { ln.dataset.anchor = "cost"; costTyped(ln); update(ln, false, false, true); return; }
+      if (f === "ltot") { ln.dataset.anchor = "ltot"; costTyped(ln, true); update(ln, false, false, false, true); return; }
+      if (f === "rate" || f === "dpct" || f === "damt") { ln.dataset.rateTyped = "1"; delete ln.dataset.anchor; }
+      if (purchase && f === "gst" && reanchor(ln)) { return; }
       update(ln, e.target.classList.contains("ln-name"));
     });
     box.addEventListener("input", function () { growLines(); });  // every field: a purchase rate or line total completes a line too
@@ -2090,3 +2104,17 @@ document.addEventListener("click", function (e) {
   var box = document.getElementById("icat");
   if (box) { box.value = b.getAttribute("data-cat"); box.dispatchEvent(new Event("input", { bubbles: true })); }
 });
+
+// data-show-if="name:value": a part of a form shown only while that radio is picked (expenses: the new category's
+// name only after "+ New category"; walkthrough 2026-12-18)
+(function () {
+  function sync() {
+    document.querySelectorAll("[data-show-if]").forEach(function (el) {
+      var p = el.getAttribute("data-show-if").split(":"), f = el.closest("form") || document;
+      var on = f.querySelector('input[name="' + p[0] + '"]:checked');
+      el.hidden = !(on && on.value === p[1]);
+    });
+  }
+  document.addEventListener("change", function (e) { if (e.target.type === "radio") { sync(); } });
+  sync();
+})();

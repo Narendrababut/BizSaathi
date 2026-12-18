@@ -15,7 +15,7 @@
     <label for="dreason">{{ t('acct_del_reason') }}</label>
     <input id="dreason" name="reason" maxlength="250">
     <label class="check"><input type="checkbox" name="confirm" value="1" required> {{ t('del_confirm') }}</label>
-    <div class="actions">{{ cancel() }}<button>{{ t('del_btn') }}</button></div>
+    <div class="actions">{{ cancel() }}<button class="bad">🗑 {{ t('del_btn') }}</button></div>
   </form>
   {% endif %}
 </div>

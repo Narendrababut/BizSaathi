@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% set back_to = '/app/customers' %}
+{% set back_to = '/app/payments' if pay or from_pay else '/app/customers' %}{# from Get payment: Back returns to that list #}
 {% from "_cancel.html" import cancel with context %}
 {% from "_gstin_fill.html" import gstin_fill with context %}
 {% block heading %}{{ c.name }}{% endblock %}
@@ -15,9 +15,10 @@
   <p class="mut small">{{ t('cust_advance_help') }}</p>{% else %}
   <span class="mut">{{ t('balance') }}</span>
   <div class="big {{ 'cr' if balance > 0 else 'pd' }}">{{ inr(balance) }}</div>{% endif %}
-  <p class="small mut">{% if c.can_message %}✅ {{ t('messages_ok') }}{% else %}⚪ {{ t('messages_no') }}{% endif %}</p>
+  <p class="small mut">{% if c.can_message %}✅ {{ t('messages_ok') }}{% else %}⚪ {{ t('messages_no') }}{% if balance > 0 %} <a class="btn alt sm" href="#wa-number">{{ t('messages_how') }}</a>{% endif %}{% endif %}</p>
   <div class="actions">
-    {% if balance > 0 %}<form method="post" action="/app/customers/{{ c.id }}/remind" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button>📩 {{ t('send_reminder') }}</button></form>{% endif %}
+    {# a reminder button for a customer who can't get messages only led to a refusal (walkthrough 2026-12-18) #}
+    {% if balance > 0 and c.can_message %}<form method="post" action="/app/customers/{{ c.id }}/remind" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button>📩 {{ t('send_reminder') }}</button></form>{% endif %}
     {% if c.wa_id %}<a class="btn alt" href="https://wa.me/{{ c.wa_id }}">{{ t('chat') }}</a>{% endif %}
     <a class="btn alt" href="/app/bills/new?contact={{ c.id }}">🧾 {{ t('new_bill') }}</a>
     <a class="btn alt" href="/app/customers/{{ c.id }}/statement">📄 {{ t('st_short') }}</a>
@@ -34,6 +35,7 @@
     {% if v.business.gstin %}<p class="small"><a class="btn alt sm" href="/app/bills/new?contact={{ c.id }}">🧾 {{ t('credit_gst_hint') }}</a></p>{% endif %}
   </form>
   <form method="post" action="/app/customers/{{ c.id }}/entry" class="card{{ ' focus' if pay }}" id="pay">
+    {% if pay or from_pay %}<input type="hidden" name="from" value="payments">{% endif %}
     <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="payment">
     <h2 class="pd">✔ {{ t('got_payment') }}</h2>
     <input name="amount" inputmode="decimal" placeholder="{{ t('pay_due_ph', amt=inr(balance)) if pay and balance > 0 else t('amount') }}" aria-label="{{ t('amount') }}" required{% if pay %} autofocus{% endif %}>
@@ -59,7 +61,7 @@
   <button class="alt block">{{ t('save') }}</button>
   {{ cancel(reset=True) }}
 </form>
-<div class="card"><h2>{{ t('phone') }}</h2>
+<div class="card" id="wa-number"><h2>{{ t('phone') }}</h2>
 <form method="post" action="/app/customers/{{ c.id }}/phone">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input name="phone" aria-label="{{ t('phone') }}" inputmode="numeric" value="{{ (c.wa_id or '')[2:] }}" placeholder="98XXXXXXXX" required>

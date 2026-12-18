@@ -229,7 +229,7 @@ def test_web_count_check_save_sheet_and_other_shop(web, fake_wa, db):
     assert db.scalar(select(StockCount)) is None  # checking saves nothing
     r = web.post("/app/stock/count", data={"csrf": csrf_of(check), f"c{drill.id}": "8", "step": "save",
                                            "note": "shelf A"})
-    assert "1 items now match what you counted" in r.text and "shelf A" in r.text
+    assert "1 item now matches what you counted" in r.text and "shelf A" in r.text
     db.expire_all()
     assert _qty(db, b) == 8
     sc = db.scalar(select(StockCount))

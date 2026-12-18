@@ -56,7 +56,7 @@ def test_page_lists_matches_live_and_explains_nothing(web, fake_wa, db):
     page = web.get("/app/prices").text
     assert "1. Find the items" in page and "All 2 items will change" in page and "data-live" in page
     page = web.get("/app/prices?q=stabilizer").text
-    assert "1 items found" in page and "Stblzr 4KVA V-Guard" in page and "Fan 1200mm" not in page
+    assert "1 item found" in page and "Stblzr 4KVA V-Guard" in page and "Fan 1200mm" not in page
     assert 'name="q" value="stabilizer" form="rpform"' in page
     assert "No item found" in web.get("/app/prices?q=zzzz").text
     tok = page_csrf(web, "/app/prices")

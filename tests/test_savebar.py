@@ -83,7 +83,7 @@ def test_item_list_top_is_compact(web, fake_wa, db):
     db.add_all([Item(business_id=b.id, name=f"Saw {n}", gst_bp=1800, price_paise=100 * n) for n in range(1, 4)])
     db.commit()
     html = web.get("/app/items").text
-    assert 'class="fields find"' in html and 'placeholder="Name, brand or HSN"' in html
+    assert 'class="fields find"' in html and 'placeholder="Name, brand, HSN"' in html
     assert "Import items" in html and "Import from your old software" not in html
     assert '<h3 class="it-cat">' not in html  # one group, no category: the card heading already says Items (3)
     db.add(Item(business_id=b.id, name="Fan", category="Fans", gst_bp=1800, price_paise=100))

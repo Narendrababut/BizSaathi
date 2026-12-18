@@ -4,9 +4,9 @@
 {% from "_place_media.html" import place_media with context %}
 {% from "_place_gallery.html" import gallery with context %}
 {% import "_bulk.html" as bulk with context %}
+{% block heading %}{{ p.name }}{% endblock %}
 {% block content %}
 <div class="card">
-  <h2>📍 {{ p.name }}</h2>
   {% if p.note %}<p class="mut">{{ p.note }}</p>{% endif %}
   {{ gallery(p, photos, video) }}
 </div>

@@ -260,15 +260,17 @@ def customer(request: Request, contact_id: int, v: Viewer = Depends(shop_viewer)
     from app.engines.gst import STATES
 
     return render(request, "customer.html", v, tab="customers", c=c, states=STATES, balance=credit.balance(db, c),
-                  entries=entries, undo_entry=last, to_ist=to_ist, pay=request.query_params.get("pay") == "1")
+                  entries=entries, undo_entry=last, to_ist=to_ist, pay=request.query_params.get("pay") == "1",
+                  from_pay=request.query_params.get("from") == "payments")
 
 
 @router.post("/customers/{contact_id}/entry")
 def customer_entry(contact_id: int, kind: str = Form(...), amount: str = Form(...), note: str = Form(""),
-                   via: str = Form("cash"), v: Viewer = Depends(shop_post), db: Session = Depends(get_session),
-                   now: datetime = Depends(get_now)):
+                   via: str = Form("cash"), came_from: str = Form("", alias="from"), v: Viewer = Depends(shop_post),
+                   db: Session = Depends(get_session), now: datetime = Depends(get_now)):
     c = _contact(db, v, contact_id)
     paise = parse_amount(amount)
+    keep = "&from=payments" if came_from == "payments" else ""  # opened from Get payment: Back goes back there
     if kind not in ("credit", "payment") or not paise:
         raise fail(f"/app/customers/{c.id}", v.t("bad_amount"))
     via = via if via in bills.PAY_MODES else "cash"
@@ -278,7 +280,7 @@ def customer_entry(contact_id: int, kind: str = Form(...), amount: str = Form(..
     audit(db, v, f"ledger_{kind}", f"{c.name} {format_inr(paise)}", now)
     db.commit()
     bal = credit.balance(db, c)
-    raise back(f"/app/customers/{c.id}?added=1", v.t("entry_added", bal=format_inr(bal)) if bal >= 0 else
+    raise back(f"/app/customers/{c.id}?added=1{keep}", v.t("entry_added", bal=format_inr(bal)) if bal >= 0 else
                v.t("entry_added_advance", amt=format_inr(-bal)))
 
 
@@ -503,7 +505,11 @@ async def bill_create(request: Request, v: Viewer = Depends(shop_post), db: Sess
     elif contact_id.isdigit():
         c = _contact(db, v, int(contact_id))
     elif new_name and not any(ch.isdigit() for ch in new_name):
-        c = credit.create_contact(db, v.business, new_name)
+        c, same = credit.contact_for_typed_name(db, v.business, new_name)
+        if same > 1:  # several customers already have this name: the owner picks the right one
+            return _bill_form(request, v, db, now=now, error=v.t("cp_many_same", name=new_name),
+                              error_field="contact_id", **_refill(form))
+        c = c or credit.create_contact(db, v.business, new_name)
     else:
         return _bill_form(request, v, db, now=now, error=v.t("bill_pick_customer"), error_field="contact_id",
                           **_refill(form))

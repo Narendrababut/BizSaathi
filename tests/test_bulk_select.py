@@ -67,7 +67,7 @@ def test_bulk_place_existing_new_and_none(web, fake_wa, db):
     r = _bulk(web, "place", [a.id], new_place="Godown  shelf 2", place_id="")
     db.expire_all()
     spot = db.get(Item, a.id).place_id
-    assert "1 items are now at Godown shelf 2" in r.text and places.get(db, b, spot).name == "Godown shelf 2"
+    assert "1 item is now at Godown shelf 2" in r.text and places.get(db, b, spot).name == "Godown shelf 2"
     r = _bulk(web, "place", [a.id, b_.id], place_id="0")
     db.expire_all()
     assert "no longer have a place" in r.text and db.get(Item, a.id).place_id is None
@@ -166,7 +166,7 @@ def test_place_page_take_off_and_move_many(web, fake_wa, db):
     assert db.get(Item, a.id).place_id == shelf.id and db.get(Item, c.id).place_id == rack.id
     # off only takes items of THIS place
     r = _post_bulk(web, f"/app/places/{rack.id}", f"/app/places/{rack.id}/bulk", "off", [a.id, c.id])
-    assert "1 items taken off" in r.text
+    assert "1 item taken off" in r.text
     db.expire_all()
     assert db.get(Item, c.id).place_id is None and db.get(Item, a.id).place_id == shelf.id
 

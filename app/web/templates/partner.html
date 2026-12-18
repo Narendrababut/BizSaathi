@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}BizSaathi · {{ t('pt_title') }}{% endblock %}
+{% block heading %}BizSaathi{% endblock %}
+{% block content %}
+<nav class="chips" aria-label="{{ t('language') }}">
+  {% for code, label in [('ta', 'தமிழ்'), ('en', 'English'), ('hi', 'हिन्दी'), ('te', 'తెలుగు')] %}
+  <a class="chip" href="{{ here }}?lang={{ code }}"{% if code == lang %} aria-current="true"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+<div class="card">
+  <h2>🤝 {{ t('pt_title') }} · {{ p.name }}</h2>
+  <p>{{ t('pt_help', amount=inr(p.commission_paise)) }}</p>
+  <div class="center">{{ qr|safe }}</div>
+  <p class="center"><code>{{ url }}</code></p>
+  <div class="actions"><a class="btn" href="https://wa.me/?text={{ (t('inv_share', link=url))|urlencode }}" data-share-url="{{ url }}" data-share-title="BizSaathi" data-copied="{{ t('copied') }}">📤 {{ t('share') }}</a></div>
+</div>
+<div class="grid3">
+  <div class="stat"><span class="mut small">{{ t('pt_joined') }}</span><b>{{ st.joined }}</b></div>
+  <div class="stat"><span class="mut small">{{ t('pt_trial') }}</span><b>{{ st.trial }}</b></div>
+  <div class="stat"><span class="mut small">{{ t('pt_paying') }}</span><b>{{ st.paying }}</b></div>
+</div><br>
+<div class="grid2">
+  <div class="stat"><span class="mut small">{{ t('pt_earned') }}</span><b>{{ inr(st.earned_paise) }}</b></div>
+  <div class="stat"><span class="mut small">{{ t('pt_owed') }}</span><b>{{ inr(st.owed_paise) }}</b></div>
+</div>
+<div class="card"><h2>{{ t('pt_shops') }}</h2><ul class="list">
+{% for b, stage in shops %}<li><span>{{ b.name or '' }} · {{ b.city or '' }}</span><span>{{ t('pt_st_' ~ stage) }}</span></li>
+{% else %}<li class="mut">{{ t('pt_none') }}</li>{% endfor %}
+</ul></div>
+<p class="small mut">{{ t('pt_private') }}</p>
+{% endblock %}

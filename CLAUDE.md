@@ -47,6 +47,18 @@ only the files the task needs.
   today_actions; `app/engines/festivals.py` — festival dates (RECHECK EVERY DECEMBER);
   `app/bot/growth.py` — daily run 10-20 h IST from tick (festival drafts, auto reminders gentle->firm->call,
   thank-you+review, reorder alert, Sunday weekly summary), send_reorder, lead reply nudge (job `lead_nudge`)
+- Growth agent (founder: "agent to reach the first 100 paying shops"): `app/engines/referrals.py` (sources ?src=&tag=
+  kept in cookie bs_src until /setup -> Business.signup_source/signup_tag; /join/<Business.code> invite ->
+  Business.referred_by_id; on_first_payment from billing.service.apply_event = REFERRAL_REWARD_DAYS free days to the
+  inviter (and the invited shop if REFERRAL_REWARD_BOTH), Business.bonus_days when the plan is over, apply_bonus on the
+  next paid period); `app/web/growth.py` (public landing page `/`, Tamil first, logged-in -> /app; /join/{code};
+  owner /app/invite); `app/founder/growth.py` (funnel vs GROWTH_GOAL, Prospect list + stages, Tamil/English drafts
+  opened as wa.me links from the FOUNDER's own phone, never sent by BizSaathi; Monday 9 am IST report from tick);
+  /admin/growth (+ /admin/prospects, /admin/growth/qr standee QR with source + tag)
+  Partner program `app/founder/partners.py`: Partner (code, secret token, commission_paise per shop once, on its
+  first payment = Business.first_paid_at set in apply_event), /p/<code> = landing as src=partner&tag=<code>, partner's
+  own page /partner/<token> (no login, no-referrer, 4 languages: link, QR, shops + stage, earned/owed), founder
+  /admin/partners (add, month payout list, Mark paid = PartnerPayout; founder pays outside the app, never BizSaathi)
 - `AGENT.md` — charter for the daily product agent (ethics rules, approval gates, PR template)
 - `SECURITY.md` — release checklist + open security/DPDP items
 - `app/main.py` — FastAPI app, `/health`; routers: webhook, `/pay/{token}`, `/internal/tick`
@@ -794,6 +806,17 @@ only the files the task needs.
   GST" (price / price_gst, pricing.sale_prices / sale_price_typed, kept in step in app.js from the GST % box);
   purchase lines: "Selling price before GST" (sellx<i>) beside Sell at. pricing.with_gst prefers the whole rupee
   (₹84.75 -> ₹100, not ₹100.01). Tests: tests/test_gst_inclusive.py. Checked in headless Chrome.
+- 2026-12-17: Growth agent (founder: "I need agent to achieve this milestone" = first 100 paying shops, then 250+): landing page
+  (/, 4 languages, Tamil default) with sign-up source tracking (?src=&tag=, QR standees per wholesaler from
+  /admin/growth/qr), shop-invites-shop (/join/<code>, owner page /app/invite with QR + share; reward chosen by founder:
+  30 free days for BOTH shops once the invited shop first pays, once per shop, days only), founder /admin/growth
+  (progress bar to GROWTH_GOAL=250, sources, top inviters, prospect list with stages/follow-ups and wa.me drafts in Tamil/English),
+  Monday WhatsApp growth report. Migration f7e083695db4 (Prospect table, Business.signup_source/signup_tag/
+  referred_by_id/bonus_days/referral_rewarded_at). Help article 13. Tests: tests/test_growth_agent.py. Shops that start
+  on the WhatsApp bot have no source (shown as whatsapp_bot). Tamil drafts need a native-speaker check.
+- 2026-12-17: Goal raised to 250 paying shops (founder: "best of best to get 250+ customers"); partner program
+  (see file map; migration 2a00b0d03c30: partners, partner_payouts, Business.first_paid_at). Commission per partner is
+  typed by the founder when adding them. Tests in tests/test_growth_agent.py.
 - 2026-12-18: Margin warning on purchase lines (founder): when this bill's final purchase rate is above the item's
   last cost (pricing.last_costs) and the Sell at now gives less than the usual margin (form's "Usual margin" box),
   pricing.margin_drop -> "Supplier price went up: margin dropped from 20% to 9.1% (your usual 20%)" + "Use ₹156"

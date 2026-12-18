@@ -16,6 +16,7 @@ from app.bot.outbox import Outbox, SendFailed
 from app.bot.packs import PACKS
 from app.config import get_settings
 from app.db import get_session
+from app.engines import referrals
 from app.models import User, WebSession
 from app.web import security
 from app.web.deps import Viewer, csrf_ok, get_now, gstin_error, render, viewer
@@ -372,8 +373,11 @@ def setup(request: Request, name: str = Form(""), city: str = Form(""), segment:
     b = acc.create_business(db, user, name, city, segment, now)
     b.gst_scheme, b.gstin = scheme, g
     b.state_code = g[:2] if g else (state if state in gst.STATES else None)
+    referrals.attach(db, b, referrals.from_cookie(request.cookies.get(referrals.SOURCE_COOKIE)))
     db.get(WebSession, v.row.id).revoked = True
-    return _land(db, user, now, wa)
+    resp = _land(db, user, now, wa)
+    resp.delete_cookie(referrals.SOURCE_COOKIE)
+    return resp
 
 
 # ---------------- log out ----------------

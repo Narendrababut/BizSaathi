@@ -23,6 +23,7 @@ from app.web.card import owner_router as card_owner_router
 from app.web.card import router as card_router
 from app.web.catalog import router as catalog_router
 from app.web.expenses import router as expenses_router
+from app.web.growth import router as growth_router
 from app.web.imports import router as import_router
 from app.web.labels import router as labels_router
 from app.web.pages import router as web_router
@@ -71,6 +72,7 @@ app.include_router(billing_router)
 app.include_router(shop_router)
 app.include_router(card_router)
 app.include_router(web_auth_router)
+app.include_router(growth_router)
 app.include_router(web_router)
 app.include_router(phone_router)
 app.include_router(card_owner_router)
@@ -107,11 +109,6 @@ async def _page_errors(request: Request, exc: StarletteHTTPException):
         return RedirectResponse(dest.headers["Location"], status_code=303)
     return await http_exception_handler(request, exc)
 app.mount("/static/web", StaticFiles(directory=Path(__file__).parent / "web" / "static"), name="web-static")
-
-
-@app.get("/")
-def root():
-    return RedirectResponse("/app")
 
 
 @app.get("/health")

@@ -6,6 +6,7 @@
   <div class="stat"><span class="mut small">Paying shops</span><b>{{ paying }}</b></div>
   <div class="stat"><span class="mut small">MRR</span><b>{{ inr(mrr) }}</b></div>
 </div><br>
+<p><a class="btn" href="/admin/growth">🎯 Growth: shops to bring on</a></p>
 <div class="card"><h2>Daily brief</h2><p class="small pre">{{ brief|replace('*','') }}</p></div>
 <div class="card"><h2>Approvals ({{ approvals|length }})</h2>
 {% for a in approvals %}

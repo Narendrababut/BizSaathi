@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block heading %}QR poster{% endblock %}
+{% block content %}
+<div class="card center">
+  <h2>உங்கள் கடைக்கு இலவச பில்லிங் ஆப்</h2>
+  <p>Free billing app for your shop: GST bills · udhaar · stock</p>
+  {{ qr|safe }}
+  <p><b>ஸ்கேன் செய்து 14 நாள் இலவசமாகத் தொடங்குங்கள்</b><br>Scan to start a 14-day free trial</p>
+  <p class="small mut"><code>{{ url }}</code></p>
+</div>
+<p class="small mut">Print this page (browser menu → Print) on A4 or A5 and put it at the counter.</p>
+{% endblock %}

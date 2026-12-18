@@ -123,6 +123,14 @@ class Business(Base):
     card_map_url: Mapped[str | None] = mapped_column(String(300))  # Google Maps link for directions
     # WhatsApp group / channel invite link shown after a visitor joins the offers list from the card
     card_group_link: Mapped[str | None] = mapped_column(String(300))
+    # growth (engines/referrals.py): where the shop came from, the shop that invited it (/join/<code>), free days
+    # earned from invites waiting for the next paid plan, and when this shop's own first payment rewarded its inviter
+    signup_source: Mapped[str | None] = mapped_column(String(20))  # invite | standee | whatsapp | visit | ...
+    signup_tag: Mapped[str | None] = mapped_column(String(30))  # e.g. which wholesaler's counter QR
+    referred_by_id: Mapped[int | None] = mapped_column(ForeignKey("businesses.id"), index=True)
+    bonus_days: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    referral_rewarded_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    first_paid_at: Mapped[datetime | None] = mapped_column(UTCDateTime, index=True)  # first paid plan (partners)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
@@ -748,6 +756,62 @@ class Approval(Base):
     note: Mapped[str | None] = mapped_column(String(300))
     decided_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class Prospect(Base):
+    """A shop the founder wants to bring onto BizSaathi (founder's own sales list, /admin/growth). Not tenant data:
+    no business_id scoping; business_id is set once the prospect's mobile signs up."""
+
+    __tablename__ = "prospects"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))  # shop name
+    owner_name: Mapped[str | None] = mapped_column(String(80))
+    phone: Mapped[str | None] = mapped_column(String(20), index=True)  # 91XXXXXXXXXX
+    area: Mapped[str | None] = mapped_column(String(80))  # street / town
+    kind: Mapped[str | None] = mapped_column(String(40))  # hardware, electrical, kirana...
+    source: Mapped[str] = mapped_column(String(20), default="visit")  # visit | wholesaler | referral | whatsapp | ...
+    stage: Mapped[str] = mapped_column(String(12), default="new", index=True)  # founder.growth.STAGES
+    lang: Mapped[str] = mapped_column(String(4), default="ta")  # language of the message drafts
+    next_on: Mapped[date | None] = mapped_column(Date, index=True)  # next follow-up day (IST)
+    note: Mapped[str | None] = mapped_column(String(500))
+    business_id: Mapped[int | None] = mapped_column(ForeignKey("businesses.id"))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class Partner(Base):
+    """A local agent / CA office / dealer who brings shops (founder/partners.py). Their link is
+    /p/<code> = landing page with src=partner&tag=<code>; they earn commission_paise once per shop that pays.
+    The founder pays them outside the app; PartnerPayout records what was paid."""
+
+    __tablename__ = "partners"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(80))
+    phone: Mapped[str | None] = mapped_column(String(20))
+    area: Mapped[str | None] = mapped_column(String(80))
+    code: Mapped[str] = mapped_column(String(30), unique=True)  # lowercase letters/digits/dashes
+    token: Mapped[str] = mapped_column(String(40), unique=True)  # secret for their own page /partner/<token>
+    commission_paise: Mapped[int] = mapped_column(Integer, default=0)  # per shop, once, on its first payment
+    active: Mapped[bool] = mapped_column(default=True, server_default=true())
+    note: Mapped[str | None] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class PartnerPayout(Base):
+    """What the founder paid a partner for one month (IST, YYYY-MM): shops whose first payment fell in it."""
+
+    __tablename__ = "partner_payouts"
+    __table_args__ = (UniqueConstraint("partner_id", "month"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    partner_id: Mapped[int] = mapped_column(ForeignKey("partners.id"), index=True)
+    month: Mapped[str] = mapped_column(String(7))
+    shops: Mapped[int] = mapped_column(Integer)
+    amount_paise: Mapped[int] = mapped_column(Integer)
+    note: Mapped[str | None] = mapped_column(String(200))
+    paid_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
 class AppState(Base):

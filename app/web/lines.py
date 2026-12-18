@@ -213,6 +213,9 @@ def rows_view(rows: list[dict], items: list, *, taxed: bool, incl: bool = False,
                         note += " · " + t("sugg_cost_excl" if pricer.itc else "sugg_cost_incl", cost=format_inr(cost))
                     r["sell_note"] = note
         r["margin"] = r["line_total"] = ""
+        if sell_tax and r.get("sell"):  # the selling price with GST, and the same before GST beside it
+            sp, sbp = parse_amount(str(r["sell"]).strip()), gst.parse_rate(str(r.get("gst") or ""))
+            r["sellx"] = _rupees(pricing.ex_gst(sp, sbp or 0)) if sp else ""
         if itc is not None and net is not None:
             r["cost"] = _rupees(net.unit_tax)
             c = gst.compute([line], intra=intra, taxed=taxed, round_rupee=False).lines[0]

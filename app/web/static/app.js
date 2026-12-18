@@ -567,6 +567,25 @@
     return parseInt(parts[0], 10) * 100 + (parts[1] ? parseInt((parts[1] + "0").slice(0, 2), 10) : 0);
   }
   function rupees(p) { return p % 100 ? (p / 100).toFixed(2) : String(p / 100); }
+  function exGst(p, g) { return g ? Math.round(p * 100 / (100 + g)) : p; }  // pricing.ex_gst
+  function withGst(p, g) {  // pricing.with_gst: a whole-rupee price when it gives back the same price before GST
+    if (!g) { return p; }
+    var exact = Math.round(p * (100 + g) / 100), whole = Math.floor((exact + 50) / 100) * 100;
+    return exGst(whole, g) === p ? whole : exact;
+  }
+  // "Sale rate before GST" and "Sale rate with GST" (item form): typing one fills the other from the GST % box;
+  // a changed GST % keeps the price the shop keeps (data-keep) and works out the other
+  document.querySelectorAll("form").forEach(function (form) {
+    var ex = form.querySelector("[data-pair=ex]"), inc = form.querySelector("[data-pair=in]");
+    if (!ex || !inc) { return; }
+    var gBox = form.querySelector(ex.closest("[data-gstpair]").getAttribute("data-gst"));
+    function g() { return gBox ? parseFloat(gBox.value || "0") || 0 : 0; }
+    function fromEx() { var p = toPaise(ex.value); inc.value = p ? rupees(withGst(p, g())) : ""; }
+    function fromIn() { var p = toPaise(inc.value); ex.value = p ? rupees(exGst(p, g())) : ""; }
+    ex.addEventListener("input", fromEx);
+    inc.addEventListener("input", fromIn);
+    if (gBox) { gBox.addEventListener("input", function () { if (form.getAttribute("data-storeincl") === "1") { fromIn(); } else { fromEx(); } }); }
+  });
   function inr(p) {
     return "₹" + (p / 100).toLocaleString("en-IN", { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 });
   }
@@ -693,6 +712,15 @@
     var inclBox = form.querySelector("[data-inclbox]"), marginIn = form.querySelector("[data-margin]");
     var modeSel = form.querySelector("[data-pricemode]");  // purchase: rates before GST | incl. GST | MRP
     function inclusive() { return purchase ? !!(modeSel && modeSel.value !== "excl") : !!(inclBox && inclBox.checked); }
+    // sales bill: the item list keeps sale prices before GST unless the shop types GST-inclusive prices (Settings);
+    // a price filled from it is put the way this bill's rates are typed (pricing.for_bill): ₹100 + GST is ₹118 when
+    // "Rates include GST" is ticked, so the customer pays the same either way
+    var storeIncl = form.getAttribute("data-storeincl") === "1";
+    function forBill(s, ln, incl) {
+      var p = toPaise(s), g = taxed ? parseFloat(val(ln, "gst") || "0") || 0 : 0;
+      if (!p || !g || incl === storeIncl) { return s || ""; }
+      return rupees(incl ? withGst(p, g) : exGst(p, g));
+    }
     var items = itemInfo;  // the items on the lines when the page came, then every item a search found
     form.querySelectorAll("#itemlist option").forEach(function (o) { items[o.value.toLowerCase()] = o.dataset; });
     function tpl(name, key, val) { return (box.getAttribute(name) || "").replace("{" + key + "}", val); }
@@ -786,6 +814,11 @@
       out.textContent = tpl(m < 0 ? "data-tloss" : "data-tmg", "amt", inr(Math.abs(m))).replace("{pct}", pct);
       out.classList.toggle("loss", m < 0);
     }
+    function lineGst(ln) { return taxed ? parseFloat(val(ln, "gst") || "0") || 0 : 0; }
+    function syncSellx(ln) {  // purchase line: the selling price before GST beside the one with GST
+      var x = field(ln, "sellx"), p = toPaise(val(ln, "sell"));
+      if (x && document.activeElement !== x) { x.value = p ? rupees(exGst(p, lineGst(ln))) : ""; }
+    }
     function costTyped(ln, byTotal) {  // the owner changed the purchase rate or the line total (incl. GST): the
       // discount takes the difference (pricing.line_for_cost / line_for_total)
       var cost = toPaise(val(ln, byTotal ? "ltot" : "cost")), qty = parseFloat(val(ln, "qty") || "1"), price = toPaise(val(ln, "rate"));
@@ -815,11 +848,12 @@
       if (img) { if (it && it.photo) { img.src = it.photo; img.hidden = false; } else { img.hidden = true; img.removeAttribute("src"); } }
       box.hidden = !lots.length && !(it && it.photo);
     }
-    function unitRate(ln, it) {  // the sale price for the unit picked: the batch's own, else the item's
+    function unitRate(ln, it, incl) {  // the sale price for the unit picked: the batch's own, else the item's
       var sel = field(ln, "sunit"), alt = sel && sel.value === "alt" && it && it.alt;
       var b = field(ln, "batch"), o = b && b.selectedIndex > 0 ? b.options[b.selectedIndex] : null;
-      if (alt) { return (o && o.getAttribute("data-sella")) || it.altprice || ""; }
-      return (o && o.getAttribute("data-sell")) || (it && it.price) || "";
+      incl = incl === undefined ? inclusive() : incl;
+      if (alt) { return forBill((o && o.getAttribute("data-sella")) || it.altprice || "", ln, incl); }
+      return forBill((o && o.getAttribute("data-sell")) || (it && it.price) || "", ln, incl);
     }
     function unitsFor(ln, it, picked) {  // sales bill: sell per cylinder or per kg (the item's second unit)
       var box = ln.querySelector("[data-unitbox]"), sel = field(ln, "sunit");
@@ -850,7 +884,7 @@
           if (x && !x.value && it[p[1]]) { x.value = it[p[1]]; }
         });
         var rate = field(ln, "rate");
-        if (!purchase && rate && !rate.value && it.price) { rate.value = it.price; }
+        if (!purchase && rate && !rate.value && it.price) { rate.value = forBill(it.price, ln, inclusive()); }
       }
       if (!purchase && picked) { lotsFor(ln, it); unitsFor(ln, it, true); }
       if (!purchase) { convHint(ln, it); }
@@ -921,6 +955,7 @@
       }
       totals();
       showMargin(ln, cost, g);
+      syncSellx(ln);
       if (init) { return; }
       var sell = field(ln, "sell");
       if (!purchase || !sell || sell.dataset.touched || form.querySelector("#kind").value === "return") { return; }
@@ -945,7 +980,7 @@
         if (mrp && s > mrp) { s = mrp; }
       }
       note += " · " + tpl(itc ? "data-tcostex" : "data-tcostin", "cost", inr(cost));
-      sell.value = rupees(s); sell.classList.add("sugg");
+      sell.value = rupees(s); sell.classList.add("sugg"); syncSellx(ln);
       var sugg = ln.querySelector("[data-sugg]");
       if (sugg) { sugg.textContent = note; }
       showMargin(ln, cost, g);
@@ -963,8 +998,13 @@
         var g1 = taxed ? parseFloat(val(ln, "gst") || "0") || 0 : 0;
         showMargin(ln, parseInt(ln.dataset.basis || "0", 10), g1); return;
       }
+      if (f === "sellx") {  // typed before GST: the selling price with GST follows
+        var sx = toPaise(val(ln, "sellx")), sf = field(ln, "sell");
+        if (sf) { sf.value = sx ? rupees(withGst(sx, lineGst(ln))) : ""; sf.dataset.touched = "1"; sf.classList.remove("sugg"); }
+        showMargin(ln, parseInt(ln.dataset.basis || "0", 10) || toPaise(val(ln, "cost")) || 0, lineGst(ln)); return;
+      }
       if (f === "sell") {
-        e.target.dataset.touched = "1"; e.target.classList.remove("sugg");
+        e.target.dataset.touched = "1"; e.target.classList.remove("sugg"); syncSellx(ln);
         var g0 = taxed ? parseFloat(val(ln, "gst") || "0") || 0 : 0;
         showMargin(ln, parseInt(ln.dataset.basis || "0", 10) || toPaise(val(ln, "cost")) || 0, g0); return;  // the final rate, not the rate incl. GST
       }
@@ -997,7 +1037,21 @@
         box.querySelectorAll("[data-ln]").forEach(function (ln) { update(ln, false); });
       });
     }
-    if (inclBox) { inclBox.addEventListener("change", function () { box.querySelectorAll("[data-ln]").forEach(function (ln) { update(ln, false); }); }); }
+    if (inclBox) {
+      inclBox.addEventListener("change", function () {
+        var now = inclusive();
+        box.querySelectorAll("[data-ln]").forEach(function (ln) {
+          // a rate that is still the item list's price (as the box was) follows the box: what the customer pays stays
+          // the same; a rate the owner typed stays as typed and is now read the new way
+          var it = items[ln.querySelector(".ln-name").value.trim().toLowerCase()], r = field(ln, "rate");
+          if (it && r && r.value) {
+            var was = unitRate(ln, it, !now);
+            if (was && toPaise(r.value) === toPaise(was)) { r.value = unitRate(ln, it, now); }
+          }
+          update(ln, false);
+        });
+      });
+    }
     if (marginIn) { marginIn.addEventListener("input", function () { box.querySelectorAll("[data-ln]").forEach(function (ln) { update(ln, false); }); }); }
     var gstinIn = purchase && form.querySelector("[name=s_gstin]");
     if (gstinIn) {  // gst.claims_itc: input GST is claimed back (cost before GST) only from a supplier with a GSTIN

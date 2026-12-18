@@ -1001,6 +1001,10 @@ only the files the task needs.
   StockMove object per move (now column rows; 10k items 456 -> 152 ms). Load (4-core box, 1 uvicorn process, all users
   on one 10k-item shop): ~12 requests/s, p95 under 0.5 s for 1 user, ~4 s at 25 users, ~8-10 s at 50: one process
   is the limit (add instances or workers when shops grow). Tests: tests/test_security_headers.py.
+- 2026-12-18: Stock count + stock adjustment in one menu (founder: "Merge keep in 1 menu"): More and the Stock page
+  have one "Stock count & adjust" entry (/app/stock/count); both pages start with `_stock_modes.html` = two-button
+  switch (`.chips.modes`) Count shelves | Add / remove, with one line saying what each does; top bar title stk_title
+  on both. Routes and engines unchanged. Tests: tests/test_stock_one_menu.py.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

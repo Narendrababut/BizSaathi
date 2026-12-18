@@ -9,7 +9,7 @@
     <a class="stat{{ ' warn' if low }}" href="/app/stock?show=low"><span class="mut small">{{ t('stock_f_low') }}</span><b>{{ low }}</b></a>
   </div>
   <p class="mut small">{{ t('stock_help') }}</p>
-  <p class="actions tools">{% if low %}<a class="btn alt" href="/app/wanted">📝 {{ t('wanted_title') }}</a>{% endif %}<a class="btn alt" href="/app/stock/count">🔢 {{ t('count_open') }}</a><a class="btn alt" href="/app/stock/adjust">🧾 {{ t('adj_open') }}</a></p>
+  <p class="actions tools">{% if low %}<a class="btn alt" href="/app/wanted">📝 {{ t('wanted_title') }}</a>{% endif %}<a class="btn alt" href="/app/stock/count">🔢 {{ t('stk_open') }}</a></p>
   <form method="get" action="/app/stock" class="stock-find" data-live>
     <label for="sq">{{ t('stock_find') }}</label>
     <input id="sq" name="q" value="{{ q }}" maxlength="40" placeholder="{{ t('item_find') }}" autocomplete="off">

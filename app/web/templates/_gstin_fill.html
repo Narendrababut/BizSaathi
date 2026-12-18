@@ -1,0 +1,13 @@
+{# "Fill details from GSTIN" under a GSTIN box. Import with context:
+   {% from "_gstin_fill.html" import gstin_fill with context %}
+   gstin_fill('cgst', company='ccomp', address='caddr', state='cstate', name='')
+   Arguments are ids of the form's fields. app.js: the state is set from the GSTIN's first 2 digits as it is typed
+   (free); the button (and a full GSTIN typed or pasted, once) asks POST /app/gstin/lookup and fills only the
+   fields that are still EMPTY (the state always follows the GSTIN). Nothing is saved until the form's Save. #}
+{% macro gstin_fill(input, name='', company='', address='', state='') -%}
+<div class="gstinfill" data-gstin-for="{{ input }}" data-fill-name="{{ name }}" data-fill-company="{{ company }}"
+  data-fill-address="{{ address }}" data-fill-state="{{ state }}" data-wait="{{ t('gstl_wait') }}">
+  <button type="button" class="link" data-gstin-go>🔎 {{ t('gstl_button') }}</button>
+  <p class="small mut" data-gstin-msg hidden aria-live="polite"></p>
+</div>
+{%- endmacro %}

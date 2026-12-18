@@ -1718,3 +1718,57 @@
     form.addEventListener("input", show); form.addEventListener("change", show); show();
   });
 })();
+
+(function () {
+  // "Fill details from GSTIN" (_gstin_fill.html): the state follows the GSTIN's first 2 digits as it is typed (free,
+  // no request); the button, or a full 15-character GSTIN typed / pasted (once per number), asks /app/gstin/lookup
+  // for the registry's name + address and fills only EMPTY fields. The owner checks them and presses Save.
+  function field(id) { return id ? document.getElementById(id) : null; }
+  function squeeze(v) { return (v || "").toUpperCase().replace(/[^0-9A-Z]/g, ""); }
+  function put(el, value) {
+    if (!el || !value) { return false; }
+    if (el.value.trim() && el.value.trim().toLowerCase() !== value.toLowerCase()) { return "kept"; }
+    if (el.value === value) { return false; }
+    el.value = value;
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+    return true;
+  }
+  function setState(sel, code) {
+    if (!sel || !code || sel.value === code || !sel.querySelector('option[value="' + code + '"]')) { return; }
+    sel.value = code;
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  document.querySelectorAll("[data-gstin-for]").forEach(function (box) {
+    var input = field(box.getAttribute("data-gstin-for")), go = box.querySelector("[data-gstin-go]");
+    var msg = box.querySelector("[data-gstin-msg]"), form = box.closest("form");
+    if (!input || !go || !form) { return; }
+    var asked = {}, busy = false;
+    function say(text, warn) { msg.textContent = text; msg.hidden = !text; msg.className = warn ? "small warn" : "small mut"; }
+    function ask() {
+      var g = squeeze(input.value), csrf = form.querySelector("input[name=csrf]");
+      if (busy || g.length !== 15 || !csrf) { return; }
+      busy = true; asked[g] = true; go.disabled = true; say(box.getAttribute("data-wait"));
+      fetch("/app/gstin/lookup", { method: "POST", credentials: "same-origin", headers: { Accept: "application/json" },
+        body: new URLSearchParams({ csrf: csrf.value, gstin: g }) })
+        .then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.json(); })
+        .then(function (d) {
+          if (!d.ok) { say(d.message, true); return; }
+          setState(field(box.getAttribute("data-fill-state")), d.state_code);
+          var kept = false;
+          [["name", d.name], ["company", d.legal_name || d.name], ["address", d.address]].forEach(function (p) {
+            if (put(field(box.getAttribute("data-fill-" + p[0])), p[1]) === "kept") { kept = true; }
+          });
+          say(d.message + (kept ? " " + d.kept : ""), d.warn);
+        })
+        .catch(function () { say(""); asked[g] = false; })
+        .then(function () { busy = false; go.disabled = false; });
+    }
+    go.addEventListener("click", function () { ask(); });
+    input.addEventListener("input", function () {
+      var g = squeeze(input.value);
+      if (g.length >= 2) { setState(field(box.getAttribute("data-fill-state")), g.slice(0, 2)); }
+      if (g.length === 15 && !asked[g]) { ask(); }
+    });
+  });
+})();

@@ -43,6 +43,12 @@ class Settings(BaseSettings):
     ai_shop_default: bool = False
     ai_doc_retry_model: str = "claude-sonnet-5-5"
     usd_inr: float = 86.0  # for cost tracking only
+    # GSTIN lookup (engines/gst_lookup.py): legal name, trade name, address and status from the GST registry through
+    # Cashfree Secure ID (https://www.cashfree.com/docs/api-reference/vrs/v2/gstin/verify-gstin). Empty id/secret =
+    # only the free part (state + PAN from the GSTIN itself). GST_LOOKUP_SANDBOX=true uses Cashfree's test server.
+    gst_lookup_client_id: str = ""
+    gst_lookup_client_secret: str = ""
+    gst_lookup_sandbox: bool = False
     # Voice notes: Sarvam speech-to-text (Indian languages). Empty = voice notes politely refused.
     sarvam_api_key: str = ""
     sarvam_stt_model: str = "saaras:v4"

@@ -349,3 +349,43 @@ def customer_details(contact_id: int, company: str = Form(""), gstin: str = Form
     audit(db, v, "customer_details", c.name, now)
     db.commit()
     raise back(f"/app/customers/{c.id}", v.t("saved"))
+
+
+@router.post("/gstin/lookup")
+def gstin_lookup(gstin: str = Form(""), v: Viewer = Depends(shop_post), db: Session = Depends(get_session),
+                 now: datetime = Depends(get_now)):
+    """Details for a GSTIN typed on a customer / bill / supplier form (owner + staff): state + PAN free, legal name,
+    trade name, address and status from the GST registry when a provider is set (engines/gst_lookup). JSON only:
+    app.js fills the form's EMPTY fields, the owner checks them and presses Save. POST + CSRF because a provider
+    call costs money and counts against the plan."""
+    from app.billing import plans
+    from app.engines import gst_lookup
+
+    det, outcome = gst_lookup.lookup(db, v.business, gstin, now)
+    db.commit()
+    if det is None:
+        from app.web.deps import gstin_error
+
+        return JSONResponse({"ok": False, "outcome": outcome, "message": gstin_error(v, gstin)})
+    notes = [v.t("gstl_free", state=det.state, pan=det.pan)]
+    if outcome in ("cache", "provider"):
+        notes.insert(0, v.t("gstl_found", name=det.legal_name or det.trade_name))
+        if det.trade_name and det.legal_name and det.trade_name.lower() != det.legal_name.lower():
+            notes.insert(1, v.t("gstl_trade", name=det.trade_name))
+        if det.active is False:
+            notes.insert(0, v.t("gstl_inactive", status=det.status))
+    elif outcome == "not_found":
+        notes.insert(0, v.t("gstl_not_found"))
+    elif outcome == "limit":
+        notes.append(v.t("gstl_limit", n=plans.usage(db, v.business, "gst_lookup", now)[1]))
+    elif outcome == "failed":
+        notes.append(v.t("gstl_failed"))
+    elif outcome == "free":
+        notes.append(v.t("gstl_no_provider"))
+    found = outcome in ("cache", "provider")
+    return JSONResponse({
+        "ok": True, "outcome": outcome, "gstin": det.gstin, "state_code": det.state_code, "state": det.state,
+        "pan": det.pan, "legal_name": det.legal_name if found else "", "trade_name": det.trade_name if found else "",
+        "name": det.name if found else "", "address": det.address if found else "", "status": det.status,
+        "active": det.active, "warn": det.active is False or outcome == "not_found", "message": " ".join(notes),
+        "kept": v.t("gstl_kept")})

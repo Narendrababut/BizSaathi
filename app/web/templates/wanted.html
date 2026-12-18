@@ -19,6 +19,15 @@
   {{ cancel(reset=True) }}
 </form></details>
 
+<div class="card" id="lists">
+  <h2>📋 {{ t('ol_lists') }}{% if lists %} ({{ lists|length }}){% endif %}</h2>
+  <a class="btn block" href="/app/wanted/lists/new"><b class="plus" aria-hidden="true">+</b> {{ t('ol_new') }}</a>
+  {% if lists %}<ul class="list">
+  {% for o in lists %}<li><a class="row" href="/app/wanted/lists/{{ o.id }}"><span><b>{{ o.title or list_sup[o.id] or t('ol_general') }}</b>{% if o.title %}<br><span class="mut small">{{ list_sup[o.id] or t('ol_general') }}</span>{% endif %}<br><span class="mut small">{{ t('ol_n_lines', n=o.lines|length) }} · {{ to_ist(o.created_at).strftime('%d %b') }}</span></span>
+    {% if o.status == 'draft' %}<span class="tag unpaid">{{ t('ol_st_draft') }}</span>{% else %}<span class="tag paid">✅ {{ t('ol_st_ordered', day=to_ist(o.ordered_at).strftime('%d %b')) }}</span>{% endif %}</a></li>{% endfor %}
+  </ul>{% else %}<p class="mut small">{{ t('ol_none') }}</p>{% endif %}
+</div>
+
 {% if many %}<div class="actions">{{ bulk.toggle('bk-wanted') }}</div>{% endif %}
 <div class="card">
   <h2>🛒 {{ t('wanted_to_order') }} ({{ w.to_order }})</h2>
@@ -34,6 +43,7 @@
   <p class="mut small">{{ t('wanted_share_help') }}</p>
   <textarea readonly aria-label="{{ t('wanted_order_title') }}">{{ share }}</textarea>
   <a class="btn block" href="{{ share_link }}" rel="noopener">📤 {{ t('wanted_share') }}</a>
+  <a class="btn alt block" href="/app/wanted/lists/new">📋 {{ t('ol_make_from') }}</a>
   {% endif %}
 </div>
 

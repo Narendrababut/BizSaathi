@@ -154,6 +154,11 @@ only the files the task needs.
   ordered -> arrived -> done, or dropped) + low-stock items not already listed (suggest refill to 2x reorder level);
   order_lines/share_text = merged list for the supplier (wa.me share). purchases.record marks matching names arrived,
   purchases.cancel puts them back to ordered. `app/web/wanted.py` — /app/wanted (owner + staff, no money shown)
+  Order lists `app/engines/orderlists.py` (OrderList: supplier_id | typed supplier_name | neither = general list for
+  any supplier; several per supplier; lines JSON {name, qty, unit, item_id, wanted_ids, made}) made from the wanted
+  list (picks(): open requests + low stock, `on` = other lists holding it) or typed; mark_ordered = requests -> ordered,
+  other lines get an ordered WantedItem (made) so the purchase bill marks them arrived; unmark/delete undo exactly that.
+  `app/web/orderlists.py` /app/wanted/lists (new, view, edit, line, pick, lines, ordered, unorder, delete, .pdf A4)
 - `app/engines/ocr.py` — free OCR of bill photos (RapidOCR = PaddleOCR models on ONNX Runtime, bundled, Apache 2.0):
   words -> layout() (undo tilt, rows, columns) -> doc_reader. bill_photo.read_photo_free() runs before any AI and is
   used only if bill_photo.trusted() (lines add up to the written total; GST totals within ₹1). One photo at a time
@@ -964,6 +969,10 @@ only the files the task needs.
   found 21 pages. Fix = one rule at the end of app.css ("Spacing system"): stacked controls / control rows get 10 px
   top margin at zero specificity unless the parent is a row/grid with its own gap; components set margin-bottom, not
   `margin:0 0 x` (that zeroes the top). New pages: add them to layout_check.STATIC (or pages()).
+- 2026-12-18: Supplier order lists (founder: "Wanted list is the list for a vendor; add multiple items under a selected
+  vendor or general to all vendors; share in WhatsApp; PDF export; edit, delete; mark ordered; multiple lists for the
+  same vendor"): see file map (orderlists). Migration 9289fc4c714a. Lines change only while the list is not ordered
+  ("Not ordered yet" first). Tests: tests/test_order_lists.py; layout_check covers the new pages.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

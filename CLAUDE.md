@@ -1034,6 +1034,11 @@ only the files the task needs.
   scan says "Read the card"; delete account button red; headings inside long forms spaced; label copies/stock labelled.
   Tests: tests/test_walkthrough_fixes.py (incl. a headless-Chrome check of the purchase price). Left for other threads:
   past bills/filters inside the bill screens, Stock count + adjustment in one menu.
+  Second pass (founder: "repetition, improper end points, proper redirection, Home / Back button, screen names"): 144
+  screens crawled from every link: no broken /app link, Back on every page except the 5 tab pages, tab bar on all.
+  Fixed: a single bill / purchase / supplier / quotation / stock item / place now names itself in the top bar
+  (heading block; the repeated h2 dropped); a payment taken from Get payment returns there with Back (from=payments);
+  the bill page's second Delete button (inside "Return items") removed.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% set back_to = '/app/purchases' %}
+{% block heading %}{{ t('pur_return_title') if pb.kind == 'return' else t('pur_bill_title') }} {{ doc_no }}{% endblock %}
 {% block content %}
 {% if made %}
 <div class="card next" id="next">
@@ -14,7 +15,6 @@
 </div>
 {% endif %}
 <div class="card">
-  <h2>{{ t('pur_return_title') if pb.kind == 'return' else t('pur_bill_title') }} {{ doc_no }}</h2>
   {% if pb.cancelled_at %}<p class="warn">{{ t('pur_cancelled_tag') }} {{ to_ist(pb.cancelled_at).strftime('%d %b %Y') }}{% if pb.cancel_reason %}: {{ pb.cancel_reason }}{% endif %}</p>{% endif %}
   {% if pb.kind != 'return' and not pb.cancelled_at and not made %}<p class="actions tools"><a class="btn alt" href="/app/items/labels?purchase={{ pb.id }}">🏷 {{ t('lb_btn') }}</a></p>{% endif %}
   <p><a class="btn alt sm" href="/app/suppliers/{{ s.id }}">🏭 {{ s.name }}</a>{% if s.gstin %} <span class="mut small">GSTIN {{ s.gstin }}</span>{% endif %}</p>

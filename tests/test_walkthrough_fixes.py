@@ -156,3 +156,38 @@ def _route(client):
                    if k.lower() not in ("content-length", "content-encoding", "transfer-encoding")}
         route.fulfill(status=r.status_code, headers=headers, body=r.content)
     return handle
+
+
+def _h1(html):
+    import re
+    return " ".join(re.sub(r"<[^>]+>", " ", re.search(r"<h1>(.*?)</h1>", html, re.S).group(1)).split())
+
+
+def test_single_records_are_named_in_the_top_bar(web, fake_wa, db):
+    """A crawl of 144 screens: a single bill, purchase, supplier, quotation, stock item and place said only the list's
+    name ("Bills", "Suppliers") in the top bar."""
+    from app.models import Bill, Item, PurchaseBill, ShopPlace, Supplier
+    login(web, fake_wa, OWNER)
+    lc.seed(web, db)
+    bill, pb, sup = db.scalar(select(Bill)), db.scalar(select(PurchaseBill)), db.scalar(select(Supplier))
+    item = db.scalar(select(Item).where(Item.name == "Cement bag"))
+    q, place = db.scalar(select(Quote)), db.scalar(select(ShopPlace))
+    assert _h1(web.get(f"/app/bills/{bill.id}").text) == f"Bill {bill.invoice_no}"
+    assert _h1(web.get(f"/app/purchases/{pb.id}").text) == "Purchase bill P-1"
+    assert _h1(web.get(f"/app/suppliers/{sup.id}").text) == sup.name
+    assert _h1(web.get(f"/app/quotes/{q.id}").text) == f"Quotation {q.number}"
+    assert _h1(web.get(f"/app/stock/{item.id}").text) == "Cement bag"
+    assert _h1(web.get(f"/app/places/{place.id}").text) == "Rack 3"
+    assert web.get(f"/app/bills/{bill.id}").text.count(f'/app/bills/{bill.id}/delete"') == 1
+
+
+def test_back_from_a_payment_goes_to_get_payment(web, fake_wa, db):
+    login(web, fake_wa, OWNER)
+    lc.seed(web, db)
+    c = db.scalar(select(Contact).where(Contact.name == "Ramesh"))
+    page = web.get(f"/app/customers/{c.id}?pay=1").text
+    assert 'href="/app/payments" class="back"' in page and 'name="from" value="payments"' in page
+    r = web.post(f"/app/customers/{c.id}/entry", data={"csrf": page_csrf(web, "/app/payments"), "kind": "payment",
+                                                       "amount": "100", "via": "cash", "from": "payments"})
+    assert 'href="/app/payments" class="back"' in r.text and "Undo" in r.text
+    assert 'href="/app/customers" class="back"' in web.get(f"/app/customers/{c.id}").text

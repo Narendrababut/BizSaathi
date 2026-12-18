@@ -77,7 +77,7 @@ async def item_photo_upload(item_id: int, photo: UploadFile | None = File(None),
     item_images.keep(db, item, data, "owner", now)
     audit(db, v, "item_photo", item.name, now)
     db.commit()
-    raise back(f"/app/items/{item.id}#item-photo", v.t("saved"))
+    raise back(f"/app/items/{item.id}#item-photo", v.t("ip_found"))
 
 
 @router.post("/items/{item_id}/photo/web")
@@ -89,11 +89,44 @@ def item_photo_web(item_id: int, skip: str = Form("0"), v: Viewer = Depends(owne
     if search is None:
         raise fail(f"/app/items/{item.id}#item-photo", v.t("ip_off"))
     n = int(skip) if skip.isdigit() and int(skip) < 40 else 0
-    found = item_images.find_for(db, item, search, skip=n, fetch=fetch, now=now)
-    audit(db, v, "item_photo_web", item.name, now)
+    result = item_images.look(db, item, search, skip=n, fetch=fetch, now=now)
+    audit(db, v, "item_photo_web", f"{item.name}: {result}", now)
     db.commit()
-    url = f"/app/items/{item.id}?next={n + item_images.TRIES if not found else n + 1}#item-photo"
-    raise back(url, v.t("ip_found") if found else v.t("ip_none"), "ok" if found else "info")
+    found = result == "found"
+    url = f"/app/items/{item.id}?next={n + 1 if found else n + item_images.TRIES}#item-photo"
+    if found:
+        raise back(url, v.t("ip_found"))
+    if result == "failed":
+        raise back(url, v.t("ip_failed"), "info")
+    raise back(url, v.t("ip_none_more") if n else v.t("ip_none"), "info")
+
+
+@router.post("/items/{item_id}/place")
+def item_place(item_id: int, place_id: str = Form(""), new_place: str = Form(""), v: Viewer = Depends(owner_post),
+               db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    """Where the item is kept: one of the shop's places, a new place typed by name (made here; an existing name is
+    used as it is), or none."""
+    item = _own_item(db, v, item_id)
+    back_to = f"/app/items/{item.id}#item-place"
+    name = places.clean_name(new_place)
+    if name:
+        spot = next((p for p in places.places(db, v.business) if p.name.lower() == name.lower()), None)
+        if spot is None:
+            try:
+                spot = places.add(db, v.business, name, at=now)
+            except places.PlaceError as e:
+                db.rollback()
+                raise fail(back_to, v.t(f"place_err_{e}")) from None
+    elif place_id.isdigit():
+        spot = places.get(db, v.business, int(place_id))
+        if spot is None:
+            raise fail(back_to, v.t("not_found"))
+    else:
+        spot = None
+    item.place_id = spot.id if spot is not None else None
+    audit(db, v, "item_place", f"{item.name}: {spot.name if spot else '-'}", now)
+    db.commit()
+    raise back(back_to, v.t("ip_place_saved"))
 
 
 @router.post("/items/{item_id}/batches")
@@ -179,7 +212,8 @@ def item_edit(item_id: int, request: Request, next: str = "1", v: Viewer = Depen
     item = _own_item(db, v, item_id)
     lots = [lot for lot in stock.lots(db, v.business, item) if lot.batch is not None or lot.qty]
     return _items_page(request, v, db, "", "", edit=item, lots=lots, web_on=search is not None,
-                       next_skip=next if next.isdigit() else "1")
+                       next_skip=next if next.isdigit() else "1", all_places=places.places(db, v.business),
+                       google_q=item_images.query_for(item))
 
 
 def _items_page(request: Request, v: Viewer, db: Session, q: str, cat: str, edit: Item | None = None, **kw):

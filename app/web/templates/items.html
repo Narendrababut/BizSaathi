@@ -75,21 +75,47 @@
   <div class="savebar plain" data-savebar>{{ cancel('/app/items') }}<button class="savebar-btn">{{ t('save') }}</button></div>
 </form>
 {% if e %}<div class="card wideform" id="item-photo">
-  <h2>🖼 {{ t('ip_title') }}: {{ e.name }}</h2>
-  {% if photos.get(e.id) %}<img class="item-photo" src="{{ photos[e.id] }}" alt="{{ e.name }}" width="160" height="160">
-  <p class="mut small">{{ t('ip_from_web') if e.photo_src == 'web' else t('ip_from_owner') }}</p>
-  {% else %}<p class="mut small">{{ t('ip_none_yet') }}</p>{% endif %}
-  <form method="post" action="/app/items/{{ e.id }}/photo" enctype="multipart/form-data">
+  <h2>🖼 {{ t('ip_title') }}</h2>
+  <div class="ipic">
+    {% if photos.get(e.id) %}<img class="item-photo" src="{{ photos[e.id] }}" alt="{{ e.name }}" width="120" height="120">
+    {% else %}<span class="item-photo none" aria-hidden="true">📦</span>{% endif %}
+    <p class="mut small">{{ (t('ip_from_web') if e.photo_src == 'web' else t('ip_from_owner')) if photos.get(e.id) else t('ip_none_yet') }}</p>
+  </div>
+  <form method="post" action="/app/items/{{ e.id }}/photo" enctype="multipart/form-data" data-photo-pick data-saving-text="{{ t('ip_saving') }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <label for="iphoto">{{ t('ip_own') }}</label>
-    <input id="iphoto" name="photo" type="file" accept="image/*" data-camera="{{ t('take_photo') }}" data-shrink>
-    <button class="alt">{{ t('save') }}</button>
+    <div class="actions ipick" data-pick-buttons hidden>
+      <button type="button" class="alt" data-pick="camera">{{ t('take_photo') }}</button>
+      <button type="button" class="alt" data-pick="gallery">{{ t('ip_gallery') }}</button>
+    </div>
+    <div data-pick-plain>
+      <label for="iphoto">{{ t('ip_own') }}</label>
+      <input id="iphoto" name="photo" type="file" accept="image/*" data-shrink>
+      <button class="alt">{{ t('save') }}</button>
+    </div>
   </form>
-  {% if web_on %}<form method="post" action="/app/items/{{ e.id }}/photo/web">
-    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="skip" value="{{ next_skip if photos.get(e.id) else '0' }}">
-    <button class="alt">🔎 {{ t('ip_another') if photos.get(e.id) else t('ip_find') }}</button>
-  </form>{% endif %}
+  <div class="actions ipick">
+    {% if web_on %}<form method="post" action="/app/items/{{ e.id }}/photo/web">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="skip" value="{{ next_skip if photos.get(e.id) else '0' }}">
+      <button class="alt block">{{ t('ip_web_next') if photos.get(e.id) and e.photo_src == 'web' else t('ip_web') }}</button>
+    </form>{% endif %}
+    <a class="btn alt" href="https://www.google.com/search?tbm=isch&amp;q={{ google_q|urlencode }}" target="_blank" rel="noopener noreferrer">{{ t('ip_google') }}</a>
+  </div>
+  <p class="mut small">{{ t('ip_google_help') }}</p>
 </div>
+<form method="post" action="/app/items/{{ e.id }}/place" class="card wideform" id="item-place">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>📍 {{ t('ip_place') }}</h2>
+  <div class="fields">
+    <div><label for="iplace">{{ t('ip_place_pick') }}</label><select id="iplace" name="place_id">
+      <option value="">{{ t('ip_place_none') }}</option>
+      {% for p in all_places %}<option value="{{ p.id }}" {{ 'selected' if e.place_id == p.id }}>{{ p.name }}</option>{% endfor %}</select></div>
+    <div><label for="inewplace">{{ t('ip_place_new') }}</label><input id="inewplace" name="new_place" maxlength="60" placeholder="{{ t('place_name_ph') }}"></div>
+  </div>
+  <div class="actions">
+    <button class="alt">{{ t('save') }}</button>
+    <a class="btn alt" href="{{ '/app/places/' ~ e.place_id if e.place_id and spots.get(e.place_id) else '/app/places' }}">📍 {{ spots[e.place_id] if e.place_id and spots.get(e.place_id) else t('ip_place_all') }}</a>
+  </div>
+</form>
 <div class="card wideform" id="item-lots">
   <h2>🏷 {{ t('lot_title') }}</h2>
   {% if lots %}<form method="post" action="/app/items/{{ e.id }}/batches">

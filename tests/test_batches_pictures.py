@@ -6,6 +6,7 @@ video at the counter."""
 from datetime import date
 from decimal import Decimal
 
+import httpx
 import pytest
 from conftest import NOW
 from sqlalchemy import select
@@ -16,10 +17,10 @@ from test_purchases import _web_shop
 from test_web import login, page_csrf
 from test_web import web as web  # noqa: F401 - fixture
 
-from app.engines import item_images, returns, stock
+from app.engines import item_images, places, returns, stock
 from app.engines.gst import LineIn
 from app.main import app
-from app.models import Bill, Item, MediaAsset, ScheduledJob, StockBatch, StockMove
+from app.models import Bill, Business, Item, MediaAsset, ScheduledJob, StockBatch, StockMove
 from app.web.catalog import get_image_fetch, get_image_search
 from app.web.places import get_place_ai
 
@@ -251,9 +252,10 @@ def test_owner_changes_picture_web_or_own_photo(web_pics, fake_wa, db):
     _post(web_pics, [{"item": FAN, "qty": "2", "rate": "1000", "gst": "18"}], doc_no="P-1")
     item = _item(db, b, FAN)
     url = f"/app/items/{item.id}"
-    assert "Find a picture on the web" in web_pics.get(url).text
+    page = web_pics.get(url).text
+    assert "Find on the web" in page and "Google Images" in page and "From gallery" in page
     r = web_pics.post(f"{url}/photo/web", data={"csrf": page_csrf(web_pics, url), "skip": "0"})
-    assert "Picture saved" in r.text and "Another picture from the web" in r.text
+    assert "Picture saved" in r.text and "Another from the web" in r.text
     first = _item(db, b, FAN).photo_id
     r = web_pics.post(f"{url}/photo/web", data={"csrf": page_csrf(web_pics, url), "skip": "2"})
     assert "Picture saved" in r.text
@@ -262,10 +264,108 @@ def test_owner_changes_picture_web_or_own_photo(web_pics, fake_wa, db):
     assert "No other picture found" in r.text
     r = web_pics.post(f"{url}/photo", data={"csrf": page_csrf(web_pics, url)},
                       files={"photo": ("p.png", png("green"), "image/png")})
-    assert "Your own photo" in r.text and _item(db, b, FAN).photo_src == "owner"
+    assert "Your own photo" in r.text and "Picture saved" in r.text and _item(db, b, FAN).photo_src == "owner"
     r = web_pics.post(f"{url}/photo", data={"csrf": page_csrf(web_pics, url)},
                       files={"photo": ("p.txt", b"not a picture", "text/plain")})
     assert "Please choose photos" in r.text
+
+
+class DownSearch:
+    def __init__(self):
+        self.calls = 0
+
+    def __call__(self, query, n):
+        self.calls += 1
+        raise httpx.ConnectError("no route")
+
+
+def test_long_names_try_shorter_queries_and_unreachable_search_says_so(web_pics, fake_wa, db):
+    b = _web_shop(db)
+    item = Item(business_id=b.id, name="Polycab Pedestal Fan Mini 18W", gst_bp=1800)
+    db.add(item)
+    db.flush()
+    assert item_images.queries_for(item) == ["Polycab Pedestal Fan Mini 18W", "Polycab Pedestal Fan Mini",
+                                             "Polycab Pedestal Fan", "Fan Mini"]
+
+    def only_short(query, n):  # free searches match every word: only the short form finds something
+        return [item_images.Candidate("https://img.example/p1")] if query == "Polycab Pedestal Fan" else []
+    assert item_images.look(db, item, only_short, fetch=_jpeg_or_none) == "found"
+    item.photo_id = item.photo_src = None
+    down = DownSearch()
+    assert item_images.look(db, item, down, fetch=_jpeg_or_none) == "failed"
+    assert down.calls == 1 and item.photo_src is None  # not marked "none": the job may try again later
+    assert item_images.look(db, item, lambda q, n: [], fetch=_jpeg_or_none) == "none" and item.photo_src == "none"
+    db.commit()
+    login(web_pics, fake_wa, OWNER)
+    url = f"/app/items/{item.id}"
+    app.dependency_overrides[get_image_search] = lambda: DownSearch()
+    r = web_pics.post(f"{url}/photo/web", data={"csrf": page_csrf(web_pics, url), "skip": "0"})
+    assert "couldn&#39;t be reached" in r.text or "couldn't be reached" in r.text
+    app.dependency_overrides[get_image_search] = lambda: (lambda q, n: [])
+    r = web_pics.post(f"{url}/photo/web", data={"csrf": page_csrf(web_pics, url), "skip": "0"})
+    assert "No picture found on the web" in r.text
+
+
+def test_chain_falls_back_and_openverse_prefers_its_thumbnail(monkeypatch):
+    def empty(q, n):
+        return []
+
+    def boom(q, n):
+        raise httpx.ConnectError("x")
+
+    def some(q, n):
+        return [item_images.Candidate("https://c.example/1")]
+    assert item_images.chain(empty, some)("fan", 4)[0].url == "https://c.example/1"
+    assert item_images.chain(boom, some)("fan", 4)[0].url == "https://c.example/1"
+    assert item_images.chain(empty, empty)("fan", 4) == []
+    with pytest.raises(httpx.HTTPError):
+        item_images.chain(boom, boom)("fan", 4)
+
+    class R:
+        def __init__(self, data):
+            self.data = data
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return self.data
+    monkeypatch.setattr(item_images.httpx, "get", lambda *a, **k: R({"results": [
+        {"url": "http://old.example/a.jpg", "thumbnail": "https://api.openverse.org/v1/images/1/thumb/"}]}))
+    assert item_images.openverse_search("fan", 4)[0].url == "https://api.openverse.org/v1/images/1/thumb/"
+    monkeypatch.setattr(item_images.httpx, "get", lambda *a, **k: R({"query": {"pages": {
+        "5": {"index": 2, "title": "File:B.jpg", "imageinfo": [{"thumburl": "https://upload.wikimedia.org/b.jpg"}]},
+        "3": {"index": 1, "title": "File:A.jpg", "imageinfo": [{"thumburl": "https://upload.wikimedia.org/a.jpg"}]}}}}))
+    assert [c.url for c in item_images.commons_search("fan", 4)] == ["https://upload.wikimedia.org/a.jpg",
+                                                                     "https://upload.wikimedia.org/b.jpg"]
+
+
+def test_item_page_sets_where_it_is_kept(web, fake_wa, db):
+    b = _web_shop(db)
+    login(web, fake_wa, OWNER)
+    _post(web, [{"item": FAN, "qty": "2", "rate": "1000", "gst": "18"}], doc_no="P-1")
+    item = _item(db, b, FAN)
+    url = f"/app/items/{item.id}"
+    assert 'id="item-place"' in web.get(url).text
+    r = web.post(f"{url}/place", data={"csrf": page_csrf(web, url), "new_place": "  Rack 2   top "})
+    assert "Place saved" in r.text
+    db.expire_all()
+    spot = places.get(db, b, _item(db, b, FAN).place_id)
+    assert spot.name == "Rack 2 top"
+    r = web.post(f"{url}/place", data={"csrf": page_csrf(web, url), "new_place": "rack 2 TOP"})  # same place again
+    assert len(places.places(db, b)) == 1
+    r = web.post(f"{url}/place", data={"csrf": page_csrf(web, url), "place_id": ""})
+    db.expire_all()
+    assert _item(db, b, FAN).place_id is None
+    other = Business(owner_wa_id="919800000077", name="Other shop", onboarding_step="done")
+    db.add(other)
+    db.flush()
+    theirs = places.add(db, other, "Their rack")
+    db.commit()
+    r = web.post(f"{url}/place", data={"csrf": page_csrf(web, url), "place_id": str(theirs.id)})
+    assert 'role="alert"' in r.text and "Not found" in r.text  # another shop's place is never used
+    db.expire_all()
+    assert _item(db, b, FAN).place_id is None
 
 
 def test_download_refuses_http_and_private_hosts():

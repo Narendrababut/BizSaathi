@@ -279,13 +279,16 @@ def low_rows(session: Session, business: Business) -> list[Row]:
 
 
 def _summary(session: Session, business: Business, upto: date | None, ids: list[int] | None) -> list[Row]:
-    moves: dict[int, list[StockMove]] = {}
-    q = select(StockMove).where(StockMove.business_id == business.id)
+    moves: dict[int, list] = {}
+    # Only the three columns the sums need, as plain rows: building a StockMove object per move was most of the
+    # Stock page's time on a 10,000-item shop (load test 2026-12-18).
+    q = select(StockMove.item_id, StockMove.kind, StockMove.qty, StockMove.value_paise).where(
+        StockMove.business_id == business.id)
     if upto is not None:
         q = q.where(StockMove.on <= upto)
     if ids is not None:
         q = q.where(StockMove.item_id.in_(ids))
-    for m in session.scalars(q):
+    for m in session.execute(q):
         moves.setdefault(m.item_id, []).append(m)
     out = []
     iq = select(Item).where(Item.business_id == business.id)

@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.middleware.base import BaseHTTPMiddleware
 
+from app.config import get_settings
 from app.db import get_session
 from app.models import MediaAsset, SocialPost
 from app.web.assets import sw_text
@@ -22,17 +23,33 @@ CSP = ("default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; 
        "https://www.facebook.com; base-uri 'none'; object-src 'none'")
 
 
+# Our own pages built as one HTML string with a <style> block (UPI pay page, shop QR page): same policy, but their
+# inline styles are allowed. They have no scripts.
+CSP_INLINE_STYLE = CSP.replace("style-src 'self'", "style-src 'self' 'unsafe-inline'")
+INLINE_STYLE_PREFIXES = ("/pay/", "/shop/")
+HSTS = "max-age=31536000; includeSubDomains"
+
+
 class SecurityHeaders(BaseHTTPMiddleware):
+    """Headers on every page, public ones too (test pass 2026-12-18: the landing page, /signup and /forgot had no
+    CSP or X-Frame-Options, so the password forms could be framed). HSTS outside dev (staging/production are https
+    only; DigitalOcean doesn't add it)."""
+
     async def dispatch(self, request: Request, call_next):
         resp = await call_next(request)
-        if request.url.path.startswith(WEB_PREFIXES):
-            resp.headers["Content-Security-Policy"] = CSP
-            resp.headers["X-Frame-Options"] = "DENY"
-            resp.headers["X-Content-Type-Options"] = "nosniff"
-            resp.headers["Referrer-Policy"] = "same-origin"
+        path = request.url.path
+        html = resp.headers.get("content-type", "").startswith("text/html")
+        if html or path.startswith(WEB_PREFIXES):
+            resp.headers["Content-Security-Policy"] = (CSP_INLINE_STYLE if path.startswith(INLINE_STYLE_PREFIXES)
+                                                       else CSP)
             resp.headers["Permissions-Policy"] = "camera=(self), microphone=(self), bluetooth=(self), geolocation=()"
-            if request.url.path.startswith(("/app", "/admin")):
-                resp.headers["Cache-Control"] = "no-store"  # shop data never stays in browser caches
+        resp.headers["X-Frame-Options"] = "DENY"
+        resp.headers["X-Content-Type-Options"] = "nosniff"
+        resp.headers.setdefault("Referrer-Policy", "same-origin")  # a page's own stricter policy stays
+        if get_settings().env != "dev":
+            resp.headers["Strict-Transport-Security"] = HSTS
+        if path.startswith(("/app", "/admin")):
+            resp.headers["Cache-Control"] = "no-store"  # shop data never stays in browser caches
         return resp
 
 

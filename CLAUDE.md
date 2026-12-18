@@ -964,6 +964,13 @@ only the files the task needs.
   found 21 pages. Fix = one rule at the end of app.css ("Spacing system"): stacked controls / control rows get 10 px
   top margin at zero specificity unless the parent is a row/grid with its own gap; components set margin-bottom, not
   `margin:0 0 x` (that zeroes the top). New pages: add them to layout_check.STATIC (or pages()).
+- 2026-12-18: Round off (founder: "Invoice round off to the nearest value final total; price should be rounded off
+  for all the items"): gst.compute rounds EVERY sales total to the nearest rupee (round_rupee default True; False only
+  for line workings and purchase bills, which must match the supplier's printed total), so simple bills, WhatsApp
+  bills (bills.create_bill: taxable = exact, round_off line; books post it), quotations and credit notes (older
+  exact-paise bills' notes stay exact) end on a whole rupee. Bill page shows Round off on simple bills; the New bill
+  totals box (data-round) shows the round off + rounded total live. pricing.with_gst (+ app.js withGst) always
+  rounds the price with GST to the rupee (₹85 + 18% = ₹100, not ₹100.30). Tests: tests/test_round_off.py.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

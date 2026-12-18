@@ -133,16 +133,18 @@ def _calc(line: gst.LineIn, intra: bool, taxed: bool, t) -> str:
 
 
 def bill_totals(rows: list[dict], *, intra: bool = True, taxed: bool = True, incl: bool = False,
-                written: str = "") -> dict | None:
-    """Taxable / CGST / SGST / IGST / total of the lines that parse, and whether that is the printed total."""
+                written: str = "", round_rupee: bool = False) -> dict | None:
+    """Taxable / CGST / SGST / IGST / total of the lines that parse, and whether that is the printed total.
+    round_rupee: a sales bill, whose final total is rounded to the rupee (round off shown)."""
     lines = [ln for ln in (line_of(r, incl) for r in rows if str(r.get("name") or "").strip()) if ln]
     if not lines:
         return None
-    tt = gst.compute(lines, intra=intra, taxed=taxed, round_rupee=False)
+    tt = gst.compute(lines, intra=intra, taxed=taxed, round_rupee=round_rupee)
     w = parse_amount(str(written or "").strip()) if written else None
     return {"taxable": format_inr(tt.taxable), "cgst": format_inr(tt.cgst) if tt.cgst else "",
             "sgst": format_inr(tt.sgst) if tt.sgst else "", "igst": format_inr(tt.igst) if tt.igst else "",
-            "total": format_inr(tt.total), "written": format_inr(w) if w else "",
+            "total": format_inr(tt.total),
+            "round": format_inr(tt.round_off) if tt.round_off else "", "written": format_inr(w) if w else "",
             "match": w is not None and abs(w - tt.total) <= 100}
 
 

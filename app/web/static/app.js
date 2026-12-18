@@ -727,10 +727,9 @@
   }
   function rupees(p) { return p % 100 ? (p / 100).toFixed(2) : String(p / 100); }
   function exGst(p, g) { return g ? Math.round(p * 100 / (100 + g)) : p; }  // pricing.ex_gst
-  function withGst(p, g) {  // pricing.with_gst: a whole-rupee price when it gives back the same price before GST
+  function withGst(p, g) {  // pricing.with_gst: the price with GST, rounded to the nearest rupee
     if (!g) { return p; }
-    var exact = Math.round(p * (100 + g) / 100), whole = Math.floor((exact + 50) / 100) * 100;
-    return exGst(whole, g) === p ? whole : exact;
+    return Math.floor((Math.round(p * (100 + g) / 100) + 50) / 100) * 100;
   }
   // "Sale rate before GST" and "Sale rate with GST" (item form): typing one fills the other from the GST % box;
   // a changed GST % keeps the price the shop keeps (data-keep) and works out the other
@@ -900,7 +899,10 @@
         ln.dataset.calc.split(",").forEach(function (v, i) { sum[i] += parseInt(v, 10); });
       });
       totBox.hidden = !any;
-      var vals = { taxable: sum[0], cgst: sum[1], sgst: sum[2], igst: sum[3], total: sum[0] + sum[1] + sum[2] + sum[3] };
+      var exact = sum[0] + sum[1] + sum[2] + sum[3];
+      // a sales bill's final total is rounded to the nearest rupee (gst.compute), the difference shown as round off
+      var whole = totBox.hasAttribute("data-round") ? Math.floor((exact + 50) / 100) * 100 : exact;
+      var vals = { taxable: sum[0], cgst: sum[1], sgst: sum[2], igst: sum[3], round: whole - exact, total: whole };
       Object.keys(vals).forEach(function (k) {
         var cell = totBox.querySelector("[data-tot=" + k + "]");
         if (cell) { cell.textContent = inr(vals[k]); }

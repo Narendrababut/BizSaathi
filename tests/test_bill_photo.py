@@ -70,7 +70,7 @@ def test_draft_parses_copied_numbers_and_adds_up_itself():
         {"name": "Big", "qty": "-3", "rate": "10"}]})
     assert d.total_differs and d.skipped == 3 and d.total_paise == 115000
     assert bill_photo.to_draft({"kind": "sales", "items": [{"name": "Tape", "qty": "1.5", "rate": "40.50"}]}
-                               ).total_paise == 6075
+                               ).total_paise == 6100  # ₹60.75 rounded to the rupee
 
 
 # ---------------- WhatsApp ----------------

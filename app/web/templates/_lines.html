@@ -91,13 +91,14 @@
 </div>
 {% if purchase %}<p class="mut small" id="cost-help">{{ t('cost_f_help') }}</p>{% endif %}
 <button type="button" class="alt" data-addline hidden>{{ t('add_line') }}</button>
-<div class="totals small" data-totals{% if not totals %} hidden{% endif %}>
+<div class="totals small" data-totals{% if not purchase %} data-round{% endif %}{% if not totals %} hidden{% endif %}>
   <b>{{ t('bill_totals') }}</b>
   <table>
     <tr><td>{{ t('pur_taxable') }}</td><td class="num" data-tot="taxable">{{ totals.taxable if totals }}</td></tr>
     <tr data-row="cgst"{% if not (totals and totals.cgst) %} hidden{% endif %}><td>CGST</td><td class="num" data-tot="cgst">{{ totals.cgst if totals }}</td></tr>
     <tr data-row="sgst"{% if not (totals and totals.sgst) %} hidden{% endif %}><td>SGST</td><td class="num" data-tot="sgst">{{ totals.sgst if totals }}</td></tr>
     <tr data-row="igst"{% if not (totals and totals.igst) %} hidden{% endif %}><td>IGST</td><td class="num" data-tot="igst">{{ totals.igst if totals }}</td></tr>
+    {% if not purchase %}<tr data-row="round"{% if not (totals and totals.round) %} hidden{% endif %}><td>{{ t('pur_round_off') }}</td><td class="num" data-tot="round">{{ totals.round if totals }}</td></tr>{% endif %}
     <tr><th>{{ t('pur_total') }}</th><th class="num" data-tot="total">{{ totals.total if totals }}</th></tr>
   </table>
   {% if totals and totals.written %}<p class="{{ 'mut' if totals.match else 'warn' }}" data-totnote>{{ t('bill_totals_match') if totals.match else t('bill_totals_diff', written=totals.written) }}</p>{% endif %}

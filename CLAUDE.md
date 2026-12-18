@@ -902,6 +902,14 @@ only the files the task needs.
   Settings hints, pagination, card Back, login switches) are `.btn alt` / `.actions.tools` / new inline pill `.btn sm`;
   `button.link` is a pill too; "← X" links repeating the header Back removed (books pages, bill, purchase, place,
   stock item, find). Text links stay in list rows, table names, legal prose. Tests: tests/test_link_buttons.py.
+- 2026-12-18: Visiting card redesign (founder: "Update digital visiting card ui properly"): `_card_head.html` = card
+  face (logo from Bill design via public /card/{code}/logo.png, else initials badge `card.initials`; name, tagline,
+  city on a green band; round Call / WhatsApp / Directions / Save buttons; contact rows with "WhatsApp only" badge),
+  offers banner `.vc-join`, needs as tiles `.vc-need`, language chips; request/join/done pages start with
+  `_card_mini.html` and use `.chips.radio` choices; poster = printable standee (🖨 [data-print-page] -> window.print,
+  @media print hides the header); owner /app/card: Live/Off badge, preview of the face, QR codes in one grid
+  (`.qr-grid`), settings in fieldsets with an on/off switch. Global fix: input[type=radio] no longer 100% wide (radios
+  sat far from their labels). Tests: tests/test_card_design.py.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

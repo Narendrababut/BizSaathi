@@ -343,6 +343,7 @@
 
   // ---- Share: links (Android share sheet; else copy) and posters/videos as files (WhatsApp Status) ----
   document.addEventListener("click", function (e) {
+    if (e.target.closest("[data-print-page]")) { e.preventDefault(); window.print(); return; }  // card poster
     var b = e.target.closest("[data-share-url]");
     if (b && navigator.share) {
       e.preventDefault();

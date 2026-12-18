@@ -4,12 +4,12 @@
 {% block title %}{{ b.name or t('card_the_shop') }}{% endblock %}
 {% block heading %}{{ b.name or t('card_the_shop') }}{% endblock %}
 {% block content %}
-{% if need == 'visit' %}{% include "_card_head.html" %}{% endif %}
+{% if need == 'visit' %}{% include "_card_head.html" %}{% else %}{% include "_card_mini.html" %}{% endif %}
 <form method="post" action="/card/{{ code }}/ask/{{ need }}" class="card">
   <input type="hidden" name="token" value="{{ token }}">
   <input type="hidden" name="lang" value="{{ lang }}">
   <div class="hp" aria-hidden="true"><label for="website">Website</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
-  <h2>{{ t('card_icon_' + need) }} {{ t('card_need_' + need) }}</h2>
+  <h2 class="vc-formh"><span class="i" aria-hidden="true">{{ t('card_icon_' + need) }}</span>{{ t('card_need_' + need) }}</h2>
   {% if need == 'price' %}
   <label for="product">{{ t('card_q_product') }}</label>
   <input id="product" name="product" required maxlength="120" value="{{ f.product or '' }}"{% if items %} list="itemlist"{% endif %}>
@@ -18,15 +18,15 @@
   {% elif need == 'order' %}
   <label for="items">{{ t('card_q_items') }}</label>
   <textarea id="items" name="items" rows="4" required maxlength="200" placeholder="{{ t('card_items_eg') }}">{{ f['items'] if f['items'] is string else '' }}</textarea>
-  <fieldset><legend>{{ t('card_q_delivery') }}</legend>
-  <label class="check"><input type="radio" name="delivery" value="pickup"{% if f.delivery != 'delivery' %} checked{% endif %}> {{ t('card_pickup') }}</label>
-  <label class="check"><input type="radio" name="delivery" value="delivery"{% if f.delivery == 'delivery' %} checked{% endif %}> {{ t('card_delivery') }}</label>
-  </fieldset>
+  <fieldset class="pick"><legend>{{ t('card_q_delivery') }}</legend><div class="chips radio">
+  <label><input type="radio" name="delivery" value="pickup"{% if f.delivery != 'delivery' %} checked{% endif %}><span>🚶 {{ t('card_pickup') }}</span></label>
+  <label><input type="radio" name="delivery" value="delivery"{% if f.delivery == 'delivery' %} checked{% endif %}><span>🚚 {{ t('card_delivery') }}</span></label>
+  </div></fieldset>
   <label for="address">{{ t('card_q_address') }}</label><input id="address" name="address" maxlength="120" value="{{ f.address or '' }}">
   {% elif need in ('callback', 'visit') %}
-  <fieldset><legend>{{ t('card_q_when_' + need) }}</legend>
-  {% for w in whens %}<label class="check"><input type="radio" name="when" value="{{ w }}"{% if (f.when or 'today') == w %} checked{% endif %}> {{ t('card_when_' + w) }}</label>{% endfor %}
-  </fieldset>
+  <fieldset class="pick"><legend>{{ t('card_q_when_' + need) }}</legend><div class="chips radio">
+  {% for w in whens %}<label><input type="radio" name="when" value="{{ w }}"{% if (f.when or 'today') == w %} checked{% endif %}><span>{{ t('card_when_' + w) }}</span></label>{% endfor %}
+  </div></fieldset>
   <label for="topic">{{ t('card_q_topic') }}</label><input id="topic" name="topic" maxlength="120" value="{{ f.topic or '' }}">
   {% else %}
   <label for="message">{{ t('card_q_message') }}</label>
@@ -39,5 +39,4 @@
   <button class="block">{{ t('card_send') }}</button>
   {{ cancel() }}
 </form>
-<p class="center"><a class="btn alt" href="/card/{{ code }}?lang={{ lang }}">← {{ t('card_back') }}</a></p>
 {% endblock %}

@@ -4,11 +4,12 @@
 {% block title %}{{ b.name or t('card_the_shop') }}{% endblock %}
 {% block heading %}{{ b.name or t('card_the_shop') }}{% endblock %}
 {% block content %}
+{% include "_card_mini.html" %}
 <form method="post" action="/card/{{ code }}/join" class="card">
   <input type="hidden" name="token" value="{{ token }}">
   <input type="hidden" name="lang" value="{{ lang }}">
   <div class="hp" aria-hidden="true"><label for="website">Website</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
-  <h2>🎁 {{ t('card_join_btn') }}</h2>
+  <h2 class="vc-formh"><span class="i" aria-hidden="true">🎁</span>{{ t('card_join_btn') }}</h2>
   <p class="mut small">{{ t('card_join_help', shop=b.name or t('card_the_shop')) }}</p>
   <label for="cname">{{ t('card_q_name') }}</label><input id="cname" name="name" required maxlength="80" autocomplete="name" value="{{ f.name or '' }}">
   <label for="cphone">{{ t('card_q_whatsapp') }}</label><input id="cphone" name="phone" required inputmode="tel" autocomplete="tel" maxlength="20" value="{{ f.phone or '' }}">
@@ -16,5 +17,4 @@
   <button class="block">{{ t('card_join_send') }}</button>
   {{ cancel() }}
 </form>
-<p class="center"><a class="btn alt" href="/card/{{ code }}?lang={{ lang }}">← {{ t('card_back') }}</a></p>
 {% endblock %}

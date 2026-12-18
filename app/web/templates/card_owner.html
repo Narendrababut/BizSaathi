@@ -2,37 +2,43 @@
 {% set back_to = '/app/more' %}
 {% from "_cancel.html" import cancel with context %}
 {% block content %}
+{% set on = v.business.card_on %}
 <div class="card">
-  <h2>📇 {{ t('card_title') }}</h2>
+  <h2>📇 {{ t('card_title') }} <span class="vc-status {{ 'on' if on else 'off' }}">{{ t('card_live') if on else t('card_off_badge') }}</span></h2>
   <p class="mut small">{{ t('card_owner_help') }}</p>
-  {% if v.business.card_on %}
-  <div class="center">{{ qr|safe }}</div>
-  <p><code>{{ url }}</code></p>
+  {% if on %}
+  <p class="small mut center">👁 {{ t('card_preview') }}</p>
+  <div class="vc-preview">{% include "_card_head.html" %}</div>
+  {% if not logo and v.is_owner %}<p class="small mut">{{ t('card_logo_tip') }} <a class="btn alt sm" href="/app/settings/bill">🎨 {{ t('bd_title') }}</a></p>{% endif %}
+  <div class="vc-url">🔗 <code>{{ url }}</code></div>
   <div class="actions">
     <a class="btn" href="https://wa.me/?text={{ url|urlencode }}" data-share-url="{{ url }}" data-share-title="{{ v.business.name }}" data-copied="{{ t('copied') }}">📤 {{ t('share') }}</a>
     <a class="btn alt" href="/card/{{ code }}">👁 {{ t('card_open') }}</a>
-    <a class="btn alt" href="/card/{{ code }}/qr.png">⬇ {{ t('card_qr_png') }}</a>
     <a class="btn alt" href="/card/{{ code }}/poster">🖨 {{ t('qr_poster') }}</a>
   </div>
   {% else %}<p class="warn">{{ t('card_is_off') }}</p>{% endif %}
 </div>
-{% if v.business.card_on and wa_qrs %}
+{% if on %}
 <div class="card">
-  <h2>💬 {{ t('card_wa_qrs') }}</h2>
-  <p class="mut small">{{ t('card_wa_qrs_help') }}</p>
-  {% for who, svg, link in wa_qrs %}
-  <div class="center"><p><b>{{ t('card_wa_' + who) if wa_qrs|length > 1 else 'WhatsApp' }}</b></p>{{ svg|safe }}
-  <p><a class="btn alt small" href="/card/{{ code }}/qr.png?to={{ who }}">⬇ {{ t('card_qr_png') }}</a></p></div>
-  {% endfor %}
+  <h2>🔳 {{ t('card_qrs_title') }}</h2>
+  <div class="qr-grid">
+    <div class="qr-tile main"><b>📇 {{ t('card_qr_main') }}</b>{{ qr|safe }}
+      <p><a class="btn alt sm" href="/card/{{ code }}/qr.png">⬇ {{ t('card_qr_png') }}</a></p></div>
+    {% for who, svg, link in wa_qrs %}
+    <div class="qr-tile"><b>💬 {{ t('card_wa_' + who) if wa_qrs|length > 1 else 'WhatsApp' }}</b>{{ svg|safe }}
+      <p><a class="btn alt sm" href="/card/{{ code }}/qr.png?to={{ who }}">⬇ {{ t('card_qr_png') }}</a></p></div>
+    {% endfor %}
+    <div class="qr-tile"><b>🎁 {{ t('card_qr_join') }}</b>{{ join_qr|safe }}
+      <p><a class="btn alt sm" href="/card/{{ code }}/qr.png?to=join">⬇ {{ t('card_qr_png') }}</a></p></div>
+  </div>
+  <details class="hint"><summary class="small">{{ t('how_it_works') }}</summary>
+    {% if wa_qrs %}<p class="mut small"><b>{{ t('card_wa_qrs') }}:</b> {{ t('card_wa_qrs_help') }}</p>{% endif %}
+    <p class="mut small"><b>{{ t('card_offers_title') }}:</b> {{ t('card_offers_owner_help') }}</p>
+    <p class="small"><code>{{ join_url }}</code></p>
+  </details>
 </div>
-{% endif %}
-{% if v.business.card_on %}
 <div class="card">
-  <h2>🎁 {{ t('card_offers_title') }}</h2>
-  <p class="mut small">{{ t('card_offers_owner_help') }}</p>
-  <div class="center">{{ join_qr|safe }}
-  <p><a class="btn alt small" href="/card/{{ code }}/qr.png?to=join">⬇ {{ t('card_qr_png') }}</a></p></div>
-  <p><code>{{ join_url }}</code></p>
+  <h2>🎁 {{ t('card_qr_join') }}</h2>
   <p>{{ t('card_members', n=members) }} <a class="btn alt sm" href="/app/promote">📣 {{ t('card_send_offer') }}</a></p>
   {% if not v.business.card_group_link %}<p class="mut small">{{ t('card_no_group') }}</p>{% endif %}
 </div>
@@ -40,24 +46,31 @@
 {% if v.is_owner %}
 <form method="post" action="/app/card" class="card">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <label class="check"><input type="checkbox" name="on" value="1"{% if v.business.card_on %} checked{% endif %}> {{ t('card_on') }}</label>
-  <fieldset><legend><b>1. {{ t('card_phone') }}</b></legend>
+  <h2>✏️ {{ t('card_settings') }}</h2>
+  <label class="toggle"><span>{{ t('card_on') }}</span><input type="checkbox" role="switch" name="on" value="1"{% if on %} checked{% endif %}></label>
+  <fieldset class="vc-set"><legend>📞 1. {{ t('card_phone') }}</legend>
   <input id="cphone" name="phone" inputmode="numeric" maxlength="20" value="{{ phone10 }}" aria-label="{{ t('card_phone') }}">
-  <label class="check"><input type="radio" name="phone_mode" value="calls"{% if phone_calls %} checked{% endif %}> 📞 {{ t('card_mode_calls') }}</label>
-  <label class="check"><input type="radio" name="phone_mode" value="wa"{% if not phone_calls %} checked{% endif %}> 💬 {{ t('card_mode_wa') }}</label>
-  </fieldset>
-  <fieldset><legend><b>2. {{ t('card_order_phone') }}</b></legend>
+  <div class="chips radio">
+  <label><input type="radio" name="phone_mode" value="calls"{% if phone_calls %} checked{% endif %}><span>📞 {{ t('card_mode_calls') }}</span></label>
+  <label><input type="radio" name="phone_mode" value="wa"{% if not phone_calls %} checked{% endif %}><span>💬 {{ t('card_mode_wa') }}</span></label>
+  </div></fieldset>
+  <fieldset class="vc-set"><legend>🛒 2. {{ t('card_order_phone') }}</legend>
   <input id="corder" name="order_phone" inputmode="numeric" maxlength="20" value="{{ order10 }}" aria-label="{{ t('card_order_phone') }}">
-  <label class="check"><input type="radio" name="order_mode" value="calls"{% if order_calls %} checked{% endif %}> 📞 {{ t('card_mode_calls') }}</label>
-  <label class="check"><input type="radio" name="order_mode" value="wa"{% if not order_calls %} checked{% endif %}> 💬 {{ t('card_mode_wa') }}</label>
-  </fieldset>
+  <div class="chips radio">
+  <label><input type="radio" name="order_mode" value="calls"{% if order_calls_set %} checked{% endif %}><span>📞 {{ t('card_mode_calls') }}</span></label>
+  <label><input type="radio" name="order_mode" value="wa"{% if not order_calls_set %} checked{% endif %}><span>💬 {{ t('card_mode_wa') }}</span></label>
+  </div></fieldset>
   <p class="mut small">{{ t('card_phone_help') }}</p>
+  <fieldset class="vc-set"><legend>🏪 {{ t('card_about') }}</legend>
   <label for="ctag">{{ t('card_tagline') }}</label><input id="ctag" name="tagline" maxlength="120" value="{{ v.business.card_tagline or '' }}" placeholder="{{ t('card_tagline_eg') }}">
   <label for="chours">{{ t('card_hours') }}</label><input id="chours" name="hours" maxlength="80" value="{{ v.business.card_hours or '' }}" placeholder="{{ t('card_hours_eg') }}">
   <label for="cmap">{{ t('card_map') }}</label><input id="cmap" name="map_url" type="url" maxlength="300" value="{{ v.business.card_map_url or '' }}" placeholder="https://maps.app.goo.gl/...">
   <p class="mut small">{{ t('card_address_help') }}</p>
-  <label for="cgroup">{{ t('card_group_link') }}</label><input id="cgroup" name="group_link" type="url" maxlength="300" value="{{ v.business.card_group_link or '' }}" placeholder="https://chat.whatsapp.com/...">
+  </fieldset>
+  <fieldset class="vc-set"><legend>👥 {{ t('card_group_link') }}</legend>
+  <input id="cgroup" name="group_link" type="url" maxlength="300" value="{{ v.business.card_group_link or '' }}" placeholder="https://chat.whatsapp.com/..." aria-label="{{ t('card_group_link') }}">
   <p class="mut small">{{ t('card_group_link_help') }}</p>
+  </fieldset>
   <div class="savebar plain" data-savebar>{{ cancel() }}<button class="savebar-btn">{{ t('save') }}</button></div>
 </form>
 {% endif %}

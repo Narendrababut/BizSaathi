@@ -248,7 +248,7 @@ def test_whatsapp_only_or_whatsapp_and_calls(web, fake_wa, db):  # noqa: F811
     web.cookies.clear()
     page = web.get(f"/card/{b.code}").text
     assert "tel:+919800000001" in page and "tel:+919700000009" not in page
-    assert "+91 97000 00009 (WhatsApp only)" in page and "WhatsApp to order" in page
+    assert '+91 97000 00009 <span class="vc-note">WhatsApp only</span>' in page and "WhatsApp to order" in page
     vcf = web.get(f"/card/{b.code}/contact.vcf").text
     assert "TEL;TYPE=CELL,VOICE:+919800000001" in vcf and "TEL;TYPE=CELL:+919700000009" in vcf
     # after an order, the call button goes to someone who takes calls
@@ -259,7 +259,7 @@ def test_whatsapp_only_or_whatsapp_and_calls(web, fake_wa, db):  # noqa: F811
     web.cookies.clear()
     page = web.get(f"/card/{b.code}").text
     assert "tel:+919700000009" in page and "tel:+919800000001" not in page
-    assert "+91 98000 00001 (WhatsApp only)" in page
+    assert '+91 98000 00001 <span class="vc-note">WhatsApp only</span>' in page
     # both take calls: two call buttons
     switch_on(web, fake_wa, order_phone="97000 00009", phone_mode="calls", order_mode="calls")
     web.cookies.clear()

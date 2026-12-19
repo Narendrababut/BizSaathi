@@ -1636,12 +1636,80 @@
     if (a.getAttribute("aria-current") === "page") { return; }
     if (dirty.length && !window.confirm(unsaved())) { return; }
     leaving = true;
+    navHow = "replace";
     window.location.replace(a.href);
   });
   window.addEventListener("beforeunload", function (e) {
     if (!leaving && dirty.length) { e.preventDefault(); e.returnValue = ""; }
   });
   window.addEventListener("pageshow", function () { leaving = false; });
+
+  // ---- Back = the screen you came from (founder 2026-12-19: "check the position of back button and redirection in
+  // all the menu"). The header ← links to the screen's usual parent, which is used when the page was opened fresh
+  // (a shared link, a phone alert) or without JavaScript. Otherwise this tab keeps a trail of the screens it went
+  // through (sessionStorage) and ← goes back to the one before, in one tap, the same way the phone's Back would:
+  //  - a form that was saved (its page has a Cancel link) leaves the trail: ← after Save never opens the form again;
+  //  - a "saved" card (?made=1) and a form shown again after a refused Save leave the trail once you go on, so
+  //    Next bill -> ← goes where you were before the bills, not back through every bill made;
+  //  - opening a screen that is already on the trail cuts the trail back to it (no A -> B -> A -> B loops);
+  //  - a bottom tab, or a screen without ← (Home, Customers, Items, More), starts a new trail.
+  // Each page's history entry carries its number (history.state.bsN), so ← walks the browser's own history back
+  // (history.go) to that screen: the phone's Back button then agrees with the header ←.
+  var NAV = "bs-nav", NAV_HOW = "bs-nav-how", NAV_MAX = 40, navHow = null;
+  var navRead = function (k) { try { return JSON.parse(sessionStorage.getItem(k)); } catch (err) { return null; } };
+  var navWrite = function (k, val) { try { sessionStorage.setItem(k, JSON.stringify(val)); } catch (err) { /* off */ } };
+  var navTrail = function () { var t = navRead(NAV); return Array.isArray(t) ? t : []; };
+  var navNum = function () { var st = window.history && history.state; return st && typeof st.bsN === "number" ? st.bsN : null; };
+  var navSetNum = function (n) {
+    if (!window.history || !history.replaceState) { return; }
+    var st = history.state && typeof history.state === "object" ? history.state : {};
+    st.bsN = n;
+    try { history.replaceState(st, ""); } catch (err) { /* keep going without numbers */ }
+  };
+  var navRoot = function () { return !document.querySelector("header.top a[data-back]"); };
+  document.addEventListener("click", function () { navHow = null; }, true);  // a new tap: forget an earlier submit
+  document.addEventListener("click", function (e) {
+    if (!e.defaultPrevented && e.target.closest("nav.tabs a")) { navHow = "tab"; }
+  });
+  document.addEventListener("submit", function (e) {
+    if (e.defaultPrevented) { return; }
+    var f = e.target, sub = e.submitter;
+    if ((f.getAttribute("target") || (sub && sub.getAttribute("formtarget")) || "_self") !== "_self") { return; }
+    var post = ((sub && sub.getAttribute("formmethod")) || f.getAttribute("method") || "get").toLowerCase() === "post";
+    navHow = post && f.id !== "voice" && document.querySelector("main a[data-cancel]") ? "post" : "link";
+  });
+  window.addEventListener("pagehide", function () {
+    var t = navTrail(), cur = t[t.length - 1];
+    if (cur) { navWrite(NAV_HOW, { how: navHow || "link", k: cur.k, n: cur.n }); }
+  });
+  window.addEventListener("pageshow", function () {
+    var how = navRead(NAV_HOW);
+    try { sessionStorage.removeItem(NAV_HOW); } catch (err) { /* off */ }
+    var trail = navTrail(), top = trail[trail.length - 1], n = navNum();
+    if (n === null) {  // a new history entry: one more than the page it was opened from (same when replaced)
+      n = how && top && how.k === top.k && how.n === top.n ? top.n + (how.how === "replace" ? 0 : 1) : 0;
+      navSetNum(n);
+    }
+    trail = trail.filter(function (e) { return e.n < n; });  // forward pages (Back was used) and a replaced page
+    if (how && how.how === "post") {
+      trail = trail.filter(function (e) { return !(e.k === how.k && e.n === how.n); });
+    }
+    while (trail.length && trail[trail.length - 1].t) { trail.pop(); }
+    if (navRoot() || (how && how.how === "tab") || n === 0) { trail = []; }
+    var key = location.pathname;
+    trail = trail.filter(function (e) { return e.k !== key; });
+    trail.push({ k: key, u: location.pathname + location.search, n: n,
+      t: /[?&]made=1(&|$)/.test(location.search) || document.body.hasAttribute("data-posted") });
+    navWrite(NAV, trail.slice(-NAV_MAX));
+  });
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest("header.top a[data-back]");
+    if (!a || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.button) { return; }
+    var t = navTrail(), cur = t[t.length - 1], prev = t[t.length - 2];
+    if (!cur || !prev || cur.n !== navNum() || cur.k !== location.pathname) { navHow = "back"; return; }  // the link
+    e.preventDefault();
+    if (prev.n < cur.n) { history.go(prev.n - cur.n); } else { navHow = "replace"; location.replace(prev.u); }
+  });
 
   // ---- Bluetooth receipt printer (ESC/POS). Chrome on Android: Web Bluetooth straight to a BLE printer;
   // otherwise (or if that fails) the RawBT app takes the same bytes by an Android intent. The server makes the
@@ -1906,7 +1974,7 @@
             if (fresh) { el.innerHTML = fresh.innerHTML; }
             el.removeAttribute("aria-busy");
           });
-          if (window.history && history.replaceState) { history.replaceState(null, "", url); }
+          if (window.history && history.replaceState) { history.replaceState(history.state, "", url); }  // keeps bsN (Back)
           document.dispatchEvent(new Event("bs:swapped"));  // the ticks of a bulk bar go back on
         })
         .catch(function () {});

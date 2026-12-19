@@ -10,7 +10,7 @@
 <link rel="icon" href="/static/web/icon-192.png">
 <script src="/static/web/app.js?v={{ asset_v }}" defer></script>
 </head>
-<body data-unsaved="{{ t('unsaved_q') }}" data-saving="{{ t('saving') }}">
+<body data-unsaved="{{ t('unsaved_q') }}" data-saving="{{ t('saving') }}"{% if request and request.method == 'POST' %} data-posted{% endif %}>
 <header class="top">
   {% if back_to %}<a href="{{ back_to }}" class="back" data-back aria-label="{{ t('back') }}" title="{{ t('back') }}">←</a>{% endif %}
   <h1>{% block heading %}{{ page_title or (v.business.name if v and v.business else t('app_name')) }}{% endblock %}</h1>

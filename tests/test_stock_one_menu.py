@@ -24,6 +24,6 @@ def test_page_switches_between_count_and_adjust(web, fake_wa, db):
         html = web.get(path).text
         modes = html[html.index("data-stock-modes"):]
         modes = modes[:modes.index("</div>")]
-        assert f'class="on" href="{on}" aria-current="true"' in modes, path
+        assert f'class="on" href="{on}" data-tabswap aria-current="page"' in modes, path  # replaces the page
         assert f'href="{off}"' in modes and "Count shelves" in modes and "Add / remove" in modes
         assert "Stock count &amp; adjust" in html  # same name in the top bar for both

@@ -1060,6 +1060,17 @@ only the files the task needs.
   the same on New and Past: sales = Photo or document + Quotations, purchase = Photo or document + Return + Suppliers
   (strings pb_from_doc, pb_return); the separate rows/chips on each page and the two More tiles are gone.
   Tests: tests/test_past_bills.py, tests/test_cancel_back.py.
+- 2026-12-19: Back on every menu (founder: "Like wise check the position of back button and redirection in all the
+  menu"). Audit of 163 screens at phone size: ← always top-left in the header and on every screen below the tabs, but
+  each page's ← was ONE fixed parent, so Stock / Expenses / Reports / Enquiries / Promote / Wanted opened from Home
+  went back to More, Quotations from New bill went to Past sales bills, Price change from More went to Items, and
+  after Save ← could only reach the fixed parent. Now app.js keeps the tab's trail of screens (sessionStorage bs-nav,
+  history.state.bsN = entry number) and ← = history.go back to the screen before, in one tap (the phone's Back then
+  agrees): a saved form page (it has an a[data-cancel]) leaves the trail; ?made=1 cards and POST-rendered pages
+  (body data-posted) leave it once you go on; a screen already on the trail cuts it back (no loops); bottom tabs and
+  back-less roots start a new trail. The template back_to stays as the link for a fresh tab / no JS. Count | Adjust
+  switch uses data-tabswap (replaces the page). Live search replaceState keeps history.state. Save redirects audited:
+  unchanged. Tests: tests/test_back_trail.py (headless Chrome tap-throughs).
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

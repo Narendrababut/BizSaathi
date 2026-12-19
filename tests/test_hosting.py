@@ -57,3 +57,32 @@ def test_staging_refuses_sqlite(monkeypatch):
     finally:
         monkeypatch.undo()
         get_settings.cache_clear()
+
+
+def test_pilot_needs_real_web_secret_but_not_whatsapp(monkeypatch):
+    import pytest
+
+    from app.config import get_settings
+
+    get_settings.cache_clear()
+    monkeypatch.setenv("ENV", "pilot")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@db.example:25060/bizsaathi_pilot")
+    monkeypatch.delenv("WA_APP_SECRET", raising=False)
+    try:
+        monkeypatch.setenv("WEB_SECRET", "short")
+        with pytest.raises(RuntimeError, match="Pilot requires WEB_SECRET"):
+            get_settings()
+        get_settings.cache_clear()
+        monkeypatch.setenv("WEB_SECRET", "x" * 40)
+        assert get_settings().env == "pilot"  # no WhatsApp keys needed for the pilot
+    finally:
+        monkeypatch.undo()
+        get_settings.cache_clear()
+
+
+def test_pilot_spec_has_its_own_database_and_branch():
+    from pathlib import Path
+
+    spec = (Path(__file__).parent.parent / ".do" / "pilot.yaml").read_text()
+    assert "name: bizsaathi-pilot" in spec and "branch: pilot" in spec and "value: pilot" in spec
+    assert "db_name: bizsaathi_pilot" in spec and "bizsaathi_prod" not in spec and "bizsaathi_staging" not in spec

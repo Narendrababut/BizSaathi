@@ -32,6 +32,7 @@
     <input name="amount" inputmode="decimal" placeholder="{{ t('amount') }}" aria-label="{{ t('amount') }}" required>
     <input name="note" placeholder="{{ t('note') }}" aria-label="{{ t('note') }}" maxlength="200">
     <button class="block bad">{{ t('save') }}</button>
+    {{ cancel(reset=True, dirty=False) }}
     {% if v.business.gstin %}<p class="small"><a class="btn alt sm" href="/app/bills/new?contact={{ c.id }}">🧾 {{ t('credit_gst_hint') }}</a></p>{% endif %}
   </form>
   <form method="post" action="/app/customers/{{ c.id }}/entry" class="card{{ ' focus' if pay }}" id="pay">
@@ -42,6 +43,7 @@
     <select name="via" aria-label="{{ t('pur_via') }}">{% for key in ('cash', 'upi', 'bank') %}<option value="{{ key }}">{{ t('pay_' + key) }}</option>{% endfor %}</select>
     <input name="note" placeholder="{{ t('note') }}" aria-label="{{ t('note') }}" maxlength="200">
     <button class="block">{{ t('save') }}</button>
+    {{ cancel(reset=True, dirty=False) }}
   </form>
 </div>
 <div class="card"><h2>{{ t('history') }}</h2>

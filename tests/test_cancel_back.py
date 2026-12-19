@@ -59,11 +59,12 @@ def test_pages_below_the_tabs_have_back(web, fake_wa, db, path, back):
     assert _back(web.get(path).text) == back
 
 
-def test_tab_pages_have_no_back_and_list_forms_have_clear(web, fake_wa, db):
+def test_only_home_has_no_back_and_list_forms_have_clear(web, fake_wa, db):
     _web_shop(db)
     login(web, fake_wa, OWNER)
-    for path in ("/app", "/app/customers", "/app/items", "/app/more"):
-        assert _back(web.get(path).text) is None, path
+    assert _back(web.get("/app").text) is None
+    for path in ("/app/customers", "/app/items", "/app/more"):  # founder 2026-12-19: Customers / Items had no Back
+        assert _back(web.get(path).text) == "/app", path
     for path in ("/app/leads", "/app/staff", "/app/wanted", "/app/places", "/app/books"):
         assert 'type="reset" class="alt block" data-cancel' in web.get(path).text, path
 

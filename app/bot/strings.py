@@ -378,10 +378,10 @@ S: dict[str, dict[str, str]] = {
         "te": "ఇది {name} నుండి వచ్చిన సరఫరాదారు బిల్లు. కొనుగోళ్లు, లెక్కల్లో చేర్చడానికి అదే ఫైల్‌ను BizSaathi యాప్‌లో అప్‌లోడ్ చేయండి: {link}",
     },
     "bill_photo_sales_return": {
-        "en": "This is a credit note to your customer. In the web app, open the bill under More → Bills and use Return items. Nothing was saved.",
-        "hi": "यह आपके ग्राहक के लिए क्रेडिट नोट है। वेब ऐप में मोर → बिल में वह बिल खोलें और 'सामान वापस' इस्तेमाल करें। कुछ सेव नहीं हुआ।",
-        "ta": "இது உங்கள் வாடிக்கையாளருக்கான கிரெடிட் நோட். வெப் ஆப்பில் மேலும் → பில்கள் இல் அந்த பில்லைத் திறந்து 'பொருள் திருப்பம்' பயன்படுத்தவும். எதுவும் சேமிக்கப்படவில்லை.",
-        "te": "ఇది మీ కస్టమర్‌కు క్రెడిట్ నోట్. వెబ్ యాప్‌లో మరిన్ని → బిల్లులు లో ఆ బిల్లు తెరిచి 'సరుకు వాపసు' వాడండి. ఏదీ సేవ్ కాలేదు.",
+        "en": "This is a credit note to your customer. In the web app, open the bill under Sales → Past sales bills and use Return items. Nothing was saved.",
+        "hi": "यह आपके ग्राहक के लिए क्रेडिट नोट है। वेब ऐप में सेल्स → पुराने बिल में वह बिल खोलें और 'सामान वापस' इस्तेमाल करें। कुछ सेव नहीं हुआ।",
+        "ta": "இது உங்கள் வாடிக்கையாளருக்கான கிரெடிட் நோட். வெப் ஆப்பில் விற்பனை → பழைய பில்கள் இல் அந்த பில்லைத் திறந்து 'பொருள் திருப்பம்' பயன்படுத்தவும். எதுவும் சேமிக்கப்படவில்லை.",
+        "te": "ఇది మీ కస్టమర్‌కు క్రెడిట్ నోట్. వెబ్ యాప్‌లో అమ్మకాలు → పాత బిల్లులు లో ఆ బిల్లు తెరిచి 'సరుకు వాపసు' వాడండి. ఏదీ సేవ్ కాలేదు.",
     },
     "bill_photo_no_name": {
         "en": "I read the bill but can't see the customer's name. Send the photo again and type the customer's name as the caption.",
@@ -948,10 +948,10 @@ S: dict[str, dict[str, str]] = {
     },
 
     "web_login_alert": {
-        "en": "🔐 New login to your BizSaathi web app ({who}). Not you? Open the app → More → Log out on all phones.",
-        "hi": "🔐 आपके BizSaathi वेब ऐप में नया लॉगिन ({who})। आप नहीं थे? ऐप → और → सभी फ़ोन से लॉग आउट।",
-        "ta": "🔐 உங்கள் BizSaathi வெப் ஆப்பில் புதிய உள்நுழைவு ({who}). நீங்கள் இல்லையா? ஆப் → மேலும் → எல்லா போன்களிலும் வெளியேறு.",
-        "te": "🔐 మీ BizSaathi వెబ్ యాప్‌లో కొత్త లాగిన్ ({who}). మీరు కాదా? యాప్ → మరిన్ని → అన్ని ఫోన్లలో లాగ్ అవుట్.",
+        "en": "🔐 New login to your BizSaathi web app ({who}). Not you? Open the app → Menu → Log out on all phones.",
+        "hi": "🔐 आपके BizSaathi वेब ऐप में नया लॉगिन ({who})। आप नहीं थे? ऐप → मेनू → सभी फ़ोन से लॉग आउट।",
+        "ta": "🔐 உங்கள் BizSaathi வெப் ஆப்பில் புதிய உள்நுழைவு ({who}). நீங்கள் இல்லையா? ஆப் → மெனு → எல்லா போன்களிலும் வெளியேறு.",
+        "te": "🔐 మీ BizSaathi వెబ్ యాప్‌లో కొత్త లాగిన్ ({who}). మీరు కాదా? యాప్ → మెనూ → అన్ని ఫోన్లలో లాగ్ అవుట్.",
     },
 
     # ---------------- growth (app/bot/growth.py) ----------------

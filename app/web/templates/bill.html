@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_cancel.html" import cancel with context %}
 {% set back_to = '/app/bills' %}
 {% block heading %}{{ t('bill_heading', n=label) }}{% endblock %}
 {% block content %}
@@ -63,6 +64,7 @@
   <label class="check"><input type="checkbox" name="refund" value="1" {{ 'checked' if bill.paid }}> {{ t('return_refund') }}</label>
   <p class="mut small">{{ t('return_refund_help') }}</p>
   <button class="block" data-confirm="{{ t('return_confirm') }}">{{ t('return_btn') }}</button>
+  {{ cancel(reset=True, dirty=False) }}
 </form>
 </details>{# delete is the one button under the bill's title (it was here a second time) #}
 {% endif %}

@@ -34,7 +34,7 @@ def test_top_bar_names_the_page(web, fake_wa, db):
     shop = biz(db).name
     assert _h1(web.get("/app").text) == shop
     for path, name in (("/app/bills/new", "Sales bill"), ("/app/stock", "Stock"), ("/app/settings", "Shop settings"),
-                       ("/app/expenses", "Expenses"), ("/app/quotes/new", "New quotation"), ("/app/more", "More"),
+                       ("/app/expenses", "Expenses"), ("/app/quotes/new", "New quotation"), ("/app/more", "Menu"),
                        ("/app/customers", "Customers"), ("/app/books/year-end", "Year-end closing")):
         assert _h1(web.get(path).text) == name, path
     c = credit.create_contact(db, biz(db), "Ravi")

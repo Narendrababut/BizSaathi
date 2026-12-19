@@ -1,5 +1,5 @@
 # Digital visiting card with QR
-- In the web app open *More → Digital visiting card*. Tick *Show my card*, check the phone number for calls and WhatsApp (anyone who scans sees it; leave it empty to take enquiries only), add one line about your shop, opening hours and a Google Maps link, then *Save*.
+- In the web app open *Menu → Digital visiting card*. Tick *Show my card*, check the phone number for calls and WhatsApp (anyone who scans sees it; leave it empty to take enquiries only), add one line about your shop, opening hours and a Google Maps link, then *Save*.
 - Two numbers: put a second WhatsApp number under *WhatsApp number for orders* (for example the person who packs orders). Orders from the card then go to that number, and price questions, call-backs and everything else go to the first number.
 - For each number choose *WhatsApp & calls* (the card shows a Call button) or *WhatsApp only* (no Call button, the card says "WhatsApp only"). By default the first number takes calls and the order number is WhatsApp only.
 - *QR codes that open WhatsApp*: besides the card QR (which asks the customer what they need), you get a QR that opens WhatsApp straight to each person, with a hello already typed. Printed QRs keep working if you change a number later.

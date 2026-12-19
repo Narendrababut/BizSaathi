@@ -1,5 +1,5 @@
 # Purchase bills from suppliers
-- Web app: *More → Purchases*. Only the shop owner can enter purchases. Accounting must be on (*More → Books*), and your GSTIN should be in *Settings* so BizSaathi can tell a bill sent TO you (a purchase) from your own sales bill.
+- Web app: *Menu → Purchase bill*. Only the shop owner can enter purchases. Accounting must be on (*Menu → Books*), and your GSTIN should be in *Settings* so BizSaathi can tell a bill sent TO you (a purchase) from your own sales bill.
 - *Upload a supplier bill*: the PDF or photo of a supplier's invoice or credit note. PDFs from billing software are read free (also big ERP layouts with items over several rows and pages). Photos are read free when the lines add up to the printed total, otherwise by AI (counts against your monthly bill-reading allowance).
 - Uploading a supplier's bill on the *Bill from photo* page also opens the purchase form.
 - Every supplier prints differently. If BizSaathi finds the supplier, number and date but not the item lines of a new layout, type the lines once (with the supplier's product code if printed) and save: BizSaathi learns where that supplier's PDFs put each column and reads its next bills by itself ("Read with the layout BizSaathi learned").
@@ -12,7 +12,7 @@
 - *Suppliers* shows what you owe each one. On a supplier's page, *Record a payment* notes money you paid (cash or bank/UPI). BizSaathi never sends money itself.
 - On WhatsApp, a supplier's bill is not saved: you get a link to upload it in the web app, where you can check every line.
 - Every purchase line is kept in your item list: Save adds new items there and puts the quantities into stock. Pick your own name from the list when it is an item you already have.
-- *Price batches*: buy the same item again at a different purchase rate and it is kept as its own batch, with its own quantity and sale price (the line's *Selling price*). See and change them on the item's page (*More → Items → ✏️ → Stock by purchase price*).
+- *Price batches*: buy the same item again at a different purchase rate and it is kept as its own batch, with its own quantity and sale price (the line's *Selling price*). See and change them on the item's page (*Menu → Items → ✏️ → Stock by purchase price*).
 - On a sales bill, an item with stock at more than one purchase price shows *Sell from (purchase price)*: pick the batch (its sale price fills the rate), or leave *Oldest stock first*.
 - Items without a picture get one from the web by their name after you save the purchase. On the item's page tap *Take photo* or *From gallery* (it saves at once), *Find on the web* / *Another from the web*, or *Google Images* to save a picture there and then pick it with *From gallery*. *Kept at* on the same page sets the place where the item is kept.
 - At the counter, *Which item is this? Photo or video* on the New bill page recognises the items from your item list and puts them on the bill (needs AI; counts against the monthly bill-reading allowance).

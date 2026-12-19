@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% set back_to = '/app' %}
 {% block content %}
 <div class="card" id="install" hidden>
   <p class="small">{{ t('install_help') }}</p>
@@ -17,18 +18,20 @@
 {% set o = v.is_owner %}
 {% set groups = [
   ('grp_sales', [('/app/bills/new', '🧾', t('q_sale'), True),
+                 ('/app/customers', '👤', t('customers'), True),
+                 ('/app/payments', '💰', t('q_payment'), True),
                  ('/app/quotes', '📝', t('qt_list'), True),
                  ('/app/pricelist', '🏷', t('pricelist'), True)]),
   ('grp_buy', [('/app/purchases/new', '🛒', t('q_purchase'), o),
                ('/app/suppliers', '🚚', t('suppliers'), o),
                ('/app/items', '📦', t('items_title'), True), ('/app/stock', '📊', t('stock_title'), o),
                ('/app/stock/count', '🔢', t('stk_title'), o),
-               ('/app/prices', '💲', t('rp_title'), o), ('/app/wanted', '📝', t('wanted_title'), True),
+               ('/app/prices', '💲', t('rp_title'), o), ('/app/wanted', '📋', t('wanted_title'), True),
                ('/app/places', '📍', t('places_title'), True)]),
   ('grp_grow', [('/app/leads', '🎯', t('leads'), True), ('/app/promote', '📣', t('promote'), o),
                 ('/app/card', '📇', t('card_title'), True), ('/app/invite', '🤝', t('inv_title'), o)]),
   ('grp_accounts', [('/app/reports', '📈', t('rpt_title'), o), ('/app/expenses', '💸', t('ex_title'), o), ('/app/books', '📚', t('books_title'), o), ('/app/gst', '🧮', t('gst_title'), o),
-                    ('/app/books/year-end', '📅', t('ye_title'), o), ('/app/export.csv', '⬇', t('export'), o)]),
+                    ('/app/export.csv', '⬇', t('export'), o)]),
   ('grp_shop', [('/app/settings', '⚙', t('settings'), o), ('/app/settings/bill', '🎨', t('bd_title'), o),
                 ('/app/staff', '👥', t('staff'), o), ('/app/plan', '💳', t('plan'), o),
                 ('/app/import', '⬆', t('import_title'), o), ('/privacy', '🔒', t('privacy'), True)]),

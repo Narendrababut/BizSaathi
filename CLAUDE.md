@@ -1071,6 +1071,14 @@ only the files the task needs.
   back-less roots start a new trail. The template back_to stays as the link for a fresh tab / no JS. Count | Adjust
   switch uses data-tabswap (replaces the page). Live search replaceState keeps history.state. Save redirects audited:
   unchanged. Tests: tests/test_back_trail.py (headless Chrome tap-throughs).
+- 2026-12-19: Menu gaps (founder: "customer form and item master form don't have Back"; "Year end also present in
+  books"; "customer not in the More tiles"; rename More; "check duplicate screens, missing menus, missing buttons").
+  Only Home is back-less now: Customers, Items and the Menu screen got ← (link /app; the trail still goes to the
+  screen before). "More" is now "Menu" (strings `more`: Menu / मेनू / மெனு / మెనూ; help articles + bot/web texts
+  say "Menu →", stale "More → Bills" paths now "Sales → Past sales bills"). Menu tiles: + Customers, + Get payment
+  (Sales group); Year-end closing only inside Books; Wanted list icon 📋 (was Quotations' 📝). Clear beside Save on
+  the customer page's credit / payment forms and on Return items. tests/test_menu_gaps.py crawls every /app screen
+  from links: ← on all but Home, every typed form has Save + Cancel/Clear, no duplicate Menu tiles or icons.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

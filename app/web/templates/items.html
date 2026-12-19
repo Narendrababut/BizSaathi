@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block heading %}{{ (t('it_edit') ~ ': ' ~ edit.name) if edit else (t('it_new') if new else (page_title or t('items_title'))) }}{% endblock %}
-{% set back_to = '/app/items' if edit or new else None %}
+{% set back_to = '/app/items' if edit or new else '/app' %}
 {% from "_cancel.html" import cancel with context %}
 {% import "_bulk.html" as bulk with context %}
 {% block content %}

@@ -60,7 +60,7 @@ DRAFTS: dict[str, dict[str, str]] = {
     },
     "ask_invite": {
         "en": ("Thank you for using BizSaathi, {owner}! Please share it with shop owners you know: when they start "
-               "paying, you both get {days} free days. Your invite link is in the app under More > Invite a shop."),
+               "paying, you both get {days} free days. Your invite link is in the app under Menu > Invite a shop."),
         "ta": ("BizSaathi பயன்படுத்துவதற்கு நன்றி {owner}! உங்களுக்குத் தெரிந்த கடைக்காரர்களிடம் பகிருங்கள்: அவர்கள் "
                "பணம் செலுத்தத் தொடங்கியதும் உங்கள் இருவருக்கும் {days} நாள் இலவசம். உங்கள் அழைப்பு இணைப்பு ஆப்பில் "
                "மேலும் > கடையை அழை பக்கத்தில் உள்ளது."),

@@ -44,8 +44,10 @@ def test_more_is_grouped_and_staff_see_only_their_links(web, fake_wa, db):
     html = web.get("/app/more").text
     for head in ("Sales", "Purchases and stock", "Grow your business", "Accounts and GST", "Shop and app"):
         assert f"<h2>{head}</h2>" in html
-    for href in ("/app/leads", "/app/promote", "/app/books/year-end", "/app/settings/bill", "/app/suppliers"):
+    for href in ("/app/leads", "/app/promote", "/app/customers", "/app/payments", "/app/settings/bill",
+                 "/app/suppliers"):
         assert f'href="{href}"' in html
+    assert 'href="/app/books/year-end"' not in html  # it lives in Books (was in both)
     web.post("/app/staff", data={"name": "Ravi", "phone": STAFF[2:], "csrf": page_csrf(web, "/app/staff")})
     login(web, fake_wa, STAFF)
     html = web.get("/app/more").text

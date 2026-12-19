@@ -148,6 +148,7 @@ PAGE_TITLES = {
     "/app/quotes": "qt_list", "/app/quotes/new": "qt_new", "/app/pricelist": "pricelist",
     "/app/purchases": "pur_new_title", "/app/purchases/new": "pur_new_title", "/app/purchases/upload": "pur_from_doc",
     "/app/suppliers": "suppliers", "/app/items": "items_title", "/app/items/labels": "lb_title",
+    "/app/items/categories": "cat_title",
     "/app/stock": "stock_title", "/app/invite": "inv_title",
     "/app/stock/count": "stk_title", "/app/stock/adjust": "stk_title", "/app/prices": "rp_title",
     "/app/wanted": "wanted_title", "/app/wanted/lists/new": "ol_new",

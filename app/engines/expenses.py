@@ -23,6 +23,12 @@ CATS: dict[str, str] = {
     "shop": "Shop Expenses", "food": "Tea & Food", "phone": "Phone & Internet", "repair": "Repairs & Maintenance",
     "ads": "Advertising", "bank": "Bank Charges", "other": "Other Expenses",
 }
+# a picture for each category's tile on the expense page; the owner's own categories get OWN_ICON
+ICONS: dict[str, str] = {
+    "rent": "🏠", "salary": "👷", "power": "💡", "transport": "🚚", "shop": "🏪", "food": "☕", "phone": "📱",
+    "repair": "🔧", "ads": "📣", "bank": "🏦", "other": "🧾",
+}
+OWN_ICON = "🗂"
 GROUPS = ("indirect_expenses", "direct_expenses")
 NOT_EXPENSES = ("round_off", "discount")  # system ledgers in the expense groups that aren't owner expenses
 VIA = ("cash", "upi", "bank")
@@ -157,3 +163,20 @@ def cancel(session: Session, business: Business, voucher: Voucher, actor: str = 
         return books.cancel(session, business, voucher, actor, at, "expense deleted", on=voucher.on)
     except BooksError as e:
         raise ExpenseError("year_closed" if e.code == "year_closed" else "not_found") from None
+
+
+def choice_of(account: Account) -> str:
+    """The value the expense form uses for a ledger: the category key ("rent") or "a<id>" for the owner's own."""
+    if account.key and account.key.startswith("exp_") and account.key[4:] in CATS:
+        return account.key[4:]
+    return f"a{account.id}"
+
+
+def most_used(items: list[Expense]) -> dict[str, int]:
+    """Form value -> how many times it was used (cancelled ones left out), for putting the usual ones first."""
+    out: dict[str, int] = {}
+    for e in items:
+        if not e.cancelled:
+            k = choice_of(e.account)
+            out[k] = out.get(k, 0) + 1
+    return out

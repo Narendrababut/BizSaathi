@@ -108,6 +108,9 @@ class Business(Base):
     bill_size: Mapped[str | None] = mapped_column(String(4))
     bill_style: Mapped[str | None] = mapped_column(String(6))
     bill_design: Mapped[dict | None] = mapped_column(JSON)  # how bills look (engines/bill_design.py); None = default
+    # item categories the owner added on /app/items/categories before any item is in them (engines/categories.py);
+    # categories that have items come from Item.category
+    item_categories: Mapped[list | None] = mapped_column(JSON)
     books_from: Mapped[date | None] = mapped_column(Date)  # accounting switched on (engines/books.py); None = off
     # year-end closing (engines/yearend.py): nothing dated on or before this day can be added, changed or deleted
     books_closed_upto: Mapped[date | None] = mapped_column(Date)

@@ -1107,6 +1107,18 @@ only the files the task needs.
   unique per shop, migration 414151bf81ef; a repeat opens the first bill, strings bill_already_made); Tamil Home 39 px
   wider than the phone so the Menu tab slid off (.stat wraps long words; layout_check measure="wide" in ta/te in
   tests/test_virtual_users.py). Clean: 20 counters at once, no duplicate bill/invoice/voucher numbers, books balance.
+- 2026-12-19: Item + expense categories (founder: "Category for item master: how it shall display or filter or how
+  to include a new category"; "Category for expenses can be shown in better UI"). `app/engines/categories.py`: a
+  category = Item.category text (case ignored) + Business.item_categories (JSON, names added before any item is in
+  them; migration 81fbffc91680); all_of (name + item count), same (typed name -> existing spelling; item form + bulk
+  Set category use it), add, rename (onto an existing name = merge; inactive items follow too), remove (items stay,
+  no category). /app/items: category dropdown replaced by a sideways-scrolling chip row with counts (All, each
+  category, No category, ✏️ Edit categories for the owner) inside the live results; Add item from a category
+  prefills it (?cat=). /app/items/categories (owner): + New category, See items / Add items, Rename or remove.
+  Bulk Set category has tap-to-fill chips (data-catpick="<input id>"). Expenses: category tiles with a picture
+  (expenses.ICONS, own ledgers OWN_ICON), 3 across, most used in the last 90 days first and pre-picked; month bars
+  show icon + share % and are links (?cat=<value> -> list of that category only, Show all). Tests:
+  tests/test_item_categories.py.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

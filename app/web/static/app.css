@@ -490,6 +490,26 @@ button[data-bulk-toggle][aria-pressed=true]{background:var(--g);color:#fff}
 .card.focus{outline:2px solid var(--g);outline-offset:2px}
 a.stat{display:block;color:inherit;text-decoration:none;min-width:0}
 #pay{scroll-margin-top:90px}.grid2 .card.focus{order:-1}
+/* Item category chips (items.html): one row that scrolls sideways on a phone, item count in a small badge */
+.chips.catchips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.chips.catchips a{white-space:nowrap;flex:0 0 auto;min-height:36px;display:inline-flex;align-items:center;gap:6px}
+.chips.catchips .n{font-size:12px;background:var(--line);color:var(--ink);border-radius:99px;padding:1px 7px}
+.chips.catchips a.on .n{background:rgba(255,255,255,.25);color:#fff}
+.chips.catchips a.edit{border-style:dashed;color:var(--g)}
+.catlist li{align-items:center;gap:8px}
+.catlist .catname{flex:1;min-width:0}
+.catlist details{width:100%}
+/* Expense categories (expenses.html): tiles with a picture, 3 across */
+.chips.radio.extiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.chips.radio.extiles span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;border-radius:12px;padding:10px 4px;min-height:68px;font-size:13px;line-height:1.2;height:100%;box-sizing:border-box}
+.chips.radio.extiles span i{font-style:normal;font-size:22px}
+.chips.radio.extiles label{display:block}
+a.catbar{display:block;margin-top:6px;padding:6px 8px;border-radius:10px;color:var(--ink);text-decoration:none}
+a.catbar .catrow{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+a.catbar .catrow .pct{color:var(--mut);font-size:12px;margin-left:4px}
+a.catbar .bar{display:block}
+a.catbar.on{background:var(--g2);outline:1px solid var(--g)}
+.exfilter{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 /* Spacing system (founder 2026-12-18: "many buttons are touching the next fields"). Any two controls or rows of
    controls stacked one under the other get 10 px between them, wherever they sit (pages, cards, forms), unless the
    parent lays them out itself in a row or grid with its own gap. Hidden inputs / datalists between them don't count.

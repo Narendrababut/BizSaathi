@@ -128,7 +128,7 @@ STATIC = ["/app", "/app/more", "/app/bills", "/app/bills?item=cement&frm=2026-12
           "/app/books/daybook", "/app/books/cashbook", "/app/books/voucher/new", "/app/books/opening",
           "/app/books/year-end", "/app/gst", "/app/import", "/app/expenses", "/app/reports", "/app/staff",
           "/app/leads", "/app/places", "/app/find?q=fan", "/app/settings", "/app/settings/bill",
-          "/app/settings/delete", "/app/plan", "/app/card", "/app/promote"]
+          "/app/settings/delete", "/app/plan", "/app/card", "/app/card?view=edit", "/app/promote"]
 
 
 def pages(db) -> list[str]:

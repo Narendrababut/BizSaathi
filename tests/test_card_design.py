@@ -70,4 +70,6 @@ def test_owner_sees_preview_status_and_grouped_settings(web, fake_wa, db):
     assert 'class="vc-status on"' in page and 'class="vc-preview"' in page and 'class="qr-grid"' in page
     assert page.count('class="qr-tile') == 3  # card + one WhatsApp + offers sign-up
     assert '/app/settings/bill' in page  # no logo yet: tip to upload one
-    assert page.count('fieldset class="vc-set"') == 6  # + colour, online
+    assert 'action="/app/card"' not in page  # the form is on its own tab, not at the end of a long page
+    edit = web.get("/app/card?view=edit").text
+    assert edit.count('fieldset class="vc-set"') == 6 and 'class="qr-grid"' not in edit

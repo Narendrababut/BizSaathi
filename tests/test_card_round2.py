@@ -93,3 +93,17 @@ def test_gst_badge_and_card_picture(web, fake_wa, db):  # noqa: F811
 
     from PIL import Image
     assert Image.open(BytesIO(r.content)).size == (1080, 1350)
+
+
+def test_edit_is_its_own_tab_at_the_top(web, fake_wa, db):  # noqa: F811
+    """Founder: "Visiting Card lengthy scroll to edit": Edit card is one tap on top, the form comes first."""
+    switch_on(web, fake_wa)
+    page = web.get("/app/card").text
+    assert 'href="/app/card?view=edit"' in page and "data-card-modes" in page
+    edit = web.get("/app/card?view=edit").text
+    main = edit[edit.index("<main"):]
+    assert main.index('action="/app/card"') < main.index('fieldset class="vc-set"') and "vc-preview" not in main
+    r = web.post("/app/card", data={"on": "1", "phone": "123", "csrf": page_csrf(web, "/app/card?view=edit")},
+                 follow_redirects=False)
+    assert r.headers["location"].startswith("/app/card?view=edit")  # a refusal goes back to the form
+    assert "view=edit#cgroup" in page  # "Add group link" opens the form at that box

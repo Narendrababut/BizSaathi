@@ -505,8 +505,12 @@ def card_poster(code: str, request: Request, lang: str | None = None, db: Sessio
 # ---------------- owner page ----------------
 
 @owner_router.get("/card")
-def card_owner(request: Request, v: Viewer = Depends(shop_viewer), db: Session = Depends(get_session)):
+def card_owner(request: Request, view: str = "", v: Viewer = Depends(shop_viewer),
+               db: Session = Depends(get_session)):
+    """Owner's card page in two views (founder: "Visiting Card lengthy scroll to edit"): Share & QR (preview, link,
+    picture, QR codes, offers) and Edit (the form alone, right at the top). A card that is off opens on Edit."""
     b = v.business
+    editing = v.is_owner and (view == "edit" or not b.card_on)
     code = pricelist.ensure_code(db, b)
     db.commit()
     phone = b.card_phone or b.owner_wa_id
@@ -523,7 +527,7 @@ def card_owner(request: Request, v: Viewer = Depends(shop_viewer), db: Session =
     return render(request, "card_owner.html", v, tab="more", **(_ctx(b, v.lang) | {
                   "url": card_url(code), "qr": qr, "wa_qrs": wa_qrs}),
                   join_qr=join_qr, join_url=qr_target(code, "join"), members=members, group_qr=group_qr,
-                  themes=THEMES,
+                  themes=THEMES, editing=editing,
                   phone10=phone[2:] if phone and len(phone) == 12 else "",
                   order10=b.card_order_phone[2:] if b.card_order_phone else "",
                   phone_calls=b.card_phone_calls, order_calls_set=b.card_order_calls)
@@ -531,6 +535,9 @@ def card_owner(request: Request, v: Viewer = Depends(shop_viewer), db: Session =
 
 async def _owner_post(v: Viewer = Depends(csrf_ok)) -> Viewer:
     return owner_viewer(shop_viewer(v))
+
+
+EDIT_URL = "/app/card?view=edit"
 
 
 @owner_router.post("/card")
@@ -544,20 +551,20 @@ def card_owner_save(on: str = Form(""), phone: str = Form(""), order_phone: str 
     wa_id = credit.normalize_phone(phone) if phone.strip() else None
     order_id = credit.normalize_phone(order_phone) if order_phone.strip() else None
     if (phone.strip() and not wa_id) or (order_phone.strip() and not order_id):
-        raise fail("/app/card", v.t("bad_phone"))
+        raise fail(EDIT_URL, v.t("bad_phone"))
     map_url = map_url.strip()
     if map_url and not MAP_RX.match(map_url):
-        raise fail("/app/card", v.t("card_bad_map"))
+        raise fail(EDIT_URL, v.t("card_bad_map"))
     group_link = group_link.strip()
     if group_link and not GROUP_RX.match(group_link):
-        raise fail("/app/card", v.t("card_bad_group"))
+        raise fail(EDIT_URL, v.t("card_bad_group"))
     email, website = email.strip(), website.strip()
     if email and not EMAIL_RX.match(email):
-        raise fail("/app/card", v.t("card_bad_email"))
+        raise fail(EDIT_URL, v.t("card_bad_email"))
     if website and not website.lower().startswith(("http://", "https://")):
         website = "https://" + website
     if website and not WEB_RX.match(website):
-        raise fail("/app/card", v.t("card_bad_website"))
+        raise fail(EDIT_URL, v.t("card_bad_website"))
     b.card_group_link = group_link[:300] or None
     b.card_email, b.card_website = email.lower() or None, website[:300] or None
     b.card_theme = theme if theme in THEMES and theme != "green" else None

@@ -3,6 +3,11 @@
 {% from "_cancel.html" import cancel with context %}
 {% block content %}
 {% set on = v.business.card_on %}
+{% if v.is_owner and on %}<div class="chips modes" role="group" aria-label="{{ t('card_title') }}" data-card-modes>
+  <a class="{{ 'on' if not editing }}" href="/app/card" data-tabswap{% if not editing %} aria-current="page"{% endif %}>🔳 {{ t('card_mode_share') }}</a>
+  <a class="{{ 'on' if editing }}" href="/app/card?view=edit" data-tabswap{% if editing %} aria-current="page"{% endif %}>✏️ {{ t('card_mode_edit') }}</a>
+</div>{% endif %}
+{% if not editing %}
 <div class="card">
   <p><span class="vc-status {{ 'on' if on else 'off' }}">{{ t('card_live') if on else t('card_off_badge') }}</span></p>
   <p class="mut small">{{ t('card_owner_help') }}</p>
@@ -49,13 +54,13 @@
   <h2>🎁 {{ t('card_qr_join') }}</h2>
   <p>{{ t('card_members', n=members) }} <a class="btn alt sm" href="/app/promote">📣 {{ t('card_send_offer') }}</a></p>
   {% if v.business.card_group_link %}<p class="small">👥 {{ t('card_group_on') }}</p>
-  {% else %}<p class="warn small">{{ t('card_no_group') }}</p>{% if v.is_owner %}<p><a class="btn alt sm" href="#cgroup">👥 {{ t('card_group_add') }}</a></p>{% endif %}{% endif %}
+  {% else %}<p class="warn small">{{ t('card_no_group') }}</p>{% if v.is_owner %}<p><a class="btn alt sm" href="/app/card?view=edit#cgroup">👥 {{ t('card_group_add') }}</a></p>{% endif %}{% endif %}
 </div>
 {% endif %}
-{% if v.is_owner %}
+{% else %}
 <form method="post" action="/app/card" class="card">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <h2>✏️ {{ t('card_settings') }}</h2>
+  {% if not on %}<p><span class="vc-status off">{{ t('card_off_badge') }}</span></p><p class="mut small">{{ t('card_owner_help') }}</p><p class="warn">{{ t('card_is_off') }}</p>{% endif %}
   <label class="toggle"><span>{{ t('card_on') }}</span><input type="checkbox" role="switch" name="on" value="1"{% if on %} checked{% endif %}></label>
   <fieldset class="vc-set"><legend>🎨 {{ t('card_theme') }}</legend>
   <div class="themes" data-card-theme>
@@ -90,7 +95,7 @@
   <input id="cgroup" name="group_link" type="url" maxlength="300" value="{{ v.business.card_group_link or '' }}" placeholder="https://chat.whatsapp.com/..." aria-label="{{ t('card_group_link') }}">
   <p class="mut small">{{ t('card_group_link_help') }}</p>
   </fieldset>
-  <div class="savebar plain" data-savebar>{{ cancel() }}<button class="savebar-btn">{{ t('save') }}</button></div>
+  <div class="savebar plain" data-savebar>{{ cancel('/app/card' if on else None) }}<button class="savebar-btn">{{ t('save') }}</button></div>
 </form>
 {% endif %}
 {% endblock %}

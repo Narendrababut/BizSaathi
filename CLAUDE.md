@@ -1090,6 +1090,11 @@ only the files the task needs.
   (card_email, card_website https only; migration b4e7c2d9a1f3). Card as a picture: /card/{code}/card.png =
   promote/media.visiting_card (1080x1350, band + logo/initials, rows that fit, QR, URL) for WhatsApp Status, shared
   from the owner page and the poster. Tests: tests/test_card_round2.py.
+- 2026-12-19: Card edit tab (founder: "Visiting Card lengthy scroll to edit"): /app/card has a two-tab switch on
+  top for the owner (`[data-card-modes]`, data-tabswap): Card & QR (preview, link, picture, QR codes, offers) and Edit
+  card (/app/card?view=edit = the form alone, first on the page; a card that is off opens on it; refusals go back to
+  it via card.EDIT_URL; Cancel returns to Card & QR). QR codes never carry the number/address (fixed /card/{code}
+  links + redirects), so printed QRs keep working after edits. Tests: tests/test_card_round2.py.
 - 2026-12-19: Virtual shopkeepers (founder: "virtual users ... so application can become stronger"; within Google
   Play rules): `vusers/` (README there) = 4 made-up shops (ta hardware GST, hi kirana no GST, en electrical wholesale
   IGST, te gas) seeded by `app/scripts/virtual_shops.py seed` ("[TEST]" names, signup_source virtual_user, mobiles

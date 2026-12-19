@@ -53,6 +53,7 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Header", 
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]  # vusers/ (virtual shopkeepers) is imported by tests/test_virtual_users.py
 
 [tool.setuptools.package-data]
 app = ["web/templates/*.html", "web/static/*", "promote/fonts/*"]

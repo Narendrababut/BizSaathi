@@ -1079,6 +1079,18 @@ only the files the task needs.
   (Sales group); Year-end closing only inside Books; Wanted list icon 📋 (was Quotations' 📝). Clear beside Save on
   the customer page's credit / payment forms and on Return items. tests/test_menu_gaps.py crawls every /app screen
   from links: ← on all but Home, every typed form has Save + Cancel/Clear, no duplicate Menu tiles or icons.
+- 2026-12-19: Virtual shopkeepers (founder: "virtual users ... so application can become stronger"; within Google
+  Play rules): `vusers/` (README there) = 4 made-up shops (ta hardware GST, hi kirana no GST, en electrical wholesale
+  IGST, te gas) seeded by `app/scripts/virtual_shops.py seed` ("[TEST]" names, signup_source virtual_user, mobiles
+  99999000xx owners / 99999001xx staff; refused on ENV production or with WA_ACCESS_TOKEN). `python -m vusers.run`
+  = each shop's day over HTTP with the page's own form fields (day.py), all shops at once + rush hour (N counters
+  Make bill together), phone pass in Chrome 390 px (phone.py, ~70 screens in the shop's language), checks (stock moved
+  exactly, with --db books/numbers). Refuses any host but local, staging (--staging) or VU_ALLOWED_HOSTS. Actions
+  "Virtual shopkeepers" nightly 2 am IST: local Postgres copy, + staging when secret VU_PASSWORD is set and the shops
+  were seeded there. Found + fixed: the same New bill form sent twice made two bills (Bill.form_key one-time key,
+  unique per shop, migration 414151bf81ef; a repeat opens the first bill, strings bill_already_made); Tamil Home 39 px
+  wider than the phone so the Menu tab slid off (.stat wraps long words; layout_check measure="wide" in ta/te in
+  tests/test_virtual_users.py). Clean: 20 counters at once, no duplicate bill/invoice/voucher numbers, books balance.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

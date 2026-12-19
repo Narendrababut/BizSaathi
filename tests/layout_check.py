@@ -170,8 +170,32 @@ def public_pages(db) -> list[str]:
     return out
 
 
-def run(client, paths, shots_dir=None, open_details=True):
-    """Draw each page; returns {path: [(a, b, gap), ...]} for pages with touching boxes (and status problems)."""
+# A phone zooms a page that is wider than the screen out, so the bottom tabs and Save bars slide off to the side
+# (virtual shopkeepers' run 2026-12-19: Tamil Home was 39 px too wide, the Menu tab could not be tapped). Measured
+# against the phone's own width, since window.innerWidth grows with the zoomed-out layout.
+WIDE_JS = r"""
+(w) => {
+  const over = document.documentElement.scrollWidth - w;
+  if (over <= 2) return null;
+  const out = [];
+  for (const el of document.querySelectorAll('body *')) {
+    const r = el.getBoundingClientRect();
+    if (r.width && r.right > w + 2 && !el.closest('.scroll, table, pre, [hidden]')) {
+      const kids = [...el.children].some(k => k.getBoundingClientRect().right > w + 2);
+      const what = el.tagName.toLowerCase() + '.' + [...el.classList].join('.') + ' "' +
+                   (el.innerText || '').trim().slice(0, 30) + '"';
+      if (!kids) out.push([what, 'is ' + Math.round(r.right - w) + ' px past the screen', 0]);
+    }
+    if (out.length > 5) break;
+  }
+  return out.length ? out : [['page', over + ' px wider than the phone', 0]];
+}
+"""
+
+
+def run(client, paths, shots_dir=None, open_details=True, measure=None):
+    """Draw each page; returns {path: [(a, b, gap), ...]} for pages with touching boxes (and status problems).
+    measure="wide": pages wider than the phone instead."""
     from playwright.sync_api import sync_playwright
 
     def handle(route, request):
@@ -204,6 +228,11 @@ def run(client, paths, shots_dir=None, open_details=True):
             if shots_dir:
                 name = re.sub(r"[^\w]+", "_", path.strip("/")) or "home"
                 page.screenshot(path=os.path.join(shots_dir, f"{name}.png"), full_page=True)
+            if measure == "wide":
+                got = page.evaluate(WIDE_JS, WIDTH)
+                if got:
+                    faults[path] = got
+                continue
             if open_details:
                 page.evaluate(OPEN_DETAILS_JS)
             got = page.evaluate(GAP_JS, MIN_GAP)

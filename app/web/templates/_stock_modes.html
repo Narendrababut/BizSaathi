@@ -1,6 +1,6 @@
 {# One menu for stock count + stock adjustment: a switch between the two ways of fixing stock. #}
 <div class="chips modes" role="group" aria-label="{{ t('stk_mode') }}" data-stock-modes>
-  <a class="{{ 'on' if mode == 'count' }}" href="/app/stock/count"{% if mode == 'count' %} aria-current="true"{% endif %}>🔢 {{ t('stk_mode_count') }}</a>
-  <a class="{{ 'on' if mode == 'adjust' }}" href="/app/stock/adjust"{% if mode == 'adjust' %} aria-current="true"{% endif %}>⚖ {{ t('stk_mode_adjust') }}</a>
+  <a class="{{ 'on' if mode == 'count' }}" href="/app/stock/count" data-tabswap{% if mode == 'count' %} aria-current="page"{% endif %}>🔢 {{ t('stk_mode_count') }}</a>
+  <a class="{{ 'on' if mode == 'adjust' }}" href="/app/stock/adjust" data-tabswap{% if mode == 'adjust' %} aria-current="page"{% endif %}>⚖ {{ t('stk_mode_adjust') }}</a>
 </div>
 <p class="mut small">{{ t('stk_mode_' ~ mode ~ '_help') }}</p>

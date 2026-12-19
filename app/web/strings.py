@@ -1341,6 +1341,8 @@ W: dict[str, dict[str, str]] = {
     "card_image": {"en": "Card as a picture", "hi": "कार्ड की फ़ोटो", "ta": "கார்டு படமாக", "te": "కార్డ్ చిత్రంగా"},
     "card_image_help": {"en": "Share this picture on WhatsApp Status or send it to customers. Its QR opens your live card.", "hi": "यह फ़ोटो WhatsApp स्टेटस पर लगाएँ या ग्राहकों को भेजें। इसका QR आपका कार्ड खोलता है।", "ta": "இந்தப் படத்தை WhatsApp ஸ்டேட்டஸில் பகிருங்கள் அல்லது வாடிக்கையாளர்களுக்கு அனுப்புங்கள். அதன் QR உங்கள் கார்டைத் திறக்கும்.", "te": "ఈ చిత్రాన్ని WhatsApp స్టేటస్‌లో పెట్టండి లేదా కస్టమర్‌లకు పంపండి. దీని QR మీ కార్డ్ తెరుస్తుంది."},
     "card_download": {"en": "Download", "hi": "डाउनलोड", "ta": "பதிவிறக்கு", "te": "డౌన్‌లోడ్"},
+    "card_mode_share": {"en": "Card & QR", "hi": "कार्ड और QR", "ta": "கார்டு & QR", "te": "కార్డ్ & QR"},
+    "card_mode_edit": {"en": "Edit card", "hi": "कार्ड बदलें", "ta": "கார்டைத் திருத்து", "te": "కార్డ్ మార్చండి"},
     "card_live": {"en": "Live", "hi": "चालू", "ta": "இயங்குகிறது", "te": "ఆన్‌లో ఉంది"},
     "card_off_badge": {"en": "Off", "hi": "बंद", "ta": "அணைப்பு", "te": "ఆఫ్"},
     "card_preview": {"en": "This is what customers see", "hi": "ग्राहकों को यह दिखता है", "ta": "வாடிக்கையாளர்கள் இதைப் பார்ப்பார்கள்", "te": "కస్టమర్‌లు ఇది చూస్తారు"},

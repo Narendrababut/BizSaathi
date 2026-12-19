@@ -20,7 +20,7 @@ nav.tabs a.on{color:var(--g);font-weight:600}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .vline{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}.vline .grid2{margin-top:8px;gap:8px}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.stat{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:10px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:10px;min-width:0;overflow-wrap:anywhere}
 .stat b{display:block;font-size:18px}
 .stat.warn b{color:var(--amb)}.stat.bad b{color:var(--red)}
 ul.list{list-style:none;margin:0;padding:0}

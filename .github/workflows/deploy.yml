@@ -1,13 +1,22 @@
-name: Promote to production
+name: Promote to pilot or production
 
 # Hosting: DigitalOcean App Platform, Bangalore (.do/README.md).
 # STAGING deploys by itself on every push to main (App Platform watches main).
-# PRODUCTION deploys the `production` branch. Run this workflow with a commit SHA that works on staging to move
-# production to it; pick an older SHA to roll back. Needs your approval (environment "production").
+# PILOT (real shops testing, own database) deploys the `pilot` branch; PRODUCTION deploys the `production` branch.
+# Run this workflow with a commit SHA that works on staging to move the chosen branch to it; pick an older SHA to
+# roll back. Needs your approval (GitHub environment of the same name: add yourself as required reviewer).
 
 on:
   workflow_dispatch:
     inputs:
+      target:
+        description: "Which app to update"
+        required: true
+        type: choice
+        options:
+          - pilot
+          - production
+        default: pilot
       sha:
         description: "Commit SHA (already on main and checked on staging). An older SHA rolls back."
         required: true
@@ -18,7 +27,7 @@ permissions:
 jobs:
   promote:
     runs-on: ubuntu-latest
-    environment: production # add yourself as required reviewer in GitHub settings
+    environment: ${{ inputs.target }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,7 +38,10 @@ jobs:
         run: |
           [[ "$SHA" =~ ^[0-9a-f]{7,40}$ ]] || { echo "Not a commit SHA"; exit 1; }
           git merge-base --is-ancestor "$SHA" origin/main || { echo "That commit is not on main"; exit 1; }
-      - name: Move the production branch (App Platform then deploys it)
+      - name: Move the branch (App Platform then deploys it)
         env:
           SHA: ${{ inputs.sha }}
-        run: git push --force origin "$SHA:refs/heads/production"
+          TARGET: ${{ inputs.target }}
+        run: |
+          [[ "$TARGET" == "pilot" || "$TARGET" == "production" ]] || { echo "Unknown target"; exit 1; }
+          git push --force origin "$SHA:refs/heads/$TARGET"

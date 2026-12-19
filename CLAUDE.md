@@ -11,11 +11,12 @@ only the files the task needs.
   each shop also has its own switch Business.ai_on in Settings, off by default: see `models.shop_ai`);
   voice notes: Sarvam speech-to-text (`saaras:v4`). Both optional: with AI_ENABLED=false typed commands still work
 - Hosting: DigitalOcean App Platform, Bangalore (`.do/README.md`): app `bizsaathi` = staging (deploys main,
-  https://whale-app-3nqe2.ondigitalocean.app) and bizsaathi-prod (not created yet; deploys branch `production`, moved by
+  https://whale-app-3nqe2.ondigitalocean.app), bizsaathi-pilot (real shops testing, own db bizsaathi_pilot, ENV=pilot,
+  not created yet; deploys branch `pilot`) and bizsaathi-prod (not created yet; deploys branch `production`, moved by
   Actions "Promote to production"), managed Postgres cluster db-pgsql-blr1-00702 (BLR1). Built-in scheduler TICK_INTERVAL=300 (one instance per app). Secrets = encrypted app env vars.
   (`infra/gcp/main.tf` = unused Google Cloud alternative.)
-- GitHub Actions: `ci.yml` (tests + lint + security scan on every PR), `deploy.yml` = "Promote to production"
-  (manual Run workflow with a checked SHA moves branch `production`; older SHA = rollback). main → staging is DigitalOcean's own deploy-on-push
+- GitHub Actions: `ci.yml` (tests + lint + security scan on every PR), `deploy.yml` = "Promote to pilot or production"
+  (manual Run workflow with target + a checked SHA moves branch `pilot` or `production`; older SHA = rollback). main → staging is DigitalOcean's own deploy-on-push
 
 ## Commands
 - Install: `python -m venv .venv && .venv/Scripts/pip install -e ".[dev]"`
@@ -1089,6 +1090,18 @@ only the files the task needs.
   (card_email, card_website https only; migration b4e7c2d9a1f3). Card as a picture: /card/{code}/card.png =
   promote/media.visiting_card (1080x1350, band + logo/initials, rows that fit, QR, URL) for WhatsApp Status, shared
   from the owner page and the poster. Tests: tests/test_card_round2.py.
+- 2026-12-19: Virtual shopkeepers (founder: "virtual users ... so application can become stronger"; within Google
+  Play rules): `vusers/` (README there) = 4 made-up shops (ta hardware GST, hi kirana no GST, en electrical wholesale
+  IGST, te gas) seeded by `app/scripts/virtual_shops.py seed` ("[TEST]" names, signup_source virtual_user, mobiles
+  99999000xx owners / 99999001xx staff; refused on ENV production or with WA_ACCESS_TOKEN). `python -m vusers.run`
+  = each shop's day over HTTP with the page's own form fields (day.py), all shops at once + rush hour (N counters
+  Make bill together), phone pass in Chrome 390 px (phone.py, ~70 screens in the shop's language), checks (stock moved
+  exactly, with --db books/numbers). Refuses any host but local, staging (--staging) or VU_ALLOWED_HOSTS. Actions
+  "Virtual shopkeepers" nightly 2 am IST: local Postgres copy, + staging when secret VU_PASSWORD is set and the shops
+  were seeded there. Found + fixed: the same New bill form sent twice made two bills (Bill.form_key one-time key,
+  unique per shop, migration 414151bf81ef; a repeat opens the first bill, strings bill_already_made); Tamil Home 39 px
+  wider than the phone so the Menu tab slid off (.stat wraps long words; layout_check measure="wide" in ta/te in
+  tests/test_virtual_users.py). Clean: 20 counters at once, no duplicate bill/invoice/voucher numbers, books balance.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

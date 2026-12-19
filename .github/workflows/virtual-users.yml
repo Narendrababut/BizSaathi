@@ -1,0 +1,97 @@
+name: Virtual shopkeepers
+
+# Simulated shop owners and staff (vusers/) do a day's work every night and on demand:
+# - "local": against a fresh copy of main on Postgres 16 inside the runner (all checks, incl. the database ones,
+#   20 counters billing at once, a phone-sized Chrome pass in 4 languages). Never touches staging or production.
+# - "staging": only when the repository secret VU_PASSWORD is set AND the test shops were seeded on staging once
+#   (DigitalOcean console: python -m app.scripts.virtual_shops seed --password <same>). Lighter rush (4 counters).
+# A failed run fails the workflow, so GitHub emails the repository owner; the report is attached to the run.
+# Virtual users are not Google accounts and not Play testers: they never count towards Play's closed-test testers.
+
+on:
+  schedule:
+    - cron: "30 20 * * *"  # 2:00 am IST
+  workflow_dispatch:
+    inputs:
+      staging:
+        description: "Also run against staging (needs VU_PASSWORD + seeded test shops)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  local:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: vu
+          POSTGRES_DB: vu
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      ENV: dev
+      DATABASE_URL: postgresql+psycopg://postgres:vu@localhost:5432/vu
+      WEB_SECRET: virtual-shopkeepers-ci-secret-0123456789
+      TICK_TOKEN: vu-tick
+      OCR_ENABLED: "false"
+      ITEM_IMAGES_ENABLED: "false"
+      AI_ENABLED: "false"
+      TICK_INTERVAL: "0"
+      VU_PASSWORD: Vshop-ci-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install --upgrade pip && pip install -e ".[dev]"
+      - run: alembic upgrade head && python -m app.scripts.virtual_shops seed
+      - name: Start the app
+        run: |
+          nohup uvicorn app.main:app --port 8000 > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:8000/health && break; sleep 1; done
+      - name: Virtual day
+        run: python -m vusers.run --base http://127.0.0.1:8000 --rush 20 --rush-bills 10 --rounds 2 --browser --db --report vu-report.md
+      - if: always()
+        run: cat vu-report.md >> "$GITHUB_STEP_SUMMARY" || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: virtual-shopkeepers-local
+          path: |
+            vu-report.md
+            server.log
+
+  staging:
+    if: github.event_name == 'schedule' || inputs.staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VU_PASSWORD: ${{ secrets.VU_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Skip when staging has no test shops
+        id: ready
+        run: echo "go=$([ -n "$VU_PASSWORD" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+      - if: steps.ready.outputs.go == 'yes'
+        run: python -m pip install --upgrade pip && pip install -e ".[dev]"
+      - if: steps.ready.outputs.go == 'yes'
+        name: Virtual day on staging
+        run: python -m vusers.run --base https://whale-app-3nqe2.ondigitalocean.app --staging --rush 4 --rush-bills 3 --browser --report vu-report.md
+      - if: always() && steps.ready.outputs.go == 'yes'
+        run: cat vu-report.md >> "$GITHUB_STEP_SUMMARY" || true
+      - if: always() && steps.ready.outputs.go == 'yes'
+        uses: actions/upload-artifact@v4
+        with:
+          name: virtual-shopkeepers-staging
+          path: vu-report.md

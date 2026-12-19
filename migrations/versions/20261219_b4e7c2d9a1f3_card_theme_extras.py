@@ -1,7 +1,7 @@
 """card theme and extras: colour theme, Pay by UPI switch, public email and website on the visiting card
 
 Revision ID: b4e7c2d9a1f3
-Revises: 9289fc4c714a
+Revises: 414151bf81ef
 Create Date: 2026-12-19 10:00:00
 """
 
@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = 'b4e7c2d9a1f3'
-down_revision = '9289fc4c714a'
+down_revision = '414151bf81ef'
 branch_labels = None
 depends_on = None
 

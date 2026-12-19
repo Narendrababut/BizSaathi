@@ -4,6 +4,7 @@ Every query is scoped to v.business.id (invariant 2)."""
 import csv
 import io
 import re
+import secrets
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from functools import partial
@@ -11,6 +12,7 @@ from functools import partial
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.ai import bill_photo
@@ -471,6 +473,7 @@ def _bill_form(request, v, db, **kw):
     kw.setdefault("gst_scheme", gst_engine.scheme_of(v.business))
     at = kw.pop("now", None) or utcnow()
     first_day = bills.earliest_bill_date(at, v.business)
+    kw["form_key"] = kw.get("form_key") or secrets.token_urlsafe(16)  # kept when the form comes back with an error
     return render(request, "bill_new.html", v, tab="more", picked=picked, states=STATES,
                   item_list=lines.item_data(used, pricer, lots, v.t, photos, convs),
                   conv_of={by_id[i]: c for i, c in convs.items()},
@@ -495,6 +498,10 @@ async def bill_create(request: Request, v: Viewer = Depends(shop_post), db: Sess
     form = lines.merge_disc(await request.form(), bill_photo.MAX_LINES)
     from app.engines import gst as gst_engine
 
+    form_key = _form_key(form)
+    made = _made_from(db, v, form_key)
+    if made is not None:  # this form was sent before (Back + Make bill again, a retried request): no second bill
+        raise back(f"/app/bills/{made.id}?made=1", v.t("bill_already_made", n=made.invoice_no or f"#{made.number}"))
     if form.get("want_gst") and not gst_engine.charges_gst(v.business):  # GST bill picked, shop has no GSTIN yet
         if not v.is_owner:
             return _bill_form(request, v, db, now=now, error=v.t("kind_staff"), **_refill(form))
@@ -563,6 +570,17 @@ async def bill_create(request: Request, v: Viewer = Depends(shop_post), db: Sess
         return _bill_form(request, v, db, now=now, error=v.t(problem), error_field=field, **_refill(form))
     bill = bills.create_invoice(db, v.business, c, p.lines, paid, at=at, bill_discount=p.bill_discount, buyer=buyer,
                                 via=mode if mode in bills.PAY_MODES else "cash", paid_now=paid_now)
+    if form_key:
+        bill.form_key = form_key
+        try:
+            db.flush()  # the same form sent twice at the same moment: the second one waits here, then is refused
+        except IntegrityError:
+            db.rollback()
+            made = _made_from(db, v, form_key)
+            if made is not None:
+                raise back(f"/app/bills/{made.id}?made=1",
+                           v.t("bill_already_made", n=made.invoice_no or f"#{made.number}")) from None
+            raise
     label = bill.invoice_no or f"#{bill.number}"
     msg = v.t("bill_made", n=label, total=format_inr(bill.total_paise))
     msg += _old_month_note(v, bill, now)
@@ -638,6 +656,17 @@ def _old_month_note(v: Viewer, bill: Bill, now: datetime) -> str:
     return v.t("bill_old_month", month=day.strftime("%b %Y"))
 
 
+def _form_key(form) -> str:
+    key = str(form.get("form_key", "")).strip()
+    return key if re.fullmatch(r"[A-Za-z0-9_-]{8,32}", key) else ""
+
+
+def _made_from(db: Session, v: Viewer, form_key: str) -> Bill | None:
+    if not form_key:
+        return None
+    return db.scalar(select(Bill).where(Bill.business_id == v.business.id, Bill.form_key == form_key))
+
+
 def _refill(form) -> dict:
     """Give the owner back what they typed after an error."""
     from app.ai.bill_photo import MAX_LINES
@@ -654,6 +683,7 @@ def _refill(form) -> dict:
             "bill_disc": str(form.get("bill_disc", "")), "paid": bool(form.get("paid")),
             "pay": str(form.get("pay", "")), "paid_amount": str(form.get("paid_amount", "")),
             "bill_date": str(form.get("bill_date", "")), "incl": bool(form.get("incl")),
+            "form_key": _form_key(form),
             "print_style": str(form.get("print_style", "")), "want_gst": bool(form.get("want_gst")),
             "from_quote": int(fq) if (fq := str(form.get("from_quote", ""))).isdigit() else None}
 

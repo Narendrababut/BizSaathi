@@ -1,28 +1,18 @@
 {% extends "base.html" %}
+{# Past sales bills inside the Sales bill screen (founder 2026-12-18): New bill | Past bills, then filters. #}
 {% block content %}
-<div class="row2"><a class="btn" href="/app/bills/new"><b class="plus" aria-hidden="true">+</b> {{ t('new_bill') }}</a><a class="btn alt" href="/app/quotes">📝 {{ t('qt_list') }}</a></div>
-<div class="actions tools"><a class="btn alt" href="/app/bills/photo">📷 {{ t('photo_bill_title') }}</a></div>
-<br>
-<form method="get" action="/app/bills" class="card" data-live>
-  <div class="row2">
-    <input name="q" type="search" autocomplete="off" value="{{ q }}" placeholder="{{ t('bl_search') }}" aria-label="{{ t('bl_search') }}">
-    <select name="month" aria-label="{{ t('bl_month') }}">{% for m in months %}<option value="{{ m.strftime('%Y-%m') }}"{% if m == month %} selected{% endif %}>{{ m.strftime('%b %Y') }}</option>{% endfor %}</select>
-  </div>
-  <input type="hidden" name="status" value="{{ status }}">
-  <button class="alt block" data-live-hide>🔍 {{ t('bl_show') }}</button>
-</form>
+{% set bt_kind, bt_on = 'sales', 'past' %}{% include "_bill_tabs.html" %}
+<div class="actions tools"><a class="btn alt" href="/app/quotes">📝 {{ t('qt_list') }}</a><a class="btn alt" href="/app/bills/photo">📷 {{ t('photo_bill_title') }}</a></div>
+{% set pf_action, pf_search, pf_chip, pf_now = '/app/bills', 'pb_search_sales', 'status', status %}
+{% set pf_chips = [('', t('bl_all')), ('unpaid', t('bl_unpaid')), ('paid', t('bl_paid')), ('cancelled', t('pb_cancelled'))] %}
+{% include "_past_filters.html" %}
 <div data-live-results id="lr-bills">
-{% set mq = 'month=' ~ month.strftime('%Y-%m') ~ ('&q=' ~ q|urlencode if q else '') %}
-<div class="chips" role="group">
-  <a href="/app/bills?{{ mq }}" class="{{ 'on' if not status }}">{{ t('bl_all') }}</a>
-  <a href="/app/bills?{{ mq }}&status=unpaid" class="{{ 'on' if status == 'unpaid' }}">{{ t('bl_unpaid') }}</a>
-  <a href="/app/bills?{{ mq }}&status=paid" class="{{ 'on' if status == 'paid' }}">{{ t('bl_paid') }}</a>
-</div>
+{% include "_past_chips.html" %}
 <div class="card">
 <p class="mut" data-bills-total>{{ t('bl_total', n=count, amt=inr(total)) }}</p>
 {% if rows %}<ul class="list">
-{% for b in rows %}{% set st = state(b) %}<li><span><a href="/app/bills/{{ b.id }}">{{ b.invoice_no or '#' ~ b.number }}</a> · {{ names.get(b.contact_id, '') }}{% if b.cancelled_at %} <span class="tag due">{{ t('cancelled_tag') }}</span>{% else %} <span class="tag {{ st }}">{{ t('bl_' ~ st) }}</span>{% endif %}<br><span class="mut small">{{ to_ist(b.created_at).strftime('%d %b %Y') }}</span></span><span><span class="amt">{{ inr(b.total_paise) }}</span> <a href="/app/bills/{{ b.id }}.pdf">PDF</a></span></li>{% endfor %}
-</ul>{% else %}<p class="empty">{{ t('bl_none') }}</p>{% endif %}
+{% for b in rows %}{% set st = state(b) %}{% set its = b.items or [] %}<li><span><a href="/app/bills/{{ b.id }}">{{ b.invoice_no or '#' ~ b.number }}</a> · {{ names.get(b.contact_id, '') }}{% if b.cancelled_at %} <span class="tag due">{{ t('cancelled_tag') }}</span>{% else %} <span class="tag {{ st }}">{{ t('bl_' ~ st) }}</span>{% endif %}<br><span class="mut small">{{ to_ist(b.created_at).strftime('%d %b %Y') }}{% if its %} · {{ its[:2] | map(attribute='name') | join(', ') }}{% if its|length > 2 %} {{ t('pb_and_more', n=its|length - 2) }}{% endif %}{% endif %}</span></span><span><span class="amt">{{ inr(b.total_paise) }}</span> <a href="/app/bills/{{ b.id }}.pdf">PDF</a></span></li>{% endfor %}
+</ul>{% if more %}<p class="mut small">{{ t('pb_first_n', n=rows|length) }}</p>{% endif %}{% else %}<p class="empty">{{ t('bl_none') }}</p>{% endif %}
 </div>
 </div>
 {% endblock %}

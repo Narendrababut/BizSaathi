@@ -994,6 +994,18 @@ only the files the task needs.
   "Find the items" (GET data-live: search + category/brand/supplier, matching items listed live with prices, first 30
   + "and n more"; hidden copies of the filters inside the live block go with form=rpform), step 2 "How to change";
   "No item found" told apart from "found, but no price would change". Tests: tests/test_price_search.py.
+- 2026-12-18: Past bills inside the bill screens (founder: "View previous purchase bills should be inside purchase
+  bill, proper filters to identify the correct bill; likewise sales"): `_bill_tabs.html` = New bill | Past sales bills
+  (or Past purchase bills) on top of /app/bills/new + /app/bills and /app/purchases/new + /app/purchases (not on edit
+  or quotation forms); More no longer has separate Bills / Purchase bills tiles; /app/bills title "Sales bill",
+  /app/purchases "Purchase bill". `app/web/pastbills.py` (pure): period() = From/To dates (frm/to) win, then quick
+  periods today|yesterday|week|month|last_month|fy|last_fy|all or a month "YYYY-MM" (old ?month= links still work);
+  item words on any line (name/code/HSN), amount from-to (amin/amax via money.parse_amount), sort new|old|big|small.
+  `_past_filters.html` (search, Period select, folded More filters with "n on") + `_past_chips.html` (status chips keep
+  the other filters, days shown, Clear filters). Sales: search also by customer phone, chips All | On credit | Paid |
+  Cancelled; purchases: search also supplier GSTIN / original invoice no., chips All | Purchases | Returns | Cancelled.
+  Rows show the first item names. app.js: date inputs trigger the live search; a quick period clears the dates.
+  Tests: tests/test_past_bills.py.
 - 2026-12-18: Select tidied (founder: "Select option ui adjustment is required"): ☑ Select sits on the list's heading
   line (h2.withsel / .countrow, not a row of its own) and reads "✕ Cancel" while ticking (data-on); each row's own
   buttons carry data-rowacts and hide while ticking (body.picking); a tap anywhere on a row ticks it (a row's link

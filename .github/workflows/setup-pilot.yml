@@ -44,21 +44,27 @@ jobs:
         run: |
           pip install -q "psycopg[binary]"
           RULE=""
-          if [ -n "$(doctl databases firewalls list "$ID" --no-header)" ]; then
+          RULES=$(doctl databases firewalls list "$ID" --output json)
+          if [ "$(echo "$RULES" | jq 'length')" != "0" ] && [ "$RULES" != "null" ]; then
             IP=$(curl -s https://api.ipify.org)
             doctl databases firewalls append "$ID" --rule "ip_addr:$IP" > /dev/null
-            RULE=$(doctl databases firewalls list "$ID" --format UUID,Value --no-header | awk -v ip="$IP" '$2==ip{print $1}')
-            sleep 20
+            RULE=$(doctl databases firewalls list "$ID" --output json | jq -r --arg ip "$IP" '.[]|select(.value==$ip)|.uuid')
+            echo "Runner IP allowed for a moment"
+            sleep 30
           fi
           export DO_ADMIN_URL=$(doctl databases connection "$ID" --format URI --no-header)
           echo "::add-mask::$DO_ADMIN_URL"
-          python -m app.scripts.do_db_setup || STATUS=$?
+          python -m app.scripts.do_db_setup | tee /tmp/grant.txt || STATUS=$?
+          grep -q "OK: bizsaathi_pilot" /tmp/grant.txt || STATUS=${STATUS:-1}
           [ -n "$RULE" ] && doctl databases firewalls remove "$ID" --uuid "$RULE"
           exit ${STATUS:-0}
       - name: Create the app
         run: |
-          if doctl apps list --format Spec.Name --no-header | grep -qx bizsaathi-pilot; then
-            echo "App bizsaathi-pilot already there"
+          APP=$(doctl apps list --output json | jq -r '.[]|select(.spec.name=="bizsaathi-pilot")|.id')
+          if [ -n "$APP" ]; then
+            echo "App bizsaathi-pilot already there: deploying again"
+            doctl apps create-deployment "$APP" --wait > /dev/null || {
+              doctl apps logs "$APP" --type deploy | tail -60; exit 1; }
           else
             python - <<'PY'
           import re, secrets
@@ -68,7 +74,7 @@ jobs:
           spec = spec.replace("    envs:\n", "    envs:\n" + extra, 1)
           open("/tmp/pilot.yaml", "w").write(spec)
           PY
-            doctl apps create --spec /tmp/pilot.yaml --wait --format ID,DefaultIngress
+            doctl apps create --spec /tmp/pilot.yaml --format ID > /dev/null
             rm /tmp/pilot.yaml
           fi
           doctl apps list --format Spec.Name,DefaultIngress --no-header | grep bizsaathi-pilot

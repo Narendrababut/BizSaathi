@@ -126,7 +126,7 @@ def upload(web, data=None):
 
 def test_web_photo_fills_the_bill_form_then_owner_makes_it(web_ai, fake_wa, db):
     login(web_ai, fake_wa, OWNER)
-    assert "Bill from photo" in web_ai.get("/app/bills").text
+    assert 'href="/app/bills/photo"' in web_ai.get("/app/bills").text
     r = upload(web_ai)
     assert r.status_code == 200 and "Check every line" in r.text
     assert 'value="Drill machine"' in r.text and 'value="950"' in r.text and 'value="Ramesh"' in r.text

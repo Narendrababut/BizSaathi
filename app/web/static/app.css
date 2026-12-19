@@ -505,6 +505,8 @@ a.stat{display:block;color:inherit;text-decoration:none;min-width:0}
 .billtabs a{flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 6px;border-radius:9px;font-weight:600;font-size:15px;color:var(--g);text-decoration:none;text-align:center}
 .billtabs a.on{background:var(--g);color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .billtabs a .plus{font-size:18px;line-height:1}
+.actions.tools.billtools{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin:0 0 12px}
+.actions.tools.billtools .btn{min-width:0;margin:0;display:flex;align-items:center;justify-content:center;text-align:center}
 .pastf .fields.dates{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .pastf .fields.dates>div{min-width:0}
 .withsel{display:flex;align-items:center;flex-wrap:wrap;gap:6px}.withsel>button[data-bulk-toggle]{margin-left:auto;font-weight:600}

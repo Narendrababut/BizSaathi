@@ -2105,6 +2105,8 @@ W: dict[str, dict[str, str]] = {
     # ---- past bills inside the bill screens (web/pastbills.py, _bill_tabs.html) ----
     "pb_new": {"en": "New bill", "hi": "नया बिल", "ta": "புதிய பில்", "te": "కొత్త బిల్లు"},
     "pb_past_sales": {"en": "Past sales bills", "hi": "पिछले बिक्री बिल", "ta": "முந்தைய விற்பனை பில்கள்", "te": "పాత అమ్మకం బిల్లులు"},
+    "pb_from_doc": {"en": "Photo or document", "hi": "फ़ोटो या दस्तावेज़", "ta": "புகைப்படம் / ஆவணம்", "te": "ఫోటో లేదా పత్రం"},
+    "pb_return": {"en": "Return", "hi": "वापसी", "ta": "திருப்பி அனுப்பு", "te": "వాపసు"},
     "pb_past_purchase": {"en": "Past purchase bills", "hi": "पिछले ख़रीद बिल", "ta": "முந்தைய கொள்முதல் பில்கள்", "te": "పాత కొనుగోలు బిల్లులు"},
     "pb_search_sales": {"en": "Bill no., customer or phone", "hi": "बिल नंबर, ग्राहक या फ़ोन", "ta": "பில் எண், வாடிக்கையாளர் அல்லது போன்", "te": "బిల్లు నంబర్, కస్టమర్ లేదా ఫోన్"},
     "pb_search_pur": {"en": "Supplier, bill no. or GSTIN", "hi": "सप्लायर, बिल नंबर या GSTIN", "ta": "சப்ளையர், பில் எண் அல்லது GSTIN", "te": "సరఫరాదారు, బిల్లు నంబర్ లేదా GSTIN"},

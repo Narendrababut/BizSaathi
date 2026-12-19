@@ -1,10 +1,9 @@
 {% extends "base.html" %}
-{% set back_to = '/app/more' %}
+{% set back_to = '/app' %}
 {# Past purchase bills inside the Purchase bill screen (founder 2026-12-18): New bill | Past bills, then filters. #}
 {% block content %}
 {% set bt_kind, bt_on = 'purchase', 'past' %}{% include "_bill_tabs.html" %}
 {% if not books_on %}{% set books_msg = 'pur_books_needed' %}{% include "_books_start.html" %}{% endif %}
-<div class="actions tools"><a class="btn alt" href="/app/purchases/upload">📷 {{ t('pur_from_doc') }}</a><a class="btn alt" href="/app/purchases/new?kind=return">↩ {{ t('pur_return_btn') }}</a><a class="btn alt" href="/app/suppliers">🚚 {{ t('suppliers') }}</a></div>
 {% if not gstin %}<p class="mut small">{{ t('pur_gstin_hint') }} <a class="btn alt sm" href="/app/settings">⚙ {{ t('settings') }}</a></p>{% endif %}
 {% set pf_action, pf_search, pf_chip, pf_now = '/app/purchases', 'pb_search_pur', 'kind', kind %}
 {% set pf_chips = [('', t('bl_all')), ('purchase', t('purchases')), ('return', t('pur_returns')), ('cancelled', t('pb_cancelled'))] %}

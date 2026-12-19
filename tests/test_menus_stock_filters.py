@@ -62,4 +62,4 @@ def test_purchase_list_works_like_the_sales_list(web, fake_wa, db):
     assert f'href="/app/purchases/{pb.id}"' not in web.get(f"/app/purchases?month={month}&q=zzzz").text
     assert 'value="return" selected' in web.get("/app/purchases/new?kind=return").text
     more = web.get("/app/more").text
-    assert 'href="/app/purchases/new"' in more and 'href="/app/purchases/upload"' in more
+    assert 'href="/app/purchases/new"' in more and 'href="/app/purchases/upload"' not in more  # inside the bill screen

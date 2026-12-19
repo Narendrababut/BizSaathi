@@ -1,8 +1,8 @@
 {% extends "base.html" %}
+{% set back_to = '/app' %}
 {# Past sales bills inside the Sales bill screen (founder 2026-12-18): New bill | Past bills, then filters. #}
 {% block content %}
 {% set bt_kind, bt_on = 'sales', 'past' %}{% include "_bill_tabs.html" %}
-<div class="actions tools"><a class="btn alt" href="/app/quotes">📝 {{ t('qt_list') }}</a><a class="btn alt" href="/app/bills/photo">📷 {{ t('photo_bill_title') }}</a></div>
 {% set pf_action, pf_search, pf_chip, pf_now = '/app/bills', 'pb_search_sales', 'status', status %}
 {% set pf_chips = [('', t('bl_all')), ('unpaid', t('bl_unpaid')), ('paid', t('bl_paid')), ('cancelled', t('pb_cancelled'))] %}
 {% include "_past_filters.html" %}

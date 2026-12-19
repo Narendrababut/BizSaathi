@@ -1627,6 +1627,17 @@
     if (mine.length && !window.confirm(unsaved())) { e.preventDefault(); return; }
     if (c.type === "reset") { dirty = dirty.filter(function (f) { return f !== form; }); } else { leaving = true; }
   });
+  // New bill | Past bills switch: swap the page in place, so Back (phone or header) leaves the bill screen in one step
+  // instead of walking back through every New/Past tap (founder 2026-12-19: "not consistent routing")
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest("a[data-tabswap]");
+    if (!a || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.button) { return; }
+    e.preventDefault();
+    if (a.getAttribute("aria-current") === "page") { return; }
+    if (dirty.length && !window.confirm(unsaved())) { return; }
+    leaving = true;
+    window.location.replace(a.href);
+  });
   window.addEventListener("beforeunload", function (e) {
     if (!leaving && dirty.length) { e.preventDefault(); e.returnValue = ""; }
   });

@@ -51,7 +51,8 @@ def test_sales_screen_has_new_and_past_bills(web, fake_wa, db):
     assert 'class="billtabs"' in new and 'href="/app/bills"' in new and "Past sales bills" in new
     assert 'aria-current="page"><b class="plus"' in new  # New bill is the one lit
     past = web.get("/app/bills").text
-    assert 'href="/app/bills/new" class=""' in past and 'href="/app/bills" class="on" aria-current="page"' in past
+    assert 'href="/app/bills/new" data-tabswap class=""' in past
+    assert 'href="/app/bills" data-tabswap class="on" aria-current="page"' in past
     assert "<title>Sales bill" in past or "Sales bill" in past
     more = web.get("/app/more").text
     assert "'/app/bills'" not in more and 'href="/app/bills/new"' in more  # past bills live inside Sales bill now
@@ -112,7 +113,8 @@ def test_purchase_screen_and_filters(web, fake_wa, db):
     sup = db.get(Supplier, bill.supplier_id)
     month = bill.doc_date.strftime("%Y-%m")
     page = web.get(f"/app/purchases?month={month}").text
-    assert 'href="/app/purchases" class="on" aria-current="page"' in page and f"/app/purchases/{bill.id}\"" in page
+    assert 'href="/app/purchases" data-tabswap class="on" aria-current="page"' in page
+    assert f"/app/purchases/{bill.id}\"" in page
     first = bill.lines[0]["name"].split()[0]
     assert f"/app/purchases/{bill.id}\"" in web.get(f"/app/purchases?period=all&item={first}").text
     assert f"/app/purchases/{bill.id}\"" not in web.get("/app/purchases?period=all&item=zzzz").text
@@ -125,3 +127,27 @@ def test_purchase_screen_and_filters(web, fake_wa, db):
     d = bill.doc_date.isoformat()
     assert f"/app/purchases/{bill.id}\"" in web.get(f"/app/purchases?frm={d}&to={d}").text
     assert "'/app/purchases'" not in web.get("/app/more").text
+
+
+def _back(html):
+    import re
+
+    m = re.search(r'<a href="([^"]*)" class="back" data-back', html)
+    return m.group(1) if m else None
+
+
+def test_bill_screens_back_and_tools_are_the_same(web, fake_wa, db):
+    """Founder 2026-12-19: Back went Home from sales but walked Past -> More on purchases; Past sales bills had no
+    Back; photo/document + quotation buttons sat differently on each screen; More had its own photo tiles."""
+    login(web, fake_wa, OWNER)
+    for new, past in (("/app/bills/new", "/app/bills"), ("/app/purchases/new", "/app/purchases")):
+        a, b = web.get(new).text, web.get(past).text
+        assert _back(a) == "/app" and _back(b) == "/app"  # both tabs leave the screen the same way
+        tools = lambda h: h.split('class="actions tools billtools">')[1].split("</div>")[0]  # noqa: E731
+        assert tools(a) == tools(b) and "Photo or document" in tools(a)
+        assert a.count("Photo or document") == 1 and b.count("data-tabswap") == 2
+    assert "Quotations" in web.get("/app/bills").text.split("billtools")[1][:400]
+    assert "Make a quotation instead" not in web.get("/app/bills/new").text
+    more = web.get("/app/more").text
+    assert "/app/bills/photo" not in more and "/app/purchases/upload" not in more
+    assert "/app/bills/new" in more and "/app/purchases/new" in more

@@ -46,7 +46,9 @@ jobs:
           RULE=""
           RULES=$(doctl databases firewalls list "$ID" --output json)
           if [ "$(echo "$RULES" | jq 'length')" != "0" ] && [ "$RULES" != "null" ]; then
-            IP=$(curl -s https://api.ipify.org)
+            IP=$(curl -4 -s --retry 3 https://api.ipify.org || true)
+            [[ "$IP" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || IP=$(curl -4 -s --retry 3 https://ifconfig.me)
+            [[ "$IP" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Could not find the runner IP"; exit 1; }
             doctl databases firewalls append "$ID" --rule "ip_addr:$IP" > /dev/null
             RULE=$(doctl databases firewalls list "$ID" --output json | jq -r --arg ip "$IP" '.[]|select(.value==$ip)|.uuid')
             echo "Runner IP allowed for a moment"

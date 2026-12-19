@@ -1051,6 +1051,15 @@ only the files the task needs.
   Fixed: a single bill / purchase / supplier / quotation / stock item / place now names itself in the top bar
   (heading block; the repeated h2 dropped); a payment taken from Get payment returns there with Back (from=payments);
   the bill page's second Delete button (inside "Return items") removed.
+- 2026-12-19: Bill screens tidied (founder: "Sales bills back goes Home, Purchase bills back goes to previous purchase
+  then More: not consistent"; "Past sales bills: back button disappears"; photo/document + quotation buttons "not set
+  properly"; More still had "Bill from photo or document" / "Purchase bill from photo or document"). New and Past of
+  both screens: header Back = Home (/app/bills is no longer back-less; New bill for a customer still goes back to the
+  customer); the New | Past switch uses location.replace (app.js a[data-tabswap], asks first when the form was typed
+  in) so Back leaves the screen in one step. `_bill_tabs.html` now also holds one tool row `.actions.tools.billtools`,
+  the same on New and Past: sales = Photo or document + Quotations, purchase = Photo or document + Return + Suppliers
+  (strings pb_from_doc, pb_return); the separate rows/chips on each page and the two More tiles are gone.
+  Tests: tests/test_past_bills.py, tests/test_cancel_back.py.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

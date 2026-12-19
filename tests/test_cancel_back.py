@@ -24,7 +24,7 @@ def _cancel(html: str) -> list[str]:
 @pytest.mark.parametrize("path, back, cancel", [
     ("/app/bills/new", "/app", "/app"),  # New bill is on Home
     ("/app/bills/photo", "/app/bills", "/app/bills"),
-    ("/app/purchases/new", "/app/purchases", "/app/purchases"),
+    ("/app/purchases/new", "/app", "/app"),  # like New bill (founder 2026-12-19)
     ("/app/purchases/upload", "/app/purchases", "/app/purchases"),
     ("/app/customers/new", "/app/customers", "/app/customers"),
     ("/app/customers/scan", "/app/customers", "/app/customers"),
@@ -46,7 +46,8 @@ def test_form_pages_have_back_and_cancel(web, fake_wa, db, path, back, cancel):
 
 
 @pytest.mark.parametrize("path, back", [
-    ("/app/purchases", "/app/more"), ("/app/suppliers", "/app/purchases"), ("/app/leads", "/app/more"),
+    ("/app/purchases", "/app"), ("/app/bills", "/app"), ("/app/suppliers", "/app/purchases"),
+    ("/app/leads", "/app/more"),
     ("/app/promote", "/app/more"), ("/app/stock", "/app/more"), ("/app/books", "/app/more"),
     ("/app/books/daybook", "/app/books"), ("/app/books/trial", "/app/books"), ("/app/gst", "/app/more"),
     ("/app/plan", "/app/more"), ("/app/staff", "/app/more"), ("/app/wanted", "/app/more"),
@@ -61,7 +62,7 @@ def test_pages_below_the_tabs_have_back(web, fake_wa, db, path, back):
 def test_tab_pages_have_no_back_and_list_forms_have_clear(web, fake_wa, db):
     _web_shop(db)
     login(web, fake_wa, OWNER)
-    for path in ("/app", "/app/bills", "/app/customers", "/app/items", "/app/more"):
+    for path in ("/app", "/app/customers", "/app/items", "/app/more"):
         assert _back(web.get(path).text) is None, path
     for path in ("/app/leads", "/app/staff", "/app/wanted", "/app/places", "/app/books"):
         assert 'type="reset" class="alt block" data-cancel' in web.get(path).text, path
@@ -81,7 +82,7 @@ def test_purchase_read_from_upload_is_marked_unsaved(web, fake_wa, db):
     login(web, fake_wa, OWNER)
     html = _upload(web, sd.pdf(sd.text_invoice())).text
     assert 'name="item0"' in html  # the purchase form, filled from the document
-    assert "<span data-dirty hidden></span>" in html and _cancel(html) == ["/app/purchases"]
+    assert "<span data-dirty hidden></span>" in html and _cancel(html) == ["/app"]
 
 
 def test_login_side_pages_lead_back_to_login(client):

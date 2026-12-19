@@ -3,6 +3,10 @@
 {% set bt_new = '/app/bills/new' if bt_kind == 'sales' else '/app/purchases/new' %}
 {% set bt_past = '/app/bills' if bt_kind == 'sales' else '/app/purchases' %}
 <nav class="billtabs" aria-label="{{ t('q_sale') if bt_kind == 'sales' else t('q_purchase') }}">
-  <a href="{{ bt_new }}" class="{{ 'on' if bt_on == 'new' }}"{% if bt_on == 'new' %} aria-current="page"{% endif %}><b class="plus" aria-hidden="true">+</b> {{ t('pb_new') }}</a>
-  <a href="{{ bt_past }}" class="{{ 'on' if bt_on == 'past' }}"{% if bt_on == 'past' %} aria-current="page"{% endif %}>📄 {{ t('pb_past_sales') if bt_kind == 'sales' else t('pb_past_purchase') }}</a>
+  <a href="{{ bt_new }}" data-tabswap class="{{ 'on' if bt_on == 'new' }}"{% if bt_on == 'new' %} aria-current="page"{% endif %}><b class="plus" aria-hidden="true">+</b> {{ t('pb_new') }}</a>
+  <a href="{{ bt_past }}" data-tabswap class="{{ 'on' if bt_on == 'past' }}"{% if bt_on == 'past' %} aria-current="page"{% endif %}>📄 {{ t('pb_past_sales') if bt_kind == 'sales' else t('pb_past_purchase') }}</a>
 </nav>
+{# the same tool buttons on New and Past (founder 2026-12-19: photo/document + quotation buttons sat differently on each
+   screen, and More had its own "from photo or document" tiles) #}
+<div class="actions tools billtools">{% if bt_kind == 'sales' %}<a class="btn alt" href="/app/bills/photo">📄 {{ t('pb_from_doc') }}</a><a class="btn alt" href="/app/quotes">📝 {{ t('qt_list') }}</a>
+{% else %}<a class="btn alt" href="/app/purchases/upload">📄 {{ t('pb_from_doc') }}</a><a class="btn alt" href="/app/purchases/new?kind=return">↩ {{ t('pb_return') }}</a><a class="btn alt" href="/app/suppliers">🚚 {{ t('suppliers') }}</a>{% endif %}</div>

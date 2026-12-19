@@ -1,9 +1,12 @@
 # Hosting BizSaathi on DigitalOcean (Bangalore)
 
 Layout:
-- One managed PostgreSQL cluster `db-pgsql-blr1-00702` (BLR1) with two databases: `bizsaathi_staging` and `bizsaathi_prod`.
+- One managed PostgreSQL cluster `db-pgsql-blr1-00702` (BLR1) with three databases: `bizsaathi_staging`, `bizsaathi_pilot` and `bizsaathi_prod`.
   Kept separate from any other project's database.
 - App `bizsaathi` = staging, https://whale-app-3nqe2.ondigitalocean.app ([staging.yaml](staging.yaml)) deploys every push to `main`.
+- App `bizsaathi-pilot` ([pilot.yaml](pilot.yaml)) = real shops testing before launch, with its own database, so
+  their bills never mix with test data and a bad push to `main` doesn't reach them. Deploys the `pilot` branch,
+  moved by GitHub Actions → "Promote to pilot or production" (target `pilot`). Doesn't need WhatsApp keys.
 - App `bizsaathi-prod` ([production.yaml](production.yaml)) deploys the `production` branch. GitHub Actions →
   "Promote to production" moves that branch to a SHA you've checked on staging (an older SHA = rollback).
 - Each app runs ONE instance. The 5-minute scheduler (reminders, nudges, summaries) runs inside it
@@ -48,7 +51,22 @@ Layout:
 ## 3. GitHub (once)
 Repo Settings → Environments → `production` → Required reviewers: you. (Used by "Promote to production".)
 
-## 4. Production app (after Meta verification + WhatsApp number)
+## 4. Pilot app (real-time testing with real shops)
+1. Control panel → the database cluster → **Users & Databases**: add database `bizsaathi_pilot` and user
+   `bizsaathi_pilot`, then run step 1.3 again (expect an "OK" line for `bizsaathi_pilot`).
+2. GitHub → Settings → Environments → New environment `pilot` → Required reviewers: you.
+3. Actions → **Promote to pilot or production** → Run workflow → target `pilot`, SHA = the commit you checked on
+   staging. This creates the `pilot` branch.
+4. Create → App Platform → GitHub → `Narendrababut/BizSaathi`, branch `pilot`, region **Bangalore** → create, then
+   Settings → App Spec → Edit → paste [pilot.yaml](pilot.yaml) → Save.
+5. Encrypted variables: `WEB_SECRET` (a NEW one: pilot refuses to start without 32+ characters), `FOUNDER_WA_ID`,
+   `FOUNDER_PIN_HASH`. Testers must get their sign-up codes for real, so add email codes (the Gmail `SMTP_*` and
+   `MAIL_FROM` lines in step 2.4) or SMS codes (`MSG91_*`), plus `SUPPORT_EMAIL` / `SUPPORT_PHONE`. Optional: its
+   own `VAPID_*` pair, `ANTHROPIC_API_KEY` with `AI_ENABLED=true`.
+6. Open `https://<pilot-app>/health`, sign up yourself, then share the pilot URL with the test shops.
+   New features reach them only when you promote a SHA again; an older SHA rolls back.
+
+## 5. Production app (after Meta verification + WhatsApp number)
 1. Create the app the same way, then paste [production.yaml](production.yaml) as its spec. It deploys the
    `production` branch, so first run Actions → **Promote to production** with the SHA you checked on staging.
 2. Encrypted variables: `WEB_SECRET` (a NEW one, not staging's), `FOUNDER_WA_ID`, `FOUNDER_PIN_HASH`, and

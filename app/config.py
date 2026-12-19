@@ -10,7 +10,7 @@ DEV_WEB_SECRET = "dev-web-secret-change-me"  # nosec B105 - placeholder; product
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    env: str = "dev"  # dev | staging | production
+    env: str = "dev"  # dev | staging | pilot | production
     database_url: str = "sqlite:///./bizsaathi.db"
 
     # WhatsApp Cloud API
@@ -154,8 +154,8 @@ def get_settings() -> Settings:
                            "(DigitalOcean: attach the database component and set DATABASE_URL=${db.DATABASE_URL})")
     if s.env == "production" and (not s.wa_app_secret or s.wa_verify_token == DEV_VERIFY_TOKEN):
         raise RuntimeError("Production requires WA_APP_SECRET and a real WA_VERIFY_TOKEN")
-    if s.env == "production" and (s.web_secret == DEV_WEB_SECRET or len(s.web_secret) < 32):
-        raise RuntimeError("Production requires WEB_SECRET (32+ random characters)")
+    if s.env in ("pilot", "production") and (s.web_secret == DEV_WEB_SECRET or len(s.web_secret) < 32):
+        raise RuntimeError(f"{s.env.capitalize()} requires WEB_SECRET (32+ random characters)")
     if s.razorpay_key_id and not s.razorpay_webhook_secret:
         raise RuntimeError("RAZORPAY_KEY_ID needs RAZORPAY_WEBHOOK_SECRET")
     return s

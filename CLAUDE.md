@@ -11,11 +11,12 @@ only the files the task needs.
   each shop also has its own switch Business.ai_on in Settings, off by default: see `models.shop_ai`);
   voice notes: Sarvam speech-to-text (`saaras:v4`). Both optional: with AI_ENABLED=false typed commands still work
 - Hosting: DigitalOcean App Platform, Bangalore (`.do/README.md`): app `bizsaathi` = staging (deploys main,
-  https://whale-app-3nqe2.ondigitalocean.app) and bizsaathi-prod (not created yet; deploys branch `production`, moved by
+  https://whale-app-3nqe2.ondigitalocean.app), bizsaathi-pilot (real shops testing, own db bizsaathi_pilot, ENV=pilot,
+  not created yet; deploys branch `pilot`) and bizsaathi-prod (not created yet; deploys branch `production`, moved by
   Actions "Promote to production"), managed Postgres cluster db-pgsql-blr1-00702 (BLR1). Built-in scheduler TICK_INTERVAL=300 (one instance per app). Secrets = encrypted app env vars.
   (`infra/gcp/main.tf` = unused Google Cloud alternative.)
-- GitHub Actions: `ci.yml` (tests + lint + security scan on every PR), `deploy.yml` = "Promote to production"
-  (manual Run workflow with a checked SHA moves branch `production`; older SHA = rollback). main → staging is DigitalOcean's own deploy-on-push
+- GitHub Actions: `ci.yml` (tests + lint + security scan on every PR), `deploy.yml` = "Promote to pilot or production"
+  (manual Run workflow with target + a checked SHA moves branch `pilot` or `production`; older SHA = rollback). main → staging is DigitalOcean's own deploy-on-push
 
 ## Commands
 - Install: `python -m venv .venv && .venv/Scripts/pip install -e ".[dev]"`

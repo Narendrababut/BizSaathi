@@ -64,7 +64,9 @@ jobs:
           if [ -n "$APP" ]; then
             echo "App bizsaathi-pilot already there: deploying again"
             doctl apps create-deployment "$APP" --wait > /dev/null || {
-              doctl apps logs "$APP" --type deploy | tail -60; exit 1; }
+              D=$(doctl apps list-deployments "$APP" --output json | jq -r '.[0].id')
+              doctl apps logs "$APP" web --type run --deployment "$D" | grep -viE "secret|password|token" | tail -80
+              exit 1; }
           else
             python - <<'PY'
           import re, secrets

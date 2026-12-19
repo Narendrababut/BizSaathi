@@ -39,7 +39,7 @@ jobs:
           doctl databases db list "$ID" --format Name --no-header | grep -qx "$NAME" \
             && echo "Database $NAME already there" || doctl databases db create "$ID" "$NAME"
           doctl databases user list "$ID" --format Name --no-header | grep -qx "$NAME" \
-            && echo "User $NAME already there" || doctl databases user create "$ID" "$NAME" --format Name
+            && echo "User $NAME already there" || doctl databases user create "$ID" "$NAME" > /dev/null
       - name: Give the user rights on its database
         run: |
           pip install -q "psycopg[binary]"

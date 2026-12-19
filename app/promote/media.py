@@ -128,3 +128,74 @@ def video(story_png: bytes, seconds: int = 8, fps: int = 20) -> bytes | None:
         except Exception:  # noqa: BLE001 - a failed video must not lose the posters
             log.exception("video encoding failed")
             return None
+
+
+def visiting_card(name: str, tagline: str, rows: list[tuple[str, str]], qr_png: bytes, qr_label: str,
+                  colors: tuple[tuple[int, int, int], tuple[int, int, int]], initials: str = "",
+                  logo: bytes | None = None, url: str = "") -> bytes:
+    """The digital visiting card as one 1080x1350 PNG (WhatsApp Status / forward): coloured band with the logo or
+    initials, name and tagline; contact rows (label, value); QR to the card. Text only from the owner's own fields."""
+    w, h = 1080, 1350
+    im = Image.new("RGB", (w, h), "white")
+    d = ImageDraw.Draw(im)
+    band = 560
+    (r1, g1, b1), (r2, g2, b2) = colors
+    for x in range(w):  # left-to-right gradient
+        k = x / (w - 1)
+        d.line([(x, 0), (x, band)], fill=(int(r1 + (r2 - r1) * k), int(g1 + (g2 - g1) * k), int(b1 + (b2 - b1) * k)))
+    d.ellipse([w - 300, -160, w + 120, 260], fill=tuple(min(255, c + 22) for c in colors[1]))
+    cx, cy, rad = w // 2, 170, 105
+    d.ellipse([cx - rad - 8, cy - rad - 8, cx + rad + 8, cy + rad + 8], fill="white")
+    if logo:
+        try:
+            with Image.open(io.BytesIO(logo)) as lg:
+                pic = ImageOps.contain(lg.convert("RGBA"), (rad * 2 - 30, rad * 2 - 30))
+                im.paste(pic, (cx - pic.width // 2, cy - pic.height // 2), pic)
+        except OSError:
+            logo = None
+    if not logo:
+        ini = initials if initials.isascii() else ""
+        d.text((cx, cy), ini or name[:1], font=_font(ini or name, 92, 800), fill=colors[0], anchor="mm")
+    lines, size = _wrap(d, name, 76, w - 140, 2)
+    y = 310
+    for line in lines:
+        d.text((cx, y), line, font=_font(line, size, 800), fill="white", anchor="mt")
+        y += int(size * 1.2)
+    if tagline:
+        tl, ts = _wrap(d, tagline, 40, w - 160, 2)
+        for line in tl:
+            d.text((cx, y + 6), line, font=_font(line, ts, 500), fill=(235, 245, 240), anchor="mt")
+            y += int(ts * 1.3)
+    # contact rows: beside the QR, then the full width under it; a row that would run into the footer is left out
+    y, pad = band + 50, 80
+    qr_side = 300
+    qr_bottom = band + 60 + qr_side + 110
+    bottom = h - 90 - 24
+    for label, value in rows[:8]:
+        text_w = (w - 2 * pad - qr_side - 40) if y < qr_bottom else (w - 2 * pad)
+        vl, vs = _wrap(d, value, 38, text_w, 2)
+        need = 36 + len(vl) * int(vs * 1.25)
+        if y + need > bottom:
+            break
+        d.text((pad, y), label, font=_font(label, 27, 500), fill=(110, 120, 115))
+        y += 36
+        for line in vl:
+            d.text((pad, y), line, font=_font(line, vs, 600), fill=(25, 30, 28))
+            y += int(vs * 1.25)
+        y += 20
+    with Image.open(io.BytesIO(qr_png)) as q:
+        qr = q.convert("RGB").resize((qr_side, qr_side), Image.NEAREST)
+    qx, qy = w - pad - qr_side, band + 60
+    d.rounded_rectangle([qx - 16, qy - 16, qx + qr_side + 16, qy + qr_side + 16], radius=24, outline=colors[0], width=6)
+    im.paste(qr, (qx, qy))
+    ql, qs = _wrap(d, qr_label, 30, qr_side + 40, 2)
+    yy = qy + qr_side + 34
+    for line in ql:
+        d.text((qx + qr_side // 2, yy), line, font=_font(line, qs, 600), fill=colors[0], anchor="mt")
+        yy += int(qs * 1.25)
+    d.rectangle([0, h - 90, w, h], fill=colors[0])
+    if url:
+        d.text((w // 2, h - 45), url, font=_font(url, 30, 500), fill="white", anchor="mm")
+    out = io.BytesIO()
+    im.save(out, "PNG")
+    return out.getvalue()

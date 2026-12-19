@@ -79,7 +79,13 @@ def _display(wa_id: str | None) -> str:
 
 
 WHO = ("order", "follow")  # which WhatsApp number: orders, or enquiries/follow-up
-QR_TO = WHO + ("join",)  # join = the offers sign-up page
+QR_TO = WHO + ("join", "group")  # join = the offers sign-up page, group = straight into the WhatsApp group
+# card colour themes: name -> (band start, band end) for the page (CSS .vc.t-<name>) and the card image (RGB)
+THEMES = {"green": ((11, 122, 75), (20, 168, 107)), "blue": ((21, 80, 160), (45, 130, 220)),
+          "maroon": ((128, 24, 48), (190, 50, 80)), "orange": ((196, 82, 10), (240, 140, 30)),
+          "purple": ((84, 40, 150), (130, 80, 200)), "black": ((28, 32, 36), (70, 78, 86))}
+EMAIL_RX = re.compile(r"^[^@\s<>\"']{1,64}@[A-Za-z0-9.-]{1,180}\.[A-Za-z]{2,24}$")
+WEB_RX = re.compile(r"^https://[A-Za-z0-9.-]{3,200}(?:/[\w\-./?=&%#+~,:@!]*)?$")
 
 
 def number_for(b: Business, who: str = "follow") -> str | None:
@@ -197,7 +203,24 @@ def _ctx(b: Business, lang: str) -> dict:
             "follow_calls": calls_on(b, "follow"), "order_calls": calls_on(b, "order"),
             "call": call_for(b, "follow"),
             "self_url": card_url(code), "has_prices": bool(b.price_list), "price_link": pricelist.wa_link(code),
-            "group": b.card_group_link or ""}
+            "group": b.card_group_link or "", "theme": theme_of(b), "pay": pay_link(b),
+            "web_host": _host(b.card_website)}
+
+
+def theme_of(b: Business) -> str:
+    return b.card_theme if b.card_theme in THEMES else "green"
+
+
+def pay_link(b: Business) -> str:
+    """upi:// link without an amount (the customer types it) when the owner ticked Pay by UPI and has a UPI ID."""
+    if not (b.card_pay and b.upi_vpa):
+        return ""
+    q = "&".join(f"{k}={quote(v)}" for k, v in (("pa", b.upi_vpa), ("pn", (b.name or "Shop")[:50]), ("cu", "INR")))
+    return f"upi://pay?{q}"
+
+
+def _host(url: str | None) -> str:
+    return url.split("://", 1)[1].split("/", 1)[0].removeprefix("www.") if url else ""
 
 
 def summary(need: str, f: dict, lang: str) -> str:
@@ -373,9 +396,19 @@ def qr_target(code: str, to: str | None) -> str:
     """What a QR opens: the card itself (asks the customer what they need), or straight into WhatsApp with the
     order or follow-up person. The WhatsApp QRs go through /card/{code}/wa/{who}, so a printed QR keeps working
     when the owner changes a number."""
-    if to == "join":
-        return f"{card_url(code)}/join"
+    if to in ("join", "group"):
+        return f"{card_url(code)}/{to}"
     return f"{card_url(code)}/wa/{to}" if to in WHO else card_url(code)
+
+
+@router.get("/card/{code}/group")
+def card_group(code: str, db: Session = Depends(get_session)):
+    """One tap / one scan into the shop's WhatsApp group (or channel); back to the card when none is set. Printed
+    group QRs point here, so they keep working when the owner makes a new invite link."""
+    from fastapi.responses import RedirectResponse
+
+    b = _shop(db, code)
+    return RedirectResponse(b.card_group_link or f"/card/{b.code}", status_code=303)
 
 
 @router.get("/card/{code}/wa/{who}")
@@ -419,6 +452,49 @@ def card_logo(code: str, db: Session = Depends(get_session)):
     return Response(a.data, media_type=a.mime or "image/png", headers={"Cache-Control": "public, max-age=3600"})
 
 
+def image_rows(b: Business, lang: str) -> list[tuple[str, str]]:
+    """Label + value rows for the card image, the same facts the card page shows."""
+    rows = []
+    if two_numbers(b):
+        rows.append((wt("card_for_follow", lang), _display(number_for(b))))
+        rows.append((wt("card_for_order", lang), _display(number_for(b, "order"))
+                     + ("" if calls_on(b, "order") else f" ({wt('card_wa_only', lang)})")))
+    elif number_for(b):
+        rows.append((wt("card_for_follow", lang), _display(number_for(b))
+                     + ("" if calls_on(b, "follow") else f" ({wt('card_wa_only', lang)})")))
+    if b.address or b.city:
+        rows.append((wt("card_address", lang), ", ".join(x for x in (b.address, b.city) if x)))
+    if b.card_hours:
+        rows.append((wt("card_hours", lang), b.card_hours))
+    if b.card_email:
+        rows.append(("Email", b.card_email))
+    if b.card_website:
+        rows.append((wt("card_website", lang), _host(b.card_website)))
+    return rows
+
+
+@router.get("/card/{code}/card.png")
+def card_image(code: str, lang: str | None = None, db: Session = Depends(get_session)):
+    """The card as one picture, to share on WhatsApp Status or forward (QR opens the live card)."""
+    import io
+
+    from app.promote import media
+
+    b = _shop(db, code)
+    lang = _lang(b, lang)
+    buf = io.BytesIO()
+    segno.make(card_url(b.code), error="m").save(buf, kind="png", scale=10, border=1)
+    asset_id = logo_id(b)
+    a = db.get(MediaAsset, asset_id) if asset_id else None
+    logo = a.data if a is not None and a.business_id == b.id and a.kind == "logo" else None
+    png = media.visiting_card(b.name or wt("card_the_shop", lang), b.card_tagline or "", image_rows(b, lang),
+                              buf.getvalue(), wt("card_scan", lang), THEMES[theme_of(b)], initials(b.name), logo,
+                              card_url(b.code).split("://", 1)[-1])
+    safe = re.sub(r"[^\w\-]+", "-", b.name or "shop").strip("-")[:40] or "shop"
+    return Response(png, media_type="image/png",
+                    headers={"Content-Disposition": f'inline; filename="{safe}-card.png"', "Cache-Control": "no-cache"})
+
+
 @router.get("/card/{code}/poster")
 def card_poster(code: str, request: Request, lang: str | None = None, db: Session = Depends(get_session)):
     b = _shop(db, code)
@@ -439,12 +515,15 @@ def card_owner(request: Request, v: Viewer = Depends(shop_viewer), db: Session =
     wa_qrs = [(who, segno.make(qr_target(code, who), error="m").svg_inline(scale=4, border=2), qr_target(code, who))
               for who in whos]
     join_qr = segno.make(qr_target(code, "join"), error="m").svg_inline(scale=4, border=2, svgclass="joinqr")
+    group_qr = segno.make(qr_target(code, "group"), error="m").svg_inline(scale=4, border=2, svgclass="joinqr") \
+        if b.card_group_link else ""
     members = db.scalar(select(func.count(Contact.id)).where(
         Contact.business_id == b.id, Contact.wa_id.is_not(None), Contact.opted_in_at.is_not(None),
         Contact.opted_out_at.is_(None))) or 0
     return render(request, "card_owner.html", v, tab="more", **(_ctx(b, v.lang) | {
                   "url": card_url(code), "qr": qr, "wa_qrs": wa_qrs}),
-                  join_qr=join_qr, join_url=qr_target(code, "join"), members=members,
+                  join_qr=join_qr, join_url=qr_target(code, "join"), members=members, group_qr=group_qr,
+                  themes=THEMES,
                   phone10=phone[2:] if phone and len(phone) == 12 else "",
                   order10=b.card_order_phone[2:] if b.card_order_phone else "",
                   phone_calls=b.card_phone_calls, order_calls_set=b.card_order_calls)
@@ -457,7 +536,8 @@ async def _owner_post(v: Viewer = Depends(csrf_ok)) -> Viewer:
 @owner_router.post("/card")
 def card_owner_save(on: str = Form(""), phone: str = Form(""), order_phone: str = Form(""), tagline: str = Form(""),
                     hours: str = Form(""), phone_mode: str = Form("calls"), order_mode: str = Form("wa"),
-                    map_url: str = Form(""), group_link: str = Form(""), v: Viewer = Depends(_owner_post),
+                    map_url: str = Form(""), group_link: str = Form(""), theme: str = Form(""), pay: str = Form(""),
+                    email: str = Form(""), website: str = Form(""), v: Viewer = Depends(_owner_post),
                     db: Session = Depends(get_session),
                     now: datetime = Depends(get_now)):
     b = v.business
@@ -471,7 +551,17 @@ def card_owner_save(on: str = Form(""), phone: str = Form(""), order_phone: str 
     group_link = group_link.strip()
     if group_link and not GROUP_RX.match(group_link):
         raise fail("/app/card", v.t("card_bad_group"))
+    email, website = email.strip(), website.strip()
+    if email and not EMAIL_RX.match(email):
+        raise fail("/app/card", v.t("card_bad_email"))
+    if website and not website.lower().startswith(("http://", "https://")):
+        website = "https://" + website
+    if website and not WEB_RX.match(website):
+        raise fail("/app/card", v.t("card_bad_website"))
     b.card_group_link = group_link[:300] or None
+    b.card_email, b.card_website = email.lower() or None, website[:300] or None
+    b.card_theme = theme if theme in THEMES and theme != "green" else None
+    b.card_pay = bool(pay) and bool(b.upi_vpa)
     b.card_phone, b.card_tagline, b.card_hours = wa_id, _clean(tagline, 120) or None, _clean(hours, 80) or None
     b.card_map_url = map_url[:300] or None
     b.card_order_phone = order_id if order_id != wa_id else None

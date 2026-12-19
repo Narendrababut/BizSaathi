@@ -23,7 +23,7 @@ def test_public_card_is_a_card_face_with_tiles(web, fake_wa, db):
     b = biz(db)
     web.cookies.clear()
     page = web.get(f"/card/{b.code}").text
-    assert 'class="vc vcard"' in page and 'class="vc-logo vc-ini"' in page and ">SL<" in page
+    assert 'class="vc vcard t-green"' in page and 'class="vc-logo vc-ini"' in page and ">SL<" in page
     assert 'class="vc-name"' in page and "Electricals since 1998" in page
     assert 'class="vc-act call" href="tel:+919800000001"' in page and f"/card/{b.code}/contact.vcf" in page
     assert page.count('class="vc-need"') == len(card.NEEDS) and 'class="vc-join"' in page
@@ -50,13 +50,15 @@ def test_forms_show_the_shop_and_pick_chips(web, fake_wa, db):
     code = biz(db).code
     web.cookies.clear()
     order = web.get(f"/card/{code}/ask/order").text
-    assert 'class="vc-mini"' in order and 'class="chips radio"' in order and 'name="delivery" value="pickup"' in order
+    assert 'class="vc-mini t-green"' in order and 'class="chips radio"' in order
+    assert 'name="delivery" value="pickup"' in order
     visit = web.get(f"/card/{code}/ask/visit").text
-    assert 'class="vc vcard"' in visit and 'name="when" value="tomorrow"' in visit
+    assert 'class="vc vcard t-green"' in visit and 'name="when" value="tomorrow"' in visit
     done = ask(web, code, "callback", when="today", name="Anita", phone="9822222222")
     assert 'class="card center vc-done"' in done.text and "Thank you, Anita!" in done.text
     poster = web.get(f"/card/{code}/poster").text
-    assert "data-print-page" in poster and 'class="vc-poster poster"' in poster and "Scan to talk to us" in poster
+    assert "data-print-page" in poster and 'class="vc-poster poster t-green"' in poster
+    assert "Scan to talk to us" in poster
 
 
 def test_owner_sees_preview_status_and_grouped_settings(web, fake_wa, db):
@@ -68,4 +70,4 @@ def test_owner_sees_preview_status_and_grouped_settings(web, fake_wa, db):
     assert 'class="vc-status on"' in page and 'class="vc-preview"' in page and 'class="qr-grid"' in page
     assert page.count('class="qr-tile') == 3  # card + one WhatsApp + offers sign-up
     assert '/app/settings/bill' in page  # no logo yet: tip to upload one
-    assert page.count('fieldset class="vc-set"') == 4
+    assert page.count('fieldset class="vc-set"') == 6  # + colour, online

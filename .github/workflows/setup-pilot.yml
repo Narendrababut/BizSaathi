@@ -1,0 +1,74 @@
+name: Set up the pilot app (once)
+
+# Creates the bizsaathi-pilot app on DigitalOcean (.do/README.md section 4) in one run:
+# database + user bizsaathi_pilot in the existing cluster, their rights, then the app from .do/pilot.yaml with a new
+# WEB_SECRET (encrypted). Safe to run again: steps already done are skipped.
+# Needs the repository secret DIGITALOCEAN_ACCESS_TOKEN (a DigitalOcean API token with read + write).
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ops/setup-pilot]
+
+permissions:
+  contents: read
+
+concurrency: setup-pilot
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    env:
+      CLUSTER: db-pgsql-blr1-00702
+      NAME: bizsaathi_pilot
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: digitalocean/action-doctl@v2
+        with:
+          token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Database and user
+        run: |
+          ID=$(doctl databases list --format ID,Name --no-header | awk -v n="$CLUSTER" '$2==n{print $1}')
+          [ -n "$ID" ] || { echo "Cluster $CLUSTER not found"; exit 1; }
+          echo "ID=$ID" >> "$GITHUB_ENV"
+          doctl databases db list "$ID" --format Name --no-header | grep -qx "$NAME" \
+            && echo "Database $NAME already there" || doctl databases db create "$ID" "$NAME"
+          doctl databases user list "$ID" --format Name --no-header | grep -qx "$NAME" \
+            && echo "User $NAME already there" || doctl databases user create "$ID" "$NAME" --format Name
+      - name: Give the user rights on its database
+        run: |
+          pip install -q "psycopg[binary]"
+          RULE=""
+          if [ -n "$(doctl databases firewalls list "$ID" --no-header)" ]; then
+            IP=$(curl -s https://api.ipify.org)
+            doctl databases firewalls append "$ID" --rule "ip_addr:$IP" > /dev/null
+            RULE=$(doctl databases firewalls list "$ID" --format UUID,Value --no-header | awk -v ip="$IP" '$2==ip{print $1}')
+            sleep 20
+          fi
+          export DO_ADMIN_URL=$(doctl databases connection "$ID" --format URI --no-header)
+          echo "::add-mask::$DO_ADMIN_URL"
+          python -m app.scripts.do_db_setup || STATUS=$?
+          [ -n "$RULE" ] && doctl databases firewalls remove "$ID" --uuid "$RULE"
+          exit ${STATUS:-0}
+      - name: Create the app
+        run: |
+          if doctl apps list --format Spec.Name --no-header | grep -qx bizsaathi-pilot; then
+            echo "App bizsaathi-pilot already there"
+          else
+            python - <<'PY'
+          import re, secrets
+          spec = open(".do/pilot.yaml").read()
+          extra = ("      - key: WEB_SECRET\n        value: " + secrets.token_urlsafe(32)
+                   + "\n        type: SECRET\n        scope: RUN_TIME\n")
+          spec = spec.replace("    envs:\n", "    envs:\n" + extra, 1)
+          open("/tmp/pilot.yaml", "w").write(spec)
+          PY
+            doctl apps create --spec /tmp/pilot.yaml --wait --format ID,DefaultIngress
+            rm /tmp/pilot.yaml
+          fi
+          doctl apps list --format Spec.Name,DefaultIngress --no-header | grep bizsaathi-pilot

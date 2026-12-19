@@ -188,7 +188,8 @@ class LedgerEntry(Base):
 
 class Bill(Base):
     __tablename__ = "bills"
-    __table_args__ = (UniqueConstraint("business_id", "number"),)
+    __table_args__ = (UniqueConstraint("business_id", "number"),
+                      UniqueConstraint("business_id", "form_key", name="uq_bills_business_form_key"))
 
     id: Mapped[int] = mapped_column(primary_key=True)
     business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
@@ -214,6 +215,9 @@ class Bill(Base):
     paid_now_paise: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # part-paid at billing
     cancelled_at: Mapped[datetime | None] = mapped_column(UTCDateTime)  # engines/returns.cancel_bill (or undo)
     cancel_reason: Mapped[str | None] = mapped_column(String(200))
+    # one-time key of the New bill form it came from: the same form sent again (Back + Make bill, a retried request)
+    # opens this bill instead of making a second one (virtual shopkeepers' run, 2026-12-19)
+    form_key: Mapped[str | None] = mapped_column(String(32))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 

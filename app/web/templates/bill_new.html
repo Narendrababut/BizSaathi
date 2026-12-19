@@ -14,6 +14,7 @@
   <button class="alt block">{{ t('snap_go') }}</button>
 </form>{% endif %}
 <form method="post" action="{{ '/app/quotes/new' if quote_mode else ('/app/bills/' ~ edit.id ~ '/edit') if edit else '/app/bills/new' }}" class="card wideform billform" data-billform data-taxed="{{ '1' if taxed else '' }}" data-storeincl="{{ '1' if taxed and v.business.prices_incl_gst else '' }}">
+  {% if not quote_mode and not edit %}<input type="hidden" name="form_key" value="{{ form_key }}">{% endif %}
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% if from_quote %}<input type="hidden" name="from_quote" value="{{ from_quote }}">{% endif %}
   {% for n in notes or [] %}<p class="{{ 'mut small' if loop.first else 'warn small' }}">{{ n }}</p>{% endfor %}

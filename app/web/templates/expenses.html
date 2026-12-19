@@ -12,12 +12,11 @@
   <label for="ex_amount">{{ t('amount') }}</label>
   <input id="ex_amount" name="amount" inputmode="decimal" required value="{{ f.amount or '' }}" placeholder="0" class="bigin">
   <fieldset class="pick"><legend>{{ t('ex_cat') }}</legend>
-  <div class="chips radio" id="cat">
-    {% for k in keys %}<label><input type="radio" name="cat" value="{{ k }}" {{ 'checked' if (f.cat or 'shop') == k }}><span>{{ t('ex_cat_' ~ k) }}</span></label>{% endfor %}
-    {% for a in own %}<label><input type="radio" name="cat" value="a{{ a.id }}" {{ 'checked' if f.cat == 'a' ~ a.id }}><span>{{ a.name }}</span></label>{% endfor %}
-    <label><input type="radio" name="cat" value="new" {{ 'checked' if f.cat == 'new' }}><span>+ {{ t('ex_cat_new') }}</span></label>
+  <div class="chips radio extiles" id="cat">
+    {% for c in tiles %}<label><input type="radio" name="cat" value="{{ c.value }}" {{ 'checked' if pick == c.value }}><span><i aria-hidden="true">{{ c.icon }}</i>{{ c.label }}</span></label>{% endfor %}
+    <label><input type="radio" name="cat" value="new" {{ 'checked' if pick == 'new' }}><span><i aria-hidden="true">＋</i>{{ t('ex_cat_new') }}</span></label>
   </div></fieldset>
-  <div data-show-if="cat:new"{% if f.cat != 'new' %} hidden{% endif %}>{# only once "+ New category" is picked #}
+  <div data-show-if="cat:new"{% if pick != 'new' %} hidden{% endif %}>{# only once "+ New category" is picked #}
   <label for="new_cat">{{ t('ex_new_name') }}</label>
   <input id="new_cat" name="new_cat" maxlength="60" value="{{ f.new_cat or '' }}" placeholder="{{ t('ex_new_ph') }}"></div>
   <div class="row2">
@@ -36,14 +35,18 @@
 <div class="card">
   <span class="mut">{{ t('ex_month_total', month=month.strftime('%b %Y')) }}</span>
   <div class="big cr" data-ex-total>{{ inr(total) }}</div>
-  {% for a, n in cats %}<div class="catbar"><span>{{ t('ex_cat_' ~ a.key[4:]) if a.key and a.key.startswith('exp_') else a.name }}</span><span class="amt">{{ inr(n) }}</span></div>
-  <div class="bar"><i class="w{{ ((n * 10 / top)|round(0, 'ceil')|int * 10) if top else 0 }}"></i></div>{% endfor %}
+  {% set mq = month.strftime('%Y-%m') %}
+  {% for b in bars %}<a class="catbar{{ ' on' if cat == b.value }}" href="/app/expenses?month={{ mq }}{{ ('&cat=' ~ b.value) if cat != b.value }}#ex-list"{% if cat == b.value %} aria-current="true"{% endif %}>
+    <span class="catrow"><span>{{ b.icon }} {{ b.label }}<span class="pct">{{ b.pct }}%</span></span><span class="amt">{{ inr(b.amount) }}</span></span>
+    <span class="bar"><i class="w{{ ((b.amount * 10 / top)|round(0, 'ceil')|int * 10) if top else 0 }}"></i></span></a>{% endfor %}
+  {% if bars|length > 1 %}<p class="mut small">{{ t('ex_tap_bar') }}</p>{% endif %}
   <p><a class="btn alt" href="/app/books/pnl">📊 {{ t('ex_see_pnl') }}</a></p>
 </div>
 {% set live = items|rejectattr('cancelled')|list %}
-<div class="card"><h2 class="withsel">{{ t('ex_list') }}{% if live|length > 1 %}{{ bulk.toggle('bk-ex') }}{% endif %}</h2>
+<div class="card" id="ex-list"><h2 class="withsel">{{ t('ex_list') }}{% if live|length > 1 %}{{ bulk.toggle('bk-ex') }}{% endif %}</h2>
+{% if cat %}<div class="exfilter"><span class="mut small">{{ t('ex_only', cat=cat_label) }}</span><a class="btn sm alt" href="/app/expenses?month={{ month.strftime('%Y-%m') }}#ex-list">{{ t('ex_show_all') }}</a></div>{% endif %}
 {% if items %}<ul class="list">
-{% for e in items %}<li><span>{% if live|length > 1 and not e.cancelled %}{{ bulk.box('bk-ex', e.voucher.id, e.account.name ~ ' ' ~ inr(e.amount)) }}{% endif %}{{ t('ex_cat_' ~ e.account.key[4:]) if e.account.key and e.account.key.startswith('exp_') else e.account.name }}{% if e.cancelled %} <span class="tag due">{{ t('cancelled_tag') }}</span>{% endif %}<br>
+{% for e in items %}<li><span>{% if live|length > 1 and not e.cancelled %}{{ bulk.box('bk-ex', e.voucher.id, e.account.name ~ ' ' ~ inr(e.amount)) }}{% endif %}<span aria-hidden="true">{{ icon_of(e.account) }}</span> {{ t('ex_cat_' ~ e.account.key[4:]) if e.account.key and e.account.key.startswith('exp_') else e.account.name }}{% if e.cancelled %} <span class="tag due">{{ t('cancelled_tag') }}</span>{% endif %}<br>
 <span class="mut small">{{ e.on.strftime('%d %b') }} · {{ t('pay_cash') if e.via == 'cash' else t('ex_via_bank') }}{% if e.note %} · {{ e.note }}{% endif %}</span></span>
 <span class="amt">{{ inr(e.amount) }}{% if not e.cancelled %}<form method="post" action="/app/expenses/{{ e.voucher.id }}/delete" class="inline" data-rowacts><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link" data-confirm="{{ t('ex_delete_q') }}" aria-label="{{ t('ex_delete') }}" title="{{ t('ex_delete') }}">🗑</button></form>{% endif %}</span></li>{% endfor %}
 </ul>{% else %}<p class="empty">{{ t('ex_none') }}</p>{% endif %}

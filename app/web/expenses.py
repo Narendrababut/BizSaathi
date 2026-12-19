@@ -30,27 +30,50 @@ def _month(month: str, today: date) -> date:
         return today.replace(day=1)
 
 
-def _page(request: Request, v: Viewer, db: Session, now: datetime, month: str = "", **kw):
+USED_DAYS = 90  # the categories used most in this many days come first on the form
+
+
+def _label(v: Viewer, acc) -> str:
+    k = expenses.choice_of(acc)
+    return v.t("ex_cat_" + k) if k in expenses.CATS else acc.name
+
+
+def _page(request: Request, v: Viewer, db: Session, now: datetime, month: str = "", cat: str = "", **kw):
     today = to_ist(now).date()
     first = _month(month, today)
     last = (first.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
     items = expenses.rows(db, v.business, first, last)
     cats = expenses.by_category(items)
+    total = sum(n for _, n in cats)
+    bars = [{"value": expenses.choice_of(a), "label": _label(v, a), "amount": n,
+             "icon": expenses.ICONS.get(expenses.choice_of(a), expenses.OWN_ICON),
+             "pct": round(n * 100 / total) if total else 0} for a, n in cats]
+    cat = cat if any(b["value"] == cat for b in bars) else ""
+    shown = [e for e in items if expenses.choice_of(e.account) == cat] if cat else items
     months, m = [], today.replace(day=1)
     for _ in range(12):
         months.append(m)
         m = (m - timedelta(days=1)).replace(day=1)
+    used = expenses.most_used(expenses.rows(db, v.business, today - timedelta(days=USED_DAYS), today))
+    tiles = [{"value": k, "label": v.t("ex_cat_" + k), "icon": expenses.ICONS[k]} for k in expenses.CATS]
+    tiles += [{"value": f"a{a.id}", "label": a.name, "icon": expenses.OWN_ICON}
+              for a in expenses.own_ledgers(db, v.business)]
+    tiles.sort(key=lambda x: -used.get(x["value"], 0))  # stable: unused ones keep their usual order
     kw.setdefault("f", {})
-    return render(request, "expenses.html", v, tab="more", items=items, cats=cats, total=sum(n for _, n in cats),
+    pick = kw["f"].get("cat") or (tiles[0]["value"] if used else "shop")
+    return render(request, "expenses.html", v, tab="more", items=shown, bars=bars, total=total,
                   top=max((n for _, n in cats), default=0), month=first, months=months, today=today.isoformat(),
-                  keys=list(expenses.CATS), own=expenses.own_ledgers(db, v.business), books_on=books.is_on(v.business),
+                  tiles=tiles, pick=pick, cat=cat,
+                  icon_of=lambda a: expenses.ICONS.get(expenses.choice_of(a), expenses.OWN_ICON),
+                  cat_label=next((b["label"] for b in bars if b["value"] == cat), ""), books_on=books.is_on(v.business),
                   **kw)
 
 
 @router.get("/expenses")
-def expense_page(request: Request, month: str = "", v: Viewer = Depends(owner_viewer),
+def expense_page(request: Request, month: str = "", cat: str = "", v: Viewer = Depends(owner_viewer),
                  db: Session = Depends(get_session), now: datetime = Depends(get_now)):
-    return _page(request, v, db, now, month)
+    """cat = one category's expenses only (a tap on its bar)."""
+    return _page(request, v, db, now, month, cat[:12])
 
 
 @router.post("/expenses")

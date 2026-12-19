@@ -120,6 +120,7 @@ def seed(web, db):
 STATIC = ["/app", "/app/more", "/app/bills", "/app/bills?item=cement&frm=2026-12-01&to=2026-12-18&sort=big",
           "/app/purchases?period=fy&amin=1000", "/app/bills/new", "/app/bills/photo", "/app/customers",
           "/app/customers/new", "/app/customers/scan", "/app/items", "/app/items/new", "/app/items/labels",
+          "/app/items/categories", "/app/items?cat=Building",
           "/app/purchases", "/app/purchases/new", "/app/purchases/upload", "/app/suppliers", "/app/quotes",
           "/app/quotes/new", "/app/stock", "/app/stock/adjust", "/app/stock/count", "/app/wanted",
           "/app/wanted/lists/new",

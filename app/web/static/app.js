@@ -2182,11 +2182,12 @@
   });
 })();
 
-// item form: a tap on a category chip puts it in the Category box (a new name is simply typed)
+// item form / bulk Set category: a tap on a category chip puts it in the Category box (data-catpick = its id, default
+// icat; a new name is simply typed)
 document.addEventListener("click", function (e) {
   var b = e.target.closest && e.target.closest("[data-catpick] [data-cat]");
   if (!b) { return; }
-  var box = document.getElementById("icat");
+  var box = document.getElementById(b.closest("[data-catpick]").getAttribute("data-catpick") || "icat");
   if (box) { box.value = b.getAttribute("data-cat"); box.dispatchEvent(new Event("input", { bubbles: true })); }
 });
 

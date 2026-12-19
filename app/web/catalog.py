@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_session
-from app.engines import barcodes, gst, item_images, item_search, matching, places, pricing, stock, units
+from app.engines import barcodes, categories, gst, item_images, item_search, matching, places, pricing, stock, units
 from app.models import Item, MediaAsset
 from app.money import format_inr, parse_amount
 from app.web.deps import Viewer, audit, back, fail, get_now, owner_viewer, picked_ids, render, shop_viewer
@@ -241,7 +241,7 @@ async def items_bulk(request: Request, v: Viewer = Depends(owner_post), db: Sess
         db.commit()
         raise back("/app/items", v.t("bk_placed", n=n, place=spot.name) if spot else v.t("bk_unplaced", n=n))
     if action == "category":
-        category = " ".join(str(form.get("category", "")).split())[:60] or None
+        category = categories.same(db, v.business, str(form.get("category", ""))) or None
         for it in items:
             it.category = category
         audit(db, v, "items_category", f"{n} -> {category or '-'}", now)
@@ -286,12 +286,60 @@ async def items_bulk(request: Request, v: Viewer = Depends(owner_post), db: Sess
     raise back("/app/items")
 
 
+CAT_ERR = {"name_needed": "cat_err_name", "exists": "cat_err_exists", "too_many": "cat_err_many",
+           "not_found": "not_found"}
+
+
+@router.get("/items/categories")
+def category_page(request: Request, v: Viewer = Depends(owner_viewer), db: Session = Depends(get_session)):
+    """The owner's item categories: how many items in each, add a new one, rename (or merge), remove."""
+    return render(request, "item_categories.html", v, tab="items", cats=categories.all_of(db, v.business),
+                  no_cat=categories.uncategorised(db, v.business))
+
+
+@router.post("/items/categories")
+def category_add(name: str = Form(""), v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
+                 now: datetime = Depends(get_now)):
+    try:
+        made = categories.add(db, v.business, name)
+    except categories.CategoryError as e:
+        raise fail("/app/items/categories", v.t(CAT_ERR[e.code])) from None
+    audit(db, v, "category_add", made, now)
+    db.commit()
+    raise back("/app/items/categories", v.t("cat_added", cat=made))
+
+
+@router.post("/items/categories/rename")
+def category_rename(old: str = Form(""), new: str = Form(""), v: Viewer = Depends(owner_post),
+                    db: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    try:
+        used, n = categories.rename(db, v.business, old, new)
+    except categories.CategoryError as e:
+        raise fail("/app/items/categories", v.t(CAT_ERR[e.code])) from None
+    audit(db, v, "category_rename", f"{old} -> {used} ({n})", now)
+    db.commit()
+    raise back("/app/items/categories", v.t("cat_renamed", old=categories.clean(old), cat=used, n=n))
+
+
+@router.post("/items/categories/remove")
+def category_remove(name: str = Form(""), v: Viewer = Depends(owner_post), db: Session = Depends(get_session),
+                    now: datetime = Depends(get_now)):
+    try:
+        n = categories.remove(db, v.business, name)
+    except categories.CategoryError as e:
+        raise fail("/app/items/categories", v.t(CAT_ERR[e.code])) from None
+    audit(db, v, "category_remove", f"{name} ({n})", now)
+    db.commit()
+    raise back("/app/items/categories", v.t("cat_removed", cat=categories.clean(name), n=n))
+
+
 @router.get("/items/new")
-def item_new(request: Request, barcode: str = "", v: Viewer = Depends(owner_viewer),
+def item_new(request: Request, barcode: str = "", cat: str = "", v: Viewer = Depends(owner_viewer),
              db: Session = Depends(get_session)):
     """Add an item: the form alone, so the owner doesn't scroll past the whole item list to reach it.
     barcode= fills the Barcode box (a scanned code no item has)."""
-    return _items_page(request, v, db, "", "", new=True, barcode=barcodes.clean(barcode) if barcode else None)
+    return _items_page(request, v, db, "", "", new=True, barcode=barcodes.clean(barcode) if barcode else None,
+                       new_cat=categories.same(db, v.business, cat) if cat and cat != "-" else "")
 
 
 @router.get("/items/{item_id:int}")
@@ -309,7 +357,8 @@ def _items_page(request: Request, v: Viewer, db: Session, q: str, cat: str, edit
     sees cost, margin and stock on hand, and the add / edit form."""
     everything = list(db.scalars(select(Item).where(Item.business_id == v.business.id, Item.active.is_(True))
                                  .order_by(Item.name)))
-    categories = sorted({i.category for i in everything if i.category}, key=str.lower)
+    cats = categories.all_of(db, v.business)
+    cat_names = [c.name for c in cats]
     brands = sorted({i.brand for i in everything if i.brand}, key=str.lower)
     rows = everything
     if cat == "-":
@@ -357,7 +406,8 @@ def _items_page(request: Request, v: Viewer, db: Session, q: str, cat: str, edit
     kw.setdefault("new_barcode", kw.pop("barcode", None) or new_code)
     return render(request, "items.html", v, tab="more", groups=ordered, count=len(rows), q=q, cat=cat, photos=photos,
                   qty=gst.qty_text, conv=units.of, **kw, no_code=new_code,
-                  categories=categories, brands=brands, info=info, rupees=_rupees, edit=edit, spots=spots,
+                  categories=cat_names, cats=cats, no_cat=sum(1 for i in everything if not i.category),
+                  all_count=len(everything), brands=brands, info=info, rupees=_rupees, edit=edit, spots=spots,
                   sale_ex=gst.charges_gst(v.business) and not pricing.incl_prices(v.business),
                   gst_shop=gst.charges_gst(v.business),
                   edit_prices=pricing.sale_prices(edit.price_paise, edit.gst_bp or 0, v.business)
@@ -425,7 +475,7 @@ def item_save(request: Request, item_id: str = Form(""), name: str = Form(""), h
         item.price_paise = before or with_tax
     item.purchase_paise = parse_amount(purchase) if purchase.strip() else None
     item.mrp_paise = parse_amount(mrp) if mrp.strip() else item.mrp_paise
-    item.category = _same_category(db, v.business, " ".join(category.split())[:60]) or None
+    item.category = categories.same(db, v.business, category) or None
     item.brand = " ".join(brand.split())[:60] or None
     if code:
         item.barcode = code
@@ -511,15 +561,3 @@ def gstin_lookup(gstin: str = Form(""), v: Viewer = Depends(shop_post), db: Sess
         "name": det.name if found else "", "address": det.address if found else "", "status": det.status,
         "active": det.active, "warn": det.active is False or outcome == "not_found", "message": " ".join(notes),
         "kept": v.t("gstl_kept")})
-
-
-def _same_category(db: Session, business, name: str) -> str:
-    """A category typed on the item form: an existing one written another way ("fans" for "Fans") is that one, so the
-    list doesn't get two groups; any other name starts a new category."""
-    if not name:
-        return ""
-    from app.models import Item
-
-    have = db.scalars(select(Item.category).where(Item.business_id == business.id, Item.category.is_not(None),
-                                                 Item.active.is_(True)).distinct())
-    return next((c for c in have if c and c.lower() == name.lower()), name)

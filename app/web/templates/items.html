@@ -8,15 +8,12 @@
 <div class="card wideform">
   <div class="countrow"><p class="mut small count">{{ t('it_count', n=count) }}</p>{% if v.is_owner and count %}{{ bulk.toggle('bk-items') }}{% endif %}</div>
   <div class="actions">
-    {% if v.is_owner %}<a class="btn" href="/app/items/new"><b class="plus" aria-hidden="true">+</b> {{ t('it_new') }}</a>{% endif %}
+    {% if v.is_owner %}<a class="btn" href="/app/items/new{{ ('?cat=' ~ cat|urlencode) if cat and cat != '-' }}"><b class="plus" aria-hidden="true">+</b> {{ t('it_new') }}</a>{% endif %}
     <button type="button" class="alt" data-scan="find" data-scan-default>📷 {{ t('scan_btn') }}</button>
   </div>
-  <form method="get" action="/app/items" class="fields find" data-live>
+  <form method="get" action="/app/items" class="fields" data-live>
     <div><label for="q">{{ t('it_search_lbl') }}</label><input id="q" name="q" type="search" autocomplete="off" value="{{ q }}" placeholder="{{ t('it_search_ph') }}"></div>
-    <div><label for="cat">{{ t('it_category') }}</label><select id="cat" name="cat">
-      <option value="">{{ t('it_all') }}</option>
-      {% for c in categories %}<option value="{{ c }}" {{ 'selected' if cat|lower == c|lower }}>{{ c }}</option>{% endfor %}
-      <option value="-" {{ 'selected' if cat == '-' }}>{{ t('it_no_category') }}</option></select></div>
+    <input type="hidden" name="cat" value="{{ cat }}">{# picked with the category chips below #}
     <div data-live-hide><button class="alt block">{{ t('it_show') }}</button></div>
   </form>
   <div class="actions tools">
@@ -26,6 +23,14 @@
     <a class="btn alt" href="/app/prices">💱 {{ t('rp_title') }}</a>{% endif %}
   </div>
   <div data-live-results id="lr-items">
+  {% if cats %}{% set qs = ('&q=' ~ q|urlencode) if q else '' %}
+  <div class="chips catchips" role="group" aria-label="{{ t('it_category') }}">
+    <a class="{{ 'on' if not cat }}" href="/app/items{{ ('?q=' ~ q|urlencode) if q }}"{% if not cat %} aria-current="true"{% endif %}>{{ t('it_all_short') }} <span class="n">{{ all_count }}</span></a>
+    {% for c in cats %}{% set on = cat|lower == c.name|lower %}<a class="{{ 'on' if on }}" href="/app/items?cat={{ c.name|urlencode }}{{ qs }}"{% if on %} aria-current="true"{% endif %}>{{ c.name }} <span class="n">{{ c.items }}</span></a>{% endfor %}
+    {% if no_cat %}<a class="{{ 'on' if cat == '-' }}" href="/app/items?cat=-{{ qs }}"{% if cat == '-' %} aria-current="true"{% endif %}>{{ t('it_no_category') }} <span class="n">{{ no_cat }}</span></a>{% endif %}
+    {% if v.is_owner %}<a class="edit" href="/app/items/categories">✏️ {{ t('cat_manage') }}</a>{% endif %}
+  </div>
+  {% elif v.is_owner and all_count %}<p class="mut small"><a class="btn sm alt" href="/app/items/categories">🗂 {{ t('cat_start') }}</a></p>{% endif %}
   {% if no_code and not count %}<p class="notice" role="status">{{ t('it_barcode_none', code=no_code) }}{% if v.is_owner %} <a class="btn" href="/app/items/new?barcode={{ no_code|urlencode }}"><b class="plus" aria-hidden="true">+</b> {{ t('it_barcode_add') }}</a>{% endif %}</p>{% endif %}
   {% for name, items in groups %}
   {% if name or groups|length > 1 %}<h3 class="it-cat">{{ name or t('it_no_category') }} <span class="mut small">({{ items|length }})</span></h3>{% endif %}
@@ -38,7 +43,7 @@
       <td class="ed" data-rowacts><a href="/app/items/{{ it.id }}#item-form" aria-label="{{ t('it_edit') }} {{ it.name }}">✏️</a></td>{% endif %}
     </tr>{% endfor %}
   </table></div>
-  {% else %}<p class="empty">{{ t('no_items_yet') }}</p>{% endfor %}
+  {% else %}{% if cat and cat != '-' and not q %}<p class="empty">{{ t('cat_no_items', cat=cat) }}</p>{% else %}<p class="empty">{{ t('no_items_yet') }}</p>{% endif %}{% endfor %}
   </div>
   {% if v.is_owner %}<details class="hint"><summary class="mut small">{{ t('how_it_works') }}</summary><p class="mut small">{{ t('it_cost_help') }}</p></details>{% endif %}
 </div>
@@ -59,6 +64,7 @@
   <div class="bulk-panel" data-panel="cat">
     <datalist id="bk-catlist">{% for c in categories %}<option value="{{ c }}">{% endfor %}</datalist>
     <label for="bk-cat">{{ t('it_category') }}</label><input id="bk-cat" name="category" maxlength="60" list="bk-catlist" placeholder="{{ t('bk_cat_ph') }}" autocomplete="off">
+    {% if categories %}<div class="chips" data-catpick="bk-cat">{% for c in categories %}<button type="button" class="chip" data-cat="{{ c }}">{{ c }}</button>{% endfor %}</div>{% endif %}
     {{ bulk.act('category', t('bk_apply'), 'savebar-btn') }}
   </div>
   <div class="bulk-panel" data-panel="photo">
@@ -77,7 +83,7 @@
   <datalist id="brandlist">{% for b in brands %}<option value="{{ b }}">{% endfor %}</datalist>
   <div class="fields">
   <div><label for="iname">{{ t('item') }}</label><input id="iname" name="name" maxlength="80" required value="{{ e.name if e else '' }}"></div>
-  <div><label for="icat">{{ t('it_category') }}</label><input id="icat" name="category" maxlength="60" list="catlist" placeholder="{{ t('it_category_ph') }}" value="{{ e.category or '' if e else '' }}" aria-describedby="icat-help">
+  <div><label for="icat">{{ t('it_category') }}</label><input id="icat" name="category" maxlength="60" list="catlist" placeholder="{{ t('it_category_ph') }}" value="{{ (e.category or '') if e else (new_cat or '') }}" aria-describedby="icat-help">
     {% if categories %}<div class="chips" data-catpick>{% for c in categories %}<button type="button" class="chip" data-cat="{{ c }}">{{ c }}</button>{% endfor %}</div>{% endif %}
     <p class="mut small" id="icat-help">{{ t('it_category_help') if categories else t('it_category_help_first') }}</p></div>
   <div><label for="ibrand">{{ t('it_brand') }}</label><input id="ibrand" name="brand" maxlength="60" list="brandlist" value="{{ e.brand or '' if e else '' }}"></div>

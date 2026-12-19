@@ -455,6 +455,12 @@
   // ---- Share: links (Android share sheet; else copy) and posters/videos as files (WhatsApp Status) ----
   document.addEventListener("click", function (e) {
     if (e.target.closest("[data-print-page]")) { e.preventDefault(); window.print(); return; }  // card poster
+    var th = e.target.closest("[data-card-theme] input[name=theme]");  // card colour: the preview follows at once
+    if (th) {
+      document.querySelectorAll(".vc-preview .vc").forEach(function (card) {
+        card.className = card.className.replace(/\bt-[a-z]+\b/, "t-" + th.value);
+      });
+    }
     var b = e.target.closest("[data-share-url]");
     if (b && navigator.share) {
       e.preventDefault();

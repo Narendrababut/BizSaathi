@@ -1,21 +1,24 @@
 {# The card face: badge + name + tagline, round actions, contact rows. Public card, "Visit" form, owner preview. #}
-<section class="vc vcard" aria-label="{{ b.name or t('card_the_shop') }}">
+<section class="vc vcard t-{{ theme }}" aria-label="{{ b.name or t('card_the_shop') }}">
   <div class="vc-top">
     {% include "_card_badge.html" %}
     <div class="vc-id">
       <h2 class="vc-name">{{ b.name or t('card_the_shop') }}</h2>
       {% if b.card_tagline %}<p class="vc-tag tagline">{{ b.card_tagline }}</p>{% endif %}
       {% if b.city %}<p class="vc-place">📍 {{ b.city }}</p>{% endif %}
+      {% if b.gstin %}<span class="vc-chip">✔ {{ t('card_gst_badge') }}</span>{% endif %}
     </div>
   </div>
   <nav class="vc-acts actions">
-    {% for who, number in calls %}<a class="vc-act call" href="tel:+{{ number }}"><span class="i" aria-hidden="true">📞</span>{{ t('card_call_' + who) if calls|length > 1 else t('card_call') }}</a>
+    {% for who, number in calls %}<a class="vc-act call" href="tel:+{{ number }}"{% if calls|length > 1 %} aria-label="{{ t('card_call_' + who) }}"{% endif %}><span class="i" aria-hidden="true">📞</span>{{ t('card_act_call_' + who) if calls|length > 1 else t('card_call') }}</a>
     {% endfor %}
-    {% if two %}<a class="vc-act wa" href="/card/{{ code }}/wa/order?lang={{ lang }}"><span class="i" aria-hidden="true">🛒</span>{{ t('card_wa_order') }}</a>
-    <a class="vc-act wa" href="/card/{{ code }}/wa/follow?lang={{ lang }}"><span class="i" aria-hidden="true">💬</span>{{ t('card_wa_follow') }}</a>
+    {% if two %}<a class="vc-act wa" href="/card/{{ code }}/wa/order?lang={{ lang }}" aria-label="{{ t('card_wa_order') }}"><span class="i" aria-hidden="true">🛒</span>{{ t('card_act_order') }}</a>
+    <a class="vc-act wa" href="/card/{{ code }}/wa/follow?lang={{ lang }}" aria-label="{{ t('card_wa_follow') }}"><span class="i" aria-hidden="true">💬</span>WhatsApp</a>
     {% elif wa %}<a class="vc-act wa" href="/card/{{ code }}/wa/follow?lang={{ lang }}"><span class="i" aria-hidden="true">💬</span>WhatsApp</a>{% endif %}
+    {% if pay %}<a class="vc-act pay" href="{{ pay }}"><span class="i" aria-hidden="true">₹</span>{{ t('card_act_pay') }}</a>{% endif %}
     {% if b.card_map_url %}<a class="vc-act" href="{{ b.card_map_url }}" rel="noopener noreferrer"><span class="i" aria-hidden="true">🧭</span>{{ t('card_directions') }}</a>{% endif %}
     <a class="vc-act" href="/card/{{ code }}/contact.vcf"><span class="i" aria-hidden="true">👤</span>{{ t('card_save_contact') }}</a>
+    <a class="vc-act" href="https://wa.me/?text={{ self_url|urlencode }}" data-share-url="{{ self_url }}" data-share-title="{{ b.name or '' }}" data-copied="{{ t('copied') }}"><span class="i" aria-hidden="true">📤</span>{{ t('share') }}</a>
   </nav>
   <ul class="vc-info">
     {% if two %}
@@ -26,5 +29,9 @@
     {% endif %}
     {% if b.address or b.city %}<li><span class="i" aria-hidden="true">📍</span><div><span class="k">{{ t('card_address') }}</span>{% if b.card_map_url %}<a href="{{ b.card_map_url }}" rel="noopener noreferrer">{% endif %}{{ b.address or '' }}{% if b.address and b.city %}, {% endif %}{{ b.city or '' }}{% if b.card_map_url %}</a>{% endif %}</div></li>{% endif %}
     {% if b.card_hours %}<li><span class="i" aria-hidden="true">🕘</span><div><span class="k">{{ t('card_hours') }}</span>{{ b.card_hours }}</div></li>{% endif %}
+    {% if b.card_email %}<li><span class="i" aria-hidden="true">✉️</span><div><span class="k">Email</span><a href="mailto:{{ b.card_email }}">{{ b.card_email }}</a></div></li>{% endif %}
+    {% if b.card_website %}<li><span class="i" aria-hidden="true">🌐</span><div><span class="k">{{ t('card_website') }}</span><a href="{{ b.card_website }}" rel="noopener noreferrer">{{ web_host }}</a></div></li>{% endif %}
+    {% if pay %}<li><span class="i" aria-hidden="true">₹</span><div><span class="k">UPI</span>{{ b.upi_vpa }}</div></li>{% endif %}
+    {% if b.gstin %}<li><span class="i" aria-hidden="true">🧾</span><div><span class="k">GSTIN</span>{{ b.gstin }}</div></li>{% endif %}
   </ul>
 </section>

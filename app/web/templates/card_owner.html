@@ -16,6 +16,12 @@
     <a class="btn alt" href="/card/{{ code }}">👁 {{ t('card_open') }}</a>
     <a class="btn alt" href="/card/{{ code }}/poster">🖨 {{ t('qr_poster') }}</a>
   </div>
+  <details class="vc-imgbox"><summary class="btn alt block">🖼 {{ t('card_image') }}</summary>
+    <p class="mut small">{{ t('card_image_help') }}</p>
+    <img class="vc-imgprev" src="/card/{{ code }}/card.png" alt="{{ t('card_image') }}" width="320" height="400" loading="lazy">
+    <div class="actions"><a class="btn" href="/card/{{ code }}/card.png" data-share-file="/card/{{ code }}/card.png" data-name="visiting-card">📤 {{ t('share') }}</a>
+    <a class="btn alt" href="/card/{{ code }}/card.png" download="visiting-card.png">⬇ {{ t('card_download') }}</a></div>
+  </details>
   {% else %}<p class="warn">{{ t('card_is_off') }}</p>{% endif %}
 </div>
 {% if on %}
@@ -28,6 +34,8 @@
     <div class="qr-tile"><b>💬 {{ t('card_wa_' + who) if wa_qrs|length > 1 else 'WhatsApp' }}</b>{{ svg|safe }}
       <p><a class="btn alt sm" href="/card/{{ code }}/qr.png?to={{ who }}">⬇ {{ t('card_qr_png') }}</a></p></div>
     {% endfor %}
+    {% if group_qr %}<div class="qr-tile"><b>👥 {{ t('card_group_qr') }}</b>{{ group_qr|safe }}
+      <p><a class="btn alt sm" href="/card/{{ code }}/qr.png?to=group">⬇ {{ t('card_qr_png') }}</a></p></div>{% endif %}
     <div class="qr-tile"><b>🎁 {{ t('card_qr_join') }}</b>{{ join_qr|safe }}
       <p><a class="btn alt sm" href="/card/{{ code }}/qr.png?to=join">⬇ {{ t('card_qr_png') }}</a></p></div>
   </div>
@@ -40,7 +48,8 @@
 <div class="card">
   <h2>🎁 {{ t('card_qr_join') }}</h2>
   <p>{{ t('card_members', n=members) }} <a class="btn alt sm" href="/app/promote">📣 {{ t('card_send_offer') }}</a></p>
-  {% if not v.business.card_group_link %}<p class="mut small">{{ t('card_no_group') }}</p>{% endif %}
+  {% if v.business.card_group_link %}<p class="small">👥 {{ t('card_group_on') }}</p>
+  {% else %}<p class="warn small">{{ t('card_no_group') }}</p>{% if v.is_owner %}<p><a class="btn alt sm" href="#cgroup">👥 {{ t('card_group_add') }}</a></p>{% endif %}{% endif %}
 </div>
 {% endif %}
 {% if v.is_owner %}
@@ -48,6 +57,10 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <h2>✏️ {{ t('card_settings') }}</h2>
   <label class="toggle"><span>{{ t('card_on') }}</span><input type="checkbox" role="switch" name="on" value="1"{% if on %} checked{% endif %}></label>
+  <fieldset class="vc-set"><legend>🎨 {{ t('card_theme') }}</legend>
+  <div class="themes" data-card-theme>
+  {% for name in themes %}<label><input type="radio" name="theme" value="{{ name }}"{% if name == theme %} checked{% endif %}><span class="t-{{ name }}"></span>{{ t('card_theme_' + name) }}</label>{% endfor %}
+  </div></fieldset>
   <fieldset class="vc-set"><legend>📞 1. {{ t('card_phone') }}</legend>
   <input id="cphone" name="phone" inputmode="numeric" maxlength="20" value="{{ phone10 }}" aria-label="{{ t('card_phone') }}">
   <div class="chips radio">
@@ -66,6 +79,12 @@
   <label for="chours">{{ t('card_hours') }}</label><input id="chours" name="hours" maxlength="80" value="{{ v.business.card_hours or '' }}" placeholder="{{ t('card_hours_eg') }}">
   <label for="cmap">{{ t('card_map') }}</label><input id="cmap" name="map_url" type="url" maxlength="300" value="{{ v.business.card_map_url or '' }}" placeholder="https://maps.app.goo.gl/...">
   <p class="mut small">{{ t('card_address_help') }}</p>
+  </fieldset>
+  <fieldset class="vc-set"><legend>🌐 {{ t('card_online') }}</legend>
+  <label class="toggle"><span>₹ {{ t('card_pay') }}</span><input type="checkbox" role="switch" name="pay" value="1"{% if v.business.card_pay and v.business.upi_vpa %} checked{% endif %}{% if not v.business.upi_vpa %} disabled{% endif %}></label>
+  {% if v.business.upi_vpa %}<p class="mut small">UPI: {{ v.business.upi_vpa }}</p>{% else %}<p class="mut small">{{ t('card_pay_need_upi') }} <a class="btn alt sm" href="/app/settings">⚙️ {{ t('settings') }}</a></p>{% endif %}
+  <label for="cemail">Email</label><input id="cemail" name="email" type="email" maxlength="254" value="{{ v.business.card_email or '' }}" autocomplete="off" placeholder="shop@example.com">
+  <label for="cweb">{{ t('card_website') }}</label><input id="cweb" name="website" type="text" inputmode="url" maxlength="300" value="{{ v.business.card_website or '' }}" placeholder="https://..." autocomplete="off">
   </fieldset>
   <fieldset class="vc-set"><legend>👥 {{ t('card_group_link') }}</legend>
   <input id="cgroup" name="group_link" type="url" maxlength="300" value="{{ v.business.card_group_link or '' }}" placeholder="https://chat.whatsapp.com/..." aria-label="{{ t('card_group_link') }}">

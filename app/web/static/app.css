@@ -378,7 +378,7 @@ a.pcard{position:relative}a.pcard .pvid{position:absolute;top:8px;right:8px;back
    then the visitor's choices as tiles; the same face is the owner's preview on /app/card. */
 input[type=radio]{width:auto}
 .vc{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;margin:0 0 14px;box-shadow:0 6px 20px rgba(11,60,38,.08)}
-.vc-top{background:linear-gradient(135deg,#0b7a4b 0%,#0f9a60 60%,#14a86b 100%);color:#fff;padding:22px 18px 18px;display:flex;gap:14px;align-items:center;position:relative}
+.vc-top{background:linear-gradient(135deg,var(--c1,#0b7a4b) 0%,var(--c2,#14a86b) 100%);color:#fff;padding:22px 18px 18px;display:flex;gap:14px;align-items:center;position:relative}
 .vc-top::after{content:"";position:absolute;right:-40px;top:-40px;width:140px;height:140px;border-radius:50%;background:rgba(255,255,255,.08)}
 .vc-logo{flex:0 0 64px;width:64px;height:64px;border-radius:50%;background:#fff;object-fit:contain;border:3px solid rgba(255,255,255,.85);box-shadow:0 2px 8px rgba(0,0,0,.15)}
 .vc-ini{display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;color:var(--g);letter-spacing:.5px}
@@ -397,7 +397,7 @@ ul.vc-info .i{flex:0 0 32px;height:32px;border-radius:10px;background:var(--bg);
 ul.vc-info .k{display:block;font-size:12px;color:var(--mut)}
 ul.vc-info a{color:var(--ink);text-decoration:none}
 .vc-note{font-size:12px;color:var(--amb);font-weight:600}
-.vc-mini{display:flex;gap:12px;align-items:center;margin:0 0 12px;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,#0b7a4b,#14a86b);color:#fff}
+.vc-mini{display:flex;gap:12px;align-items:center;margin:0 0 12px;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,var(--c1,#0b7a4b),var(--c2,#14a86b));color:#fff}
 .vc-mini .vc-logo{flex-basis:44px;width:44px;height:44px;font-size:17px;border-width:2px}
 .vc-mini b{display:block;font-size:16px}.vc-mini span{font-size:13px;opacity:.9}
 .vc-join{display:flex;gap:12px;align-items:center;text-decoration:none;color:var(--ink);background:#fff8e6;border:1px solid #f2d48a;border-radius:14px;padding:12px 14px;margin:0 0 14px}
@@ -516,3 +516,22 @@ body.picking tr:has(input.selbox),body.picking li:has(input.selbox){cursor:point
 body.picking li:has(input.selbox) a.row{pointer-events:none}
 /* a heading inside a long form (Settings: "GST and invoices", "Bill format") sat right under the field above it */
 main :where(select,textarea,input:not([type=hidden]),p,.check,fieldset,details,div:not(.savebar))+h2{margin-top:26px}
+/* Card colour themes (card.THEMES) + round 2: GST chip, group button, theme picker, card image */
+.t-green{--c1:#0b7a4b;--c2:#14a86b}.t-blue{--c1:#1550a0;--c2:#2d82dc}.t-maroon{--c1:#801830;--c2:#be3250}
+.t-orange{--c1:#c4520a;--c2:#f08c1e}.t-purple{--c1:#542896;--c2:#8250c8}.t-black{--c1:#1c2024;--c2:#464e56}
+.vc[class*=t-] .vc-ini,.vc-mini[class*=t-] .vc-ini,.vc-poster[class*=t-] .vc-ini{color:var(--c1)}
+.vc-poster[class*=t-] .qr{border-color:var(--c1)}
+.vc-chip{display:inline-block;margin-top:6px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.45);position:relative;z-index:1}
+.vc-acts,.vc-preview .vc-acts{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 0}
+.vc-acts .vc-act{flex:0 0 25%;min-width:0}
+.vc-act.pay .i{background:#fff4e0;border-color:#f0a020}
+.vc-group{display:flex;align-items:center;justify-content:center;gap:10px;background:#25d366;color:#fff;text-decoration:none;font-weight:700;font-size:17px;border-radius:14px;padding:15px 14px;margin:0 0 10px;box-shadow:0 4px 14px rgba(37,211,102,.35)}
+.vc-group .i{font-size:22px}.vc-group small{display:block;font-weight:500;font-size:12px;opacity:.92}
+.vc-join.alt{background:#fff;border-color:var(--line)}
+.themes{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 4px}
+.themes label{margin:0;position:relative;cursor:pointer;text-align:center;font-size:12px;color:var(--ink)}
+.themes input{position:absolute;opacity:0;width:1px;height:1px}
+.themes span{display:block;width:44px;height:44px;border-radius:50%;margin:0 auto 4px;background:linear-gradient(135deg,var(--c1),var(--c2));border:3px solid #fff;box-shadow:0 0 0 1px var(--line)}
+.themes input:checked+span{box-shadow:0 0 0 3px var(--ink)}
+.themes input:focus-visible+span{outline:2px solid var(--g);outline-offset:3px}
+.vc-imgprev{display:block;width:100%;max-width:320px;margin:8px auto;border-radius:12px;border:1px solid var(--line)}

@@ -3,7 +3,8 @@
 {% block heading %}{{ t('card_title') }}{% endblock %}
 {% block content %}
 {% include "_card_head.html" %}
-<a class="vc-join" href="/card/{{ code }}/join?lang={{ lang }}"><span class="i" aria-hidden="true">🎁</span><div><b>{{ t('card_join_btn') }}</b><span>{{ t('card_join_sub') }}</span></div></a>
+{% if group %}<a class="vc-group" href="{{ group }}" rel="noopener noreferrer"><span class="i" aria-hidden="true">👥</span><span>{{ t('card_group_btn') }}<small>{{ t('card_group_sub') }}</small></span></a>{% endif %}
+<a class="vc-join{{ ' alt' if group }}" href="/card/{{ code }}/join?lang={{ lang }}"><span class="i" aria-hidden="true">🎁</span><div><b>{{ t('card_join_btn') }}</b><span>{{ t('card_join_sub') }}</span></div></a>
 <section class="card vc-help">
   <h2>{{ t('card_help_q') }}</h2>
   <div class="vc-needs">

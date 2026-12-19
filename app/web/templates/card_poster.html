@@ -3,8 +3,9 @@
 {% block title %}{{ b.name or t('card_the_shop') }}{% endblock %}
 {% block heading %}{{ b.name or t('card_the_shop') }}{% endblock %}
 {% block content %}
-<div class="actions noprint"><a class="btn" href="/card/{{ code }}/poster" data-print-page>🖨 {{ t('card_print') }}</a></div>
-<div class="vc-poster poster">
+<div class="actions noprint"><a class="btn" href="/card/{{ code }}/poster" data-print-page>🖨 {{ t('card_print') }}</a>
+<a class="btn alt" href="/card/{{ code }}/card.png" data-share-file="/card/{{ code }}/card.png" data-name="visiting-card">🖼 {{ t('card_image') }}</a></div>
+<div class="vc-poster poster t-{{ theme }}">
   <div class="vc-top">
     {% include "_card_badge.html" %}
     <div class="vc-id"><h2 class="vc-name">{{ b.name or t('card_the_shop') }}</h2>

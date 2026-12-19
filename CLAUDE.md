@@ -1079,6 +1079,16 @@ only the files the task needs.
   (Sales group); Year-end closing only inside Books; Wanted list icon 📋 (was Quotations' 📝). Clear beside Save on
   the customer page's credit / payment forms and on Return items. tests/test_menu_gaps.py crawls every /app screen
   from links: ← on all but Home, every typed form has Save + Cancel/Clear, no duplicate Menu tiles or icons.
+- 2026-12-19: Visiting card round 2 (founder: "needs further improvement"; "Why join group not visible properly, each
+  requires multiple action"): when Business.card_group_link is set the card shows a big `.vc-group` button straight
+  to the group (one tap, above the offers sign-up) and the owner page has a group QR (/card/{code}/group -> 303 to the
+  link; qr.png?to=group); without a link the owner is told to add one (#cgroup). Card colour themes (card.THEMES
+  green|blue|maroon|orange|purple|black; Business.card_theme, None = green; `.vc.t-<name>` sets --c1/--c2, app.js
+  swaps the preview live), short action labels (full words in aria-label), Pay by UPI button (card_pay, only with
+  Business.upi_vpa: upi://pay link), Share button, GST registered chip + GSTIN row, email + website rows
+  (card_email, card_website https only; migration b4e7c2d9a1f3). Card as a picture: /card/{code}/card.png =
+  promote/media.visiting_card (1080x1350, band + logo/initials, rows that fit, QR, URL) for WhatsApp Status, shared
+  from the owner page and the poster. Tests: tests/test_card_round2.py.
 - Open before launch: production app + Meta + Razorpay accounts, run `app.scripts.ai_smoke` and `app.scripts.ai_eval`
   live, native-speaker review of hi/ta/te text, Meta approval of templates (price_list is MARKETING), open items in
   SECURITY.md (WhatsApp 2-step PIN on founder phone, consent wording, privacy notice, database backups).

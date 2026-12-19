@@ -123,6 +123,12 @@ class Business(Base):
     card_map_url: Mapped[str | None] = mapped_column(String(300))  # Google Maps link for directions
     # WhatsApp group / channel invite link shown after a visitor joins the offers list from the card
     card_group_link: Mapped[str | None] = mapped_column(String(300))
+    # card look + extras (2026-12-18 round 2): colour theme (card.THEMES; None = green), "Pay by UPI" button from
+    # upi_vpa when ticked, public email and website (https only)
+    card_theme: Mapped[str | None] = mapped_column(String(12))
+    card_pay: Mapped[bool] = mapped_column(default=False, server_default=false())
+    card_email: Mapped[str | None] = mapped_column(String(254))
+    card_website: Mapped[str | None] = mapped_column(String(300))
     # growth (engines/referrals.py): where the shop came from, the shop that invited it (/join/<code>), free days
     # earned from invites waiting for the next paid plan, and when this shop's own first payment rewarded its inviter
     signup_source: Mapped[str | None] = mapped_column(String(20))  # invite | standee | whatsapp | visit | ...

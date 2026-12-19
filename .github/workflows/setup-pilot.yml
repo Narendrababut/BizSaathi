@@ -63,7 +63,16 @@ jobs:
       - name: Create the app
         run: |
           APP=$(doctl apps list --output json | jq -r '.[]|select(.spec.name=="bizsaathi-pilot")|.id')
+          allow_app() {
+            RULES=$(doctl databases firewalls list "$ID" --output json)
+            if [ "$(echo "$RULES" | jq 'length')" != "0" ] && \
+               [ -z "$(echo "$RULES" | jq -r --arg a "$1" '.[]|select(.value==$a)|.uuid')" ]; then
+              doctl databases firewalls append "$ID" --rule "app:$1" > /dev/null
+              echo "Pilot app added to the database's trusted sources"
+            fi
+          }
           if [ -n "$APP" ]; then
+            allow_app "$APP"
             echo "App bizsaathi-pilot already there: deploying again"
             doctl apps create-deployment "$APP" --wait > /dev/null || {
               D=$(doctl apps list-deployments "$APP" --output json | jq -r '.[0].id')
@@ -78,7 +87,8 @@ jobs:
           spec = spec.replace("    envs:\n", "    envs:\n" + extra, 1)
           open("/tmp/pilot.yaml", "w").write(spec)
           PY
-            doctl apps create --spec /tmp/pilot.yaml --format ID > /dev/null
+            APP=$(doctl apps create --spec /tmp/pilot.yaml --output json | jq -r '.[0].id // .id')
             rm /tmp/pilot.yaml
+            allow_app "$APP"
           fi
           doctl apps list --format Spec.Name,DefaultIngress --no-header | grep bizsaathi-pilot
